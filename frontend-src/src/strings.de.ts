@@ -25,6 +25,7 @@ export const german: StringsOverride = {
     ungroup: "Gruppierung aufheben",
     enterGroup: "Gruppe betreten",
     exitGroup: "Gruppe verlassen",
+    convertWidget: "In Elemente umwandeln…",
     deselect: "Auswahl aufheben",
     copy: "Kopieren",
     cut: "Ausschneiden",
@@ -957,6 +958,68 @@ export const german: StringsOverride = {
     widget: "Widget",
     reorderTitle: "Ebene neu anordnen",
     reorder: (name: string): string => `${name} neu anordnen`,
+  },
+
+  conversion: {
+    title: (name: string): string => `„${name}“ in Elemente umwandeln?`,
+    becomes: (count: number): string =>
+      count === 1
+        ? "Daraus wird eine Gruppe mit einem Element, das Sie bearbeiten können."
+        : `Daraus wird eine Gruppe mit ${count} Elementen, die Sie einzeln bearbeiten können.`,
+    curve: "Aus der Kurve werden viele kurze Linien.",
+    values: "Die Werte bleiben so, wie sie jetzt sind.",
+    valuesWithImage:
+      "Die Werte bleiben so, wie sie jetzt sind. " +
+      "Nur ein Bild, das von einer Adresse geladen wird, kann sich noch ändern.",
+    canUndo: "Sie können das rückgängig machen.",
+    convert: "Umwandeln",
+    failed: (name: string): string =>
+      `„${name}“ konnte nicht umgewandelt werden`,
+    changed: (name: string): string =>
+      "Das Dashboard wurde inzwischen geändert. " +
+      `Deshalb wurde „${name}“ nicht umgewandelt. Versuchen Sie es noch einmal.`,
+    sourcesMissing: (name: string): string =>
+      `Wählen Sie zuerst die Quellen von „${name}“. Noch gibt es nichts umzuwandeln.`,
+    sourcesGone: (name: string, sources: string): string =>
+      `„${name}“ kann nicht umgewandelt werden. ` +
+      `Home Assistant kennt ${sources} nicht. ` +
+      "Wählen Sie zuerst andere Quellen.",
+    nothing: (name: string): string =>
+      `„${name}“ zeichnet gerade nichts. Es gibt nichts umzuwandeln.`,
+    tooMany: (name: string, count: string, room: string): string =>
+      `„${name}“ hat ${count} Elemente. In diesem Dashboard ist Platz für ${room}.`,
+    tooSlow: (name: string, seconds: string): string =>
+      `„${name}“ wurde nicht umgewandelt, weil es länger als ${seconds} Sekunden dauert.`,
+    notStorable: (name: string, reason: string): string =>
+      `„${name}“ kann nicht umgewandelt werden. ${reason}`,
+    reasons: {
+      outOfRange: (
+        type: string,
+        field: string,
+        value: string,
+        minimum: string,
+        maximum: string
+      ): string =>
+        `„${field}“ eines Elements vom Typ „${type}“ wäre ${value}. ` +
+        `Möglich ist nur ${minimum} bis ${maximum}.`,
+      invalidField: (type: string, field: string): string =>
+        `Ein Element vom Typ „${type}“ kann sein Feld „${field}“ nicht speichern.`,
+      unknownType: (type: string): string =>
+        `Es gibt kein Element vom Typ „${type}“.`,
+      looksDifferent: "Die Elemente würden anders aussehen.",
+      elementLooksDifferent: (type: string): string =>
+        `Ein Element vom Typ „${type}“ würde anders aussehen.`,
+      cannotBeDrawn: (type: string): string =>
+        `Ein Element vom Typ „${type}“ lässt sich einzeln nicht zeichnen.`,
+      liveData: "Sein Diagramm würde neue Daten zeigen.",
+      template:
+        "Sein Ausdruck für „Sichtbarkeit“ muss ein einziges {{ … }} sein, denn nur das kann eine Gruppe haben.",
+      tooDeep: (most: string): string =>
+        `Container können höchstens ${most} Ebenen tief verschachtelt sein.`,
+      otherLayout:
+        "Der Container darum würde seine Elemente dann anders anordnen.",
+      invalidDashboard: "Das Dashboard wäre mit seinen Elementen nicht gültig.",
+    },
   },
 
   inspector: {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Change what an Inklet draws, piece by piece. "Convert to elements…" in its context menu turns it
+  into a group of texts, icons and shapes that look the same, with the values of that moment. They
+  no longer get new values. Studio asks first, and one undo brings the Inklet back. If it cannot be
+  done, Studio tells the reason. Only in Advanced dashboards.
 - Give a Sensor card a second line, such as "Feels like 18.2 °C" under the temperature. Pick a second
   entity, write a text, or do both. Without a text the entity shows its name.
 - Color a Sensor card by its state, such as red for "Unlocked" and green for "Locked". Choose how many
@@ -23,6 +27,7 @@
   addresses and secrets are not shown. Gauge and Thermometer now also accept thermostats, water
   heaters, humidifiers and the weather.
 - The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
+  Their fields say "°" instead of "px", and the repeats of a pattern no longer say "px".
 - Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
   that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges

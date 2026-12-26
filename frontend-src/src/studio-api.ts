@@ -1,6 +1,7 @@
 import type {
   BootstrapResponse,
   ComposePreviewResponse,
+  ContainerItem,
   Dashboard,
   DashboardImport,
   DashboardPicture,
@@ -140,6 +141,21 @@ export const freeContainer = (
     dashboard,
     container_id: containerId,
   });
+
+/** The group of elements that looks like an Inklet does now; nothing is saved. */
+export const convertWidget = async (
+  hass: HomeAssistant,
+  dashboard: Dashboard,
+  itemId: string
+): Promise<ContainerItem> => {
+  const { container } = await hass.callWS<{ container: ContainerItem }>({
+    type: "opendisplay_studio/convert_widget",
+    dashboard,
+    item_id: itemId,
+    language: hass.language,
+  });
+  return container;
+};
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */
 export const getDashboard = (

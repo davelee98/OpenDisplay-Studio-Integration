@@ -988,6 +988,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Rename | <kbd>F2</kbd> | Rename a layer |
 | Hide, Lock | tree buttons, context menu of the tree | Hide an element from the picture, or keep it from being moved |
 | Make group, Ungroup | <kbd>Ctrl</kbd> + <kbd>G</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Turn the selection into a group, or dissolve one |
+| Convert to elements… | context menus of a widget, not in Basic | Turn a widget into a group of the elements that it draws now, after asking. You can then edit each of them, but they no longer get new values |
 | Enter group, Exit group | <kbd>Enter</kbd> or double-click, <kbd>Esc</kbd> | Select the members of a group one by one |
 | Bring to front, Send to back | arrange bar, context menus | Change the drawing order; the last element is on top. In a container that arranges its elements they are called Move to end and Move to start |
 | Move up, Move down | <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>, arrange bar, context menus | Move the element one row up or down in the tree |

@@ -348,6 +348,13 @@ outlines and drop targets on the backend image using measured item bounds.
   be arranged is refused with the reason. Its children have a handle for the width and one for the
   height, where the layout leaves them to the child. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
+- Convert an Inklet to elements from its context menu, in an advanced dashboard. It becomes a group
+  in the same place, with the same name and lock, of the texts, icons and shapes that it draws now.
+  Studio first asks and names the number of elements. They have fixed values and look the same; only
+  an image from an address is still loaded again. One undo brings the Inklet back with its sources
+  and options. The entry is dimmed while a source is missing or the package is not installed, so
+  example data is never converted. Studio refuses with the reason when the dashboard has no room,
+  when an element cannot be stored or when the Inklet draws nothing.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
   `rectangle_pattern`, `circle`, `ellipse`, `arc`, `polygon`), data (`progress_bar`, `plot`)

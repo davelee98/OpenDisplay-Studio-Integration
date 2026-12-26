@@ -750,7 +750,7 @@ RENDERER = render
 - [x] **8.5.2 Resize** is limited by `minSize`; the live size badge shows it.
 - [x] **8.5.3 Widgets are leaves** in the structure tree and can live inside containers and groups
   like primitives.
-- [ ] **8.5.4 Convert to elements.** The context menu of an Inklet in an Advanced dashboard replaces
+- [x] **8.5.4 Convert to elements.** The context menu of an Inklet in an Advanced dashboard replaces
   it with a group of the elements it draws now. They have fixed values and look the same to the
   pixel at the dashboard's own size. Studio asks first and names the number of elements; one undo
   brings the Inklet back. It refuses, with the reason, when a source is missing or gone, when the
@@ -764,7 +764,11 @@ RENDERER = render
     than an element can be becomes several beside each other. In a container that arranges its
     elements, the group stores the size or the rules with which every place stays, or the Inklet is
     not converted.
-  - [ ] **b) Editor.** The menu entry, the question and the undo step.
+  - [x] **b) Editor.** The menu entry, the question and the undo step. *Done:* "Convert to elements…"
+    is dimmed while a source is missing or the package is not installed. The question also says that
+    a curve becomes many short lines, and that an image from an address can still change. Every
+    reason names the element and the field as the properties do. A change made meanwhile is kept,
+    and nothing is converted. The angles of an arc are shown in degrees.
 
 ### 8.6 Tooling
 

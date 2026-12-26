@@ -69,7 +69,12 @@ import {
   slotBeside,
   type Offset,
 } from "./tree";
-import { optionsFromForm } from "./widget-fields";
+import {
+  conversionFailure,
+  conversionQuestion,
+  replaceWithGroup,
+} from "./widget-conversion";
+import { isAwaitingSource, optionsFromForm } from "./widget-fields";
 import {
   CLOCK_REFRESH_MS,
   PREVIEW_DELAY_MS,
@@ -257,6 +262,7 @@ import type {
   BrokenDashboard,
   DashboardVersion,
   ComposePreviewResponse,
+  ContainerItem,
   CutDirection,
   Dashboard,
   DashboardDesign,
@@ -488,6 +494,12 @@ interface AskedAbout {
   round: number;
 }
 
+/** The group that an Inklet becomes, while the user is asked about it. */
+interface ConversionQuestion {
+  group: ContainerItem;
+  asked: AskedAbout;
+}
+
 /** The layout the user chose for a container of an advanced dashboard. */
 interface LayoutQuestion {
   itemId: string;
@@ -691,6 +703,8 @@ export class OdsApp extends LitElement {
   @state() private pendingLayoutChoice?: LayoutQuestion;
   /** Elements on their way to another container, while asked the same about their settings. */
   @state() private pendingSettings?: SettingsQuestion;
+  /** An Inklet that can become elements, while asked whether it may. */
+  @state() private pendingConversion?: ConversionQuestion;
   /** Why elements did not get where the user wanted them, until the user does something else. */
   @state() private refusal = "";
   /** Counts what ends a layout change that still waits for its answer. */
@@ -1586,6 +1600,7 @@ export class OdsApp extends LitElement {
     this.pendingLayout = undefined;
     this.pendingLayoutChoice = undefined;
     this.pendingSettings = undefined;
+    this.pendingConversion = undefined;
     this.dropLayoutChange();
     this.pendingDeleteIds = [];
     this.dropSettings();
@@ -2105,6 +2120,7 @@ export class OdsApp extends LitElement {
     ungroup: (itemId) => this.ungroup(itemId),
     enterGroup: (itemId) => this.enterGroup(itemId),
     exitGroup: () => this.exitGroup(),
+    convertWidget: (itemId) => void this.askAboutElements(itemId),
     deselect: () => this.clearSelection(),
     copy: (itemIds) => this.copy(itemIds),
     cut: (itemIds) => this.cut(itemIds),
@@ -2185,12 +2201,19 @@ export class OdsApp extends LitElement {
         dashboard && primary ? canUngroup(dashboard, primary.id) : false,
       canEnter: primary ? isGroup(primary) : false,
       entered: this.enteredGroupId !== "",
+      canConvert: primary?.kind === "widget" && this.showsValues(primary),
       canPaste: (this.clipboard?.items.length ?? 0) > 0,
       dirty: this.dirty,
       basic: this.isBasic,
       fillingRegions: this.basicStep === "widgets",
       splitting: this.splitting,
     };
+  }
+
+  /** Whether an Inklet draws the user's own values and not a message or example data. */
+  private showsValues(item: WidgetItem): boolean {
+    const definition = this.widgets.find(({ id }) => id === item.widget.type);
+    return definition !== undefined && !isAwaitingSource(item, definition);
   }
 
   private get selectedItems(): StudioItem[] {
@@ -4181,6 +4204,42 @@ export class OdsApp extends LitElement {
     }
   }
 
+  /** Asks about the elements of an Inklet once the backend has said what they are. */
+  private async askAboutElements(itemId: string): Promise<void> {
+    const { hass, current } = this;
+    const item = findItem(current?.items ?? [], itemId);
+    if (!hass || !current || !item) return;
+    // Only the last question counts, whichever answer comes first.
+    this.layoutRound += 1;
+    this.refusal = "";
+    const asked = { dashboard: current, round: this.layoutRound };
+    try {
+      const group = await api.convertWidget(hass, current, itemId);
+      if (!this.isStillAsked(asked.dashboard, asked.round)) return;
+      this.pendingConversion = { group, asked };
+    } catch (error) {
+      if (!this.isStillAsked(asked.dashboard, asked.round)) return;
+      this.refusal = conversionFailure(error, item.name, this.primitives);
+    }
+  }
+
+  private acceptConversion(): void {
+    const question = this.pendingConversion;
+    this.pendingConversion = undefined;
+    if (!question) return;
+    const { group, asked } = question;
+    if (!this.isStillAsked(asked.dashboard, asked.round)) {
+      this.refusal = strings.conversion.changed(group.name);
+      return;
+    }
+    this.mutate((next) => replaceWithGroup(next.items, group));
+    this.selectItem(group.id);
+  }
+
+  private cancelConversion(): void {
+    this.pendingConversion = undefined;
+  }
+
   private acceptLayoutChoice(): void {
     const question = this.pendingLayoutChoice;
     this.pendingLayoutChoice = undefined;
@@ -4430,6 +4489,22 @@ export class OdsApp extends LitElement {
         confirmLabel=${question.confirmLabel}
         @confirm-accept=${this.acceptLostSettings}
         @confirm-cancel=${this.cancelLostSettings}
+      ></ods-confirm-dialog>
+    `;
+  }
+
+  private renderConversionQuestion(): TemplateResult | typeof nothing {
+    const { pendingConversion: question } = this;
+    if (!question) return nothing;
+    const { heading, body } = conversionQuestion(question.group);
+    return html`
+      <ods-confirm-dialog
+        eyebrow=${strings.inspector.kindWidget}
+        heading=${heading}
+        body=${body}
+        confirmLabel=${strings.conversion.convert}
+        @confirm-accept=${this.acceptConversion}
+        @confirm-cancel=${this.cancelConversion}
       ></ods-confirm-dialog>
     `;
   }
@@ -4753,7 +4828,7 @@ export class OdsApp extends LitElement {
     return html`
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
       ${this.renderLayoutChoiceDialog()} ${this.renderSettingsQuestion()}
-      ${this.renderMenu()}
+      ${this.renderConversionQuestion()} ${this.renderMenu()}
     `;
   }
 
