@@ -188,8 +188,9 @@ Test what the user or the Media Source sees: a pixel, `itemBounds`, a rendered s
 a shortcut. Do not test that a function was called. Check claims about `odl-renderer` against its
 source or a real render. Snapshots exist for linux and win32; update both on purpose and say so.
 
-No deliberate load tests: never slow the machine down on purpose or repeat runs to provoke rare
-failures. Run the normal checks once.
+Minimize test runs. While you work, run only the tests that the change affects. Run all checks once,
+at the end, and do not repeat what already passed on the same code. No deliberate load tests: never
+slow the machine down on purpose or repeat runs to provoke rare failures.
 
 `studio_v2` needs the development libraries: replace the `pip` line below with
 `python -m scripts.dev_environment` and use its Python (see the README).
