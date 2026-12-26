@@ -18,6 +18,7 @@ import type { DisplaySave } from "./display-saves";
 import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
 import { clockOf, momentText } from "./moment-text";
+import type { RuleSave } from "./rule-saves";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
@@ -30,6 +31,7 @@ import type {
 } from "./types";
 import "./ods-display-margins";
 import "./ods-display-pause";
+import "./ods-display-rules";
 import "./ods-last-sends";
 import "./ods-quiet-hours";
 import "./ods-value-field";
@@ -136,6 +138,8 @@ export class OdsDisplayDetails extends LitElement {
   /** There is none if Studio cannot read the pauses. */
   @property({ attribute: false }) public pauseSave?: DisplaySave;
 
+  @property({ attribute: false }) public ruleSave!: RuleSave;
+
   /** Says in the page why a picture was not sent after its dialog was closed. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
@@ -220,6 +224,18 @@ export class OdsDisplayDetails extends LitElement {
         .save=${this.pauseSave}
         .isPictureOnItsWay=${this.sends.news?.sends.some(isOnItsWay) ?? false}
       ></ods-display-pause>
+    `;
+  }
+
+  private renderRules(): TemplateResult {
+    return html`
+      <ods-display-rules
+        .hass=${this.hass}
+        .display=${this.display}
+        .dashboards=${this.dashboards}
+        .save=${this.ruleSave}
+        @rules-gone=${this.focus}
+      ></ods-display-rules>
     `;
   }
 
@@ -467,8 +483,8 @@ export class OdsDisplayDetails extends LitElement {
   protected render(): TemplateResult {
     return html`
       ${this.renderHeader()} ${this.renderAlerts()} ${this.renderDashboard()}
-      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderPause()}
-      ${this.renderLastSends()} ${this.renderMore()}
+      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderRules()}
+      ${this.renderPause()} ${this.renderLastSends()} ${this.renderMore()}
     `;
   }
 }

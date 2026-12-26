@@ -3,6 +3,7 @@ import { roomProblem } from "./display-margins";
 import type {
   Dashboard,
   DisplayDevice,
+  DisplayRule,
   DisplaySchedule,
   DisplaysNews,
   HomeAssistant,
@@ -23,6 +24,18 @@ const NO_SCHEDULE: DisplaySchedule = {
 };
 
 const KEYS = Object.keys(NO_SCHEDULE) as Array<keyof DisplaySchedule>;
+
+/** What the backend takes of a rule. It refuses everything else. */
+const RULE_KEYS = new Set([
+  "id",
+  "name",
+  "enabled",
+  "triggers",
+  "show",
+  "forMinutes",
+  "until",
+  "urgent",
+]);
 
 /** The harness's memory of what each display shows by itself. Nothing is ever sent by it. */
 export class MockDisplays {
@@ -125,6 +138,46 @@ export class MockDisplays {
     return { pause };
   }
 
+  /** Stores a rule in place of the one with its ID. */
+  public setRule(message: Record<string, unknown>): { rule: DisplayRule } {
+    const { rule } = message as { rule: DisplayRule };
+    const unknown = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
+    if (unknown) throw refusal("invalid_rule", `${unknown} is not a setting`);
+    this.replaceRule(message, rule.id, [rule]);
+    return { rule };
+  }
+
+  public deleteRule(message: Record<string, unknown>): null {
+    this.replaceRule(message, String(message.rule_id), []);
+    return null;
+  }
+
+  public endRules(message: Record<string, unknown>): null {
+    const { deviceId } = this.named(message);
+    this.change(deviceId, { running: null });
+    return null;
+  }
+
+  private replaceRule(
+    message: Record<string, unknown>,
+    ruleId: string,
+    replacement: DisplayRule[]
+  ): void {
+    const { deviceId, rules } = this.named(message);
+    const place = rules.findIndex(({ id }) => id === ruleId);
+    if (place < 0) throw refusal("rule_unknown", "Unknown rule");
+    this.change(deviceId, { rules: rules.toSpliced(place, 1, ...replacement) });
+  }
+
+  /** The display that a command is about. */
+  private named(message: Record<string, unknown>): ScheduledDisplay {
+    const display = this.news().displays.find(
+      ({ deviceId }) => deviceId === message.device_id
+    );
+    if (!display) throw refusal("display_unknown", "Unknown display");
+    return display;
+  }
+
   public marginsOf(deviceId: string | null): Margins | undefined {
     return this.news().displays.find((one) => one.deviceId === deviceId)
       ?.margins;
@@ -217,11 +270,11 @@ export class MockDisplays {
         },
         margins: { top: 0, right: 0, bottom: 0, left: 0 },
         pending: null,
+        rules: [],
         running: null,
         pause: null,
         ...known,
         dashboard: this.usual(known, device),
-        rules: [],
       };
     });
     if (this.arePausesLost) {

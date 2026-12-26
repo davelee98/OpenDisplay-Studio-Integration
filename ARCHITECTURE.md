@@ -436,6 +436,13 @@ or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` 
 normal one. The panel does not promise after a send that this one returns while a rule shows another
 (`returningDashboard`).
 
+In the panel, `ods-display-rules` lists the rules in the details of a display and turns them off,
+deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems and
+the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has one
+`DisplaySaves` for each rule. A switch sends the rule as it was told last, with only `enabled`
+changed. A time that is over disappears without news. A `problem` or a kind of `show` that the panel
+does not know gets a neutral sentence.
+
 ### Automatic refreshing
 
 `schedules.py` has what the user decides for each display: its normal dashboard, whether Studio

@@ -54,7 +54,7 @@ export class DisplaySaves<Value> {
     this.note(deviceId, NONE);
   }
 
-  protected valueOnItsWay(deviceId: string): Value | undefined {
+  public valueOnItsWay(deviceId: string): Value | undefined {
     return this.onTheirWay.get(deviceId)?.value;
   }
 

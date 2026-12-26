@@ -1860,6 +1860,15 @@ const hass: HomeAssistant = {
     ) {
       return displays.changePause(message) as T;
     }
+    if (message.type === "opendisplay_studio/set_display_rule") {
+      return displays.setRule(message) as T;
+    }
+    if (message.type === "opendisplay_studio/delete_display_rule") {
+      return displays.deleteRule(message) as T;
+    }
+    if (message.type === "opendisplay_studio/end_display_rules") {
+      return displays.endRules(message) as T;
+    }
     if (message.type === "opendisplay_studio/reload_widgets") {
       packages.reload();
       return widgetCatalog() as T;

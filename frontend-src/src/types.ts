@@ -1238,6 +1238,13 @@ export type StoredRule =
     })
   | { id: string; name: string | null; problem: "invalid_rule" };
 
+/** What to do with the rules of a display. */
+export type RuleChange =
+  | { type: "store"; rule: DisplayRule }
+  | { type: "delete"; id: string; name: string }
+  /** Whatever rules run are over. */
+  | { type: "end" };
+
 /** Why the backend refuses to store or delete a rule. */
 export type RuleErrorCode =
   | Exclude<ScheduleErrorCode, "invalid_schedule">

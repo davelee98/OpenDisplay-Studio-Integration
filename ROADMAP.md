@@ -2379,8 +2379,13 @@ the same display.
   - [x] **15.2b** Home Assistant's triggers start the rules. A rule that is shown and fires again
     only lasts longer, a press draws anew. After 12 changes in an hour a rule is ignored until the
     hour is over. If it has no end, its last start is made up for then. Fixed times that Home
-    Assistant missed are made up for. Rules cannot be made in the panel before 15.2c.
-  - [ ] **15.2c** Rules on the tab `Displays`.
+    Assistant missed are made up for. Rules cannot be made in the panel before 15.2d.
+  - [x] **15.2c** The details of a display list its rules, what is wrong with them and which one
+    runs. A rule can be turned off or deleted, and a running one ended.
+  - [ ] **15.2d** Rules are made and edited on a page of the tab `Displays`, with Home Assistant's
+    trigger picker. Nothing typed is lost, and an unanswered save never makes a second rule.
+  - [ ] **15.2e** Shortcuts for a time and a button of the display. The overview, the texts after a
+    send and those of a pause name the running rule.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment. Count duration from the
