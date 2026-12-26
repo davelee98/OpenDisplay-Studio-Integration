@@ -21,6 +21,7 @@ from custom_components.opendisplay_studio.sdk.layout_overflow import (
 )
 from custom_components.opendisplay_studio.widget_fit import inside
 from custom_components.opendisplay_studio.widgets import WidgetPackage, WidgetRegistry
+from custom_components.opendisplay_studio.widgets.states import field_data_of
 
 LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ def example_elements(
             data=deepcopy(state["data"]),
             now=state["now"],
             old_data={},
+            field_data=deepcopy(field_data_of(state, package.manifest)),
         )
         rendered, _ = render_with_overflows(package.renderer, sample)
         elements = checked_elements(rendered)

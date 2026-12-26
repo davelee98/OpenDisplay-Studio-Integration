@@ -21,6 +21,9 @@ The answer is content for the editor, and nothing is stored. For another display
 item bounds of the current preview. `display-trial.ts` goes the same way with a copy, for a
 display that is only tried, and asks `preview_sending` for the picture.
 
+A container with the full width or height gets the size of the display from `display_fill.py`, before
+each validation, and from `display-fill.ts` after each edit. The document keeps the result in pixels.
+
 Only the backend converts Inklets to a new version, in `items.py`. When the packages are
 reloaded, the editor sends those of the open dashboard and its undo and redo steps to
 `opendisplay_studio/migrate_widgets`, and those on the clipboard when they are pasted.

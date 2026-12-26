@@ -48,6 +48,7 @@ from custom_components.opendisplay_studio.widgets import (
 from custom_components.opendisplay_studio.widgets.manifest import (
     DEFAULT_CATEGORY,
     ManifestError,
+    fields_with_data,
     is_awaiting_source,
 )
 from custom_components.opendisplay_studio.widgets.options import normalize_options
@@ -278,12 +279,14 @@ def _wrong_changes(
     return findings
 
 
-def _next_change_hooks(
-    registry: WidgetRegistry, widget_id: str, context: WidgetContext
-) -> Iterator[tuple[str, Callable[[], object]]]:
-    """Yield the name of each function that Studio asks in this state, and the call."""
-    package = registry.package(widget_id)
-    manifest = package.manifest
+def _fresh_values(
+    manifest: dict[str, Any], context: WidgetContext
+) -> Iterator[tuple[str, str, Any]]:
+    """
+    Yield the provider, the source id and the value of each request of a state.
+
+    What a source returned earlier is left out: it may be out of date by now.
+    """
     wanted = {
         source["key"]: source["data"]
         for source in manifest["sources"]
@@ -291,22 +294,40 @@ def _next_change_hooks(
     }
     wanted |= manifest["homeData"] | manifest["displayData"]
     for key, provider_name in wanted.items():
-        provider = package.providers.get(provider_name)
-        if provider is None:
-            continue
         # Data about the home or the display has no pick.
         picks = context.sources.get(key) or [{"id": HOME}]
         times = context.old_data.get(key) or [None] * len(picks)
         for pick, value, old in zip(
             picks, context.data.get(key, []), times, strict=False
         ):
-            is_missing = isinstance(value, dict) and value.get("missing") is True
-            # What a source returned earlier may be out of date by now.
-            if not is_missing and old is None:
-                yield (
-                    f"{manifest['provider']}: next_change",
-                    partial(provider.next_change, pick["id"], value),
-                )
+            if old is None:
+                yield provider_name, pick["id"], value
+    for source in manifest["sources"]:
+        key = source["key"]
+        picks = context.sources.get(key, [])
+        times = context.old_data.get(key) or [None] * len(picks)
+        for name, provider_name in fields_with_data(source).items():
+            for pick, values, old in zip(
+                picks, context.field_data[key], times, strict=False
+            ):
+                if old is None and name in values:
+                    yield provider_name, pick[name], values[name]
+
+
+def _next_change_hooks(
+    registry: WidgetRegistry, widget_id: str, context: WidgetContext
+) -> Iterator[tuple[str, Callable[[], object]]]:
+    """Yield the name of each function that Studio asks in this state, and the call."""
+    package = registry.package(widget_id)
+    manifest = package.manifest
+    for provider_name, source_id, value in _fresh_values(manifest, context):
+        provider = package.providers.get(provider_name)
+        is_missing = isinstance(value, dict) and value.get("missing") is True
+        if provider is not None and not is_missing:
+            yield (
+                f"{manifest['provider']}: next_change",
+                partial(provider.next_change, source_id, value),
+            )
     if package.next_change is not None and not is_awaiting_source(
         manifest, context.sources
     ):

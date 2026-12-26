@@ -84,7 +84,8 @@ A physical display is optional for design and Media Source use.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
-  than a dashboard can store moves nearer, and one that is too large gets smaller. A background
+  than a dashboard can store moves nearer, and one that is too large gets smaller. A container with
+  the full width or height gets the size of the new display and is not named for that. A background
   the new palette lacks becomes white, and comes back when the user picks a display that has it
   before leaving the dialog.
 - Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
@@ -327,6 +328,12 @@ outlines and drop targets on the backend image using measured item bounds.
 - Drag an element within, into, out of or between containers that arrange their elements. A
   marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and
   cut and paste do the same without a pointer.
+- Give a container directly on the display the full width, the full height or both with switches in
+  its properties. It fills the display inside the outer padding and follows another display, a turn
+  and another padding. A full side has no handles, its fields are read-only, and dragging, arrow
+  keys, aligning and distributing leave it alone. The switches go off in another container and in a
+  group. In YAML they are `fillsWidth` and `fillsHeight`. The numbers of a full side can be left out
+  there, and others written beside it are replaced by the size of the display.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
@@ -385,6 +392,7 @@ only when it matters. A hidden one keeps its value, and
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
+| Table | Show a row for each room or thing with a name, up to four entities, column titles and a total |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |

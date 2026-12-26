@@ -70,8 +70,8 @@ partly out of the picture shows only what is in view.
 - `diagram`, `mirror` and `pivot`: out of scope (ROADMAP phase 4).
 - Percentage coordinates (`"50%"`): positions and sizes of an element are whole pixels, and the
   validator rejects percentages, also from a template or an Inklet. The ODL tab always shows pixels.
-  For shares of the display, put the elements in a Row, Column or Grid as large as the display and
-  give them a size in percent. ROADMAP 16.18 plans containers that follow the display by themselves.
+  For shares of the display, put the elements in a Row, Column or Grid as large as the display
+  (ROADMAP 16.18) and give them a size in percent.
   In the renderer `100%` is one pixel past the last one.
 - Expressions inside a plot's series and axes: they are edited as literals. A
   template can drive any top-level field.
