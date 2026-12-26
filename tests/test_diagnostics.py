@@ -41,6 +41,7 @@ from custom_components.opendisplay_studio.safe_values import (
     inklet_version,
     release,
 )
+from custom_components.opendisplay_studio.schedule_store import SCHEDULES_KEY
 from custom_components.opendisplay_studio.widget_reload import async_load_registry
 from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
@@ -1252,4 +1253,43 @@ async def test_device_card_keeps_device_id_private(
     await load(hass, storage, dashboard_with([item]) | {"id": "hall"})
     report = await async_get_config_entry_diagnostics(hass, entry)
     assert report["dashboards"]["count"] == 1
+    assert_private(report)
+
+
+async def test_rules_are_counted_without_what_they_say(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    studio: OpenDisplayStudioData,
+    hass_storage: dict[str, Any],
+) -> None:
+    add_device(hass, marker(), (800, 480, ColorScheme.BWR))
+    device_id = list_display_devices(hass)[0]["id"]
+    triggers = [
+        {"trigger": "state", "entity_id": f"light.{marker()}", "to": marker()},
+        {"platform": "state", "entity_id": f"light.{marker()}"},
+        {"trigger": marker(), "note": marker()},
+        {"trigger": {marker(): 1}},
+    ]
+    rule = {
+        "id": marker(),
+        "name": marker(),
+        "triggers": triggers,
+        "show": {"dashboardId": marker()},
+    }
+    hass_storage[SCHEDULES_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": SCHEDULES_KEY,
+        "data": {"displays": {device_id: {"rules": [rule, marker()]}}},
+    }
+    await studio.schedules.async_load()
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    [display] = report["displays"]["list"]
+    assert display["rules"] == {
+        "count": 2,
+        "damaged": 1,
+        "triggers": {"state": 2, "unknown": 2},
+    }
     assert_private(report)

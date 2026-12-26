@@ -55,6 +55,16 @@ renderer. It goes through the same upload, but with the size of the display and 
 `upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of
 that action, and leaves out what the installed OpenDisplay does not offer.
 
+`message_picture.py` draws the picture of a short message (R 15.12) with the same renderer, black on
+white. No action uses it yet. `message_text` trims the text and removes control characters.
+`message_element` finds the largest size at which all words are whole. If the text does not even fit
+at 12 px, a word that is too long goes on in the next line, and what has no room is cut off with
+"...". The room for it is what the [margins](#margins) leave free, without a twentieth of the
+shorter side at each edge. The text is made for that room and not made smaller afterwards.
+`hanging_rotation.py` says which way up the picture is, because a message has no dashboard. The
+normal dashboard of the display counts first, then the last one that a send showed there, then those
+that are linked to it, if they agree. `hangingRotation` in the panel does not know the second one.
+
 `sent_pictures.py` remembers, in memory only, a digest of the last picture each display
 accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to
 date for every sender in Studio. A listener for calls of OpenDisplay's own actions notices what
@@ -165,11 +175,57 @@ takes `device_id`. Both are for administrators only and answer `{pause: {until}}
 file cannot be read, no display counts as paused, and `subscribe_displays` has the `pausesError`
 `pauses_unreadable`.
 
+### Rules
+
+A rule says: when one of its triggers fires, show this dashboard on this display. So far rules are
+only stored and checked, and nothing starts them.
+
+`rules.py` is pure and says what a rule may hold. The rules of a display are the key `rules` of its
+schedule in `opendisplay_studio.schedules`, in the order in which they were made. Each has `id`,
+`name` (1 to 100 characters), `enabled`, `triggers` (at most 10), `show`, `forMinutes` (1 to 10080)
+or `until` (`HH:MM`) or neither, and `urgent`. `show.dashboardId` is null for the normal dashboard.
+A rule has at most 16 KB, and a display at most 20 rules.
+
+- The `triggers` stay exactly as Home Assistant's picker gave them. What its validation returns has
+  templates and times that JSON cannot hold, so `async_checked` in `rule_triggers.py` works on a
+  copy. It turns every exception into a refusal: the library that checks differs between versions of
+  Home Assistant, and a custom integration can raise anything.
+- A rule that cannot be used, or has a key that Studio does not know, is a `DamagedRule`. It harms
+  neither the other rules nor the schedule. `ScheduleStore` always writes back what it read and
+  changes only the rule that was asked for, so a damaged one stays as it was until the user deletes
+  it. Its ID for the panel is made from its content.
+- `Schedule.as_dict` leaves the rules out. A change of a schedule that cannot be used starts from
+  the defaults, but keeps the rules beside it.
+
+Two commands, both for administrators only:
+
+- `opendisplay_studio/set_display_rule` takes `device_id` and `rule`. Without an `id` it is a new
+  one and gets an ID, else it takes the place of the rule with that ID. The answer is
+  `{rule: {...}}`. A dashboard and triggers that stay the same are not checked again, so a rule can
+  be turned off when its dashboard is a Draft or an integration is gone. The errors are
+  `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`,
+  `dashboard_broken`, `no_normal_dashboard`, `invalid_rule`, `invalid_trigger` (with the words of
+  Home Assistant), `rule_unknown`, `too_many_rules` and `save_unconfirmed`.
+- `opendisplay_studio/delete_display_rule` takes `device_id` and `rule_id`. The errors are
+  `display_unknown`, `rule_unknown` and `save_unconfirmed`.
+
+`subscribe_displays` has the `rules` of each display, empty beside a schedule that cannot be used. A
+rule that does not work has a `problem`: `invalid_rule` (then only `id` and `name` are told),
+`invalid_trigger`, `trigger_missing` (an entity or a device in it is gone), `no_normal_dashboard`
+(it shows the normal one, and there is none), or `dashboard_unknown`, `dashboard_draft`,
+`dashboard_broken` or `display_size`. `RuleChecks` in `rule_checks.py` checks the
+triggers while a panel listens. Home Assistant may have to load an integration for that, so a
+problem of a trigger can follow in the next message. It checks again when a rule changes, a config
+entry is loaded, or an entity comes, goes or gets another ID. A check that takes longer than 30
+seconds is an `invalid_trigger`. That a helper in a `time` trigger is missing is noticed from Home
+Assistant 2026.8 on.
+
 ### Automatic refreshing
 
 `schedules.py` has what the user decides for each display: its normal dashboard, whether Studio
-keeps it up to date, the shortest and the longest interval, and quiet hours. `schedule_store.py`
-stores that in `opendisplay_studio.schedules`, and nothing else of the refreshing is stored.
+keeps it up to date, the shortest and the longest interval, quiet hours, and its rules.
+`schedule_store.py` stores that in `opendisplay_studio.schedules`, and nothing else of the
+refreshing is stored.
 `auto_refresh.py` has one `DisplayRefresher` for each display with the switch on. It begins two
 minutes after the start of Home Assistant, because many entities come late, and ends with the config
 entry.
@@ -206,9 +262,9 @@ The panel gets all of this with two commands, both for administrators only:
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
   `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
-  that the margins may take), `margins`, and `pending` or null. `error` says
-  why a stored schedule cannot be used, `marginsError` why stored margins do not count, and
-  `lastDeliveredAt` when a picture last arrived.
+  that the margins may take), `margins`, `rules`, and `pending` or null. `error` says why a stored
+  schedule cannot be used, `marginsError` why stored margins do not count, and `lastDeliveredAt`
+  when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
   `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
   The panel relies on it, because another browser may have made or renamed the dashboard. `pending`

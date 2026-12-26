@@ -27,6 +27,7 @@
   "options.textSize": "Text size",
   "options.use24h": "24 h clock",
   "runtime.calendar_missing": "Calendar not available",
+  "runtime.choose_attribute": "Choose an attribute with a number",
   "runtime.choose_calendar": "Choose a calendar",
   "runtime.choose_calendars": "Choose calendars",
   "runtime.choose_entities": "Choose entities",
@@ -60,6 +61,7 @@
   "sections.details": "Details",
   "sections.thresholds": "Thresholds",
   "sources.entities": "Entity",
+  "sources.entities.attribute": "Attribute",
   "sources.entities.icon": "Icon",
   "sources.entities.label": "Label",
   "sources.weather": "Weather entity"
