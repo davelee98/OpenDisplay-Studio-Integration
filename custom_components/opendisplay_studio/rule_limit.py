@@ -71,6 +71,10 @@ class RuleLimit:
             return None
         return min(recent) + CHANGES_TIME
 
+    def is_reached(self, source: Source) -> bool:
+        """Return whether a rule brought too many changes within an hour."""
+        return self._ends_at(source) is not None
+
     @callback
     def ignores(self, source: Source, name: str) -> bool:
         """Return whether a rule that fires now is ignored. `name` is for the log."""

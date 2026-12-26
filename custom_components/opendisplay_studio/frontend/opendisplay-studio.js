@@ -5260,6 +5260,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			anEntityChanged: "an entity changed",
 			ruleStarted: (e) => `the rule “${e}” started`,
 			ruleEnded: (e) => `the rule “${e}” was over`,
+			ruleWentOn: (e) => `the rule “${e}” went to the next dashboard`,
+			ruleWentBack: (e) => `the rule “${e}” went to the previous dashboard`,
 			resent: (e) => e ? `somebody sent the picture of ${e} again` : "somebody sent an earlier picture again",
 			causes: {
 				person: "somebody asked for it",
@@ -5274,6 +5276,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				chosen: `this dashboard was chosen or “${Xo}” was turned on`,
 				returned: "the display showed another picture before",
 				turn: "it was its turn in the list of the display",
+				next: "a rule went to the next dashboard",
+				previous: "a rule went to the previous dashboard",
 				retry: "the last try did not work",
 				margins: "the margins of the display were changed",
 				rule: "a rule started",
@@ -8037,6 +8041,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			anEntityChanged: "sich eine Entität geändert hat",
 			ruleStarted: (e) => `die Regel „${e}“ begonnen hat`,
 			ruleEnded: (e) => `die Regel „${e}“ zu Ende war`,
+			ruleWentOn: (e) => `die Regel „${e}“ zum nächsten Dashboard gewechselt hat`,
+			ruleWentBack: (e) => `die Regel „${e}“ zum vorherigen Dashboard gewechselt hat`,
 			resent: (e) => e ? `jemand das Bild von ${e} erneut gesendet hat` : "jemand ein früheres Bild erneut gesendet hat",
 			causes: {
 				person: "jemand das wollte",
@@ -8051,6 +8057,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				chosen: `dieses Dashboard gewählt oder „${_d}“ eingeschaltet wurde`,
 				returned: "das Display vorher ein anderes Bild gezeigt hat",
 				turn: "es in der Liste des Displays an der Reihe war",
+				next: "eine Regel zum nächsten Dashboard gewechselt hat",
+				previous: "eine Regel zum vorherigen Dashboard gewechselt hat",
 				retry: "der letzte Versuch fehlgeschlagen ist",
 				margins: "die Ränder des Displays geändert wurden",
 				rule: "eine Regel begonnen hat",
@@ -28743,6 +28751,8 @@ var RM = {
 	if (e === "resent") return i.resent(bC(t ?? "", r));
 	if (e === "rule" && t) return i.ruleStarted(t);
 	if (e === "rule_ended" && t) return i.ruleEnded(t);
+	if (e === "next" && t) return i.ruleWentOn(t);
+	if (e === "previous" && t) return i.ruleWentBack(t);
 	if (e !== "entity") return XM(a, e);
 	if (!t) return s;
 	let c = n?.[t]?.attributes?.friendly_name;

@@ -19,6 +19,7 @@ from .dashboard_list import (
     ListEntry,
     Place,
     dashboard_ends_at,
+    entry_beside,
     next_with,
     place_after_change,
     place_at,
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .rules import Move
     from .schedules import Schedule
 
 
@@ -219,6 +221,30 @@ class ListPlaces:
         self._places[owner] = replace(chosen, is_chosen=True)
         self._save()
         self._listeners.tell(owner)
+        return True
+
+    @callback
+    def move(self, owner: str, move: Move, rule_name: str) -> bool:
+        """
+        Begin the turn of the dashboard beside the one of now, because of a rule.
+
+        It stays if no other one can be shown. Returns false if there is nothing at all
+        to show, or if no list is in use.
+        """
+        found = self._now(owner)
+        if found is None:
+            return False
+        known, place = found
+        can_show = known.can_show.__contains__
+        if not can_show(_dashboard_of(known, place) or ""):
+            return False
+        entry = entry_beside(known.entries, place, move, can_show)
+        if entry is not None:
+            moved = place.moved_to(entry.id, dt_util.utcnow())
+            self._known[owner] = known
+            self._places[owner] = replace(moved, moved_by=(move, rule_name))
+            self._save()
+            self._listeners.tell(owner)
         return True
 
     @callback

@@ -117,13 +117,13 @@ def still_running(
     """
     Return what is not over, in the same order.
 
-    A rule that is gone or turned off is over. A start that lies ahead becomes the
-    present: the clock went back.
+    A rule that is gone or turned off is over, and so is one that only moves a list. A
+    start that lies ahead becomes the present: the clock went back.
     """
     left = []
     for one in running:
         rule = find_rule(one.rule_id)
-        if rule is None:
+        if rule is None or rule.move is not None:
             continue
         known = one if one.started_at <= now else replace(one, started_at=now)
         end = ends_at(rule, known.started_at, zone)

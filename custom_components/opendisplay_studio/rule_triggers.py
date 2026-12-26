@@ -178,6 +178,67 @@ def press_in(variables: dict[str, Any]) -> Literal["pressed", "came_back"] | Non
     return "came_back" if is_away else "pressed"
 
 
+# What an `event` entity tells at the begin of a press or a touch, in the words of Home
+# Assistant and of OpenDisplay, and what it tells later of the same one.
+_BEGINS: Final = frozenset({"press_start", "button_down", "touch_down"})
+_LATER: Final = frozenset(
+    {
+        "press_end",
+        "button_up",
+        "touch_move",
+        "touch_up",
+        "long_press_start",
+        "long_press_end",
+        "multi_press_ongoing",
+        "multi_press_end",
+    }
+)
+_AWAY: Final = frozenset({STATE_UNAVAILABLE, STATE_UNKNOWN})
+
+
+class Steps:
+    """
+    Tells which times that a rule fires are a reason to move a list by one.
+
+    To show a dashboard twice harms nobody, but a list would leave one out. What is
+    known here is only of the triggers of one rule.
+    """
+
+    def __init__(self) -> None:
+        """Have heard of no press."""
+        # The entities that told these triggers of the begin of a press.
+        self._tell_begin: set[str] = set()
+
+    def is_one(self, variables: dict[str, Any]) -> bool:
+        """
+        Return whether something happened, and not only the rest of it.
+
+        An entity that comes back, or goes, is no reason. Nor is the end of a press if
+        the triggers have heard of its begin. If they never do, it is what the user
+        chose.
+        """
+        press, fired = press_in(variables), variables.get("trigger")
+        if press is None:
+            return not (isinstance(fired, dict) and _comes_or_goes(fired))
+        if press == "came_back" or not isinstance(fired, dict):
+            return False
+        now = fired.get("to_state")
+        kind = now.attributes.get("event_type") if isinstance(now, State) else None
+        entity_id = str(fired.get("entity_id"))
+        if kind in _BEGINS:
+            self._tell_begin.add(entity_id)
+        return not (kind in _LATER and entity_id in self._tell_begin)
+
+
+def _comes_or_goes(fired: dict[str, Any]) -> bool:
+    """Return whether a trigger fired as an entity got its state, or lost it."""
+    states = [fired.get("from_state"), fired.get("to_state")]
+    if not any(isinstance(state, State) for state in states):
+        # It is no entity that fired.
+        return False
+    return any(not isinstance(one, State) or one.state in _AWAY for one in states)
+
+
 def _words_of(error: Exception) -> str:
     return str(error) or type(error).__name__
 

@@ -36,7 +36,7 @@ from .due_changes import (
 from .list_places import ListPlaces
 from .listeners import Listeners
 from .rule_limit import RuleLimit
-from .rules import Rule
+from .rules import MOVES, Rule
 from .send_checks import dashboard_problem
 from .send_history import Cause
 from .send_rules import OTHERS
@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from . import OpenDisplayStudioData
     from .dashboard_list import Place
     from .delivery_record import Delivery
+    from .rules import Move
     from .send_history import CauseKind
 
 RUNNING_KEY: Final = f"{DOMAIN}.running"
@@ -73,6 +74,9 @@ SAVE_TURNS_INTERVAL: Final = timedelta(minutes=15)
 AGAIN_TIME: Final = timedelta(hours=1)
 # A touch is told many times a second. Of those only the first one draws anew.
 PRESS_TIME: Final = timedelta(seconds=10)
+# A trigger can fire at the begin and at the end of a press, or a rule can have two for
+# it. Yet it moves a list by one only.
+STEP_TIME: Final = timedelta(seconds=1)
 # A timer may be late, so a fixed time counts as missed until this has passed.
 LATENESS: Final = timedelta(seconds=2)
 
@@ -131,6 +135,8 @@ class RunningRules:
         # Whether a turn has passed that is not in the file.
         self._has_unsaved_turn = False
         self.limit = RuleLimit(hass)
+        # When each rule moved the list of a display last.
+        self._moved_at: dict[tuple[str, str], datetime] = {}
         # The last start on each display that the limit kept back.
         self._ignored_starts: dict[str, _IgnoredStart] = {}
         self._listeners = Listeners[str]("Could not tell which rule runs")
@@ -370,10 +376,17 @@ class RunningRules:
         One that is shown and fires again within an hour only lasts longer, unless
         somebody pressed a button. So a trigger that fires all the time leaves alone
         what a person sent meanwhile.
+
+        A rule that moves a list does that, and nothing runs then. What it missed is
+        never made up for.
         """
         rule = self._find_rule(owner, rule_id)
         if not self.is_open or rule is None or display_name(self._hass, owner) is None:
             return False
+        if rule.move is not None:
+            return at is None and self._move(
+                owner, rule, rule.move, is_press=is_press, context=context
+            )
         # What is over by now ends first, also if its timer comes later. That is told
         # after the start, so that nothing is drawn in between.
         has_news = self.look_again(owner)
@@ -391,6 +404,43 @@ class RunningRules:
         if has_news:
             self._listeners.tell(owner)
         return has_change
+
+    def _move(
+        self,
+        owner: str,
+        rule: Rule,
+        move: Move,
+        *,
+        is_press: bool,
+        context: Context | None,
+    ) -> bool:
+        """
+        Go to the dashboard beside the one of now, and end what runs.
+
+        In a pause nothing moves, also not later. Else somebody who presses in vain
+        would find another dashboard afterwards.
+        """
+        now, source = dt_util.utcnow(), (owner, rule.id)
+        moved_at = self._moved_at.get(source)
+        # The clock may have gone back meanwhile.
+        is_same = moved_at is not None and abs(now - moved_at) < STEP_TIME
+        if is_same or self._studio.pauses.current(owner) is not None:
+            return False
+        self.look_again(owner)
+        if not self.places.move(owner, move, rule.name):
+            return False
+        self._moved_at[source] = now
+        wanted = _change_by(rule, self._number(), is_press=is_press, context=context)
+        if not is_press and self.limit.is_reached(source):
+            # Each step counts, because it may be the button of a remote. But the
+            # battery is spared.
+            wanted = replace(wanted, pace="paced")
+        self._forget_starts(owner)
+        self._look(owner, moved=wanted)
+        self._studio.pending_sends.note_served(owner, wanted.since)
+        self._plan_save()
+        self._listeners.tell(owner)
+        return owner in self._changes
 
     def _is_new_start(
         self, owner: str, rule: Rule, at: datetime | None, context: Context | None
@@ -512,7 +562,12 @@ class RunningRules:
         if ignored is None:
             return
         rule = self._find_rule(owner, ignored.rule_id)
-        if rule is None or rule.has_end or rule.triggers != ignored.triggers:
+        if (
+            rule is None
+            or rule.has_end
+            or rule.move is not None
+            or rule.triggers != ignored.triggers
+        ):
             del self._ignored_starts[owner]
         elif ignored.at > now:
             # The clock went back, and what runs has started now too.
@@ -521,9 +576,7 @@ class RunningRules:
     @callback
     def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
         """End what runs, because the user wants the normal dashboard."""
-        self._ignored_starts.pop(owner, None)
-        self._ran.pop(owner, None)
-        had_unknown = self._forget_unknown(owner)
+        had_unknown = self._forget_starts(owner)
         if not self._running.get(owner):
             if had_unknown:
                 self._plan_save()
@@ -532,12 +585,14 @@ class RunningRules:
         self._plan_save()
         self._listeners.tell(owner)
 
-    def _forget_unknown(self, owner: str) -> bool:
+    def _forget_starts(self, owner: str) -> bool:
         """
-        Forget what a newer Studio had started, because that runs as well.
+        Forget what could still be made up for, and what a newer Studio had started.
 
-        Returns whether there may have been something.
+        That runs as well. Returns whether there may have been something of it.
         """
+        self._ignored_starts.pop(owner, None)
+        self._ran.pop(owner, None)
         displays = self._stored.get("displays", {})
         entry = displays.get(owner)
         if not isinstance(entry, dict) or "running" not in entry:
@@ -745,19 +800,20 @@ class RunningRules:
         owner: str,
         *,
         started: tuple[Running, Change] | None = None,
+        moved: Change | None = None,
         ended_for: CauseKind | None = None,
     ) -> None:
         """
         Take in what ended, and decide what the display has to get.
 
         `started` is what begins now and how it wants to be shown. With `ended_for` the
-        user ends everything.
+        user ends everything, and so does a rule with `moved`, because the list moved.
         """
         now = dt_util.utcnow()
         self.places.look(owner)
         self._forget_changed(owner, now)
         before = self._running.get(owner, ())
-        left = () if ended_for else self._not_over(owner, before, now)
+        left = () if ended_for or moved else self._not_over(owner, before, now)
         ids = {one.rule_id for one in left}
         ended = [one for one in before if one.rule_id not in ids]
         running = left
@@ -774,6 +830,8 @@ class RunningRules:
             change = None
         elif started and target.running == started[0]:
             change = self._change_by_start(owner, target, started[1])
+        elif moved is not None:
+            change = self._change_by_move(owner, target, moved, ended)
         elif owner not in self._targets:
             change = self._change_after_restart(owner, target, ended)
         else:
@@ -825,6 +883,11 @@ class RunningRules:
         """
         if change is None or change.is_turn:
             return None
+        if change.is_move:
+            # Whoever pressed wanted to see the one before, and that had its time.
+            if not change.is_return:
+                return None
+            change = replace(change, is_press=False)
         place = self.places.outstanding(device_id)
         change = replace(
             change,
@@ -834,6 +897,38 @@ class RunningRules:
             rule_id=None,
         )
         return new_change(change, target.dashboard_id, self._latest(device_id))
+
+    def _change_by_move(
+        self, device_id: str, target: Target, wanted: Change, ended: list[Running]
+    ) -> Change | None:
+        """Return what the display has to get because a rule moved its list."""
+        before = self._changes.get(device_id)
+        # Nothing may keep what is over, now that all rules are.
+        over = self._dashboards_of(device_id, ended) - {target.dashboard_id}
+        is_shown = not over.isdisjoint(self._showing(device_id).dashboards)
+        was_return = before is not None and before.is_return
+        change = replace(wanted, is_return=is_shown or was_return)
+        if not change.is_hurried:
+            change = replace(change, rule_id=None)
+            self._let_turn_wait(device_id)
+        if change.is_press and self._is_old_picture(device_id, target):
+            # Whoever presses wants the data of now, and does not wait for it.
+            return change
+        if self._is_there(device_id, target):
+            return None
+        return new_change(change, target.dashboard_id, self._latest(device_id))
+
+    def _is_old_picture(self, device_id: str, target: Target) -> bool:
+        """Return whether a turn begins, and a display has its dashboard from before."""
+        if self.places.outstanding(device_id) is None:
+            return False
+        now, latest = self._showing(device_id), self._latest(device_id)
+        if latest is None:
+            is_there = now.dashboards == {target.dashboard_id}
+        else:
+            has_arrived = latest.counts_from is not None
+            is_there = has_arrived and latest.dashboard_id == target.dashboard_id
+        return is_there and (now.is_of_others or not self._was_just_drawn(device_id))
 
     def _change_by_turn(
         self, device_id: str, target: Target, change: Change | None
@@ -1031,12 +1126,12 @@ class RunningRules:
         rules = [
             rule
             for rule in self._rules_of(device_id)
-            if (rule.dashboard_id or normal_id) == dashboard_id
+            if rule.move is None and (rule.dashboard_id or normal_id) == dashboard_id
         ]
         if target.rule is not None and not any(rule.has_end for rule in rules):
             return False
-        if causes & {"rule", "chosen", "turn"}:
-            # Two of them bring a normal one, perhaps also that of a rule.
+        if causes & {"rule", "chosen", "turn", *MOVES}:
+            # All but the first bring a normal one, perhaps also that of a rule.
             return "rule" in causes
         # The log may have forgotten the start, or it came at the end of another rule,
         # as a normal one does too. Then only the rule tells.
@@ -1065,7 +1160,7 @@ class RunningRules:
         shown = {
             rule.dashboard_id or normal_id
             for rule in self._rules_of(device_id)
-            if rule.id in ids
+            if rule.id in ids and rule.move is None
         }
         return {dashboard_id for dashboard_id in shown if dashboard_id}
 
@@ -1182,7 +1277,7 @@ def _change_by(
     return Change(
         asked,
         "at_once" if is_hurried else "paced",
-        Cause("rule", rule.name),
+        Cause(rule.move or "rule", rule.name),
         since=asked,
         is_press=is_press,
         has_fired=has_fired,
@@ -1197,6 +1292,8 @@ def _is_from_list(target: Target) -> bool:
 
 
 def _cause_of(place: Place) -> Cause:
+    if place.moved_by is not None:
+        return Cause(*place.moved_by)
     return Cause("chosen" if place.is_chosen else "turn")
 
 

@@ -511,6 +511,10 @@ export const german: StringsOverride = {
       anEntityChanged: "sich eine Entität geändert hat",
       ruleStarted: (name: string): string => `die Regel „${name}“ begonnen hat`,
       ruleEnded: (name: string): string => `die Regel „${name}“ zu Ende war`,
+      ruleWentOn: (name: string): string =>
+        `die Regel „${name}“ zum nächsten Dashboard gewechselt hat`,
+      ruleWentBack: (name: string): string =>
+        `die Regel „${name}“ zum vorherigen Dashboard gewechselt hat`,
       resent: (time: string): string =>
         time
           ? `jemand das Bild von ${time} erneut gesendet hat`
@@ -530,6 +534,8 @@ export const german: StringsOverride = {
         chosen: `dieses Dashboard gewählt oder „${keepUpToDate}“ eingeschaltet wurde`,
         returned: "das Display vorher ein anderes Bild gezeigt hat",
         turn: "es in der Liste des Displays an der Reihe war",
+        next: "eine Regel zum nächsten Dashboard gewechselt hat",
+        previous: "eine Regel zum vorherigen Dashboard gewechselt hat",
         retry: "der letzte Versuch fehlgeschlagen ist",
         margins: "die Ränder des Displays geändert wurden",
         rule: "eine Regel begonnen hat",
