@@ -6,7 +6,6 @@ import asyncio
 import random
 from datetime import datetime, timedelta
 from itertools import pairwise
-from time import sleep
 from typing import TYPE_CHECKING, Any, ClassVar, override
 from zoneinfo import ZoneInfo
 
@@ -129,9 +128,7 @@ class LongUploads(HacsUploads):
                 if end <= now:
                     is_over.set()
             self.open = [one for one in self.open if one[0] > now]
-            # An upload that goes on lets nobody wait until everything is done.
-            for _ in range(4):
-                await turns.hass.async_add_executor_job(sleep, 0.004)
+            await turns.home.settle_beside_uploads()
 
     async def end(self, turns: Turns) -> None:
         self.minutes = 0
