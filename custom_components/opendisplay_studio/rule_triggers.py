@@ -194,7 +194,9 @@ _SUMMARY_TIME: Final = timedelta(seconds=1)
 # part of such a word tells what happened, as in `press_start` or `short_release`.
 _ENDS: Final = frozenset({"end", "release", "released"})
 _PRESSED: Final = frozenset({"press", "pressed"})
-_GOES_ON: Final = frozenset({"long", "hold", "repeat", "move", "ongoing"})
+# These are told again and again, but "long" and "hold" once.
+_KEEPS_ON: Final = frozenset({"repeat", "move", "ongoing"})
+_GOES_ON: Final = frozenset({"long", "hold"}) | _KEEPS_ON
 # What goes down and up in a press. A volume does so too, or a finger that swipes.
 _PRESSED_THINGS: Final = frozenset({"button", "btn", "key", "touch"})
 
@@ -233,7 +235,7 @@ class _LastNews(NamedTuple):
     state: str
     kind: str
     told: _Told
-    # Whether the begin was told, but no end yet.
+    # Whether an end has to come, because the begin was told, or that it keeps on.
     is_open: bool
     at: datetime
 
@@ -294,9 +296,14 @@ class Steps:
             # Another trigger of the rule told of it already.
             return False
         kinds = now.attributes.get("event_types")
-        told = _told_by(kind, kinds if isinstance(kinds, list) else ())
-        at = dt_util.utcnow()
-        news = _LastNews(now.state, kind, told, told is _Told.BEGIN, at)
+        kinds = kinds if isinstance(kinds, list) else []
+        told = _told_by(kind, kinds)
+        is_open = told is _Told.BEGIN or (
+            told is _Told.GOES_ON
+            and not _KEEPS_ON.isdisjoint(kind.split("_"))
+            and any(_told_by(one, ()) is _Told.END for one in kinds)
+        )
+        news = _LastNews(now.state, kind, told, is_open, dt_util.utcnow())
         is_rest = _is_rest(news, last)
         if is_rest and last is not None and told is not _Told.END:
             news = news._replace(is_open=last.is_open)
@@ -323,11 +330,15 @@ def _is_same_state(fired: dict[str, Any]) -> bool:
 
 def _comes_or_goes(fired: dict[str, Any]) -> bool:
     """Return whether a trigger fired as an entity got its state, or lost it."""
-    states = [fired.get("from_state"), fired.get("to_state")]
-    if not any(isinstance(state, State) for state in states):
-        # It is no entity that fired.
-        return False
-    return any(not isinstance(one, State) or one.state in _AWAY for one in states)
+    before, now = fired.get("from_state"), fired.get("to_state")
+    if not isinstance(before, State):
+        # Else it is no entity that fired.
+        return isinstance(now, State)
+    if not isinstance(now, State) or now.state in _AWAY:
+        return True
+    # A scene is unknown until somebody activates it for the first time.
+    is_new_scene = now.domain == "scene" and before.state == STATE_UNKNOWN
+    return before.state in _AWAY and not is_new_scene
 
 
 def _words_of(error: Exception) -> str:

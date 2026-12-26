@@ -427,11 +427,23 @@ class RunningRules:
         if is_same or self._studio.pauses.current(owner) is not None:
             return False
         has_news = self.look_again(owner)
-        if not self.places.move(owner, move, rule.name):
+        has_moved = self.places.move(owner, move, rule.name)
+        if has_moved is None or not (has_moved or self._running.get(owner)):
             if has_news:
                 self._listeners.tell(owner)
             return False
-        self._moved_at[source] = now
+        # What is older counts no more, and its rule may be gone.
+        recent = {
+            key: at for key, at in self._moved_at.items() if abs(now - at) < STEP_TIME
+        }
+        self._moved_at = {**recent, source: now}
+        if not has_moved:
+            # The list only takes the place of the rules, as if they were over by now.
+            self._forget_starts(owner)
+            self._look(owner, ends_all=True)
+            self._plan_save()
+            self._listeners.tell(owner)
+            return owner in self._changes
         wanted = _change_by(rule, self._number(), is_press=is_press, context=context)
         if not is_press and self.limit.is_reached(source):
             # Each step counts, because it may be the button of a remote. But the
@@ -804,18 +816,21 @@ class RunningRules:
         started: tuple[Running, Change] | None = None,
         moved: Change | None = None,
         ended_for: CauseKind | None = None,
+        ends_all: bool = False,
     ) -> None:
         """
         Take in what ended, and decide what the display has to get.
 
         `started` is what begins now and how it wants to be shown. With `ended_for` the
         user ends everything, and so does a rule with `moved`, because the list moved.
+        With `ends_all` everything ends as if its time were over.
         """
         now = dt_util.utcnow()
         self.places.look(owner)
         self._forget_changed(owner, now)
         before = self._running.get(owner, ())
-        left = () if ended_for or moved else self._not_over(owner, before, now)
+        ends_all = ends_all or bool(ended_for or moved)
+        left = () if ends_all else self._not_over(owner, before, now)
         ids = {one.rule_id for one in left}
         ended = [one for one in before if one.rule_id not in ids]
         running = left
@@ -1120,11 +1135,17 @@ class RunningRules:
         that had an end.
         """
         normal_id = self._studio.schedules.normal_dashboard_id(device_id)
-        causes = {
-            send.cause.kind
-            for send in self._studio.send_log.sends(device_id)
-            if send.dashboard_id == dashboard_id
-        }
+        # All but the first bring a normal one, perhaps also that of a rule.
+        kinds = {"rule", "chosen", "turn", *MOVES}
+        # The newest is the first. A refresh does not tell why the dashboard is there.
+        brought_by = next(
+            (
+                send.cause.kind
+                for send in self._studio.send_log.sends(device_id)
+                if send.dashboard_id == dashboard_id and send.cause.kind in kinds
+            ),
+            None,
+        )
         rules = [
             rule
             for rule in self._rules_of(device_id)
@@ -1132,9 +1153,8 @@ class RunningRules:
         ]
         if target.rule is not None and not any(rule.has_end for rule in rules):
             return False
-        if causes & {"rule", "chosen", "turn", *MOVES}:
-            # All but the first bring a normal one, perhaps also that of a rule.
-            return "rule" in causes
+        if brought_by is not None:
+            return brought_by == "rule"
         # The log may have forgotten the start, or it came at the end of another rule,
         # as a normal one does too. Then only the rule tells.
         return any(rule.is_enabled for rule in rules)

@@ -27,6 +27,8 @@ from .test_unchanged_pictures import HacsLatestWins, HacsUploads
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from custom_components.opendisplay_studio.send_history import Cause, LoggedSend
+
     from .test_delivery_status import SleepingDisplays
     from .test_display_commands import Panel
     from .test_list_turns import SlowUploads
@@ -230,6 +232,59 @@ class TestAPress:
 
         assert await turns.shows(slow, "A")
         assert turns.times[-1] == (5, "A")
+
+    @pytest.mark.parametrize("move", ["next", "previous"])
+    @pytest.mark.parametrize("why", ["draft", "deleted", "equal"])
+    async def test_nowhere_to_go_while_something_else_is_shown(
+        self, turns: Turns, slow: SlowUploads, why: str, move: str
+    ) -> None:
+        """The picture of a person stays, and so does what an automation asked for."""
+        await turns.show(("A", 900), ("A" if why == "equal" else "B", 900))
+        for name in "XY":
+            turns.wall.dashboards[name] = await turns.wall.kept.save(name)
+        await add(turns, move)
+        await turns.until(2)
+        if why == "draft":
+            await turns.wall.draft("B")
+        if why == "deleted":
+            await turns.studio.dashboards.async_delete(turns.wall.dashboards["B"]["id"])
+        await turns.until(20)
+        await turns.wall.send("X")
+        await turns.wall.send("Y", "automation")
+        waiting = turns.studio.pending_sends.get(turns.hall)
+        assert waiting is not None
+        count = len(slow.displays)
+        await press(turns, move)
+        await wait(turns, 5)
+
+        assert place(turns) == "A"
+        assert len(slow.displays) == count
+        assert await turns.shows(slow, "X")
+        assert turns.studio.pending_sends.get(turns.hall) is waiting
+        await turns.until(40)
+        assert await turns.shows(slow, "Y")
+
+    async def test_nowhere_to_go_and_a_person_sent_something_after_a_rule(
+        self, turns: Turns, slow: SlowUploads
+    ) -> None:
+        """The rule is over, but what the person sent is newer."""
+        await turns.show(("A", 900), ("B", 900))
+        turns.wall.dashboards["X"] = await turns.wall.kept.save("X")
+        await add(turns)
+        await turns.wall.draft("B")
+        await turns.wall.add("L", 30)
+        await turns.until(2)
+        await turns.wall.start("L")
+        await turns.until(4)
+        await turns.wall.send("X")
+        await turns.until(6)
+        count = len(slow.displays)
+        await press(turns)
+        await turns.until(8)
+
+        assert turns.wall.target == "A"
+        assert len(slow.displays) == count
+        assert await turns.shows(slow, "X")
 
     @pytest.mark.parametrize("has_news", [False, True])
     async def test_the_dashboard_of_the_rule_is_the_next_one(
@@ -726,6 +781,31 @@ class TestOnePress:
             await self.happen(turns, "touch_up", 2)
             assert place(turns) == name
 
+    @pytest.mark.parametrize(
+        ("kind", "kinds"),
+        [("touch_move", ("touch_down", "touch_move", "touch_up")), ("repeat", HUE)],
+    )
+    async def test_only_how_it_goes_on_is_told(
+        self, turns: Turns, kind: str, kinds: tuple[str, ...]
+    ) -> None:
+        """The begin got lost, or the trigger leaves it out."""
+        await add(turns, triggers=[self.received(kind)])
+        for name in "BCD":
+            for _ in range(4):
+                await self.happen(turns, kind, 1.5, kinds)
+            assert place(turns) == name
+            await wait(turns, 15)
+
+    @pytest.mark.parametrize("kinds", [("press", "long_press"), HUE])
+    async def test_only_long_ones_are_told(
+        self, turns: Turns, kinds: tuple[str, ...]
+    ) -> None:
+        """Each is told once, so the next one is another press."""
+        await add(turns, triggers=[self.received("long_press")])
+        for name in "BCD":
+            await self.happen(turns, "long_press", 3, kinds)
+            assert place(turns) == name
+
     async def test_somebody_chose_the_end(self, turns: Turns) -> None:
         await add(turns, triggers=[self.received("press_end")])
         for name in "BCD":
@@ -849,6 +929,31 @@ class TestOtherTriggers:
         turns.hass.states.async_set(DOOR, "off")
         await turns.home.settle()
         assert place(turns) == "B"
+
+    @pytest.mark.usefixtures("slow")
+    @pytest.mark.parametrize("kind", ["state", "scene.activated"])
+    async def test_a_scene(self, turns: Turns, kind: str) -> None:
+        """Its state is unknown until somebody activates it for the first time."""
+        scene = "scene.movie"
+        assert await async_setup_component(turns.hass, "scene", {})
+        turns.hass.states.async_set(scene, "unknown")
+        await turns.show(("A", 60), ("B", 60), ("C", 60))
+        trigger: dict[str, Any] = {"trigger": "state", "entity_id": [scene]}
+        if kind != "state":
+            trigger = {"trigger": kind, "target": {"entity_id": scene}}
+        await add(turns, triggers=[trigger])
+        await turns.until(2)
+        for name in "BC":
+            now = dt_util.utcnow().isoformat()
+            turns.hass.states.async_set(scene, now)
+            await turns.home.settle()
+            assert place(turns) == name
+            await wait(turns, 5)
+        for state in ("unavailable", now):
+            turns.hass.states.async_set(scene, state)
+            await turns.home.settle()
+            await wait(turns, 5)
+        assert place(turns) == "C"
 
     @pytest.mark.usefixtures("slow")
     @pytest.mark.parametrize("attribute", [None, "temperature"])
@@ -1053,6 +1158,26 @@ class TestARestart:
 
         assert turns.times == [(0.1, "A"), (12, "B")]
         assert len(slow.displays) == 2
+
+    async def test_an_earlier_send_of_a_rule_does_not_count(
+        self, turns: Turns, slow: SlowUploads, problems: Problems, log: Log
+    ) -> None:
+        """The last one was that of a press, so what follows is an ordinary turn."""
+        await turns.show(("A", 60), ("B", 20), quietHours=QUIET)
+        await turns.wall.add("R", 5, shows="B")
+        await add(turns)
+        await turns.until(2)
+        await turns.wall.start("R")
+        await turns.until(12)
+        assert await turns.shows(slow, "A")
+        await press(turns)
+        await turns.until(14)
+        await self.restart(turns, problems, 40)
+        await turns.until(45)
+
+        assert await turns.shows(slow, "A")
+        # Else it would be in a hurry, as after a rule.
+        assert (await log.causes())[0] == ("turn", None)
 
 
 class TestWithoutTurns:
@@ -1312,8 +1437,10 @@ async def test_whatever_happens_each_press_moves_the_list_by_one(
 
 
 @pytest.mark.parametrize("seed", range(12))
-async def test_presses_while_uploads_take_long(turns: Turns, seed: int) -> None:
-    """The last one always counts, and none causes more than one upload."""
+async def test_presses_while_uploads_take_long(
+    turns: Turns, monkeypatch: pytest.MonkeyPatch, seed: int
+) -> None:
+    """The last one always counts, and none causes more than one picture."""
     dice = random.Random(seed)  # noqa: S311
     uploads = LongUploads(turns.hass, 0)
     await turns.show(
@@ -1321,6 +1448,15 @@ async def test_presses_while_uploads_take_long(turns: Turns, seed: int) -> None:
     )
     for move in ("next", "previous"):
         await add(turns, move)
+    causes: list[str] = []
+    begin = turns.studio.send_log.begin
+
+    def note(device_id: str, cause: Cause, *args: Any) -> LoggedSend:
+        causes.append(cause.kind)
+        return begin(device_id, cause, *args)
+
+    monkeypatch.setattr(turns.studio.send_log, "begin", note)
+    pressed = 0
     # An upload that goes on lets nobody wait until everything is done.
     settle_all = turns.home.settle
     turns.home.settle = turns.home.settle_beside_uploads  # type: ignore[method-assign]
@@ -1328,9 +1464,14 @@ async def test_presses_while_uploads_take_long(turns: Turns, seed: int) -> None:
         uploads.minutes = dice.choice([0.3, 0.8, 2.5])
         for _ in range(dice.choice([1, 3])):
             await press(turns, dice.choice(["next", "next", "previous"]))
+            pressed += 1
             await uploads.until(turns, turns.minute + 0.1)
+            assert causes.count("next") + causes.count("previous") <= pressed
         await uploads.until(turns, turns.minute + dice.choice([0.2, 1, 4]))
+    assert causes.count("next") + causes.count("previous") <= pressed
+    # Each upload is of a picture that was drawn for a cause of its own.
     count = len(uploads.displays) + len(uploads.open)
+    assert count <= len(causes) + 1
     pressed_at = turns.minute
     uploads.minutes = 0
     await press(turns)

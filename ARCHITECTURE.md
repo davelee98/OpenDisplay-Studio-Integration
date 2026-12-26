@@ -545,9 +545,11 @@ looks at the next turn.
 runs then. `ListPlaces.move` begins the turn of the entry beside the one of now, `entry_beside` in
 `dashboard_list.py`. Entries that cannot be shown are passed over, and those with the dashboard of
 now too, because whoever presses wants to see another one. If there is no other, the place stays and
-nothing is sent. If nothing at all can be shown, or no list is in use, nothing happens.
+nothing is sent, whatever the display shows. What an automation asked for goes on waiting. If
+nothing at all can be shown, or no list is in use, nothing happens.
 
-- All rules that run end, also if the place stays. So the list answers at once.
+- All rules that run end, so the list answers at once. If the place stays, they end as if their time
+  were over: the dashboard of the list comes back, but what a person sent since then stays.
 - A press goes out at once, also in quiet hours. So does a rule that is urgent, and one that ends a
   rule whose dashboard the display may still show. Everything else is `paced`. After a press the
   next turn is an ordinary one again, also if the display never got what was pressed for.
@@ -566,6 +568,10 @@ nothing is sent. If nothing at all can be shown, or no list is in use, nothing h
   OpenDisplay tells only the end if another button was pressed before. Within a second after an end,
   a summary such as `single_push` belongs to it too. Known words are those of Home Assistant,
   OpenDisplay, Hue, Shelly, Matter, Lutron and HomematicIP.
+- News that are told again and again, such as `touch_move` or `repeat`, are one press while they
+  keep coming, also without a begin, if the entity can tell of an end.
+- Buttons that tell no begin (HomematicIP, some of Matter): a new press within a second after the
+  end of a long one is taken for a part of that, and does not count.
 - Not covered: a button held for more than 10 seconds without any news, words of another kind
   (homee, Z-Wave JS), and a remote without an `event` entity whose trigger names no kind of press.
   There one press can move the list twice, unless the trigger names one kind of press.
@@ -573,7 +579,8 @@ nothing is sent. If nothing at all can be shown, or no list is in use, nothing h
   arrived yet. For example, if the display still shows A, but it is already the turn of B, "next"
   goes to C.
 - An entity that comes back or goes away is no step, also for a sensor with a trigger for its state.
-  Nor is a change of its attributes alone, unless the trigger names an attribute.
+  Nor is a change of its attributes alone, unless the trigger names an attribute. A scene is
+  `unknown` until it is activated for the first time, and that is a step.
   What was missed is never made up for, neither a fixed time nor a start that a limit kept back. In
   a pause nothing moves, also not after it.
 - The limit for rules that fire too often refuses no step, because a remote without an entity cannot
