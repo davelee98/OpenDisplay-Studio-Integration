@@ -135,6 +135,7 @@ import {
   panBy,
   toggleFit,
   withZoom,
+  wheelPixels,
   wheelViewport,
   zoomStep,
   type ShownArea,
@@ -333,12 +334,33 @@ export class OdsCanvas extends LitElement {
         /* A scrollbar would take its height from the buttons. */
         overflow-x: auto;
         scrollbar-width: none;
+        scroll-padding-inline: 18px;
         border-bottom: 1px solid var(--studio-border);
-        background: var(--studio-surface);
+        /* A shadow at an end that has more. At the end itself, a cover scrolls over it. */
+        --cover: var(--studio-surface) 40%, transparent;
+        --more: color-mix(in srgb, var(--studio-text) 45%, transparent);
+        background:
+          linear-gradient(to right, var(--cover)) left / 40px 100% local,
+          linear-gradient(to left, var(--cover)) right / 40px 100% local,
+          linear-gradient(to right, var(--more), transparent) left / 14px 100%
+            scroll,
+          linear-gradient(to left, var(--more), transparent) right / 14px 100%
+            scroll,
+          var(--studio-surface);
+        background-repeat: no-repeat;
+      }
+      .arrange-bar button {
+        flex: 0 1 30px;
+        min-width: 22px;
+      }
+      .workspace.narrow .arrange-bar button {
+        flex-shrink: 0;
       }
       /* Squeezed ones would be too small for a finger. */
-      .arrange-bar button {
-        flex: none;
+      @media (pointer: coarse) {
+        .arrange-bar button {
+          flex-shrink: 0;
+        }
       }
       .arrange-bar .separator {
         flex: none;
@@ -1197,6 +1219,15 @@ export class OdsCanvas extends LitElement {
     event.preventDefault();
     const point = this.stagePoint(event.clientX, event.clientY);
     this.setViewport(wheelViewport(this.viewport, event, point, this.panMode));
+  }
+
+  /** An ordinary wheel only goes up and down, and the bar scrolls sideways. */
+  private onArrangeBarWheel(event: WheelEvent): void {
+    const { currentTarget: bar, deltaX, deltaY, deltaMode } = event;
+    if (!(bar instanceof HTMLElement) || event.ctrlKey || deltaX !== 0) return;
+    if (bar.scrollWidth <= bar.clientWidth) return;
+    event.preventDefault();
+    bar.scrollLeft += wheelPixels(deltaY, deltaMode);
   }
 
   private onSpaceDown = (event: KeyboardEvent): void => {
@@ -2703,6 +2734,8 @@ export class OdsCanvas extends LitElement {
         class="arrange-bar"
         role="toolbar"
         aria-label=${strings.canvas.arrangeLabel}
+        @focusin=${this.showFocused}
+        @wheel=${this.onArrangeBarWheel}
       >
         ${this.renderArrangeGroup(ALIGN_COMMANDS)}
         <span class="separator"></span>

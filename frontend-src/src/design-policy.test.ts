@@ -72,7 +72,11 @@ describe("editing automatic layouts in Design", () => {
         expect(commandById(id).isEnabled(context), id).toBe(false);
       }
       // The plan leaves out what a layout places (`match-size.ts`).
-      const matching = { modelName: "free", plan: () => [outer] };
+      const matching = {
+        modelName: "free",
+        plan: () => [outer],
+        isPossible: () => true,
+      };
       expect(
         commandById("match-width").isEnabled({ ...context, matching })
       ).toBe(true);

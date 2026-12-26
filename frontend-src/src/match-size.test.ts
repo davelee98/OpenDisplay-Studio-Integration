@@ -100,6 +100,20 @@ describe("the size of the element that was selected first", () => {
     expect(matchingOf(board([textItem(), clock]))).toBeUndefined();
   });
 
+  it("is unknown for one with a size from a template and no picture", () => {
+    const driven: StudioItem = {
+      ...rectangleItem("driven"),
+      expressions: { x_end: "{{ 70 }}" },
+    };
+    const items = [driven, box("a", [0, 0, 9, 9])];
+    const pictured = { driven: { x: 20, y: 30, width: 51, height: 50 } };
+
+    expect(matchingOf(board(items))).toBeUndefined();
+    expect(matched("width", items, pictured)).toMatchObject({
+      a: { width: 51 },
+    });
+  });
+
   it("is that of the picture in a container that arranges its elements", () => {
     const row = containerItem("row", [box("cell", [0, 0, 10, 10])], {
       layoutRules: { display: "flex" },
@@ -137,7 +151,7 @@ describe("an element that keeps its proportions", () => {
     });
   });
 
-  it("gets the largest size of a QR code that fits", () => {
+  it("gets the nearest size that a QR code can have", () => {
     const code = primitiveItem("qrcode", "qr", { x: 5, y: 6, boxsize: 2 });
     const pictured = { qr: { x: 5, y: 6, width: 50, height: 50 } };
 
@@ -145,8 +159,90 @@ describe("an element that keeps its proportions", () => {
       "width"
     ) ?? [undefined];
 
-    expect(resized).toMatchObject({ primitive: { x: 5, y: 6, boxsize: 4 } });
+    expect(resized).toMatchObject({ primitive: { x: 5, y: 6, boxsize: 5 } });
     expect(matched("width", [clock, code])).toEqual({});
+  });
+});
+
+describe("an element that cannot have every size", () => {
+  /** A code of 27 modules a side. */
+  const code = (boxsize: number): StudioItem =>
+    primitiveItem("qrcode", "a", { x: 5, y: 6, boxsize });
+  const pictured = (side: number) => ({
+    a: { x: 5, y: 6, width: side, height: side },
+  });
+  const first = (width: number): StudioItem => box("first", [0, 0, width, 9]);
+
+  it.each([
+    [53, 54, undefined],
+    [68, 54, 81],
+    [67, 54, undefined],
+    [40, 54, 27],
+  ])(
+    "gets the nearest: %i for a QR code of %i pixels",
+    (wanted, side, expected) => {
+      const items = [first(wanted), code(side / 27)];
+      const plan = matchingOf(board(items), pictured(side))?.plan("width");
+
+      expect(
+        plan?.map((item) => item.kind === "primitive" && item.primitive)
+      ).toMatchObject(expected ? [{ boxsize: expected / 27 }] : []);
+    }
+  );
+
+  it("gets the nearest for a pattern", () => {
+    const pattern = primitiveItem("rectangle_pattern", "a", {
+      x_start: 0,
+      y_start: 0,
+      x_size: 40,
+      x_offset: 8,
+      x_repeat: 3,
+    });
+    expect(itemBounds(pattern).width).toBe(137);
+
+    expect(matched("width", [first(136), pattern])).toEqual({});
+    expect(matched("width", [first(139), pattern])).toMatchObject({
+      a: { width: 140 },
+    });
+    expect(matched("width", [first(135), pattern])).toMatchObject({
+      a: { width: 134 },
+    });
+  });
+
+  it.each(["right", "down"])(
+    "gets there at once for icons that go %s",
+    (direction) => {
+      const side = direction === "right" ? "width" : "height";
+      for (let wanted = 20; wanted <= 260; wanted += 1) {
+        const dashboard = board([
+          box("first", [0, 0, wanted, wanted]),
+          primitiveItem("icon_sequence", "a", {
+            x: 50,
+            y: 60,
+            size: 24,
+            spacing: 5,
+            direction,
+            icons: ["a", "b", "c"],
+          }),
+        ]);
+        for (const item of matchingOf(dashboard)?.plan(side) ?? []) {
+          replaceItem(dashboard, item);
+        }
+
+        expect(matchingOf(dashboard)?.plan(side), `${wanted}`).toEqual([]);
+      }
+    }
+  );
+});
+
+describe("whose size the tooltip can name", () => {
+  it("is nobody's when none of the others can have it", () => {
+    const isPossible = (item: StudioItem) =>
+      matchingOf(board([clock, item]))?.isPossible("width");
+
+    expect(isPossible(box("a", [0, 0, 9, 9]))).toBe(true);
+    expect(isPossible(box("a", [0, 0, 120, 9]))).toBe(true);
+    expect(isPossible({ ...box("a", [0, 0, 9, 9]), locked: true })).toBe(false);
   });
 });
 
@@ -265,6 +361,26 @@ describe("the limits of a size", () => {
       w: { x: 10, y: 10, width: 120, height: 30 },
     });
     expect(matched("width", [small, widget(70)])).toEqual({});
+  });
+
+  it("do not make an element larger that should get smaller", () => {
+    const small = box("small", [0, 0, 30, 5]);
+    const stranger = (width: number): StudioItem => {
+      const item = widgetItem("w");
+      return {
+        ...item,
+        widget: { ...item.widget, type: "not-installed" },
+        frame: { x: 10, y: 10, width, height: 30 },
+      };
+    };
+
+    expect(matched("width", [small, stranger(40)])).toEqual({});
+    expect(
+      matched("width", [box("larger", [0, 0, 50, 5]), stranger(40)])
+    ).toEqual({ w: { x: 10, y: 10, width: 50, height: 30 } });
+    expect(
+      matched("height", [small, containerItem("c", [], { height: 6 })])
+    ).toEqual({});
   });
 
   it("are the last place that can be stored", () => {

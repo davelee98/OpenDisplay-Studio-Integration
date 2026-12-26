@@ -336,7 +336,9 @@ const matchCommands = (): Command[] =>
     group: "arrange",
     label: () => strings.commands.matchSize[side],
     tooltip: ({ matching }) =>
-      matching && strings.commands.matchSizeOf[side](matching.modelName),
+      matching?.isPossible(side)
+        ? strings.commands.matchSizeOf[side](matching.modelName)
+        : undefined,
     icon: () => MATCH_ICONS[side],
     shortcuts: [],
     isEnabled: ({ matching }) =>

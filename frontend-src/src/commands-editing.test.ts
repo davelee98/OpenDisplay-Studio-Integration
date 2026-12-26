@@ -220,6 +220,7 @@ describe("the size of the first", () => {
   const matching = {
     modelName: "Clock",
     plan: (side: string) => (side === "width" ? [second] : []),
+    isPossible: () => true,
   };
 
   it("goes to the selection, where that changes somebody", () => {
@@ -249,6 +250,10 @@ describe("the size of the first", () => {
       "As tall as Clock"
     );
     expect(titleOf("match-width")).toBe("Same width");
+    const impossible = { ...matching, isPossible: () => false };
+    expect(titleOf("match-width", { ...chosen, matching: impossible })).toBe(
+      "Same width"
+    );
     expect(commandView(commandById("match-width"), chosen).label).toBe(
       "Same width"
     );

@@ -1,6 +1,11 @@
 import { participants } from "./align-selection";
 import type { DesignPolicy } from "./design-policy";
-import { itemBounds, packageMinSize, transformItem } from "./geometry";
+import {
+  itemBounds,
+  packageMinSize,
+  resizeConstraints,
+  transformItem,
+} from "./geometry";
 import { drivesGeometry } from "./locks";
 import { measuredBox, type PicturedDashboard } from "./measured-box";
 import { isMeasured } from "./primitive-shape";
@@ -21,6 +26,8 @@ export interface SizeMatching {
   modelName: string;
   /** The elements that change, as they are afterwards. */
   plan: (side: MatchedSide) => StudioItem[];
+  /** Whether any of the others can have that size, or has it already. */
+  isPossible: (side: MatchedSide) => boolean;
 }
 
 interface MatchScene extends PicturedDashboard {
@@ -33,11 +40,16 @@ const SIDES = {
   height: { axis: "y", handle: "s" },
 } as const;
 
-/** Whether the size of an element is known: only the backend can measure a text or a QR code. */
-const hasKnownSize = (scene: MatchScene, item: StudioItem): boolean =>
-  item.kind !== "primitive" ||
-  !isMeasured(item.primitive) ||
-  measuredBox(scene, item) !== undefined;
+/**
+ * Whether the size of an element is known. Only the backend knows that of a text or a QR code, and
+ * of one that a template drives.
+ */
+const hasKnownSize = (scene: MatchScene, item: StudioItem): boolean => {
+  if (item.kind !== "primitive") return true;
+  const isLeftToBackend =
+    isMeasured(item.primitive) || drivesGeometry(item, scene.primitives);
+  return !isLeftToBackend || measuredBox(scene, item) !== undefined;
+};
 
 const modelBox = (scene: MatchScene, id: string): ItemBounds | undefined => {
   const placed = withOffsets(scene.dashboard.items).find(
@@ -78,23 +90,26 @@ const canMatch = (
   hasKnownSize(scene, item) &&
   !isStraightAcross(item, side);
 
-/** An element with another size on one side, as dragging the handle there makes it. */
-const resized = (
+/** How long an element is on one side. */
+const lengthOf = (
   scene: MatchScene,
-  id: string,
+  item: StudioItem,
+  side: MatchedSide
+): number => itemBounds(item, measuredBox(scene, item))[side];
+
+/** An element after dragging the handle of one side until it should be `size` long. */
+const dragged = (
+  scene: MatchScene,
+  item: StudioItem,
   side: MatchedSide,
   size: number
-): StudioItem | undefined => {
+): StudioItem => {
   const { dashboard, primitives, widgets } = scene;
-  const found = locate(dashboard.items, id);
-  if (!found) return undefined;
-  const { item, offset } = found;
   const measured = measuredBox(scene, item);
-  const before = itemBounds(item, measured);
-  const difference = Math.round(size - before[side]);
-  if (difference === 0) return undefined;
-  const minimum = packageMinSize(item, widgets);
-  const after = transformItem(
+  const { width, height } = itemBounds(item, measured);
+  const minimum = resizeConstraints(item, packageMinSize(item, widgets));
+  const difference = Math.round(size - (side === "width" ? width : height));
+  return transformItem(
     item,
     { mode: "resize", handle: SIDES[side].handle, shiftKey: false },
     side === "width" ? difference : 0,
@@ -102,17 +117,56 @@ const resized = (
     dashboard,
     {
       snapEnabled: false,
-      offset,
+      offset: locate(dashboard.items, item.id)?.offset,
       measured,
       definitions: primitives,
       // One that is smaller already does not jump to its smallest size.
-      minSize: minimum && {
-        width: Math.min(minimum.width, before.width),
-        height: Math.min(minimum.height, before.height),
+      minSize: {
+        width: Math.min(minimum.minimumWidth, width),
+        height: Math.min(minimum.minimumHeight, height),
       },
     }
   );
-  return JSON.stringify(after) === JSON.stringify(item) ? undefined : after;
+};
+
+/** The pixels from one size that an element can have to the next. */
+const stepOf = (
+  item: StudioItem,
+  side: MatchedSide,
+  length: number
+): number => {
+  if (item.kind !== "primitive") return 1;
+  const { primitive } = item;
+  if (primitive.type === "qrcode") return length / primitive.boxsize;
+  if (primitive.type !== "rectangle_pattern") return 1;
+  return side === "width" ? primitive.x_repeat : primitive.y_repeat;
+};
+
+/**
+ * The element with the size nearest to `size` that it can have, or nothing if it has that already.
+ * A drag never goes beyond the pointer, so the next larger size is tried as well. Each round
+ * comes closer, and the last one leaves nothing for another press of the button.
+ */
+const resized = (
+  scene: MatchScene,
+  item: StudioItem,
+  side: MatchedSide,
+  size: number
+): StudioItem | undefined => {
+  const distance = (one: StudioItem): number =>
+    Math.abs(size - lengthOf(scene, one, side));
+  const nearest = (first: StudioItem, second: StudioItem): StudioItem =>
+    distance(second) < distance(first) ? second : first;
+
+  const before = lengthOf(scene, item, side);
+  const reached = dragged(scene, item, side, size);
+  const beyond = lengthOf(scene, reached, side) + stepOf(item, side, before);
+  const best = [reached, dragged(scene, item, side, beyond)].reduce(
+    nearest,
+    item
+  );
+  if (best === item) return undefined;
+  return resized(scene, best, side, size) ?? best;
 };
 
 /** What the elements with these ids can be matched to: the first, if there are others. */
@@ -125,10 +179,23 @@ export const sizeMatching = (
   const model = locate(scene.dashboard.items, modelId)?.item;
   const box = modelBox(scene, modelId);
   if (!model || !box) return undefined;
-  const plan = (side: MatchedSide): StudioItem[] =>
+  const candidates = (side: MatchedSide): StudioItem[] =>
     participants(scene.dashboard, ids, SIDES[side].axis, {
       measure: (item) => measuredBox(scene, item),
       movable: (item) => canMatch(scene, item, side, modelId),
-    }).flatMap(({ id }) => resized(scene, id, side, box[side]) ?? []);
-  return { modelName: model.name, plan };
+    }).flatMap(({ id }) => locate(scene.dashboard.items, id)?.item ?? []);
+  const plans: Partial<Record<MatchedSide, StudioItem[]>> = {};
+  /** Planned once for a side: the button and its tooltip both ask for it. */
+  const plan = (side: MatchedSide): StudioItem[] =>
+    (plans[side] ??= candidates(side).flatMap(
+      (item) => resized(scene, item, side, box[side]) ?? []
+    ));
+  return {
+    modelName: model.name,
+    plan,
+    isPossible: (side) =>
+      candidates(side).some(
+        (item) => lengthOf(scene, item, side) === box[side]
+      ) || plan(side).length > 0,
+  };
 };

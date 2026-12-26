@@ -253,6 +253,22 @@ test.describe("the same size", () => {
     await expect(page.locator(".selection.model")).toHaveCount(0);
   });
 
+  test("can be reached with Tab on a phone, where nothing cuts it off", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await openBoxes(page);
+    await page.keyboard.press("Control+a");
+    await arrangeButton(page, "Same width").focus();
+
+    await page.keyboard.press("Tab");
+
+    const height = arrangeButton(page, "Same height");
+    await expect(height).toBeFocused();
+    const { x = 0, width = 0 } = (await height.boundingBox()) ?? {};
+    expect(x + width).toBeLessThanOrEqual(PHONE.width - 8);
+  });
+
   test("is named in German, also in a narrow Studio", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await openBoxes(page, "de");
