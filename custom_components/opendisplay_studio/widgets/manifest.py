@@ -9,6 +9,10 @@ from typing import Any, Final
 
 import voluptuous as vol
 
+from custom_components.opendisplay_studio.data_providers.resolver import (
+    OPTION_REFERENCE_PREFIX,
+    PICK_REFERENCE_PREFIX,
+)
 from custom_components.opendisplay_studio.safe_values import UNKNOWN
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 
@@ -21,7 +25,6 @@ VERSION_PATTERN: Final = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 MAX_VERSION_LENGTH: Final = 64
 KEY_PATTERN: Final = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 DEFAULT_CATEGORY: Final = "General"
-OPTION_REFERENCE_PREFIX: Final = "@options."
 SHOW_WHEN: Final = "showWhen"
 # A dashboard can set the clock for all its widgets, whatever this option says.
 CLOCK_OPTION: Final = "use24h"
@@ -238,8 +241,26 @@ def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
     return manifest
 
 
+def _pick_problem(
+    manifest: dict[str, Any], provider: str, reference: str
+) -> str | None:
+    """Return why a provider cannot get this field of each pick that it reads."""
+    if provider in manifest["homeData"].values():
+        return "homeData has no picks"
+    sources = [
+        source for source in manifest["sources"] if source.get("data") == provider
+    ]
+    if not sources:
+        return f"no source reads its picks with {provider}"
+    wanted = reference.removeprefix(PICK_REFERENCE_PREFIX)
+    for source in sources:
+        if wanted not in {field["key"] for field in source["perSource"]}:
+            return f"{source['key']} has no field {reference}"
+    return None
+
+
 def _check_references(manifest: dict[str, Any], folder: str) -> None:
-    """Reject duplicate keys and references to options that do not exist."""
+    """Reject duplicate keys and references to what does not exist."""
     option_keys = [
         field["key"] for section in manifest["options"] for field in section["fields"]
     ]
@@ -257,15 +278,16 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
             raise ManifestError(message, label)
     for provider, params in manifest["data"].items():
         for name, value in params.items():
-            if not isinstance(value, str) or not value.startswith(
-                OPTION_REFERENCE_PREFIX
-            ):
+            if not isinstance(value, str):
                 continue
-            if value.removeprefix(OPTION_REFERENCE_PREFIX) not in option_keys:
-                message = (
-                    f"{folder}/widget.yml: data.{provider}.{name}: "
-                    f"unknown option {value}"
-                )
+            problem = None
+            if value.startswith(OPTION_REFERENCE_PREFIX):
+                if value.removeprefix(OPTION_REFERENCE_PREFIX) not in option_keys:
+                    problem = f"unknown option {value}"
+            elif value.startswith(PICK_REFERENCE_PREFIX):
+                problem = _pick_problem(manifest, provider, value)
+            if problem:
+                message = f"{folder}/widget.yml: data.{provider}.{name}: {problem}"
                 raise ManifestError(message, "data")
 
 

@@ -9,9 +9,11 @@ from typing import TYPE_CHECKING, Any, Final, cast
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN
@@ -22,6 +24,8 @@ from .devices import (
     power_source,
 )
 from .margins import MOST_HIDDEN
+from .rule_checks import RuleChecks
+from .rules import RuleRefusedError
 from .schedule_changes import async_change_schedule
 from .schedule_store import default_minimum
 from .schedules import LONGEST_INTERVAL, LONGEST_MINUTES, MINIMUM_MINUTES
@@ -156,8 +160,14 @@ def _describe_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     return [_describe_display(hass, display) for display in list_known_displays(hass)]
 
 
+@callback
+def _is_about_ids(event: er.EventEntityRegistryUpdatedData) -> bool:
+    """Return whether an entity came, went or has another ID, not only another name."""
+    return event["action"] != "update" or "old_entity_id" in event
+
+
 @contextmanager
-def _answered_errors(
+def answered_errors(
     connection: websocket_api.ActiveConnection, msg: dict[str, Any], invalid: str
 ) -> Iterator[None]:
     """Answer what is wrong with a change. `invalid` is the code for its values."""
@@ -165,6 +175,8 @@ def _answered_errors(
         yield
     except ServiceValidationError as err:
         connection.send_error(msg["id"], str(err.translation_key), str(err))
+    except RuleRefusedError as err:
+        connection.send_error(msg["id"], err.code, str(err))
     except DashboardValidationError as err:
         connection.send_error(msg["id"], invalid, str(err))
     except SaveUnconfirmedError as err:
@@ -188,7 +200,10 @@ def websocket_subscribe_displays(
     @callback
     def tell(*_change: Any) -> None:
         nonlocal told
-        displays = _describe_displays(hass)
+        displays = [
+            {**display, "rules": rules.describe(display["deviceId"])}
+            for display in _describe_displays(hass)
+        ]
         if displays == told:
             return
         told = displays
@@ -200,7 +215,20 @@ def websocket_subscribe_displays(
         message = websocket_api.event_message(msg["id"], event)
         connection.send_message(message)
 
+    rules = RuleChecks(hass, tell)
     stops = [
+        rules.stop,
+        studio.schedules.async_listen(rules.look_again),
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, rules.look_again),
+        hass.bus.async_listen(EVENT_HOMEASSISTANT_STARTED, rules.look_again),
+        hass.bus.async_listen(
+            er.EVENT_ENTITY_REGISTRY_UPDATED,
+            rules.look_again,
+            event_filter=_is_about_ids,
+        ),
+        hass.bus.async_listen(
+            EVENT_STATE_CHANGED, tell, event_filter=rules.is_coming_or_going
+        ),
         studio.schedules.async_listen(tell),
         studio.display_settings.async_listen(tell),
         studio.dashboards.notify_on_change(tell),
@@ -220,6 +248,7 @@ def websocket_subscribe_displays(
     connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])
     tell()
+    rules.look_again()
 
 
 @websocket_api.websocket_command(
@@ -244,7 +273,7 @@ async def websocket_set_display_schedule(
     """
     device_id = msg["device_id"]
     changes: dict[str, Any] = {key: msg[key] for key in SCHEDULE_KEYS if key in msg}
-    with _answered_errors(connection, msg, "invalid_schedule"):
+    with answered_errors(connection, msg, "invalid_schedule"):
         await async_change_schedule(hass, device_id, changes)
         schedule = _studio(hass).schedules.get(device_id)
         connection.send_result(msg["id"], {"schedule": schedule and schedule.as_dict()})
@@ -268,7 +297,7 @@ async def websocket_set_display_margins(
     """Store how many pixels the frame of a display hides at each edge of a picture."""
     device_id = msg["device_id"]
     settings = _studio(hass).display_settings
-    with _answered_errors(connection, msg, "invalid_margins"):
+    with answered_errors(connection, msg, "invalid_margins"):
         name = known_name(hass, device_id)
         size = display_size(hass, device_id)
         rotation = configured_rotation(hass, device_id)
@@ -300,7 +329,7 @@ async def websocket_pause_display(
     """Let only a person send to a display for some time, or until it is resumed."""
     device_id = msg["device_id"]
     pauses = _studio(hass).pauses
-    with _answered_errors(connection, msg, "invalid_pause"):
+    with answered_errors(connection, msg, "invalid_pause"):
         name = known_name(hass, device_id)
         await pauses.async_pause(device_id, name, msg["minutes"])
         connection.send_result(msg["id"], pauses.describe(device_id))
@@ -322,7 +351,7 @@ async def websocket_resume_display(
     """End the pause of a display."""
     device_id = msg["device_id"]
     pauses = _studio(hass).pauses
-    with _answered_errors(connection, msg, "invalid_pause"):
+    with answered_errors(connection, msg, "invalid_pause"):
         await pauses.async_resume(device_id, known_name(hass, device_id))
         connection.send_result(msg["id"], pauses.describe(device_id))
 

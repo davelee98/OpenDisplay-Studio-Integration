@@ -423,6 +423,33 @@ as broken, with the reason. Nothing is lost: repair the package and reload the w
 that is open while you press **Reload widgets** is converted too, with its undo steps. The exact
 rules are in the [Inklet specification](inklet-spec.md#migrations).
 
+### Read an attribute of an entity
+
+`entity_state` returns the state of each pick. To let the user show an attribute instead, such as
+the target temperature of a thermostat, give each pick a field for it and pass that to the provider:
+
+```yaml
+sources:
+  - key: entities
+    label: Entity
+    selector: { entity: {} }
+    data: entity_state
+    perSource:
+      - { key: attribute, label: Attribute, selector: { attribute: {} } }
+
+data:
+  entity_state: { attribute: "@pick.attribute" }
+```
+
+`state`, `display_state`, `unit` and `available` are then those of the attribute, so your renderer
+needs no change. The panel offers the attributes of the picked entity. A pick without the field shows
+its state. Web addresses and secrets are not shown: they count as missing. `sdk.needs_number(data)`
+tells a dial that the user has to choose an attribute with a number.
+
+`"@pick.<key>"` works for every provider and every `perSource` field. It needs a Studio newer than
+0.3.0. An older one passes the text on as it is, so name the version as described
+[below](#name-the-studio-version-you-need).
+
 ### Hide an option that does nothing
 
 An option can show only while another one has a certain value. Name that option and the value, or

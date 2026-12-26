@@ -654,11 +654,14 @@ The ticks are one for every tenth of the scale, and under the ends of the arc ar
 lowest and the highest value. In a small frame the ticks and then the limits and the name
 are left out, so the dial itself is as big as it can be.
 
+**Attribute** shows an attribute of the entity instead of its state. A thermostat, water heater,
+humidifier or weather entity needs one, such as the current humidity, because its state is a word.
+
 ### Sources
 
 | Source | What to pick | Per pick |
 |---|---|---|
-| Entity | one sensor or input_number or number entity | Label |
+| Entity | one sensor or input_number or number or climate or water_heater or humidifier or weather entity | Label, Attribute |
 
 ### Options
 
@@ -1111,11 +1114,17 @@ None. There is nothing to pick for this widget.
 
 <p align="center"><img src="images/sensor-card-1.png" alt="A tile in the colors of a Spectra 6 display" width="380"><br><sub>A tile in the colors of a Spectra 6 display</sub></p>
 
+**Attribute** shows an attribute of the entity instead of its state, such as the target temperature
+of a thermostat or the brightness of a lamp. Leave it empty for the state. The value has
+Home Assistant's word for it, or the usual unit, where Studio knows it. Web addresses and secrets
+are not shown. The name stays that of the entity, so give it a **Label**
+such as "Target".
+
 ### Sources
 
 | Source | What to pick | Per pick |
 |---|---|---|
-| Entity | one entity | Label, Icon |
+| Entity | one entity | Label, Icon, Attribute |
 
 ### Options
 
@@ -1147,7 +1156,7 @@ None. There is nothing to pick for this widget.
 <tr><td align="center" valign="top"><img src="images/sensor-card-6.png" alt="Red with yellow elements on a BWRY display" width="380"><br><sub>Red with yellow elements on a BWRY display</sub></td><td align="center" valign="top"><img src="images/sensor-card-7.png" alt="Without frame and background" width="380"><br><sub>Without frame and background</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-card-8.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td><td align="center" valign="top"><img src="images/sensor-card-9.png" alt="In Barlow Condensed, a big value in a narrow tile" width="160"><br><sub>In Barlow Condensed, a big value in a narrow tile</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-card-10.png" alt="In IBM Plex Mono" width="380"><br><sub>In IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/sensor-card-11.png" alt="In Atkinson Hyperlegible" width="240"><br><sub>In Atkinson Hyperlegible</sub></td></tr>
-<tr><td align="center" valign="top"><img src="images/sensor-card-12.png" alt="In Inter on a strip" width="380"><br><sub>In Inter on a strip</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sensor-card-12.png" alt="In Inter on a strip" width="380"><br><sub>In Inter on a strip</sub></td><td align="center" valign="top"><img src="images/sensor-card-13.png" alt="The target temperature of a thermostat, which is an attribute" width="380"><br><sub>The target temperature of a thermostat, which is an attribute</sub></td></tr>
 </table>
 
 ---
@@ -1219,11 +1228,17 @@ None. There is nothing to pick for this widget.
 
 <p align="center"><img src="images/sensor-list-1.png" alt="A list in the colors of a Spectra 6 display" width="380"><br><sub>A list in the colors of a Spectra 6 display</sub></p>
 
+**Attribute** shows an attribute of an entity instead of its state, such as the target temperature of
+a thermostat. Each entity has its own; leave it empty for the state. Web addresses and secrets are not
+shown. An entity can be in the list
+only once. For two attributes of the same one, such as the current and the target temperature, use
+two Sensor cards.
+
 ### Sources
 
 | Source | What to pick | Per pick |
 |---|---|---|
-| Entities | one or more entity | Label, Icon |
+| Entities | one or more entity | Label, Icon, Attribute |
 
 ### Options
 
@@ -1432,11 +1447,14 @@ flow and the return of a boiler, the hot water tank, the processor of a computer
 its own scale. In a small frame the numbers of the scale give way first, then the name, so
 the dial stays as big as it can be.
 
+**Attribute** shows an attribute of the entity instead of its state. A thermostat, water heater,
+humidifier or weather entity needs one, such as the target temperature, because its state is a word.
+
 ### Sources
 
 | Source | What to pick | Per pick |
 |---|---|---|
-| Entity | one sensor or input_number or number entity | Label |
+| Entity | one sensor or input_number or number or climate or water_heater or humidifier or weather entity | Label, Attribute |
 
 ### Options
 
@@ -1480,6 +1498,7 @@ the dial stays as big as it can be.
 <tr><td align="center" valign="top"><img src="images/thermometer-10.png" alt="White on black, without the frame" width="200"><br><sub>White on black, without the frame</sub></td><td align="center" valign="top"><img src="images/thermometer-11.png" alt="Nothing chosen yet" width="200"><br><sub>Nothing chosen yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/thermometer-12.png" alt="In Barlow Condensed" width="200"><br><sub>In Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/thermometer-13.png" alt="In IBM Plex Mono" width="200"><br><sub>In IBM Plex Mono</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/thermometer-14.png" alt="In Inter on a wide frame" width="296"><br><sub>In Inter on a wide frame</sub></td><td align="center" valign="top"><img src="images/thermometer-15.png" alt="In Atkinson Hyperlegible, the processor" width="160"><br><sub>In Atkinson Hyperlegible, the processor</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/thermometer-16.png" alt="The target temperature of a thermostat, which is an attribute" width="200"><br><sub>The target temperature of a thermostat, which is an attribute</sub></td></tr>
 </table>
 
 ---

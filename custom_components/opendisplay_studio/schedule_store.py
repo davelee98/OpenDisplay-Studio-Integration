@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, override
 
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 from .devices import power_source
 from .display_entries import DisplayEntries, EntryKind
+from .rules import MAX_RULES, DamagedRule, Rule, RuleRefusedError, stored_rules
 from .schedules import (
     LONGEST_INTERVAL,
     Schedule,
@@ -43,6 +44,17 @@ class ScheduleStore(DisplayEntries[Schedule]):
     def __init__(self, hass: HomeAssistant) -> None:
         """Know no schedule."""
         super().__init__(hass, SCHEDULES)
+
+    @override
+    async def async_load(self) -> None:
+        """Read what was stored, and name the rules that cannot be used."""
+        await super().async_load()
+        for schedule in self._entries.values():
+            for rule in schedule.rules:
+                if isinstance(rule, DamagedRule):
+                    LOGGER.warning(
+                        "A rule cannot be used and is kept unchanged: %s", rule.error
+                    )
 
     def all(self) -> dict[str, Schedule]:
         """Return the schedules that can be used, by device ID."""
@@ -80,7 +92,7 @@ class ScheduleStore(DisplayEntries[Schedule]):
         """
 
         def change(stored: object) -> dict[str, Any]:
-            entry = with_changes(stored, changes)
+            entry = with_changes(stored or self._damaged_rules(device_id), changes)
             schedule = parse_schedule(name, entry)
             # The default can grow. The user can still change everything else then.
             is_changed = "minimumMinutes" in changes or "longestMinutes" in changes
@@ -90,3 +102,62 @@ class ScheduleStore(DisplayEntries[Schedule]):
             return entry | schedule.as_dict()
 
         await self._async_store(device_id, name, change)
+
+    def _damaged_rules(self, device_id: str) -> dict[str, Any]:
+        """
+        Return the rules beside a schedule that cannot be used.
+
+        A change of that schedule starts from the defaults, but the user made the rules
+        apart from it and would not notice that they are gone.
+        """
+        entry = self._data["displays"].get(device_id)
+        if not isinstance(entry, dict) or "rules" not in entry:
+            return {}
+        return {"rules": entry["rules"]}
+
+    async def async_add_rule(self, device_id: str, name: str, rule: Rule) -> None:
+        """
+        Store a new rule of a display, or raise why it cannot have one.
+
+        `name` is that of the display, for the error.
+        """
+
+        def add(stored: object) -> dict[str, Any]:
+            entry = _entry(stored)
+            if parse_schedule(name, entry).dashboard_id is None:
+                message = f"{name}: choose the dashboard that it shows without a rule"
+                raise RuleRefusedError("no_normal_dashboard", message)
+            rules = stored_rules(entry.get("rules"))
+            if len(rules) >= MAX_RULES:
+                message = f"{name}: a display can have at most {MAX_RULES} rules"
+                raise RuleRefusedError("too_many_rules", message)
+            return {**entry, "rules": [*rules, rule.as_dict()]}
+
+        await self._async_store(device_id, name, add)
+
+    async def async_replace_rule(
+        self, device_id: str, name: str, rule_id: str, rule: Rule | None
+    ) -> None:
+        """Store a rule in the place of another one, or delete that if it is None."""
+
+        def replace(stored: object) -> dict[str, Any]:
+            entry = _entry(stored)
+            ids = [known.id for known in parse_schedule(name, entry).rules]
+            if rule_id not in ids:
+                message = f"{name}: there is no rule with the ID {rule_id}"
+                raise RuleRefusedError("rule_unknown", message)
+            index = ids.index(rule_id)
+            rules = stored_rules(entry["rules"])
+            new = [] if rule is None else [rule.as_dict()]
+            rules = [*rules[:index], *new, *rules[index + 1 :]]
+            if rules:
+                return {**entry, "rules": rules}
+            # Without rules the entry looks as before the first one.
+            return {key: value for key, value in entry.items() if key != "rules"}
+
+        await self._async_store(device_id, name, replace)
+
+
+def _entry(stored: object) -> dict[str, Any]:
+    """Return a stored entry; an empty one without any that can be used."""
+    return stored if isinstance(stored, dict) else {}

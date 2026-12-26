@@ -6,20 +6,18 @@ It knows nothing of Home Assistant, so it can be tested as a table.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Any, Final, NamedTuple
 
-from .validation import boolean, fail, integer, string
+from .rules import DamagedRule, Rule, parse_rules
+from .validation import MAX_ID_LENGTH, boolean, clock_time, fail, integer, string
 
 # How long a display goes at most without a check of its picture.
 LONGEST_INTERVAL: Final = timedelta(hours=1)
 # What the user can choose, in minutes.
 MINIMUM_MINUTES: Final = (1, 24 * 60)
 LONGEST_MINUTES: Final = (5, 7 * 24 * 60)
-MAX_ID_LENGTH: Final = 64
-CLOCK_TIME: Final = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 
 
 class QuietHours(NamedTuple):
@@ -58,9 +56,20 @@ class Schedule:
     minimum_minutes: int | None = None
     longest_minutes: int | None = None
     quiet_hours: QuietHours | None = None
+    # In the order in which they were made. Damaged ones do nothing.
+    rules: tuple[Rule | DamagedRule, ...] = ()
+
+    def rule(self, rule_id: str) -> Rule | DamagedRule | None:
+        """Return a rule by its ID."""
+        return next((rule for rule in self.rules if rule.id == rule_id), None)
 
     def as_dict(self) -> dict[str, Any]:
-        """Return it as it is stored and as the panel gets it."""
+        """
+        Return it as it is stored and as the panel gets it.
+
+        The rules are left out. They are stored beside this as they came, so that none
+        is lost that cannot be used.
+        """
         quiet = self.quiet_hours
         return {
             "dashboardId": self.dashboard_id,
@@ -79,19 +88,13 @@ def _minutes(value: object, name: str, limits: tuple[int, int]) -> int | None:
     return None if value is None else integer(value, name, *limits)
 
 
-def _clock_time(value: object, name: str) -> time:
-    if not isinstance(value, str) or CLOCK_TIME.fullmatch(value) is None:
-        fail(f"{name} must be a time such as 22:00")
-    return time.fromisoformat(value)
-
-
 def _quiet_hours(value: object, name: str) -> QuietHours | None:
     if value is None:
         return None
     if not isinstance(value, dict):
         fail(f"{name} must be an object")
-    begin = _clock_time(value.get("from"), f"{name}.from")
-    end = _clock_time(value.get("to"), f"{name}.to")
+    begin = clock_time(value.get("from"), f"{name}.from")
+    end = clock_time(value.get("to"), f"{name}.to")
     if begin == end:
         fail(f"{name} must end at another time than it begins")
     return QuietHours(begin, end)
@@ -120,6 +123,7 @@ def parse_schedule(display: str, value: object) -> Schedule:
         minimum_minutes=minimum,
         longest_minutes=longest,
         quiet_hours=_quiet_hours(value.get("quietHours"), f"{display}: quietHours"),
+        rules=parse_rules(display, value.get("rules")),
     )
     if schedule.is_automatic and schedule.dashboard_id is None:
         fail(f"{display}: automatic needs a dashboardId")
