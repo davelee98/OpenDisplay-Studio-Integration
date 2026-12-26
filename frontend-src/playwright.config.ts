@@ -6,7 +6,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: 1,
+  workers: 4,
   reporter: process.env.CI ? [["html", { open: "never" }], ["github"]] : "list",
   snapshotPathTemplate:
     "{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}-{projectName}{ext}",
@@ -18,7 +18,6 @@ export default defineConfig({
     reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    permissions: ["clipboard-read", "clipboard-write"],
   },
   expect: {
     toHaveScreenshot: {
@@ -43,7 +42,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev:e2e",
+    command: "npm run preview:e2e",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: false,
     timeout: 120_000,

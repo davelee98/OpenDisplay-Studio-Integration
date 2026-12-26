@@ -1602,14 +1602,22 @@ const fetchMockFile = async (path: string): Promise<Response> => {
     path.split("?")[0].replace("/api/opendisplay_studio/fonts/", "")
   );
   const font = mockFonts.find((candidate) => candidate.name === name);
-  // The icon font is asked for from the network: a test can answer it, and the dev server
-  // does not know it.
+  // The icon font is asked for from the network: a test can answer it.
   if (path.includes("/icon-font")) return fetch(path);
   if (!path.includes("/fonts/") || !font) {
     return new Response(null, { status: 404 });
   }
   return fetch(font.file);
 };
+
+// Keep YAML copies local to each built test page. Manual development uses the system clipboard.
+if (import.meta.env.PROD) {
+  let text = "";
+  navigator.clipboard.writeText = async (value) => {
+    text = value;
+  };
+  navigator.clipboard.readText = async () => text;
+}
 
 /** With `?asleep` every display sleeps until a test, or somebody in the console, wakes it. */
 const harness = new URLSearchParams(window.location.search);

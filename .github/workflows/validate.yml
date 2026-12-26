@@ -95,7 +95,7 @@ jobs:
     needs: frontend-install
     runs-on: ubuntu-latest
     defaults: *frontend-defaults
-    # Separate runners give each single-worker shard its own clipboard.
+    # Each shard uses four Playwright workers. Each test page has its own clipboard.
     strategy:
       fail-fast: false
       matrix:

@@ -16,6 +16,14 @@ collapsible and resizable panels, generated ODL, and timing diagnostics.
 npm run test:e2e
 ```
 
-The suite starts and stops its own Vite server on `127.0.0.1:4173`. It does not
-reuse an arbitrary process already listening on that port, so every run tests
-the current checkout.
+Playwright builds `index.html` into `dist-e2e/` before each run, then starts and
+stops Vite preview on `127.0.0.1:4173`. A failed build or a busy port stops the run.
+Four workers share that server. Tests within a file still run in order.
+
+Each built page keeps copied YAML in memory. Element copy and paste use the
+editor's own clipboard in an isolated browser context. Downloads stay in the
+context's temporary files.
+
+The build includes JavaScript source maps. For live updates, Lit development
+warnings and the system clipboard, run `npm run dev:e2e` by hand. Stop it before
+starting Playwright.
