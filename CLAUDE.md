@@ -137,8 +137,9 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
 - A broken package is reported and skipped. A missing one keeps its item and draws a placeholder.
 - Rename, remove or limit an option or source of a released widget only with a new version and a
   migration in `migrations.py`. Never reuse an old key for another meaning.
-- Every built-in has `states.yml` (with a `missing-sources` state), `preview.yml` and English,
-  German and Polish translations. After changing one, run `python -m scripts.widget_docs`.
+- Every built-in has `states.yml` (with a `missing-sources` state), `preview.yml` and English
+  and German translations. Existing Polish translations stay, but new texts do not need one. After
+  changing one, run `python -m scripts.widget_docs`.
 
 ## Editor
 
