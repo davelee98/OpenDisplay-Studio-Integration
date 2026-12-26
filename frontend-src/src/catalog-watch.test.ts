@@ -18,6 +18,7 @@ let installed: string;
 let isLost: boolean;
 let asked: number;
 let isBusy: boolean;
+let disturbs: boolean;
 let taken: string[];
 let controllers: ReactiveController[];
 let watch: CatalogWatch;
@@ -40,6 +41,7 @@ beforeEach(async () => {
   isLost = false;
   asked = 0;
   isBusy = false;
+  disturbs = false;
   taken = [];
   controllers = [];
   const connection: HomeAssistant["connection"] = {
@@ -72,8 +74,10 @@ beforeEach(async () => {
     {
       isBusy: () => isBusy,
       take: (found) => {
+        if (disturbs) return false;
         watch.has(found);
         taken.push(found.widgetsRevision);
+        return true;
       },
     }
   );
@@ -134,6 +138,18 @@ describe("the catalog", () => {
     expect(asked).toBe(1);
     expect(taken).toEqual([]);
     isBusy = false;
+    await pass(1000);
+
+    expect(taken).toEqual(["two"]);
+  });
+
+  it("is not taken while it would disturb, and asked for again after that", async () => {
+    disturbs = true;
+    tell("two");
+    await pass(100);
+    expect(asked).toBe(1);
+    expect(taken).toEqual([]);
+    disturbs = false;
     await pass(1000);
 
     expect(taken).toEqual(["two"]);

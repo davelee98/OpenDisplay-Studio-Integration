@@ -9,8 +9,8 @@ import { isGestureUnderWay } from "./pointer-gesture";
  * itself: a gesture, an open dialog or menu, or a text that is being typed.
  */
 export class UserActivity implements ReactiveController {
-  /** The field that was typed in last. The text is safe once the focus has left it. */
-  private typedIn?: EventTarget;
+  /** The field to wait for while it has the focus, because its text is not stored yet. */
+  private inUse?: HTMLElement;
 
   public constructor(host: ReactiveControllerHost) {
     host.addController(this);
@@ -22,7 +22,12 @@ export class UserActivity implements ReactiveController {
 
   public hostDisconnected(): void {
     window.removeEventListener("input", this.onInput, true);
-    this.typedIn = undefined;
+    this.inUse = undefined;
+  }
+
+  /** Waits until the focus has left the field where it is now. */
+  public waitForField(): void {
+    this.inUse = focusedElement();
   }
 
   public get isUnderWay(): boolean {
@@ -31,13 +36,20 @@ export class UserActivity implements ReactiveController {
       isGestureUnderWay() ||
       isDialogOpen() ||
       isPartOpen() ||
-      (focused !== undefined &&
-        (focused === this.typedIn || isInDialog(focused)))
+      (focused !== undefined && (focused === this.inUse || isInDialog(focused)))
     );
   }
 
   private readonly onInput = (event: Event): void => {
     const [target] = event.composedPath();
-    this.typedIn = isTextField(target) ? target : undefined;
+    this.inUse = isTextField(target) ? target : undefined;
+    // This one does not get out of a web component, so it is heard at the field itself.
+    this.inUse?.addEventListener("change", this.onChange);
+  };
+
+  /** The text was taken over, as after Enter. The next letter begins another one. */
+  private readonly onChange = (event: Event): void => {
+    event.currentTarget?.removeEventListener("change", this.onChange);
+    if (event.currentTarget === this.inUse) this.inUse = undefined;
   };
 }

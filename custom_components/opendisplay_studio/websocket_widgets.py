@@ -86,7 +86,14 @@ async def websocket_reload_widgets(
     try:
         await async_reload_widgets(hass)
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "reload_failed", str(err))
+        connection.send_error(
+            msg["id"],
+            "reload_failed",
+            str(err),
+            translation_key=err.translation_key,
+            translation_domain=err.translation_domain,
+            translation_placeholders=err.translation_placeholders,
+        )
         return
     connection.send_result(msg["id"], widget_catalog(hass, msg["language"]))
 

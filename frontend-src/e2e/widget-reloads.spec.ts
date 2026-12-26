@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   callCount,
+  finishCommands,
   libraryItem,
   onCommand,
   openGallery,
@@ -167,6 +168,103 @@ test("a text that is being typed is kept", async ({ page }) => {
   await expect(undo(page)).toBeDisabled();
 });
 
+test("a search for a new widget finds it, and goes on", async ({ page }) => {
+  await openKitchen(page);
+  const other = await openElsewhere(page);
+  const search = page.locator("ods-library").getByRole("searchbox");
+  await search.click();
+  await search.pressSequentially("Hexlo");
+  await search.press("ArrowLeft");
+  await search.press("ArrowLeft");
+  await install(other, "hello");
+
+  await reloadFromSettings(other);
+  await expect.poll(() => callCount(page, LIST)).toBe(1);
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("Hexlo");
+  // The cursor is still behind the wrong letter.
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("l");
+
+  await expect(search).toHaveValue("Hello");
+  await expect(libraryItem(page, "Hello world")).toBeVisible();
+});
+
+test("a field after Enter keeps the focus, and other widgets come at once", async ({
+  page,
+}) => {
+  await openWithNotice(page);
+  const other = await openElsewhere(page);
+  await message(page).fill("Window");
+  await message(page).press("Enter");
+  await message(page).press("ArrowLeft");
+  await install(other, "notice");
+  await install(other, "hello");
+
+  await reloadFromSettings(other);
+
+  await expect(libraryItem(page, "Hello world")).toBeVisible();
+  await expect(message(page)).toBeFocused();
+  await page.keyboard.type("s");
+  await expect(message(page)).toHaveValue("Windosw");
+});
+
+test("a field after Enter is not taken away by its own new version", async ({
+  page,
+}) => {
+  await openWithNotice(page);
+  const other = await openElsewhere(page);
+  await message(page).fill("Window");
+  await message(page).press("Enter");
+
+  await updateElsewhere(other);
+  await expect.poll(() => callCount(page, LIST)).toBe(1);
+  await page.waitForTimeout(A_WHILE);
+  await expect(message(page)).toBeFocused();
+  // It is asked once for that field, and not again and again.
+  expect(await callCount(page, LIST)).toBe(1);
+  await page.keyboard.press("End");
+  await page.keyboard.type(" open");
+  await message(page).blur();
+
+  await expect(headline(page)).toHaveValue("Window open");
+  await undo(page).click();
+  await expect(headline(page)).toHaveValue("Window");
+  await undo(page).click();
+  await expect(headline(page)).toHaveValue("Door open");
+  await expect(undo(page)).toBeDisabled();
+});
+
+test("a change of a layout goes on when somebody else reloads", async ({
+  page,
+}) => {
+  const FREE = "opendisplay_studio/free_container";
+  await openWithNotice(page);
+  const other = await openElsewhere(page);
+  await row(page, "Box").click();
+  const layout = page.getByRole("combobox", { name: "Layout", exact: true });
+  await layout.selectOption("Row");
+  await expect(layout).toHaveValue("row");
+  await onCommand(page, FREE, "late");
+  await layout.selectOption("Absolute");
+  await expect.poll(() => callCount(page, FREE)).toBe(1);
+  await layout.blur();
+
+  await updateElsewhere(other);
+  await expect.poll(() => openNotices(page)).toEqual([version2("Door open")]);
+  await finishCommands(page, FREE);
+
+  await expect(layout).toHaveValue("absolute");
+  await expect.poll(() => openNotices(page)).toEqual([version2("Door open")]);
+  await undo(page).click();
+  await expect(layout).toHaveValue("row");
+  await undo(page).click();
+  await expect(layout).toHaveValue("absolute");
+  await expect(undo(page)).toBeDisabled();
+  await row(page, "Hall notice").click();
+  await expect(headline(page)).toHaveValue("Door open");
+});
+
 test("an edited YAML stays as it was typed", async ({ page }) => {
   await openWithNotice(page);
   const other = await openElsewhere(page);
@@ -284,4 +382,20 @@ test("a reload that Studio gave up is told in the words of the panel", async ({
   await button(page, "Reload widgets").click();
 
   await expect(page.getByText("Could not reload the widgets")).toBeVisible();
+});
+
+test("a package that hangs is named", async ({ page }) => {
+  await openKitchen(page);
+  await onCommand(page, RELOAD, {
+    code: "reload_failed",
+    translation_placeholders: { folder: "my_widget", seconds: "60" },
+  });
+
+  await button(page, "Reload widgets").click();
+
+  await expect(
+    page.getByText(
+      "The package “my_widget” did not finish loading within 60 seconds."
+    )
+  ).toBeVisible();
 });

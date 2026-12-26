@@ -334,6 +334,7 @@ import {
   type YamlDraft,
   type YamlProblem,
 } from "./yaml-draft";
+import { sortedJson } from "./sorted-json";
 import { UserActivity } from "./user-activity";
 import { WidgetVersions } from "./widget-versions";
 import type { OdsCanvas } from "./ods-canvas";
@@ -825,7 +826,7 @@ export class OdsApp extends LitElement {
   private readonly catalog = new CatalogWatch(this, {
     isBusy: () =>
       this.reloadsAsked > 0 || this.hasDialog || this.activity.isUnderWay,
-    take: (catalog) => this.replaceCatalog(catalog),
+    take: (catalog) => this.takeCatalog(catalog),
   });
   private readonly studioWidth = new StudioWidth(this, (isNarrow) =>
     this.onNarrowChange(isNarrow)
@@ -5105,6 +5106,28 @@ export class OdsApp extends LitElement {
     this.pictures.askAgain();
     this.previewBeforeReload = this.preview;
     void this.composePreview();
+  }
+
+  /** Shows the packages that were loaded elsewhere, unless a field in use would go with them. */
+  private takeCatalog(catalog: WidgetCatalog): boolean {
+    if (this.changesFieldInUse(catalog)) {
+      this.activity.waitForField();
+      return false;
+    }
+    this.replaceCatalog(catalog);
+    return true;
+  }
+
+  /** Whether the user is in a field of a widget that has other ones in a new catalog. */
+  private changesFieldInUse({ widgets }: WidgetCatalog): boolean {
+    const { inspector, selectedItem } = this;
+    const field = fieldInUse()?.field;
+    if (selectedItem?.kind !== "widget" || !field || !inspector) return false;
+    if (!isInside(inspector, field) || inspector.isInTree(field)) return false;
+    const { type } = selectedItem.widget;
+    const definitionIn = (catalog: WidgetDefinition[]): string | undefined =>
+      sortedJson(catalog.find(({ id }) => id === type));
+    return definitionIn(widgets) !== definitionIn(this.widgets);
   }
 
   /** Whether one of the dialogs is open that Home Assistant draws, and Studio does not know. */

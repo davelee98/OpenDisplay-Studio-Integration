@@ -48,10 +48,12 @@ export const isFilledSearch = (event: Event): boolean => {
 };
 
 const TEXT_FIELD =
-  "textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])";
+  "textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='search'])";
 
-/** Whether somebody types text there, and does not only press or drag it. */
-export const isTextField = (target: EventTarget | undefined): boolean =>
+/** Whether somebody types a text there that is to be kept, and not only looks for something. */
+export const isTextField = (
+  target: EventTarget | undefined
+): target is HTMLElement =>
   target instanceof HTMLElement &&
   (target.matches(TEXT_FIELD) || target.isContentEditable);
 

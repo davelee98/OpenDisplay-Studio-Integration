@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, LOGGER
 from .listeners import Listeners
-from .widgets import BUILTIN_WIDGET_DIRECTORY, WidgetRegistry
+from .widgets import BUILTIN_WIDGET_DIRECTORY, LoadProgress, WidgetRegistry
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,14 +28,19 @@ def installed_widgets_path(hass: HomeAssistant) -> Path:
     return Path(hass.config.path(DOMAIN, "widgets"))
 
 
-async def async_load_registry(hass: HomeAssistant) -> WidgetRegistry:
+async def async_load_registry(
+    hass: HomeAssistant, progress: LoadProgress | None = None
+) -> WidgetRegistry:
     """Read every package in the executor; a broken one is reported, not raised."""
     installed = installed_widgets_path(hass)
     await hass.async_add_executor_job(
         partial(installed.mkdir, parents=True, exist_ok=True)
     )
     registry = await hass.async_add_executor_job(
-        WidgetRegistry.from_directories, BUILTIN_WIDGET_DIRECTORY, installed
+        WidgetRegistry.from_directories,
+        BUILTIN_WIDGET_DIRECTORY,
+        installed,
+        progress,
     )
     for error in registry.errors:
         LOGGER.warning("Widget package %s was skipped: %s", error.folder, error.message)
@@ -83,12 +88,30 @@ class WidgetReloads:
 
 
 async def _load_in_time(hass: HomeAssistant) -> WidgetRegistry:
+    progress = LoadProgress()
     try:
         async with asyncio.timeout(LOAD_LIMIT_SECONDS):
-            return await async_load_registry(hass)
-    # A timeout is one too. Its thread goes on, but nobody uses what it still loads.
+            return await async_load_registry(hass, progress)
+    except TimeoutError as err:
+        # The thread goes on, but nobody uses what it still loads.
+        LOGGER.warning(
+            "Loading the widget packages was given up after %s seconds, while it read "
+            "%s. No widget was changed. Repair or remove this package, then reload",
+            LOAD_LIMIT_SECONDS,
+            progress.folder,
+        )
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="reload_hangs",
+            translation_placeholders={
+                "folder": str(progress.folder),
+                "seconds": str(LOAD_LIMIT_SECONDS),
+            },
+        ) from err
     except OSError as err:
-        LOGGER.warning("The widget packages were not loaded again: %r", err)
+        LOGGER.warning(
+            "The widget packages could not be read. No widget was changed: %r", err
+        )
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="reload_failed"
         ) from err

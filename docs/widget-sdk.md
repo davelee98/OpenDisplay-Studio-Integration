@@ -432,7 +432,8 @@ it, written with `/`, such as `renderer.py` or `code/draw.py`. If one is absolut
 backslash, nothing of the package runs. The warning then says
 `my_widget/widget.yml: renderer: must be a path inside the folder of the package, written with /`,
 and items on a dashboard keep their settings and show the placeholder of a missing widget. Copy the
-file into the folder, correct the path and reload.
+file into the folder, correct the path and reload. A link in a package that you copied by hand is
+followed, also to a file elsewhere.
 
 ### Change an option later
 

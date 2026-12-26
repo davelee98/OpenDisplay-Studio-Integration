@@ -11,11 +11,30 @@ export const codeFrom = (error: unknown): string | undefined => {
   return undefined;
 };
 
+/** The values the backend sends for the sentence, which the panel writes in its language. */
+export const detailsOf = (error: unknown): Map<string, string> => {
+  if (typeof error !== "object" || error === null) return new Map();
+  const details: unknown = Reflect.get(error, "translation_placeholders");
+  if (typeof details !== "object" || details === null) return new Map();
+  return new Map(
+    Object.entries(details).map(([key, value]) => [key, String(value)])
+  );
+};
+
+/** Names the package that did not finish loading, if that is why nothing was reloaded. */
+const reloadFailure = (error: unknown): string => {
+  const details = detailsOf(error);
+  const folder = details.get("folder");
+  const { reloadFailed, reloadHangs } = strings.library;
+  if (folder === undefined) return reloadFailed;
+  return reloadHangs(folder, details.get("seconds") ?? "60");
+};
+
 /** The failures that every action on a dashboard can have, in the user's language. */
-const KNOWN_FAILURES = new Map<string, () => string>([
+const KNOWN_FAILURES = new Map<string, (error: unknown) => string>([
   ["layout_does_not_fit", () => strings.app.layoutDoesNotFit],
   ["mode_is_fixed", () => strings.app.modeIsFixed],
-  ["reload_failed", () => strings.library.reloadFailed],
+  ["reload_failed", reloadFailure],
   ["save_unconfirmed", () => strings.app.saveUnconfirmed],
 ]);
 
@@ -26,7 +45,7 @@ const KNOWN_FAILURES = new Map<string, () => string>([
  */
 export const messageFrom = (error: unknown, fallback: string): string => {
   const known = KNOWN_FAILURES.get(codeFrom(error) ?? "");
-  if (known) return known();
+  if (known) return known(error);
   if (error instanceof Error) return textOf(error.message) ?? fallback;
   if (typeof error === "object" && error !== null && "message" in error) {
     return textOf(error.message) ?? fallback;

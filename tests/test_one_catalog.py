@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -32,7 +34,7 @@ from .test_items import dashboard
 from .test_widgets import HELLO_MANIFEST, HELLO_RENDERER, package, widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterator
+    from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 
     from homeassistant.core import HomeAssistant
 
@@ -59,10 +61,10 @@ class Loads:
         self.count = 0
         self._load = WidgetRegistry.from_directories
 
-    def __call__(self, *roots: Path) -> WidgetRegistry:
+    def __call__(self, *arguments: Any) -> WidgetRegistry:
         load = self.all[self.count]
         self.count += 1
-        registry = self._load(*roots)
+        registry = self._load(*arguments)
         load.begun.set()
         assert load.end.wait(10)
         if load.error:
@@ -244,6 +246,73 @@ class TestReloadsAtOnce:
         loads.end(1)
 
         assert await stays is hass.data[DOMAIN].widgets
+
+
+HANGS = """
+import sys
+
+sys.modules["hanging_test"].end.wait(10)
+"""
+
+
+@pytest.mark.usefixtures("studio")
+class TestAPackageThatHangs:
+    @pytest.fixture(autouse=True)
+    async def hanging(
+        self, hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+    ) -> AsyncIterator[None]:
+        """A package between two good ones, whose code does not end."""
+        module: Any = ModuleType("hanging_test")
+        module.end = threading.Event()
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+        monkeypatch.setattr(widget_reload, "LOAD_LIMIT_SECONDS", 1)
+        for widget_id in ("a", "hangs", "z"):
+            await install(hass, widget_id)
+        folder = installed_widgets_path(hass) / "hangs"
+        (folder / "renderer.py").write_text(HANGS, encoding="utf-8")
+        yield
+        module.end.set()
+
+    async def test_is_named_in_the_log_and_by_the_action(
+        self, hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        async_register_reload_service(hass)
+        before = hass.data[DOMAIN].widgets
+
+        with pytest.raises(HomeAssistantError) as caught:
+            await hass.services.async_call(DOMAIN, "reload_widgets", blocking=True)
+
+        assert caught.value.translation_key == "reload_hangs"
+        assert caught.value.translation_placeholders == {
+            "folder": "hangs",
+            "seconds": "1",
+        }
+        assert hass.data[DOMAIN].widgets is before
+        assert (
+            "Loading the widget packages was given up after 1 seconds, while it read "
+            "hangs. No widget was changed" in caplog.text
+        )
+
+    async def test_is_named_to_the_panel(self, call: Call) -> None:
+        error = (await call("reload_widgets"))["error"]
+
+        assert error["code"] == "reload_failed"
+        assert error["translation_placeholders"]["folder"] == "hangs"
+
+
+async def test_the_log_says_why_nothing_could_be_loaded(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    loads: Loads,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    loads.end(0, PermissionError("not allowed"))
+
+    with pytest.raises(HomeAssistantError):
+        await async_reload_widgets(hass)
+
+    assert "No widget was changed" in caplog.text
+    assert "not allowed" in caplog.text
 
 
 async def listen(client: Client) -> str:

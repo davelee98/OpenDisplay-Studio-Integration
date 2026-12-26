@@ -3,7 +3,12 @@
  * asks the user about it, says why there is none, and puts it in the dashboard.
  */
 
-import { codeFrom, isUnanswered, messageFrom } from "./error-message";
+import {
+  codeFrom,
+  detailsOf,
+  isUnanswered,
+  messageFrom,
+} from "./error-message";
 import { VISIBLE_KEY } from "./expressions";
 import { strings } from "./strings";
 import { allItems, isContainer } from "./tree";
@@ -59,16 +64,6 @@ export const conversionQuestion = (
     text.canUndo,
   ];
   return { heading: text.title(group.name), body: sentences.join(" ") };
-};
-
-/** The values the backend sends for the sentence, which the panel writes in its language. */
-const detailsOf = (error: unknown): Map<string, string> => {
-  if (typeof error !== "object" || error === null) return new Map();
-  const details: unknown = Reflect.get(error, "translation_placeholders");
-  if (typeof details !== "object" || details === null) return new Map();
-  return new Map(
-    Object.entries(details).map(([key, value]) => [key, String(value)])
-  );
 };
 
 /** Why an element of the Inklet cannot be stored, or nothing for a reason that is new. */

@@ -10,8 +10,11 @@ const RETRY_MS = 10_000;
 interface CatalogUser {
   /** Whether new widgets would disturb now, for example a drag. */
   isBusy: () => boolean;
-  /** Shows a catalog that was loaded elsewhere, and says with `has` that it is there. */
-  take: (catalog: WidgetCatalog) => void;
+  /**
+   * Shows a catalog that was loaded elsewhere, and says with `has` that it is there. Returns
+   * false if just this one would disturb; from then on the user counts as busy.
+   */
+  take: (catalog: WidgetCatalog) => boolean;
 }
 
 /**
@@ -102,8 +105,8 @@ export class CatalogWatch extends LiveWatch<WidgetsNews> {
       // Later it may be too old, because dashboards are saved in the meantime.
       this.followIn(LOOK_AGAIN_MS);
     } else if (this.isBehind) {
-      this.answered = asked;
-      this.user.take(catalog);
+      if (this.user.take(catalog)) this.answered = asked;
+      else this.followIn(LOOK_AGAIN_MS);
     }
   }
 }

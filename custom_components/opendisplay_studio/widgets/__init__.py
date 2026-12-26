@@ -105,6 +105,14 @@ class LoadError:
         return {"folder": self.folder, "message": self.message}
 
 
+@dataclass(slots=True)
+class LoadProgress:
+    """How far the loader is, for whoever waits for it."""
+
+    # The package that is read now, by the name of its folder.
+    folder: str | None = None
+
+
 def _expose_sdk() -> None:
     """Let user packages write `from opendisplay_studio.sdk import ...`."""
     package = importlib.import_module(__package__.rsplit(".", 1)[0])
@@ -302,20 +310,25 @@ class WidgetRegistry:
 
     @classmethod
     def from_directories(
-        cls, builtin_root: Path, user_root: Path | None = None
+        cls,
+        builtin_root: Path,
+        user_root: Path | None = None,
+        progress: LoadProgress | None = None,
     ) -> WidgetRegistry:
         """Load the built-in packages, then those an administrator installed."""
         registry = cls()
-        registry._load_root(builtin_root, builtin=True)
+        progress = progress or LoadProgress()
+        registry._load_root(builtin_root, progress, builtin=True)
         if user_root is not None:
-            registry._load_root(user_root, builtin=False)
+            registry._load_root(user_root, progress, builtin=False)
         return registry
 
-    def _load_root(self, root: Path, *, builtin: bool) -> None:
+    def _load_root(self, root: Path, progress: LoadProgress, *, builtin: bool) -> None:
         if not root.is_dir():
             return
         for directory in sorted(root.iterdir()):
             if directory.is_dir() and (directory / MANIFEST_FILE).is_file():
+                progress.folder = directory.name
                 self._add(directory, builtin=builtin)
 
     def _add(self, directory: Path, *, builtin: bool) -> None:

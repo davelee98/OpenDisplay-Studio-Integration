@@ -1292,9 +1292,13 @@ Reloading the config entry does not reload packages.
 
 **Only one reload runs at a time.** Whoever asks while one runs waits for one more run, together with
 all others who ask by then. So everybody gets the files as they were when they asked, or later. A
-run goes on when the one who asked has gone. One that fails changes nothing, and neither does one
-that takes longer than 60 seconds, for example because the code of a package hangs. The next one then
-runs as usual.
+run goes on when the one who asked has gone. One that fails changes nothing, and the next one runs as
+usual.
+
+**A package whose code hangs** while it is loaded ends the reload after 60 seconds. The message in the
+panel, the error of the action and the log name the package that was read then. Until it is repaired
+or removed, each reload takes 60 seconds, changes nothing for any package, and leaves one more thread
+that runs until Home Assistant is restarted.
 
 **Every open panel hears of a reload**, wherever it was started:
 
@@ -1305,8 +1309,9 @@ runs as usual.
 
 `widgetsRevision` names the loaded packages. It is another one after each reload and each restart of
 Home Assistant. `bootstrap` has it too. A panel that has another one asks for the list, also after the
-connection was lost. It first waits until the user has ended a drag, closed a dialog or menu, and left
-a field in which something was typed. It shows no notice.
+connection was lost. It first waits until the user has ended a drag, closed a dialog or menu, and
+finished a text with Enter or by leaving the field. A search does not count. It also waits while the
+user is in a field of an Inklet that has other options or another version now. It shows no notice.
 
 **Per package**, in order: read `widget.yml`, check the manifest, check the folder name, load the
 renderer, load the provider, load translations, read `preview.png`, load `migrations.py`, check that
