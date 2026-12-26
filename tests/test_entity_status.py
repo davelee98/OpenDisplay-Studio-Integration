@@ -192,7 +192,7 @@ def serve_words(
         return {**words["en"], **words.get(language, {})}
 
     monkeypatch.setattr(
-        "custom_components.opendisplay_studio.data_providers.entity_status"
+        "custom_components.opendisplay_studio.data_providers.entity_words"
         ".async_get_translations",
         translations,
     )

@@ -196,6 +196,7 @@ export class MockDisplays {
         pause: null,
         ...known,
         dashboard: this.usual(known, device),
+        rules: [],
       };
     });
     if (this.arePausesLost) {

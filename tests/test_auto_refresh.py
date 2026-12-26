@@ -221,6 +221,28 @@ class TestWhenItIsDrawn:
         assert kept.drawn == ["Days", "Days"]
         await kept.hass.config.async_set_time_zone(zone)
 
+    async def test_when_the_attribute_that_it_shows_changes(
+        self, kept: Kept, uploads: Uploads
+    ) -> None:
+        def heat(target: float, current: float) -> None:
+            values = {"temperature": target, "current_temperature": current}
+            kept.hass.states.async_set("climate.hall", "heat", values)
+
+        heat(20, 18)
+        value = design("Target", deviceId=kept.home.hall)
+        picks = [{"id": "climate.hall", "attribute": "temperature"}]
+        value["items"] = [widget_item("sensor-card", sources={"entities": picks})]
+        await kept.show(await kept.studio.dashboards.async_create(value))
+        assert len(uploads.displays) == 1
+
+        heat(20, 19)
+        await kept.until(5)
+        assert len(uploads.displays) == 1
+
+        heat(21.5, 19)
+        await kept.until(10)
+        assert len(uploads.displays) == 2
+
     async def test_a_busy_sensor_that_changes_no_pixel(
         self, kept: Kept, uploads: Uploads
     ) -> None:
@@ -311,6 +333,50 @@ class TestWhenItIsDrawn:
         kept.hass.states.async_set("camera.door", "recording")
         await kept.settle()
         assert len(kept.drawn) == 3
+
+    @pytest.mark.parametrize("entity_id", ["camera.door", "image.map"])
+    async def test_an_attribute_of_a_picture_that_is_shown(
+        self, kept: Kept, uploads: Uploads, entity_id: str
+    ) -> None:
+        def set_battery(level: str, token: int) -> None:
+            values = {
+                "battery": level,
+                "access_token": str(token),
+                "entity_picture": f"/api/camera_proxy/x?token={token}",
+                "video_url": f"https://ring.example/{token}",
+                "vpn_urls": [f"https://vpn.example/{token}"],
+                "streams": {"live": f"/api/hls/{token}/master_playlist.m3u8"},
+            }
+            kept.hass.states.async_set(entity_id, "idle", values)
+
+        set_battery("ok", 0)
+        value = design("Door", deviceId=kept.home.hall)
+        picks = [{"id": entity_id, "attribute": "battery"}]
+        value["items"] = [widget_item("sensor-card", sources={"entities": picks})]
+        await kept.show(await kept.studio.dashboards.async_create(value))
+
+        for minute in range(1, 20):
+            set_battery("ok", minute)
+            await kept.until(minute)
+        assert kept.drawn == ["Door"]
+
+        set_battery("low", 20)
+        await kept.until(30)
+        assert kept.drawn == ["Door", "Door"]
+        assert len(uploads.displays) == 2
+
+    async def test_an_address_that_a_template_reads(self, kept: Kept) -> None:
+        """Only for cameras and images is a changed address nothing to draw."""
+        template = "{{ state_attr('sensor.photo', 'address') }}"
+        states = kept.hass.states
+        states.async_set("sensor.photo", "on", {"address": "https://a.example/1"})
+        await kept.show(await kept.save(template=template))
+        await kept.until(2)
+
+        states.async_set("sensor.photo", "on", {"address": "https://a.example/2"})
+        await kept.settle()
+
+        assert kept.drawn == ["X", "X"]
 
     async def test_an_attribute_that_no_picture_shows(self, kept: Kept) -> None:
         template = "{{ states('media_player.radio') }}"

@@ -49,6 +49,7 @@ const displayWith = (
   power: "battery",
   schedule: schedule && { ...SCHEDULE, ...schedule },
   dashboard: schedule && usual(),
+  rules: [],
   defaults: { minimumMinutes: 15, longestMinutes: 60 },
   limits: {
     minimumMinutes: [1, 1440],

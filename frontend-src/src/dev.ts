@@ -333,6 +333,7 @@ interface DemoFormSchema {
   disabled?: boolean;
   selector?: Record<string, unknown>;
   schema?: DemoFormSchema[];
+  context?: Record<string, string>;
 }
 
 interface DemoEntitySelector {
@@ -397,8 +398,28 @@ const defineForm = (): void => {
       // As in the real one, a field that is typed in keeps the focus.
       set data(value: Record<string, unknown>) {
         if (isSame(value, this.formData)) return;
+        const previous = this.formData;
         this.formData = value;
         this.draw();
+        for (const field of this.formSchema) {
+          this.dropOtherAttribute(field, previous);
+        }
+      }
+      /** As in the real one, another entity takes a value away that it does not have. */
+      private dropOtherAttribute(
+        field: DemoFormSchema,
+        previous: Record<string, unknown>
+      ): void {
+        const key = field.context?.filter_entity;
+        if (!key || !field.name) return;
+        const entityId = String(this.formData[key]);
+        const attribute = this.formData[field.name];
+        if (!previous[key] || previous[key] === entityId || !attribute) return;
+        const states = (this.hassValue as HomeAssistant).states;
+        const known = states?.[entityId]?.attributes ?? {};
+        if (!(String(attribute) in known)) {
+          this.updateValue(field.name, undefined);
+        }
       }
       set schema(value: DemoFormSchema[]) {
         if (isSame(value, this.formSchema)) return;
@@ -508,6 +529,8 @@ const defineForm = (): void => {
         input.style.cssText =
           "height:38px;padding:0 9px;border:1px solid #aab2b8;border-radius:8px";
         input.setAttribute("aria-label", fieldLabel);
+        const entityKey = field.context?.filter_entity;
+        if (entityKey) input.dataset.entity = String(this.formData[entityKey]);
         const isBoolean = "boolean" in selector;
         const numberConfig = selector.number as
           { min?: number; max?: number; step?: number } | undefined;
@@ -1526,6 +1549,14 @@ const hass: HomeAssistant = {
     "sensor.kitchen_power": {
       state: "42",
       attributes: { friendly_name: "Kitchen power" },
+    },
+    "climate.hall": {
+      state: "heat",
+      attributes: {
+        friendly_name: "Hall",
+        temperature: 21.5,
+        current_temperature: 19,
+      },
     },
     "calendar.family": { state: "off" },
     "camera.garden": { state: "idle" },

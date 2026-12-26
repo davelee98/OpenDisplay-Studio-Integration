@@ -126,6 +126,26 @@ describe("formSelector", () => {
 
     expect(formSelector(selector, "bw")).toBe(selector);
   });
+
+  it("never offers an attribute with a secret", () => {
+    const selector = formSelector({ attribute: {} }, "bw");
+
+    expect(selector).toEqual({
+      attribute: {
+        hide_attributes: expect.arrayContaining([
+          "access_token",
+          "entity_picture",
+          "entity_picture_local",
+        ]),
+      },
+    });
+    const own = { attribute: { hide_attributes: ["noise"] } };
+    expect(formSelector(own, "bw")).toMatchObject({
+      attribute: {
+        hide_attributes: expect.arrayContaining(["access_token", "noise"]),
+      },
+    });
+  });
 });
 
 describe("picks", () => {
@@ -170,6 +190,14 @@ describe("picks", () => {
     const changed = withPickFields(picks, "a", { label: "" }, calendars);
 
     expect(changed).toEqual([{ id: "a", color: "red" }, picks[1]]);
+  });
+
+  it("lose their attribute with their entity", () => {
+    const previous = [{ id: "climate.hall", attribute: "temperature" }];
+
+    expect(picksFromIds(previous, "climate.bath")).toEqual([
+      { id: "climate.bath" },
+    ]);
   });
 
   it("ignore a field the source does not declare", () => {
