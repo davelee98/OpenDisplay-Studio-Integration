@@ -51,7 +51,11 @@ from .sent_pictures import SentPictures, async_watch_other_senders
 from .thumbnails import Thumbnails
 from .update_problems import UpdateProblems
 from .websocket import async_register_commands
-from .widget_reload import async_load_registry, async_register_reload_service
+from .widget_reload import (
+    WidgetReloads,
+    async_load_registry,
+    async_register_reload_service,
+)
 from .widgets import WidgetRegistry
 
 
@@ -80,6 +84,7 @@ class OpenDisplayStudioData:
     display_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
+    widget_reloads: WidgetReloads = field(default_factory=WidgetReloads)
     # Held while an uploaded package is unpacked in memory, so that only one ever is.
     package_reviews: asyncio.Lock = field(default_factory=asyncio.Lock)
 

@@ -246,10 +246,12 @@
       }
     },
     "renderer": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?!/|.:|(?:.*/)?\\.\\.(?:/|$))[^\\\\]*$"
     },
     "provider": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?!/|.:|(?:.*/)?\\.\\.(?:/|$))[^\\\\]*$"
     }
   },
   "required": [

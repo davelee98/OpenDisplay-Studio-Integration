@@ -37,6 +37,12 @@
     }
   },
   "exceptions": {
+    "reload_hangs": {
+      "message": "Das Paket „{folder}“ war nach {seconds} Sekunden nicht fertig geladen. Kein Widget wurde geändert. Repariere oder entferne es und lade die Widgets dann neu."
+    },
+    "reload_failed": {
+      "message": "Die Widgets konnten nicht neu geladen werden. Die bisherigen werden weiter verwendet. Den Grund nennt das Protokoll von Home Assistant."
+    },
     "dashboard_broken": {
       "message": "Dieses Dashboard ist defekt und kann nicht angezeigt werden. Es bleibt unverändert gespeichert. Öffne OpenDisplay Studio, um zu sehen, was nicht stimmt und was du tun kannst."
     },

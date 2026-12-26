@@ -8,152 +8,36 @@ import {
   openDashboard,
   openGallery,
 } from "./helpers";
+import {
+  button,
+  DEVICES,
+  headline,
+  install,
+  message,
+  MIGRATE,
+  notConverted,
+  noticesIn,
+  openNotices,
+  openStored,
+  openWithNotice,
+  PREVIEW,
+  redo,
+  reload,
+  reloadFromSettings,
+  row,
+  save,
+  saveAll,
+  storedNotices,
+  tab,
+  undo,
+  uninstall,
+  UPDATE,
+  update,
+  version2,
+  yaml,
+} from "./notice-helpers";
 
-/**
- * A widget comes in a new version while a dashboard is open. Version 2.0.0 of Notice calls
- * its option Headline, which was Message before.
- */
-
-const MIGRATE = "opendisplay_studio/migrate_widgets";
-const PREVIEW = "opendisplay_studio/compose_preview";
-const DEVICES = "opendisplay_studio/list_devices";
-const UPDATE = "opendisplay_studio/update_dashboard";
-
-const button = (page: Page, name: string | RegExp) =>
-  page.getByRole("button", { name, exact: true });
-const tab = (page: Page, name: "Design" | "YAML") =>
-  page
-    .getByRole("navigation", { name: "Dashboard view" })
-    .getByRole("button", { name, exact: true });
-const undo = (page: Page) => button(page, "Undo");
-const redo = (page: Page) => button(page, "Redo");
-const save = (page: Page) => button(page, "Save");
-const message = (page: Page) => page.getByLabel("Message", { exact: true });
-const headline = (page: Page) => page.getByLabel("Headline", { exact: true });
-const yaml = (page: Page) =>
-  page.getByRole("textbox", { name: "Dashboard YAML" });
-const row = (page: Page, name: string) =>
-  page.locator(".layer-row").filter({ hasText: name });
-
-const notConverted = (page: Page) =>
-  page.getByText("You can change its settings once it is converted.");
-
-const uninstall = (page: Page) =>
-  page.evaluate(() => {
-    window.__ODS_E2E__.uninstallPackage("notice");
-    window.__ODS_E2E__.uninstallPackage("notice-2");
-  });
-
-const install = (page: Page, name: "notice" | "notice-2") =>
-  page.evaluate(
-    (packageName) => window.__ODS_E2E__.installPackage(packageName),
-    name
-  );
-
-const reload = async (page: Page) => {
-  const type = "opendisplay_studio/reload_widgets";
-  const before = await callCount(page, type);
-  // An Inklet that is not installed offers it too.
-  await button(page, "Reload widgets").first().click();
-  await expect.poll(() => callCount(page, type)).toBe(before + 1);
-};
-
-const reloadFromSettings = async (page: Page) => {
-  await button(page, "Open settings").click();
-  await page.getByRole("tab", { name: "Widgets" }).click();
-  await reload(page);
-  await button(page, "Back to dashboards").click();
-};
-
-/** Puts the new version in place while the editor is open. */
-const update = async (page: Page) => {
-  await install(page, "notice-2");
-  await reload(page);
-};
-
-/** Stores a notice of version 1.0.0 in a container of the kitchen, and opens it. */
-const openStored = async (page: Page, text: string) => {
-  await page.evaluate((stored) => {
-    const state = { locked: false, hidden: false };
-    window.__ODS_E2E__.saveElsewhere("demo", {
-      items: [
-        {
-          ...state,
-          id: "box",
-          name: "Box",
-          kind: "container",
-          x: 100,
-          y: 50,
-          width: 400,
-          height: 300,
-          grouped: false,
-          background: null,
-          children: [
-            {
-              ...state,
-              id: "notice",
-              name: "Hall notice",
-              kind: "widget",
-              widget: {
-                type: "notice",
-                version: "1.0.0",
-                sources: {},
-                options: { message: stored },
-              },
-              frame: { x: 20, y: 20, width: 200, height: 100 },
-              layout: { padding: 0 },
-            },
-          ],
-        },
-      ],
-    });
-  }, text);
-  await reloadFromSettings(page);
-  await openDashboard(page, "Kitchen display");
-  await row(page, "Hall notice").click();
-};
-
-const openWithNotice = async (page: Page, text = "Door open") => {
-  await openGallery(page);
-  await install(page, "notice");
-  await openStored(page, text);
-  await expect(message(page)).toHaveValue(text);
-};
-
-/** The widgets in a dashboard as JSON, at any depth. */
-const noticesIn = (dashboard: unknown): unknown[] => {
-  const found: unknown[] = [];
-  JSON.stringify(dashboard, (_key, value: unknown) => {
-    if (typeof value === "object" && value !== null && "options" in value) {
-      found.push(value);
-    }
-    return value;
-  });
-  return found;
-};
-
-const version2 = (text: string) => ({
-  type: "notice",
-  version: "2.0.0",
-  sources: {},
-  options: { headline: text },
-});
-
-/** What the editor has now, as it asks for the next picture of it. */
-const openNotices = async (page: Page) =>
-  noticesIn((await lastCall(page, PREVIEW))?.dashboard);
-
-const storedNotices = async (page: Page) =>
-  noticesIn(
-    (await page.evaluate(() => window.__ODS_E2E__.dashboards())).find(
-      ({ id }) => id === "demo"
-    )
-  );
-
-const saveAll = async (page: Page) => {
-  await save(page).click();
-  await expect(save(page)).toBeDisabled();
-};
+/** A widget comes in a new version while a dashboard is open. */
 
 test("an open dashboard goes on with the new version, also past the reload", async ({
   page,

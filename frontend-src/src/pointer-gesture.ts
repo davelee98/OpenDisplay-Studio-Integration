@@ -63,6 +63,9 @@ let waiting: Array<() => void> = [];
  */
 const SETTLE_TIME = 50;
 
+/** Whether a pointer gesture is under way, or a press that can become one. */
+export const isGestureUnderWay = (): boolean => underWay.size > 0;
+
 /** Settles when no pointer gesture is under way; at once when there is none. */
 export const gesturesEnded = async (): Promise<void> => {
   while (underWay.size > 0) {

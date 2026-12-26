@@ -1022,24 +1022,27 @@ export interface DashboardVersion {
   error: string;
 }
 
-export interface BootstrapResponse {
-  version: string;
+/** The installed widgets, and the dashboards that depend on them. */
+export interface WidgetCatalog {
+  /** Another one after each reload, as `WidgetsNews` tells it. */
+  widgetsRevision: string;
   dashboards: Dashboard[];
   brokenDashboards: BrokenDashboard[];
   widgets: WidgetDefinition[];
   widgetErrors: WidgetLoadError[];
+}
+
+/** What `subscribe_widgets` tells, at first and after each reload. */
+export type WidgetsNews = Pick<WidgetCatalog, "widgetsRevision">;
+
+export interface BootstrapResponse extends WidgetCatalog {
+  version: string;
   primitives: PrimitiveDefinition[];
   fonts: FontInfo[];
   layoutLimits: LayoutLimits;
   dashboardLanguages: string[];
 }
 
-export interface ReloadWidgetsResponse {
-  dashboards: Dashboard[];
-  brokenDashboards: BrokenDashboard[];
-  widgets: WidgetDefinition[];
-  widgetErrors: WidgetLoadError[];
-}
 /** A widget in the form of its installed version, or as it was and why it stays so. */
 export interface MigratedWidget {
   widget: WidgetConfig;

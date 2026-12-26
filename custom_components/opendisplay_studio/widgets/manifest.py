@@ -103,12 +103,7 @@ def package_version(value: object) -> str:
 
 
 def package_path(value: object) -> str:
-    """
-    Return the path of a file that stays in the folder of its package, or raise.
-
-    An upload is refused without it. The schema below does not ask for it yet, so a
-    package that was copied by hand loads as before.
-    """
+    """Return the path of a file that stays in the folder of its package, or raise."""
     # Windows also knows drives, and reads everything that is a path elsewhere.
     path = PureWindowsPath(value) if isinstance(value, str) else None
     if path is None or path.anchor or ".." in path.parts or "\\" in str(value):
@@ -222,8 +217,8 @@ MANIFEST_SCHEMA: Final = vol.Schema(
         },
         vol.Optional("options", default=list): [SECTION_SCHEMA],
         vol.Optional("data", default=dict): DATA_SCHEMA,
-        vol.Optional("renderer", default="renderer.py"): str,
-        vol.Optional("provider"): str,
+        vol.Optional("renderer", default="renderer.py"): package_path,
+        vol.Optional("provider"): package_path,
     }
 )
 

@@ -13,6 +13,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Final, cast
+from uuid import uuid4
 
 import voluptuous as vol
 import yaml  # type: ignore[import-untyped]
@@ -102,6 +103,14 @@ class LoadError:
     def as_dict(self) -> dict[str, str]:
         """Return the transport representation."""
         return {"folder": self.folder, "message": self.message}
+
+
+@dataclass(slots=True)
+class LoadProgress:
+    """How far the loader is, for whoever waits for it."""
+
+    # The package that is read now, by the name of its folder.
+    folder: str | None = None
 
 
 def _expose_sdk() -> None:
@@ -290,6 +299,9 @@ class WidgetRegistry:
     """All installed widgets, loaded independently so one bad package harms no other."""
 
     def __init__(self) -> None:
+        # Another one for each catalog, also after a restart. A panel knows by it what
+        # it has.
+        self.revision = uuid4().hex
         self._packages: dict[str, WidgetPackage] = {}
         self.errors: list[LoadError] = []
         self.failure_log = FailureLog()
@@ -298,20 +310,25 @@ class WidgetRegistry:
 
     @classmethod
     def from_directories(
-        cls, builtin_root: Path, user_root: Path | None = None
+        cls,
+        builtin_root: Path,
+        user_root: Path | None = None,
+        progress: LoadProgress | None = None,
     ) -> WidgetRegistry:
         """Load the built-in packages, then those an administrator installed."""
         registry = cls()
-        registry._load_root(builtin_root, builtin=True)
+        progress = progress or LoadProgress()
+        registry._load_root(builtin_root, progress, builtin=True)
         if user_root is not None:
-            registry._load_root(user_root, builtin=False)
+            registry._load_root(user_root, progress, builtin=False)
         return registry
 
-    def _load_root(self, root: Path, *, builtin: bool) -> None:
+    def _load_root(self, root: Path, progress: LoadProgress, *, builtin: bool) -> None:
         if not root.is_dir():
             return
         for directory in sorted(root.iterdir()):
             if directory.is_dir() and (directory / MANIFEST_FILE).is_file():
+                progress.folder = directory.name
                 self._add(directory, builtin=builtin)
 
     def _add(self, directory: Path, *, builtin: bool) -> None:

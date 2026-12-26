@@ -31,6 +31,12 @@ reloaded, the editor sends those of the open dashboard and its undo and redo ste
 `widget-versions.ts` puts the answers in place by content, so a late one never changes
 something that was edited meanwhile.
 
+`widget_reload.py` lets one reload run at a time, and those who ask meanwhile share the next one.
+`subscribe_widgets` tells every panel the revision of the packages after each reload. A panel with
+another one asks `list_widgets` (`catalog-watch.ts`), once the user is not in the middle of
+something (`user-activity.ts`). See
+[Loading and reload](docs/inklet-spec.md#loading-and-reload).
+
 An uploaded package of an Inklet is only data until an administrator confirms it.
 `package_upload.py` unpacks and checks the ZIP file in memory, `installed_packages.py` reads what it
 would replace from the disk, and `websocket_packages.py` reports both. None of them runs code of a

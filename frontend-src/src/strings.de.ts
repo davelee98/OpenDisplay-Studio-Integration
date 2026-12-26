@@ -1007,6 +1007,9 @@ export const german: StringsOverride = {
         ? `Widgets neu geladen — ${loaded} geladen`
         : `Widgets neu geladen — ${loaded} geladen, ${failed} fehlgeschlagen`,
     reloadFailed: "Die Widgets konnten nicht neu geladen werden",
+    reloadHangs: (folder: string, seconds: string): string =>
+      `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
+      "Kein Widget wurde geändert. Repariere oder entferne es und lade die Widgets dann neu.",
     conversionFailed:
       "Die Widgets konnten nicht auf ihre neue Version gebracht werden. Nichts ist verloren: Lade die Widgets neu, um es noch einmal zu versuchen.",
     noMatches: "Keine passenden Elemente",

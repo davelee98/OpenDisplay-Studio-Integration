@@ -30,11 +30,12 @@ import type {
   ImportPlan,
   LayoutFrames,
   MigratedWidget,
-  ReloadWidgetsResponse,
   Starter,
   StarterRequest,
   StoredDashboard,
   WidgetConfig,
+  WidgetCatalog,
+  WidgetsNews,
 } from "./types";
 
 /** The `opendisplay_studio/*` WebSocket commands, one function each. */
@@ -60,13 +61,29 @@ export const layoutFrames = (
   });
 
 /** Loads the widget packages again, without restarting Home Assistant. */
-export const reloadWidgets = (
-  hass: HomeAssistant
-): Promise<ReloadWidgetsResponse> =>
-  hass.callWS<ReloadWidgetsResponse>({
+export const reloadWidgets = (hass: HomeAssistant): Promise<WidgetCatalog> =>
+  hass.callWS<WidgetCatalog>({
     type: "opendisplay_studio/reload_widgets",
     language: hass.language,
   });
+
+/** The same as the last reload has answered. Nothing is loaded. */
+export const listWidgets = (hass: HomeAssistant): Promise<WidgetCatalog> =>
+  hass.callWS<WidgetCatalog>({
+    type: "opendisplay_studio/list_widgets",
+    language: hass.language,
+  });
+
+/** Tells which catalog there is, as `subscribeDelivery` does. */
+export const subscribeWidgets = (
+  connection: HomeAssistant["connection"],
+  tell: (news: WidgetsNews) => void
+): Promise<() => Promise<void>> =>
+  connection.subscribeMessage<WidgetsNews>(
+    tell,
+    { type: "opendisplay_studio/subscribe_widgets" },
+    { resubscribe: false }
+  );
 
 /**
  * What items store for their widgets, in the form of the versions installed now and in the
