@@ -109,6 +109,11 @@ def version(number: str, manifest: str = PLAIN) -> str:
     return manifest.replace("1.2.0", number)
 
 
+# Code that hangs ends by itself after this time, with an error. No test needs that as
+# long as Studio gives up. Without it a test of a missing limit would never end.
+SAFETY_SECONDS = 20
+
+
 class Pause:
     """Lets the code of a package wait until the test ends it."""
 
@@ -121,7 +126,10 @@ class Pause:
         return (
             "import time\nfrom pathlib import Path\n"
             f"Path({str(self._begun)!r}).touch()\n"
+            f"safety_end = time.monotonic() + {SAFETY_SECONDS}\n"
             f"while not Path({str(self._end)!r}).exists():\n    {loop}\n"
+            "    if time.monotonic() > safety_end:\n"
+            "        raise RuntimeError('Nobody gave up this code of a test')\n"
         )
 
     async def begins(self) -> None:
@@ -132,9 +140,11 @@ class Pause:
 
     def began_again(self) -> bool:
         """Say whether the code began since the last time that this was true."""
-        began = self.has_begun()
-        self._begun.unlink(missing_ok=True)
-        return began
+        try:
+            self._begun.unlink()
+        except FileNotFoundError:
+            return False
+        return True
 
     def end(self) -> None:
         self._end.touch()
@@ -152,6 +162,7 @@ def give_up_once(
     @asynccontextmanager
     async def timeout(seconds: float) -> AsyncIterator[None]:
         async with asyncio.timeout(seconds) as limit:
+            assert limit.when() is not None, "there is no limit"
 
             async def end_it() -> None:
                 while not began():  # noqa: ASYNC110 - nobody tells of it

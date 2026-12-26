@@ -28,8 +28,8 @@ PyTurboJPEG==1.8.3
 """
 
 
-def release(*, yanked: bool = False) -> list[dict[str, Any]]:
-    return [{"yanked": yanked}]
+def release(day: str = "", *, yanked: bool = False) -> list[dict[str, Any]]:
+    return [{"yanked": yanked, "upload_time": day}]
 
 
 def requirement_lines(text: str) -> list[str]:
@@ -67,16 +67,33 @@ def test_a_plugin_release_is_made_for_one_stable_version(
 
 @pytest.fixture
 def published(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Stand in for PyPI: the plugin came out for a beta after 2026.10.4."""
+    """
+    Stand in for PyPI: the plugin came out for 2026.10.4, and then for others.
+
+    Those are a beta, a version that was withdrawn, and an older one.
+    """
     plugin = home_assistant.TEST_PLUGIN
-    pages = {
-        "homeassistant": {"releases": {"2026.10.4": release(), "2026.12.3": release()}},
-        plugin: {"releases": {"0.13.9": release(), "0.13.10": release()}},
-        f"{plugin}/0.13.9": {"info": {"requires_dist": ["homeassistant==2026.10.4"]}},
-        f"{plugin}/0.13.10": {
-            "info": {"requires_dist": ["homeassistant==2026.11.0b1"]}
-        },
+    made_for = {
+        "0.13.9": "2026.10.4",
+        "0.13.10": "2026.11.0b1",
+        "0.13.11": "2026.11.0",
+        "0.13.12": "2026.9.4",
     }
+    versions = {
+        "2026.9.4": release("2026-10-01"),
+        "2026.10.4": release("2026-10-20"),
+        "2026.11.0": release("2026-11-04", yanked=True),
+        "2026.12.3": release("2026-12-20"),
+    }
+    # The one for 2026.9.4 comes last, as late as one for 2026.12.3 could.
+    days = ("2026-10-21", "2026-10-29", "2026-11-05", "2026-12-21")
+    pages = {
+        "homeassistant": {"releases": versions},
+        plugin: {"releases": dict(zip(made_for, map(release, days), strict=True))},
+    }
+    for number, version in made_for.items():
+        requirement = f"homeassistant=={version}"
+        pages[f"{plugin}/{number}"] = {"info": {"requires_dist": [requirement]}}
     monkeypatch.setattr(home_assistant, "_pypi", pages.__getitem__)
     return pages
 
@@ -110,6 +127,7 @@ def test_home_assistant_decides_the_versions_of_what_it_ships() -> None:
             REQUIREMENTS.read_text(encoding="utf-8"),
             "2026.12.3",
             CONSTRAINTS,
+            ["py-opendisplay==8.3.1"],
             test_plugin=True,
         )
     )
@@ -118,6 +136,8 @@ def test_home_assistant_decides_the_versions_of_what_it_ships() -> None:
     assert {"habluetooth", "home-assistant-frontend", "pyturbojpeg"} < set(lines)
     assert home_assistant.TEST_PLUGIN in lines
     assert "pytest-xdist" in lines
+    uploads = [line for line in lines if line.startswith("py-opendisplay")]
+    assert uploads == ["py-opendisplay==8.3.1"]
     assert not [
         line for line in lines if line.startswith(("odl-", "homeassistant==2026.10"))
     ]
@@ -129,6 +149,7 @@ def test_without_the_test_plugin_its_clock_library_stays() -> None:
             "pytest\npytest-homeassistant-custom-component\nruff==0.17.8\n",
             "2026.12.3",
             CONSTRAINTS,
+            [],
             test_plugin=False,
         )
     )
@@ -403,10 +424,10 @@ def test_one_job_has_all_checks_and_runs_the_suite_in_parallel() -> None:
     checks = _workflow("integration.yml")["jobs"]["checks"]
     # The scripts that merge pull requests know the name, so it holds no version.
     assert checks["name"] == "Checks"
-    assert "strategy" not in checks
+    assert "home-assistant" not in checks.get("strategy", {}).get("matrix", {})
     steps = checks["steps"]
     install = steps[_position(steps, "scripts.integration.environment")]
-    assert install["env"] == {"HOME_ASSISTANT": "${{ needs.build.outputs.tested }}"}
+    assert install["env"]["HOME_ASSISTANT"] == "${{ needs.build.outputs.tested }}"
     for check in ("ruff check .", "ruff format --check .", "mypy custom_components"):
         # Also after another check failed.
         condition = steps[_position(steps, check)]["if"]

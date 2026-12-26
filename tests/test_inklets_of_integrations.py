@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import threading
 from collections import Counter
 from contextlib import suppress
@@ -43,6 +44,7 @@ from .test_install_package import (
     FOLDER,
     PLAIN,
     PROVIDES,
+    SAFETY_SECONDS,
     WITH_OPTION,
     Installer,
     Pause,
@@ -122,6 +124,7 @@ def give_up_those_that_hang(
         future.add_done_callback(under_way.discard)
         while not future.done() and asyncio.get_running_loop().time() < end:
             if began() and len(given_up) + len(under_way) <= count:
+                assert math.isfinite(end), "there is no limit"
                 under_way.discard(future)
                 given_up.append(future)
                 end = 0
@@ -566,7 +569,7 @@ class TestBroken:
             "import asyncio\n"
             "async def async_get_widget_folder(hass):\n"
             "    hass.data['asked'] = hass.data.get('asked', 0) + 1\n"
-            "    await asyncio.Event().wait()\n"
+            f"    await asyncio.wait_for(asyncio.Event().wait(), {SAFETY_SECONDS})\n"
         )
         others.add(ACME, GOOD, hook)
         others.add(ZETA, another("other"), name="Zeta")
@@ -708,7 +711,9 @@ class TestBroken:
 
         await others.set_up(ACME)
 
-        assert [error["folder"] for error in errors(studio)] == sorted(packages)
+        found = errors(studio)
+        assert [error["folder"] for error in found] == sorted(packages)
+        assert all("did not finish within" in error["message"] for error in found)
         assert origins(studio) == {WIDGET_ID: ACME}
 
     async def test_the_packages_are_loaded_beside_each_other(
@@ -740,6 +745,21 @@ class TestBroken:
 
         assert errors(studio) == []
         assert len(origins(studio)) == 6
+
+    async def test_good_work_that_is_not_done_yet_gets_its_time(self) -> None:
+        """The tests of those that hang wait for good work before Studio does."""
+        loop = asyncio.get_running_loop()
+        work = loop.create_future()
+        waiting = asyncio.create_task(
+            widget_platforms._async_in_time(work, loop.time() + SAFETY_SECONDS)
+        )
+        for _ in range(10):
+            await asyncio.sleep(0)
+        assert not waiting.done()
+
+        work.set_result("ready")
+
+        assert await waiting == "ready"
 
     async def test_the_steps_and_the_integrations_do_not_add_up(
         self,
@@ -796,14 +816,19 @@ class TestBroken:
             if event.data[ATTR_COMPONENT] != ACME:
                 return
             most: int = vars(vars(hass.loop)["_default_executor"])["_max_workers"]
-            busy.extend(hass.loop.run_in_executor(None, free.wait) for _ in range(most))
+            busy.extend(
+                hass.loop.run_in_executor(None, free.wait, SAFETY_SECONDS)
+                for _ in range(most)
+            )
 
         hass.bus.async_listen(EVENT_COMPONENT_LOADED, occupy_all_threads)
         studio = await others.set_up_studio()
-        assert await async_setup_component(hass, ACME, {})
-        # The import was given up. The reload after it waits for a thread too.
-        await until(studio.widget_reloads.lock.locked)
-        free.set()
+        try:
+            assert await async_setup_component(hass, ACME, {})
+            # The import was given up. The reload after it waits for a thread too.
+            await until(studio.widget_reloads.lock.locked)
+        finally:
+            free.set()
         await asyncio.gather(*busy)
         await hass.async_block_till_done()
         assert origins(studio) == {}

@@ -51,21 +51,37 @@ def supported_version(requirements: Iterable[str]) -> str | None:
     return None
 
 
-def newest_testable_version() -> str:
+def _published(project: Mapping[str, Any], version: str) -> str:
+    return min(str(file["upload_time"]) for file in project["releases"][version])
+
+
+def newest_testable_version(home_assistant: Mapping[str, Any]) -> str:
     """Return the newest stable version for which the test plugin exists."""
-    for release in stable_versions(_pypi(TEST_PLUGIN)):
+    plugin = _pypi(TEST_PLUGIN)
+    best = None
+    better = stable_versions(home_assistant)
+    # A later release of the plugin can be for an older Home Assistant.
+    for release in stable_versions(plugin):
+        published = _published(plugin, release)
+        # It cannot be for one that came out after it. This saves hundreds of requests.
+        if all(_published(home_assistant, one) > published for one in better):
+            continue
         requirements = _pypi(f"{TEST_PLUGIN}/{release}")["info"]["requires_dist"]
         version = supported_version(requirements)
-        if version is not None:
-            return version
-    message = f"{TEST_PLUGIN} supports no stable Home Assistant version"
-    raise ValueError(message)
+        if version in better:
+            best = version
+            better = better[: better.index(version)]
+    if best is None:
+        message = f"{TEST_PLUGIN} supports no stable Home Assistant version"
+        raise ValueError(message)
+    return best
 
 
 def main() -> None:
     """Print the outputs, and a warning when the tests cannot use the latest version."""
-    latest = stable_versions(_pypi("homeassistant"))[0]
-    tested = newest_testable_version()
+    home_assistant = _pypi("homeassistant")
+    latest = stable_versions(home_assistant)[0]
+    tested = newest_testable_version(home_assistant)
     if tested != latest:
         sys.stderr.write(
             f"::warning::The latest stable Home Assistant is {latest}, but "

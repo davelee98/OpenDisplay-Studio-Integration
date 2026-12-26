@@ -34,6 +34,8 @@ from scripts.render_comparison import APPROVED_LAYOUT, APPROVED_RENDERER
 HOME_ASSISTANT: Final = "homeassistant"
 # Comes with the test plugin otherwise. The comparison stops the clock with it.
 CLOCK_LIBRARY: Final = "freezegun"
+# Home Assistant's own integration for the displays. The tests run its image code.
+UPLOADER: Final = Path("components/opendisplay/manifest.json")
 FAILURE: Final = "Installation failed, see above"
 # Prints the hash of the file that each library named on the command line came from.
 PRINT_SOURCES: Final = """\
@@ -54,17 +56,23 @@ def _name(line: str) -> str | None:
 
 
 def shared_requirements(
-    requirements: str, home_assistant: str, constraints: str, *, test_plugin: bool
+    requirements: str,
+    home_assistant: str,
+    constraints: str,
+    uploader: Collection[str],
+    *,
+    test_plugin: bool,
 ) -> str:
     """
     Return the test requirements for another Home Assistant version.
 
     A package that Home Assistant ships loses its version here and gets it from the
-    constraints. The libraries under test are left out.
+    constraints. Those of the `uploader` are not in there, so they replace the ones
+    here. The libraries under test are left out.
     """
     shipped = _names(constraints)
-    left_out = {*LIBRARIES, HOME_ASSISTANT}
-    added = [f"{HOME_ASSISTANT}=={home_assistant}"]
+    left_out = {*LIBRARIES, HOME_ASSISTANT, *_names("\n".join(uploader))}
+    added = [f"{HOME_ASSISTANT}=={home_assistant}", *uploader]
     if test_plugin:
         added.append("pytest-xdist")
     else:
@@ -114,6 +122,8 @@ def create(
         capture=False,
     )
     constraints = constraints_file(python, FAILURE)
+    manifest = Path(constraints).parent / UPLOADER
+    uploader = json.loads(manifest.read_text(encoding="utf-8"))["requirements"]
     with tempfile.TemporaryDirectory() as folder:
         shared = Path(folder) / "requirements.txt"
         shared.write_text(
@@ -121,6 +131,7 @@ def create(
                 requirements,
                 home_assistant,
                 Path(constraints).read_text(encoding="utf-8"),
+                uploader,
                 test_plugin=test_plugin,
             ),
             encoding="utf-8",
