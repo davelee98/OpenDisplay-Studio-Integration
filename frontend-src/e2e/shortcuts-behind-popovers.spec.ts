@@ -412,14 +412,16 @@ test.describe("Space and drag moves the view, not the element", () => {
     await page.getByRole("button", { name: "Design", exact: true }).click();
   });
 
-  test("after ArrowDown and Escape in a context menu", async ({ page }) => {
-    await openMenu(item(page, "reading"));
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Escape");
-    await expect(menu(page)).toHaveCount(0);
+  for (const key of ["Escape", "Enter"]) {
+    test(`after ArrowDown and ${key} in a context menu`, async ({ page }) => {
+      await openMenu(item(page, "reading"));
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press(key);
+      await expect(menu(page)).toHaveCount(0);
 
-    await expectViewMoves(page);
-  });
+      await expectViewMoves(page);
+    });
+  }
 
   test("after Tab and Escape in a popover", async ({ page }) => {
     await item(page, "reading").click();

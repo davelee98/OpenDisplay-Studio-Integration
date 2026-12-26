@@ -50,8 +50,8 @@ const DIALOGS = [
   {
     name: "the settings",
     open: kitchenSettings,
-    value: 4,
-    size: "480 × 800 px · 270°",
+    value: 2,
+    size: "480 × 800 px · 90°",
   },
 ];
 
