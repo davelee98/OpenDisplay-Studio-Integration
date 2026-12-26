@@ -1,0 +1,170 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+full:
+  name: The display reports everything
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: 80
+        battery_low: false
+        battery_entity: sensor.display_battery
+        signal: 3
+
+battery-low:
+  name: The battery is low and the signal weak
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: 12
+        battery_low: true
+        battery_entity: sensor.display_battery
+        signal: 1
+
+low-and-silent:
+  name: The battery was low when the display was last heard
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: null
+        battery_low: true
+        battery_entity: sensor.display_battery
+        signal: null
+
+no-battery:
+  name: A display on a cable has no battery
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: null
+        battery_low: false
+        battery_entity: null
+        signal: 4
+
+only-time:
+  name: Only the time
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {showBattery: false, showSignal: false}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: 80
+        battery_low: false
+        battery_entity: sensor.display_battery
+        signal: 3
+
+only-display:
+  name: Only the battery and the signal
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {showTime: false}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: 45
+        battery_low: false
+        battery_entity: sensor.display_battery
+        signal: 0
+
+twelve-hours:
+  name: 12 hours, and a full battery
+  language: en
+  now: "2026-09-30T22:08:00+02:00"
+  options: {use24h: false}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-09-30T22:08:00+02:00"
+        battery: 100
+        battery_low: false
+        battery_entity: sensor.display_battery
+        signal: 4
+
+longest-german:
+  name: The longest date in German
+  language: de
+  now: "2026-10-28T20:08:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-10-28T20:08:00+01:00"
+        battery: 100
+        battery_low: false
+        battery_entity: sensor.display_battery
+        signal: 2
+
+longest-polish:
+  name: The longest date in Polish
+  language: pl
+  now: "2026-09-28T20:08:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-09-28T20:08:00+02:00"
+        battery: 100
+        battery_low: false
+        battery_entity: sensor.display_battery
+        signal: 2
+
+nothing-chosen:
+  name: Everything is turned off
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {showTime: false, showBattery: false, showSignal: false}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: 80
+        battery_low: false
+        battery_entity: sensor.display_battery
+        signal: 3
+
+nothing-known:
+  name: The display reports neither battery nor signal
+  language: de
+  now: "2026-12-25T14:05:00+01:00"
+  options: {showTime: false}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: null
+        battery_low: false
+        battery_entity: null
+        signal: null
+
+# This widget has nothing to pick. What can be missing is the display.
+missing-sources:
+  name: The dashboard is linked to no display
+  language: en
+  now: "2026-12-25T14:05:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    display:
+      - drawn_at: "2026-12-25T14:05:00+01:00"
+        battery: null
+        battery_low: false
+        battery_entity: null
+        signal: null

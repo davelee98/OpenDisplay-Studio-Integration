@@ -167,11 +167,14 @@ class SendRequest(NamedTuple):
 class SentDashboard:
     """A picture that was handed to OpenDisplay, and what each display said to it."""
 
-    # That of the first display. Behind another frame it is smaller, with the same data.
+    # That of the first display. That of another one can be smaller for its frame, and
+    # show its own battery and signal.
     # None if every display has to wait: then nothing is drawn.
     rendered: RenderedDashboard | None
     # By device ID. Each error names its display and is safe to show.
     outcomes: dict[str, Outcome]
+    # When the first of the pictures is known to go out of date, in UTC.
+    next_change_at: datetime | None = None
 
     def delivery_to(self, device_id: str) -> Delivery | None:
         """Return what a display was sent, None if nothing went out, or raise."""
@@ -427,7 +430,9 @@ async def async_send_dashboard(
     """
     Draw a validated dashboard and upload its picture to each display in turn.
 
-    It is drawn once for each different frame of the displays, with the same data.
+    It is drawn once for each different frame of the displays, with the same data. If an
+    Inklet shows something about its display, it is drawn for each display, see
+    `async_render_for_displays`.
 
     A display that may not be updated yet gets the dashboard later, see `send_rules.py`,
     and one that is paused does not get it.
@@ -468,7 +473,12 @@ async def _async_send(
         return SentDashboard(None, outcomes)
     with _logged(hass, due, request, dashboard_id, name) as sends:
         rendered = await _async_send_due(hass, dashboard, sends, request, outcomes)
-    return SentDashboard(rendered, outcomes)
+    changes = [picture.compiled.next_change_at for picture in rendered.values()]
+    return SentDashboard(
+        next(iter(rendered.values())),
+        outcomes,
+        min((change for change in changes if change is not None), default=None),
+    )
 
 
 async def _async_send_due(
@@ -477,8 +487,12 @@ async def _async_send_due(
     sends: dict[str, LoggedSend],
     request: SendRequest,
     outcomes: dict[str, Outcome],
-) -> RenderedDashboard:
-    """Draw the dashboard, upload it and add how that ended to `outcomes`."""
+) -> dict[str, RenderedDashboard]:
+    """
+    Draw the dashboard, upload it and add how that ended to `outcomes`.
+
+    Return the picture for each display.
+    """
     begun_at = dt_util.utcnow()
     number = _sent_pictures(hass).number_request()
     shutdown = Shutdown(hass)
@@ -531,7 +545,7 @@ async def _async_send_due(
             begun_at,
             outcomes[device_id],
         )
-    return next(iter(rendered.values()))
+    return rendered
 
 
 @harmless

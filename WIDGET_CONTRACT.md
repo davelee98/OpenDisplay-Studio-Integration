@@ -32,6 +32,7 @@ sources[0].selector: …`). Required: `api` (must be `1`), `id` (kebab-case), `n
 | `sources[]` | What the user picks: `key`, `label`, a Home Assistant `selector` (entity, device, area), `required`, `max`, `data` (the data provider that resolves the picks) and `perSource[]` fields stored per pick (`label`, `color`, …). A field with its own `data` holds one more entity, whose data is in `context.field_data`. |
 | `options[]` | How it looks: sections of fields, each with `key`, `label`, `selector` and `default`. The colour selector is `opendisplay_color`; `opendisplay_ranges` is a list of colored ranges of a scale, each `{from, color}`, which `sdk.spans_of` turns into stretches of the scale; `opendisplay_font` is the file name of an installed font. An option with `optional: true` may be left unset (`null`), which a renderer reads as automatic. With `showWhen` the panel shows an option only while another one has a certain value, see [Options that hide](docs/inklet-spec.md#options). |
 | `homeData` | Data about the home itself, for which the user picks nothing: a name in `context.data` and the provider that returns its one value. |
+| `displayData` | The same for data about the display that the picture is for, such as its battery. The dashboard is then drawn for each display. |
 | `data` | Parameters for a provider; `"@options.days"` reads an option, and `"@pick.attribute"` a `perSource` field of the pick. |
 
 ## Stored item
@@ -59,8 +60,8 @@ placeholder until the package returns.
 
 A provider reads Home Assistant and returns plain, localized data. The built-in ones
 (`entity_state`, `entity_status`, `entity_history`, `device_entities`, `calendar_events`,
-`todo_items`, `weather_forecast` and `home_energy`) fetch each distinct source and parameter
-combination once per render.
+`todo_items`, `weather_forecast`, `home_energy` and `display_status`) fetch each distinct source and
+parameter combination once per render.
 A provider can override `entities_read(source_id, value)` to return the set of entity ids to
 watch. The default is `{source_id}`. For a device the preview watches its entities.
 It can override `next_change(source_id, value)` to return when the value goes out of date by
