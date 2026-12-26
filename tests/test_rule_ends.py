@@ -19,10 +19,17 @@ from custom_components.opendisplay_studio.sending import (
 )
 
 from . import test_running_rules as rules
+from .test_battery_mark import measure
+from .test_display_data import with_strip
 from .test_display_entities import AUTOMATION
 from .test_paced_sends import at
 from .test_running_rules import HOUR, QUIET, be_off, load_what_runs, store_what_runs
-from .test_send_dashboard import HacsUploadError, add_display, entry_of
+from .test_send_dashboard import (
+    HacsUploadError,
+    add_display,
+    entry_of,
+    media_picture,
+)
 from .test_unchanged_pictures import HacsLatestWins, media, outside
 
 if TYPE_CHECKING:
@@ -935,3 +942,67 @@ class TestAfterARestart:
         await wall.until(HOUR)
 
         assert wall.times == [(0.1, "N")]
+
+
+class TestTwoDisplaysWithAStatusStrip:
+    """Its dashboard is drawn for each display, because each has its own battery."""
+
+    @pytest.fixture
+    async def bath(self, wall: Wall, uploads: Uploads) -> str:
+        """Show N on both displays, and give both a rule with the strip."""
+        bath = add_display(wall.hass, "Bath")
+        measure(wall.hass, "Hall", 80)
+        measure(wall.hass, "Bath", 12)
+        await wall.show_normal(quietHours=QUIET)
+        await wall.kept.show(wall.dashboards["N"], bath, quietHours=QUIET)
+        create = wall.studio.dashboards.async_create
+        wall.dashboards["S"] = await create(with_strip(deviceId=wall.hall))
+        await wall.add("in hall", 10, shows="S")
+        await wall.add("in bath", 10, shows="S", device_id=bath)
+        await wall.until(20)
+        self.normal = dict(uploads.pictures)
+        return bath
+
+    async def expected(self, wall: Wall, bath: str) -> dict[str, bytes]:
+        """Return the dashboard of the rules as each display has to show it."""
+        value = with_strip(deviceId=bath)
+        in_bath = await wall.studio.dashboards.async_create(value)
+        pictures = {
+            wall.hall: await wall.picture("S"),
+            bath: await media_picture(wall.hass, in_bath["id"]),
+        }
+        assert pictures[wall.hall] != pictures[bath]
+        return pictures
+
+    async def test_each_one_shows_its_own_and_then_the_normal_one(
+        self, wall: Wall, uploads: Uploads, bath: str
+    ) -> None:
+        wall.begin("in hall")
+        wall.begin("in bath", bath)
+        await wall.home.settle()
+        assert uploads.pictures == await self.expected(wall, bath)
+        await wall.until(31)
+
+        assert uploads.pictures.keys() == self.normal.keys()
+        assert uploads.pictures == self.normal
+
+    async def test_one_send_to_both_brings_what_both_still_have_to_get(
+        self, wall: Wall, uploads: Uploads, bath: str
+    ) -> None:
+        for device_id in (wall.hall, bath):
+            uploads.errors[device_id] = HacsUploadError("BLE timeout")
+        wall.begin("in hall")
+        wall.begin("in bath", bath)
+        await wall.home.settle()
+        uploads.errors.clear()
+        displays = [wall.hall, bath]
+        request = SendRequest("person", force=False, context=None)
+        await async_send_dashboard(wall.hass, wall.dashboards["S"], displays, request)
+        await wall.home.settle()
+        assert uploads.pictures == await self.expected(wall, bath)
+        rules = wall.studio.running_rules
+        assert [rules.change(device_id) for device_id in displays] == [None, None]
+        wall.times.clear()
+        await wall.until(29)
+
+        assert wall.times == []
