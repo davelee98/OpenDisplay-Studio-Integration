@@ -6,8 +6,8 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.exceptions import TemplateError
-from homeassistant.helpers.template import Template
+from homeassistant.helpers.template import Template, TemplateEnvironment
+from jinja2 import TemplateSyntaxError, nodes
 
 from .items import every_item
 from .outside_access import UncheckedTemplate
@@ -168,12 +168,24 @@ def has_expressions(items: list[dict[str, Any]]) -> bool:
     )
 
 
-def _syntax_error(hass: HomeAssistant, template: str) -> str | None:
-    """Return where the syntax of a template is wrong, without quoting the template."""
+def _template_error(environment: TemplateEnvironment, template: str) -> str | None:
+    """
+    Say what is wrong with a template, without running, compiling or quoting it.
+
+    Compiling is not harmless: Jinja then calculates what is constant, and the filters
+    of Home Assistant that read a state count as such.
+    """
     try:
-        Template(template, hass).ensure_valid()
-    except TemplateError as err:
-        return f"the syntax is wrong in line {getattr(err.__cause__, 'lineno', 1)}"
+        tree = environment.parse(template)
+        for node in tree.find_all((nodes.Filter, nodes.Test)):
+            is_filter = isinstance(node, nodes.Filter)
+            known = environment.filters if is_filter else environment.tests
+            if node.name not in known:
+                return f"a filter or test in line {node.lineno} is unknown"
+    except TemplateSyntaxError as err:
+        return f"the syntax is wrong in line {err.lineno}"
+    except RecursionError:
+        return "the template is nested too deeply"
     return None
 
 
@@ -188,15 +200,18 @@ def without_templates(hass: HomeAssistant, items: list[dict[str, Any]]) -> Resol
     """
     Return the tree with the values that are stored beside its templates.
 
-    No template is evaluated, so nothing here depends on a state. This is the only place
-    that decides it: what else follows the home by itself has to be left out here too.
+    Templates are only parsed, so nothing here depends on a state. This is the only
+    place that decides it: what else follows the home by itself has to be left out here
+    too.
     """
+    # An own one, so nothing gets into the templates that Home Assistant keeps.
+    environment = TemplateEnvironment(hass)
     unchecked = []
     warnings = []
     for item in every_item(items):
         for key, template in item.get("expressions", {}).items():
             unchecked.append(UncheckedTemplate(item["id"], key))
-            if message := _syntax_error(hass, template):
+            if message := _template_error(environment, template):
                 warnings.append(_expression_warning(item, key, message))
     return Resolution(
         items=[_literal(item) for item in items],

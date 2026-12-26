@@ -3,14 +3,23 @@
 from __future__ import annotations
 
 import logging
+from contextlib import ExitStack
 from io import BytesIO
+from operator import mul
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.components.media_source import PlayMedia
 from homeassistant.core import StateMachine
+from homeassistant.helpers.template import Template, TemplateEnvironment
+from homeassistant.helpers.template.states import (
+    AllStates,
+    StateAttrTranslated,
+    StateTranslated,
+)
+from jinja2 import nodes
 from PIL import Image
 
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
@@ -30,6 +39,7 @@ from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
     WidgetRegistry,
+    common_strings,
 )
 
 from .field_dashboards import field_dashboards
@@ -58,6 +68,7 @@ ALARM = "alarm_control_panel.secret"
 READ_CODE = f"state_attr('{ALARM}', 'code')"
 MEDIA = "homeassistant.components.media_source.async_resolve_media"
 CAMERA = "homeassistant.components.camera.async_get_image"
+UNKNOWN_IN_LINE_2 = "a filter or test in line 2 is unknown"
 GUARDED = [Access.NOTHING, Access.WITHOUT_WEB]
 
 FIELDS_WITH_DATA = """
@@ -242,6 +253,10 @@ async def draw(
     )
 
 
+def templated(template: str) -> Item:
+    return {**text(), "expressions": {"value": template}}
+
+
 def answer(rendered: RenderedDashboard) -> str:
     """Return everything that is known after a drawing, as a text to search in."""
     return repr(rendered.compiled)
@@ -261,15 +276,30 @@ def picture(url: str, item_id: str = "picture", **fields: Any) -> Item:
 
 @pytest.fixture
 def home_untouched() -> Iterator[None]:
-    """Fail when anything reads a state or evaluates a template."""
-    template = "homeassistant.helpers.template.Template"
-    with (
-        patch.object(StateMachine, "get", side_effect=AssertionError("a state")),
-        patch.object(StateMachine, "async_all", side_effect=AssertionError("states")),
-        patch(f"{template}.async_render_to_info", side_effect=AssertionError),
-        patch(f"{template}.async_render", side_effect=AssertionError),
-    ):
+    """
+    Fail when anything reads a state, or compiles or evaluates a template.
+
+    Jinja swallows what a filter raises while it compiles, so the calls are counted too.
+    """
+    places = [
+        (StateMachine, "get"),
+        (StateMachine, "async_all"),
+        (AllStates, "__call__"),
+        (StateTranslated, "__call__"),
+        (StateAttrTranslated, "__call__"),
+        (TemplateEnvironment, "compile"),
+        (Template, "async_render_to_info"),
+        (Template, "async_render"),
+    ]
+    with ExitStack() as patches:
+        calls = {
+            place: patches.enter_context(
+                patch.object(*place, side_effect=AssertionError)
+            )
+            for place in places
+        }
         yield
+    assert [place for place, call in calls.items() if call.called] == []
 
 
 FIELD_ITEMS = {
@@ -383,6 +413,116 @@ class TestTemplates:
             "message": "the syntax is wrong in line 2",
         }
         assert checked.compiled.element_items == ["t"]
+
+    @pytest.mark.parametrize(
+        "constant",
+        [
+            f"'{ALARM}' | states",
+            f"'{ALARM}' | state_translated",
+            f"'{ALARM}' | state_attr_translated('code')",
+        ],
+    )
+    async def test_a_filter_on_a_constant_tells_no_state(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData, constant: str
+    ) -> None:
+        # Jinja calculates constants while it compiles. It then leaves out the unknown
+        # filter, or stumbles over it, depending on the state.
+        template = f"{{{{ (({constant}) == 'disarmed') and (1 | no_such_filter) }}}}"
+        answers = []
+
+        for state in ("disarmed", "armed_away"):
+            hass.states.async_set(ALARM, state, {"code": state})
+            checked = await draw(hass, studio, templated(template))
+            told = checked.compiled
+            answers.append((told.warnings, told.item_bounds, told.unchecked))
+
+        assert answers[0] == answers[1]
+
+    @pytest.mark.usefixtures("home_untouched")
+    @pytest.mark.parametrize("name", ["states", "state_translated"])
+    async def test_a_filter_on_a_constant_is_not_run(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData, name: str
+    ) -> None:
+        template = f"{{{{ '{ALARM}' | {name} }}}}"
+
+        checked = await draw(hass, studio, templated(template))
+
+        assert checked.compiled.warnings == []
+
+    async def test_a_calculation_with_constants_is_not_done(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        multiply = Mock(side_effect=mul)
+        monkeypatch.setitem(nodes._binop_to_func, "*", multiply)
+        item = templated("{{ 'long' * 1000 }}")
+
+        await draw(hass, studio, item)
+
+        multiply.assert_not_called()
+
+        # The same place is used when a template is really evaluated.
+        await draw(hass, studio, item, access=Access.FULL)
+
+        multiply.assert_called_once_with("long", 1000)
+
+    @pytest.mark.usefixtures("home_untouched")
+    @pytest.mark.parametrize(
+        ("template", "message"),
+        [
+            ("{{ 1 }}\n{{ 1 | secret_name }}", UNKNOWN_IN_LINE_2),
+            ("{{ 1 }}\n{{ 1 is secret_name }}", UNKNOWN_IN_LINE_2),
+            ("{{ 1 }}\n{% filter secret_name %}{% endfilter %}", UNKNOWN_IN_LINE_2),
+            (
+                f"{{{{ {'(' * 1000}1{')' * 1000} }}}}",
+                "the template is nested too deeply",
+            ),
+        ],
+        ids=["filter", "test", "block", "deep"],
+    )
+    async def test_what_cannot_work_is_told_without_the_template(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        template: str,
+        message: str,
+    ) -> None:
+        checked = await draw(hass, studio, templated(template))
+
+        [warning] = checked.compiled.warnings
+        assert warning.code == "expression_failed"
+        assert warning.details["message"] == message
+        assert checked.compiled.element_items == ["t"]
+
+    @pytest.mark.usefixtures("home_untouched")
+    @pytest.mark.parametrize(
+        "template",
+        [
+            "{{ states.sensor | map(attribute='state') | average(0) }}",
+            f"{{{{ '{ALARM}' is is_state('disarmed') }}}}",
+            "{% for x in [1] %}{% break %}{% endfor %}{% do [].append(1) %}",
+            "{% from 'missing.jinja' import macro %}{{ macro() }}",
+        ],
+    )
+    async def test_what_home_assistant_adds_to_jinja_is_known(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData, template: str
+    ) -> None:
+        checked = await draw(hass, studio, templated(template))
+
+        assert checked.compiled.warnings == []
+
+
+@pytest.mark.parametrize(
+    ("language", "file"),
+    [("xx", "en"), ("xx-a1-b2", "en"), ("de-AT", "de"), ("de-x-one", "de")],
+)
+def test_languages_without_a_file_share_the_words_of_their_fallback(
+    language: str, file: str
+) -> None:
+    # A dashboard may have any code, so an entry for each would never stop growing.
+    assert common_strings(language) is common_strings(file)
 
 
 class TestData:

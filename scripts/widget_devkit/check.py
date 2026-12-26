@@ -453,14 +453,14 @@ def _translated(package: WidgetPackage, language: str) -> set[str]:
     Return the keys that need no text in the package's file of `language`.
 
     A dialect such as `de-AT` falls back to its base. The words that all packages share
-    are not the author's to translate, also where Studio shows them in English.
+    are not the author's to translate, also where Studio shows them in English. But an
+    empty text of the package would hide such a word.
     """
     base = language.split("-", maxsplit=1)[0]
     words = {**package.translations.get(base, {}), **package.translations[language]}
-    keys = _filled(words)
-    shared = (COMMON_TRANSLATIONS / f"{DEFAULT_LANGUAGE}.json").read_text("utf-8")
-    keys.update(json.loads(shared))
-    return keys
+    path = COMMON_TRANSLATIONS / f"{DEFAULT_LANGUAGE}.json"
+    shared: dict[str, str] = json.loads(path.read_text("utf-8"))
+    return _filled(words) | (shared.keys() - words.keys())
 
 
 def _untranslated(language: str, key: str) -> Finding:

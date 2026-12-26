@@ -876,11 +876,12 @@ class TestLoadingInStudio:
             ]
 
     async def test_an_inklet_of_studio_that_failed_is_told_apart(
-        self, hass: HomeAssistant, call: Call
+        self, hass: HomeAssistant, call: Call, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # The panel offers to remove only what the user added.
         failed = LoadError("gauge", "it is broken", builtin=True)
-        hass.data[DOMAIN].widgets.errors.append(failed)
+        # All tests share this catalog, so it must be as before afterwards.
+        monkeypatch.setattr(hass.data[DOMAIN].widgets, "errors", [failed])
 
         result = (await call("list_widgets"))["result"]
 

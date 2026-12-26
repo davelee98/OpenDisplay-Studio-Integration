@@ -312,13 +312,20 @@ def _runtime_strings(
 
 
 @cache
+def _common_strings() -> dict[str, dict[str, str]]:
+    translations = _read_translations(COMMON_TRANSLATIONS)
+    return {code: _runtime_strings(translations, code) for code in translations}
+
+
 def common_strings(language: str) -> dict[str, str]:
     """
     Return the runtime strings that every widget shares, for a picture without one.
 
     Reads files the first time: call it from an executor job.
     """
-    return _runtime_strings(_read_translations(COMMON_TRANSLATIONS), language)
+    strings = _common_strings()
+    base = language.split("-", maxsplit=1)[0]
+    return strings.get(language) or strings.get(base) or strings[DEFAULT_LANGUAGE]
 
 
 def load_message(error: BaseException) -> str:

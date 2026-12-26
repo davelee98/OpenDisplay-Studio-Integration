@@ -17,7 +17,8 @@ class Access(Enum):
 
     # Everything, for each picture that a user or a display sees.
     FULL = "full"
-    # All of the home but nothing from the web, for a user who reviews a proposal.
+    # All of the home but no web address of the dashboard, for a user who reviews a
+    # proposal. An entity may still fetch its picture from the web by itself.
     WITHOUT_WEB = "without_web"
     # Only the dashboard, for the check of a proposal that an assistant is told about.
     NOTHING = "nothing"
