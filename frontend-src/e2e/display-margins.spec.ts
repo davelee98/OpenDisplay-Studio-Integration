@@ -318,7 +318,9 @@ test.describe("the pixels that the frame hides", () => {
       marginsError: "Hall: margins.top must be a whole number",
     });
     const warning = page.locator("ods-display-card ha-alert");
-    await expect(warning).toContainText("enter them again and save");
+    await expect(warning).toContainText(
+      "check the pixels that the frame hides"
+    );
     await expect(warning).not.toContainText("margins.top");
 
     await saveButton(page).click();

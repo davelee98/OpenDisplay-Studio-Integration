@@ -1734,6 +1734,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_margins") {
       return displays.setMargins(message) as T;
     }
+    if (message.type === "opendisplay_studio/set_display_battery_mark") {
+      return displays.setBatteryMark(message) as T;
+    }
     if (
       message.type === "opendisplay_studio/pause_display" ||
       message.type === "opendisplay_studio/resume_display"
@@ -1775,6 +1778,9 @@ const hass: HomeAssistant = {
         .join("\n");
       return {
         ...drawnOnDisplay(dashboard),
+        ...(displays.needsBatteryMark(dashboard.display.deviceId) && {
+          batteryMark: true,
+        }),
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         exampleItems: widgetsAwaitingSources(

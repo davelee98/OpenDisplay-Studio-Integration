@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Move small elements on the canvas. Drag a selected icon, a short text or a thin rectangle by its
+  middle and it moves, at every zoom and also with a finger. Before, it often became larger instead.
+  The squares that change the size now stand further out on a small element. A short line and a small
+  polygon keep their points, so with a mouse drag them beside the points.
+- The frame, the handles and the guides on the canvas have the colors of your Home Assistant theme.
+  Beside the main color is a black or white line, so that the frame shows on every picture.
 - Show a value as a bar. The Gauge has the new style "Bar", lying or standing, with its minimum and
   maximum and the colors of its ranges. A Sensor list can show a bar beside each value with "Show
   bars", all on one scale, to compare the temperatures of rooms. Gauges and lists you already have do
@@ -48,8 +54,9 @@
   as a warning. The page that shows it follows in the panel.
 - See on the display itself that its battery is low. From 15 % on, a small battery appears in the top
   right corner of the picture, until the battery has 20 % again. It comes with the next update, so it
-  costs one more picture when the battery gets low and one after charging. A switch for each display
-  follows in the panel.
+  costs one more picture when the battery gets low and one after charging. You can turn it off for
+  each display, in the settings under Displays, where the card also says when the battery is low. The
+  editor says whose battery it is.
 <!-- Do not release this entry before roadmap step 18.3b: until then a display with a Status strip
      gets a new picture at every check. Then remove the bold part, what follows it and this note. -->
 - See on the display when its picture was made, with the battery and signal of that display. The new

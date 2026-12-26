@@ -23,9 +23,14 @@ interface SaveKind<Value> {
 
 const NONE: DisplaySave = { isSaving: false, failure: "" };
 
-/** The values of one kind that are on their way to the backend, one save for each display. */
+/**
+ * The values of one kind that are on their way to the backend, one save for each display. The
+ * backend stores them in their order, so the last one decides what became of it.
+ */
 export class DisplaySaves<Value> {
   private readonly saves = new Map<string, DisplaySave>();
+  /** The last value of each display that has no answer yet. */
+  private readonly onTheirWay = new Map<string, { value: Value }>();
   /** The values that got no answer. They may be stored. */
   private readonly unsure = new Map<string, Value>();
   /** What each display had when it was last told. */
@@ -40,6 +45,10 @@ export class DisplaySaves<Value> {
 
   public of(deviceId: string): DisplaySave {
     return this.saves.get(deviceId) ?? NONE;
+  }
+
+  protected valueOnItsWay(deviceId: string): Value | undefined {
+    return this.onTheirWay.get(deviceId)?.value;
   }
 
   /** Forgets the failures that what the displays have now shows to be over. */
@@ -69,27 +78,40 @@ export class DisplaySaves<Value> {
     return before !== undefined && before !== told;
   }
 
-  /** Stores a value. Says why that did not work, in words for any place of the panel. */
+  /**
+   * Stores a value. Says why that did not work, in words for any place of the panel, but
+   * nothing if a newer value took its place meanwhile.
+   */
   public async send(
     hass: HomeAssistant,
     deviceId: string,
     value: Value
   ): Promise<string> {
     const { store, failureText, noAnswerOnCard } = this.kind;
+    const sent = { value };
+    this.onTheirWay.set(deviceId, sent);
     this.unsure.delete(deviceId);
     this.note(deviceId, { isSaving: true, failure: "" });
     try {
       await store(hass, deviceId, value);
-      this.note(deviceId, NONE);
+      if (this.isLast(deviceId, sent)) this.note(deviceId, NONE);
       return "";
     } catch (error) {
       const text = failureText(error);
+      if (!this.isLast(deviceId, sent)) return "";
       const isUnsure = isUnanswered(error);
       if (isUnsure) this.unsure.set(deviceId, value);
       const failure = isUnsure ? noAnswerOnCard() : text;
       this.note(deviceId, { isSaving: false, failure });
       return text;
     }
+  }
+
+  /** Whether nothing newer is on its way. If so, that has its answer now. */
+  private isLast(deviceId: string, sent: { value: Value }): boolean {
+    const isLast = this.onTheirWay.get(deviceId) === sent;
+    if (isLast) this.onTheirWay.delete(deviceId);
+    return isLast;
   }
 
   private note(deviceId: string, save: DisplaySave): void {

@@ -697,7 +697,8 @@ Good to know:
 - **A low battery shows in the picture.** When the battery of a display has 15 % or less, a small
   battery appears in the top right corner, over the dashboard. It goes away once the battery has 20 %
   again. Both come with the next update, at the latest after the longest interval. The editor shows
-  the mark for the display of the dashboard. It is not in your dashboard or in exported files.
+  the mark for the display of the dashboard. It is not in your dashboard or in exported files. To turn
+  it off for a display, open **More** on its card and turn off **Show when the battery is low**.
 - **A Status strip updates the display at every check.** Its time is always new, so the picture is
   never the same. Choose a longer longest interval if the display runs on a battery.
 - After a restart of Home Assistant, Studio goes on after about two minutes.

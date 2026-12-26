@@ -91,6 +91,7 @@ export interface OdsEventMap {
   "quiet-hours-change": { hours: QuietHours | null };
   "margins-save": { margins: Margins };
   "sent-picture-close": undefined;
+  "battery-mark-change": { shown: boolean };
   "pause-change": { change: PauseChange };
   "update-offer-close": undefined;
   // settings of the open dashboard
