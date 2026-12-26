@@ -1239,11 +1239,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
   L0.2c supersedes the packaging choice; the wheel requirement still applies.
   - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
-    today) and the latest stable release here, in L0.3 and in L6.1.
+    then) and the latest stable release here, in L0.3 and in L6.1.
     - **Changed by the maintainer on 2026-12-26:** test on one version only, the current
       one. For the test suite, `mypy` and Ruff that is the newest stable version that
       `pytest-homeassistant-custom-component` supports. What needs no plugin runs on the
       latest stable release. This also holds for L0.3 and L6.1.
+    - **Also decided on 2026-12-26:** the oldest supported version is 2026.10.0, and
+      `hacs.json` names it. Code that only older versions need is still there.
   - Require wheels for supported Home Assistant Python versions on Linux amd64 and
     aarch64, both glibc and musl. Target Windows x64 and Apple Silicon macOS for
     development. Use the stable ABI where supported.
