@@ -2379,8 +2379,13 @@ the same display.
   - [x] **15.2b** Home Assistant's triggers start the rules. A rule that is shown and fires again
     only lasts longer, a press draws anew. After 12 changes in an hour a rule is ignored until the
     hour is over. If it has no end, its last start is made up for then. Fixed times that Home
-    Assistant missed are made up for. Rules cannot be made in the panel before 15.2c.
-  - [ ] **15.2c** Rules on the tab `Displays`.
+    Assistant missed are made up for. Rules cannot be made in the panel before 15.2d.
+  - [x] **15.2c** The details of a display list its rules, what is wrong with them and which one
+    runs. A rule can be turned off or deleted, and a running one ended.
+  - [ ] **15.2d** Rules are made and edited on a page of the tab `Displays`, with Home Assistant's
+    trigger picker. Nothing typed is lost, and an unanswered save never makes a second rule.
+  - [ ] **15.2e** Shortcuts for a time and a button of the display. The overview, the texts after a
+    send and those of a pause name the running rule.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment. Count duration from the
@@ -2544,6 +2549,9 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   dashboard.
 - [ ] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
   saved in Home Assistant's media folder through Home Assistant's own upload.
+  - [x] **17.6a** Photos stand upright, whichever way the camera was held (EXIF), from every source
+    and in dashboards that already exist.
+  - [ ] **17.6b** Uploading, by button and by dropping.
 - [ ] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
   stays. The choice holds when the frame changes size.
 - [ ] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.
@@ -2668,12 +2676,16 @@ dashboard without any setting.
 Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part of
 [Lean Taffy](#milestone-0--lean-taffy). Step 19.9 depends on the [layout backlog](LAYOUT_BACKLOG.md).
 
-- [ ] **19.1 Select all and same size.** `Ctrl+A` selects all, and several elements can get the same
-  width or height as the first one.
+- [x] **19.1 Select all and same size** (`match-size.ts`). `Ctrl+A` selects all, and several elements
+  can get the same width or height as the first one.
 - [ ] **19.2 Shared settings.** With several elements selected, the properties show the settings
   they share, such as color or font. Different values show as mixed. A change is one undo step.
 - [ ] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
   decimals and its unit, with text before and after, and writes no template.
+  - [x] **19.3a** Store, draw, export and import it. A Text element keeps it in `bindings`, beside
+    its text, and has a template or a binding there, never both. A missing entity shows "—" and
+    gives a warning; one without a value shows "—". The ODL tab shows the text of this moment.
+  - [ ] **19.3b** Choose it in the properties of a Text element.
 - [ ] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing.
 - [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
   backend evaluates it, as always.
@@ -2732,6 +2744,10 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items
   then show the placeholder of a missing package.
+  - [x] **20.4a** The hook for integrations: their packages come, go and win an ID by fixed rules, and
+    one that is broken harms nobody.
+  - [ ] **20.4b** Settings says where an Inklet comes from; an example integration and a guide for
+    authors.
 - [ ] **20.5 More languages for Inklets.** People who speak them add them. The list is agreed when
   this step starts.
 
@@ -2774,6 +2790,11 @@ works without it.
   including during checks and previews. Only the user can approve those requests.
   - A proposal stays separate from the working copy and saved dashboard. The tools cannot
     approve proposals, save, delete, send, change Ready status or modify schedules.
+  - *Done so far (22.1a):* the backend can draw a dashboard without loading its web addresses, for
+    the review of a proposal, and without anything of the home, for the check that an assistant is
+    told about. In the review, a camera or image entity of Home Assistant may still fetch its
+    picture from the web by itself. Nothing uses either of them yet, so there is nothing to see in
+    Studio.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

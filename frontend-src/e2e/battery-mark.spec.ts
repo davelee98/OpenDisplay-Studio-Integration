@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { details, DAY, openDisplays } from "./displays-helpers";
+import {
+  DAY,
+  details,
+  loseSecondAnswer,
+  openDisplays,
+} from "./displays-helpers";
 import {
   callCount,
   changeDisplay,
@@ -61,6 +66,21 @@ test.describe("the details of a display", () => {
     await expect(markSwitch(page)).toBeChecked();
     await expect(markSwitch(page)).toBeFocused();
     expect(await lastCall(page, SET)).toMatchObject({ shown: true });
+  });
+
+  test("does not take old news for an answer", async ({ page }) => {
+    await openMore(page);
+    await loseSecondAnswer(page, SET);
+    await markSwitch(page).click();
+    await markSwitch(page).click();
+    const alert = details(page).getByRole("alert");
+    await expect(alert).toContainText("No answer came");
+    await changeDisplay(page, "hallway", {
+      battery: { ...LOW, isMarkShown: false },
+    });
+
+    await expect(markSwitch(page)).not.toBeChecked();
+    await expect(alert).toHaveCount(0);
   });
 
   test("shows the new choice while it is stored", async ({ page }) => {

@@ -2,6 +2,8 @@ import { timeAgo } from "./time-ago";
 import type {
   DitherMode,
   RefreshMode,
+  RuleErrorCode,
+  RuleProblem,
   ScheduledDisplay,
   ScheduleErrorCode,
   SendCause,
@@ -80,6 +82,12 @@ export const strings = {
     distribute: {
       horizontal: "Space out evenly, left to right",
       vertical: "Space out evenly, top to bottom",
+    },
+    selectAll: "Select all",
+    matchSize: { width: "Same width", height: "Same height" },
+    matchSizeOf: {
+      width: (name: string): string => `As wide as ${name}`,
+      height: (name: string): string => `As tall as ${name}`,
     },
     save: "Save dashboard",
     toggleCode: "Switch between design and ODL",
@@ -441,6 +449,88 @@ export const strings = {
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
+    /** What a display shows when something happens. */
+    rules: {
+      title: "Rules",
+      unnamed: "Unnamed rule",
+      showsFor: (dashboard: string, duration: string): string =>
+        `Shows ${dashboard} for ${duration}`,
+      showsUntil: (dashboard: string, time: string): string =>
+        `Shows ${dashboard} until ${time}`,
+      shows: (dashboard: string): string =>
+        `Shows ${dashboard} until something else changes it`,
+      usualFor: (duration: string): string =>
+        `Goes back to the usual dashboard for ${duration}`,
+      usualUntil: (time: string): string =>
+        `Goes back to the usual dashboard until ${time}`,
+      usual: "Goes back to the usual dashboard",
+      otherShow: "Changes what the display shows",
+      /** Both stand in the place of a name in a sentence. */
+      deletedDashboard: "a deleted dashboard",
+      someDashboard: "a dashboard",
+      runningUntil: (dashboard: string, time: string): string =>
+        `${dashboard} until ${time}`,
+      runningDashboard: "A dashboard",
+      runsNow: "Runs now",
+      showUsual: "Show the usual dashboard",
+      /** Instead of that button. */
+      chooseUsual: "Choose a usual dashboard to end this rule.",
+      usualNotShown:
+        "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
+      /** Only for somebody whose clock shows another time. */
+      serverTimes: "These times are those of Home Assistant.",
+      inPause:
+        "The display is paused, so a rule changes what it shows only after the pause.",
+      remove: "Delete",
+      removeTitle: "Delete this rule?",
+      removeBody: (rule: string): string =>
+        `“${rule}” will no longer change what the display shows. This action cannot be undone.`,
+      removeConfirm: "Delete rule",
+      about: (rule: string, text: string): string => `Rule “${rule}”: ${text}`,
+      damaged:
+        "Studio cannot use this rule, so it does nothing. It can only be deleted.",
+      /** `words` is what Home Assistant says about it. */
+      triggerRefused: (words?: string): string => {
+        const text =
+          "Home Assistant does not accept something that starts this rule, so that does not start it. Choose it again.";
+        return words ? `${text} Home Assistant says: “${words}”` : text;
+      },
+      /** `time` is empty if nobody knows it. */
+      tooOften: (time: string): string => {
+        const end = time ? `until ${time}` : "for now";
+        return `Ignored ${end}, because it wanted to change the display 12 times in an hour.`;
+      },
+      unknownProblem:
+        "This rule has a problem that this page does not know. Reload the page.",
+      problems: {
+        no_normal_dashboard:
+          "This display has no usual dashboard to go back to. Choose one above.",
+        trigger_missing:
+          "Something that starts this rule is no longer in Home Assistant. Add it again, or choose something else that starts the rule.",
+        dashboard_unknown:
+          "The dashboard was deleted, so this rule has no dashboard to show. Choose another one for it.",
+        dashboard_draft:
+          "The dashboard is a draft. Set it to Ready and save it, and the rule works.",
+        dashboard_broken:
+          "The dashboard is broken. The list of dashboards says what is wrong with it.",
+        display_size:
+          "The dashboard has another size than the display. Change the dashboard, or choose another one for this rule.",
+      } satisfies Record<
+        Exclude<RuleProblem, "invalid_trigger" | "too_often">,
+        string
+      >,
+      /** The other refusals are those of the settings of a display. */
+      failures: {
+        no_normal_dashboard:
+          "This display has no usual dashboard yet. Choose one first.",
+        invalid_rule: "Studio cannot store this rule. Nothing changed.",
+        invalid_trigger:
+          "Home Assistant does not accept what starts this rule. Nothing changed.",
+        rule_unknown: "This rule was already deleted.",
+        too_many_rules:
+          "A display can have at most 20 rules. Delete one of them first.",
+      } satisfies Record<Exclude<RuleErrorCode, ScheduleErrorCode>, string>,
+    },
     /** The picture of one of the last sends. */
     sentPicture: {
       show: "Show the picture",
@@ -1031,6 +1121,10 @@ export const strings = {
       `The package “${folder}” did not finish loading within ${seconds} seconds. ` +
       `No widget was changed. Repair or delete the folder ${path} by hand, then ` +
       "reload the widgets.",
+    reloadBusy: (seconds: string): string =>
+      `The widgets were not loaded again within ${seconds} seconds. Home Assistant was ` +
+      "too busy or its disk too slow. No widget was changed. Try again, or restart " +
+      "Home Assistant if this does not help.",
     conversionFailed:
       "Could not bring the widgets to their new version. Nothing is lost: reload the widgets to try again.",
     noMatches: "No matching elements",
@@ -1557,6 +1651,8 @@ export const strings = {
       `${name}: drawing the widget took longer than ${budget} ms`,
     widgetFailed: (name: string, message: string): string =>
       `${name}: the widget could not be drawn. ${message}`,
+    entityMissing: (name: string, entity: string): string =>
+      `${name}: Home Assistant has no entity ${entity}`,
     elementFailed: (name: string, message: string): string =>
       `${name}: left out, because it cannot be drawn. ${message}`,
     fontNotInstalled: (
@@ -1845,6 +1941,14 @@ export const strings = {
         inUseTitle: (name: string): string => `Remove “${name}” anyway?`,
         inUseBody:
           "What is listed here still uses it. Dashboards and templates keep its settings and show a placeholder until you add the package again.",
+        inUseTakenOver: (integration: string): string =>
+          `The integration “${integration}” brings a widget with the same ID, which takes ` +
+          "its place. What is listed here does not work with it. Dashboards and templates keep their settings, " +
+          "but you cannot add the package again while the integration is active.",
+        inUseBlocked: (integration: string): string =>
+          `The integration “${integration}” brings a widget with the same ID, but that one ` +
+          "did not load. What is listed here stops working. Dashboards and templates keep their settings, " +
+          "but you cannot add the package again while the integration is active.",
         removeAnyway: "Remove anyway",
         losses: {
           dashboards: "Dashboards",
@@ -1862,6 +1966,13 @@ export const strings = {
         isOtherVersion: (name: string, version: string): string =>
           `“${name}” is installed in version ${version}.`,
         isRemoved: (name: string): string => `“${name}” is removed.`,
+        takenOver: (integration: string): string =>
+          `The widget of the integration “${integration}” takes its place now.`,
+        successorHangs: (integration: string): string =>
+          `The integration “${integration}” brings a widget with the same ID, which would ` +
+          "take its place, but it did not finish loading. Disable the integration, then remove the package.",
+        removalNotChecked:
+          "Studio could not find out in time what would stop working. Restart Home Assistant, then try again.",
         brokenNow: "Dashboards that cannot be shown now",
         failedNow: "Packages that do not load any more",
         installedNotLoaded: (name: string): string =>
@@ -1872,6 +1983,10 @@ export const strings = {
           `The package “${folder}” did not finish loading within ${seconds} seconds, so ` +
           `the widgets from before are still used. Repair or delete the folder ${path} ` +
           "by hand, then choose “Reload widgets”.",
+        tooBusy: (seconds: string): string =>
+          `Home Assistant was too busy or its disk too slow to load them within ${seconds} ` +
+          "seconds, so the widgets from before are still used. Choose “Reload widgets” " +
+          "to try again, or restart Home Assistant if this does not help.",
         oldStillUsed:
           "The widgets from before are still used. Choose “Reload widgets” to try again.",
         failsInPlace:
@@ -1892,6 +2007,8 @@ export const strings = {
           `Studio has a question about “${name}”. You find it in the settings, under Widgets.`,
         reason: "Reason:",
         noAnswer: "Home Assistant did not answer. Try again.",
+        comesWith: (integration: string): string =>
+          `Its widget comes with the integration “${integration}” and is updated with it.`,
         errors: {
           invalid_package:
             "The file is not a package that Studio can use. Its author can repair it.",

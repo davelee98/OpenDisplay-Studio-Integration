@@ -13,6 +13,7 @@ fields:
     required: true
     default: Text
     section: appearance
+    entityValue: true
   - key: x
     label: X
     shape: coordinate

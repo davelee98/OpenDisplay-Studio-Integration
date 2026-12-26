@@ -37,6 +37,16 @@ another one asks `list_widgets` (`catalog-watch.ts`), once the user is not in th
 something (`user-activity.ts`). See
 [Loading and reload](docs/inklet-spec.md#loading-and-reload).
 
+`widget_platforms.py` finds the integrations that bring Inklets of their own, and offers them as long
+as an entry of theirs is not disabled. It loads each of their packages once, in a thread and with a
+limit of time, before the lock of the reloads is taken. What failed, a package or the function, is
+tried again in the same way when somebody asks for a reload, and when an entry of an integration that
+had none in use is enabled or added. A function that failed is also asked again when an entry gets
+ready. A file that cannot be imported or has no such function, and an `async` function that
+hung, wait for the restart. Each reload puts them after the packages of Studio and of
+the user. See
+[Inklets of other integrations](docs/inklet-spec.md#inklets-of-other-integrations).
+
 An uploaded package of an Inklet is only data until an administrator confirms it.
 `package_upload.py` unpacks and checks the ZIP file in memory, `installed_packages.py` reads what it
 would replace from the disk, and `websocket_packages.py` reports both. None of them runs code of a
@@ -60,7 +70,8 @@ For both preview and Media Source resolution, the backend performs the same
 steps:
 
 1. validate the dashboard, which also turns the regions of Basic into frames;
-2. evaluate the expressions and find the fonts;
+2. put in the values of entities ([bindings](#bindings)), evaluate the expressions and find the
+   fonts;
 3. collect what data the widgets need, each source once, and read it from Home Assistant;
 4. calculate the automatic layouts, and turn the tree with its relative coordinates into a flat
    list with absolute ones;
@@ -122,6 +133,22 @@ picture last got to each display, together with its last sends, in a file of its
 written 10 seconds after a result, at most every 15 minutes, and at a normal stop. On a display with
 [rules](#rules) it is written 1 second after another dashboard than before got there. What waits
 ends with Home Assistant, or when the config entry of Studio is unloaded for more than a minute.
+
+### Bindings
+
+A field can follow an entity without a template. What it shows is then stored in the `bindings` map
+of the element, beside the literal, as a template is stored in `expressions`. `bindings.py` checks
+the map, and `bound_values.py` replaces each binding by a plain value before the layout.
+
+- The literal stays as it is. A field has a template or a binding, never both.
+- All states are read once, before anything is measured. So the layout, the picture and the Code
+  view, which shows the value, always agree.
+- Nothing that was drawn from an entity is stored, also not its last known value.
+- The check of a proposal reads no entity ([What a picture may read](#what-a-picture-may-read)).
+- Which fields can have a binding is part of the definition of a primitive (`entityValue`).
+
+Only the text of a Text element has it today. [Studio functionality](docs/studio-functionality.md)
+says what is shown in each case.
 
 ### Margins
 
@@ -247,9 +274,10 @@ file cannot be read, no display counts as paused, and `subscribe_displays` has t
 
 In the panel, `ods-display-pause` pauses and resumes, and `pause-saves.ts` stores that. Like
 `margin-saves.ts` it is a `DisplaySaves` (`display-saves.ts`): one save for each display. After no
-answer it stays in doubt until the backend tells that the display has the value. The error about a
-pause also goes once the backend tells another pause than when it failed. For a new length that is
-another end than before, because the old pause can have an end too (`replaces` in `PauseChange`).
+answer it stays in doubt until the backend tells that the display has the value, in news that come
+after the failure (`noteNews` in `ods-settings-displays`). The error about a pause also goes once
+the backend tells another pause than when it failed. For a new length that is another end than
+before, because the old pause can have an end too (`replaces` in `PauseChange`).
 `display-pause.ts` is pure and has the lengths and the sentences. A pause is over when the backend
 says so, never by the clock of the browser. `nextUpdateText` has what the details say about the next
 update, and `afterSendText` what follows a send in the editor. Both know what a pause holds back.
@@ -437,6 +465,15 @@ or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` 
 normal one. The panel does not promise after a send that this one returns while a rule shows another
 (`returningDashboard`).
 
+In the panel, `ods-display-rules` lists the rules in the details of a display and turns them off,
+deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems and
+the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has one
+`DisplaySaves` for each rule. A switch sends the rule as it was told last, with only `enabled`
+changed. A time that is over disappears without news. A `problem` or a kind of `show` that the panel
+does not know gets a neutral sentence. All times there are on the clock of Home Assistant, as
+`until` is (`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard
+that can be shown, a sentence takes the place of the button that ends what runs.
+
 ### Lists of dashboards
 
 The normal dashboard of a display can be a list of dashboards that take turns. The panel cannot make
@@ -548,7 +585,8 @@ none of Studio. The others, such as "Last seen", battery, chip temperature and t
 at the next refresh. This is a list of what counts, so that a new entity is safe. Studio cannot know
 what other entities follow: a template sensor or another integration that shows the battery, "Last
 seen" or "Last update" can make the display due after each send, at the pace of the shortest
-interval. An entity that is `unavailable` counts after five minutes.
+interval. An entity that is missing or `unavailable` counts after five minutes, one that is `unknown`
+at once.
 
 A refresh that has not ended after 15 minutes counts as a failure. The longer and longer waits after
 failures leave the turns to the other displays when one display hangs each time. A picture for a
@@ -847,6 +885,44 @@ held back, the file is written once an hour, or when more than these times is ne
 
 A failure that began before the last delivery is no failure. What ends one is a delivery that counts
 for the interval, or a picture that the display shows already.
+
+### What a picture may read
+
+`async_render_dashboard` and `async_compile_dashboard` take an `access`
+([`outside_access.py`](custom_components/opendisplay_studio/outside_access.py)). Every picture today
+has `FULL`. The two others are for proposals of assistants (roadmap 22.1), and no command uses them
+yet. They go through the same code and the same render places. A check has to start with
+`async_render_dashboard` in `delivery.py`: only that has the limits on time and render places, and
+tells an error that ends the check by its type. `async_compile_dashboard` alone has neither.
+
+| | `NOTHING`, the check | `WITHOUT_WEB`, the review |
+|---|---|---|
+| Web addresses of pictures | gray box | gray box |
+| Other pictures | gray box | loaded |
+| Templates | only parsed, the stored value beside them is drawn | evaluated |
+| Entities of [bindings](#bindings) | not looked up, the stored value beside them is drawn | shown |
+| Data of Inklets | an example of `states.yml`, or else every source is missing; no provider is asked | real |
+| Plots | made-up values, the recorder is not asked | real |
+| Battery mark, frame of the display | left out | as in a preview |
+
+- `unchecked` of the result names what was left out: in `fields` those with a template or a binding,
+  and in `pictures` the pictures. The review gets each address that was not loaded, also one from a
+  template or from the code of an Inklet. The check gets only the element, because an address can
+  hold a password.
+- A check does not warn of a binding to a missing entity, because that tells what the home has.
+- Without the web means that Studio loads no web address of the dashboard. A `camera` or `image`
+  entity is asked for its picture as in a preview, and Home Assistant may fetch that from the web.
+- A check never compiles a template. Jinja calculates constants while it compiles, and that runs
+  filters of Home Assistant that read a state. Names of filters and tests are only looked up.
+- A check may pass on `warnings`, `item_bounds` and `unchecked`. They do not depend on a state, the
+  recorder or a picture of the home. Errors are told by their type, because a message can quote a
+  value. The elements and the picture have the texts that are stored in the dashboard.
+- The log is not part of that answer. Studio writes a failure of a check only at debug level, but
+  the renderer writes its own errors to the log of Home Assistant, with their text.
+- `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
+  home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
+- A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
+  `ai_task`). Resolving another one can already send its address, such as a text to be spoken.
 
 ### Deliveries
 

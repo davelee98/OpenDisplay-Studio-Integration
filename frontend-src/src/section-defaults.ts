@@ -4,21 +4,24 @@ export interface DefaultedField {
   default?: unknown;
 }
 
-const sameValue = (first: unknown, second: unknown): boolean =>
+/** Whether two values of a field are stored alike; unset is `null`. */
+export const sameValue = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first ?? null) === JSON.stringify(second ?? null);
 
 /**
- * The fields of a section that no longer have their default: another value, or an expression
- * that computes it. An unset optional field is at its default.
+ * The fields of a section that no longer have their default: another value, or something in
+ * `driven`, the maps with their expressions and the entities they show. An unset optional
+ * field is at its default.
  */
 export const changedFields = <Field extends DefaultedField>(
   fields: Field[],
   values: Record<string, unknown>,
-  expressions: Record<string, string> = {}
+  ...driven: Array<object | undefined>
 ): Field[] =>
   fields.filter(
     (field) =>
-      field.key in expressions || !sameValue(values[field.key], field.default)
+      driven.some((map) => map && field.key in map) ||
+      !sameValue(values[field.key], field.default)
   );
 
 /** What the changed fields go back to: their default, or unset when they have none. */

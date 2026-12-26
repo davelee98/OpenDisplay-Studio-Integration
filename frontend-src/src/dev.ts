@@ -1295,9 +1295,20 @@ const helloWidget = (): WidgetDefinition => ({
   icon: "mdi:hand-wave",
   category: "Examples",
   builtin: false,
+  origin: "user",
   preview: null,
   sources: [],
   options: [],
+});
+
+const fromAcme = { origin: "acme_solar", originName: "Acme Solar" };
+
+/** An Inklet of another integration. */
+const solarWidget = (): WidgetDefinition => ({
+  ...helloWidget(),
+  ...fromAcme,
+  id: "acme-solar-today",
+  name: "Solar today",
 });
 
 /** An Inklet with a source that is no entity and one with a filter nobody knows. */
@@ -1322,6 +1333,7 @@ const noticeWidgets = (): WidgetDefinition[] => {
 const installedWidgets = (language: string): WidgetDefinition[] => [
   ...loadWidgetDefinitions(language),
   ...(packages.has("hello") ? [helloWidget()] : []),
+  ...(packages.has("acme") ? [solarWidget()] : []),
   ...(packages.has("rooms") ? [roomsWidget()] : []),
   ...noticeWidgets(),
   ...packages.uploads.widgets(helloWidget()),
@@ -1333,7 +1345,16 @@ const widgetErrors = (): WidgetLoadError[] => [
         {
           folder: "broken",
           message: "broken/widget.yml: api: unsupported widget API 2",
-          builtin: false,
+          origin: "user",
+        },
+      ]
+    : []),
+  ...(packages.has("acme")
+    ? [
+        {
+          ...fromAcme,
+          folder: "acme_solar_roof",
+          message: "From Acme Solar: No module named roof",
         },
       ]
     : []),
@@ -1385,7 +1406,13 @@ const installUpload = (message: Record<string, unknown>) => {
 const removePackage = ({ folder, force }: Record<string, unknown>) => {
   const usedBy = dashboardsWithWidget(String(folder).replaceAll("_", "-"));
   if (usedBy.length > 0 && force !== true) {
-    const details = { usedBy, templates: [], widgets: [] };
+    const integration = packages.uploads.successorOf(String(folder));
+    const details = {
+      usedBy,
+      templates: [],
+      widgets: [],
+      ...(integration && { integration, takesOver: true }),
+    };
     throw refusal("package_in_use", "it is needed", details);
   }
   packages.remove(String(folder));
@@ -1859,6 +1886,15 @@ const hass: HomeAssistant = {
       message.type === "opendisplay_studio/resume_display"
     ) {
       return displays.changePause(message) as T;
+    }
+    if (message.type === "opendisplay_studio/set_display_rule") {
+      return displays.setRule(message) as T;
+    }
+    if (message.type === "opendisplay_studio/delete_display_rule") {
+      return displays.deleteRule(message) as T;
+    }
+    if (message.type === "opendisplay_studio/end_display_rules") {
+      return displays.endRules(message) as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       packages.reload();

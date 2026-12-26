@@ -27,6 +27,7 @@ import type {
   GridLayout,
   Margins,
   PauseChange,
+  RuleChange,
   QuietHours,
   Rotation,
   Starter,
@@ -102,6 +103,9 @@ export interface OdsEventMap {
   "sent-picture-close": undefined;
   "battery-mark-change": { shown: boolean };
   "pause-change": { change: PauseChange };
+  "rule-change": { change: RuleChange };
+  /** The last rule went away together with the control that had the focus. */
+  "rules-gone": undefined;
   "update-offer-close": undefined;
   // settings of the open dashboard
   "dashboard-settings-open": undefined;

@@ -52,6 +52,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     is_awaiting_source,
 )
 from custom_components.opendisplay_studio.widgets.options import normalize_options
+from custom_components.opendisplay_studio.widgets.origin import Origin
 from scripts.widget_devkit.known_defects import KNOWN_DEFECTS, is_known
 from scripts.widget_devkit.scenario import (
     DEFAULT_PALETTE,
@@ -151,17 +152,17 @@ class Packages:
 class _Registry(WidgetRegistry):
     """The registry of Studio, which also tells an author where a package fails."""
 
-    def _add(self, directory: Path, *, builtin: bool) -> None:
+    def _add(self, directory: Path, origin: Origin) -> None:
         try:
-            super()._add(directory, builtin=builtin)
+            super()._add(directory, origin)
         except SystemExit as error:
             text = _words(error, directory)
-            self.errors.append(LoadError(directory.name, text, builtin))
+            self.errors.append(LoadError(directory.name, text, origin))
 
     def _report(
-        self, folder: str, error: Any, files: dict[Path, str], *, builtin: bool
+        self, folder: str, error: Any, files: dict[Path, str], origin: Origin
     ) -> None:
-        super()._report(folder, error, files, builtin=builtin)
+        super()._report(folder, error, files, origin)
         if isinstance(error, ManifestError | WidgetPackageError):
             return
         # The files are only known once the manifest is.
@@ -453,15 +454,14 @@ def _translated(package: WidgetPackage, language: str) -> set[str]:
     Return the keys that need no text in the package's file of `language`.
 
     A dialect such as `de-AT` falls back to its base. The words that all packages share
-    are not the author's to translate, in a language that Studio has none for.
+    are not the author's to translate, also where Studio shows them in English. But an
+    empty text of the package would hide such a word.
     """
     base = language.split("-", maxsplit=1)[0]
     words = {**package.translations.get(base, {}), **package.translations[language]}
-    keys = _filled(words)
-    if not (COMMON_TRANSLATIONS / f"{base}.json").is_file():
-        shared = (COMMON_TRANSLATIONS / f"{DEFAULT_LANGUAGE}.json").read_text("utf-8")
-        keys.update(json.loads(shared))
-    return keys
+    path = COMMON_TRANSLATIONS / f"{DEFAULT_LANGUAGE}.json"
+    shared: dict[str, str] = json.loads(path.read_text("utf-8"))
+    return _filled(words) | (shared.keys() - words.keys())
 
 
 def _untranslated(language: str, key: str) -> Finding:

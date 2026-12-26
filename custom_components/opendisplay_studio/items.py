@@ -10,6 +10,7 @@ from typing import Any, Final
 
 import voluptuous as vol
 
+from .bindings import BINDINGS, validate_bindings
 from .display_fill import FULL_SIDES
 from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
@@ -184,9 +185,18 @@ def _single(*, relative: bool) -> frozenset[str]:
     return ITEM_EXPRESSIONS if relative else frozenset()
 
 
-def _with_expressions(item: dict[str, Any], expressions: dict[str, str]) -> None:
+def _add_driven_fields(
+    item: dict[str, Any],
+    value: dict[str, Any],
+    expressions: dict[str, str],
+    bindable: frozenset[str] = frozenset(),
+) -> None:
+    """Store the templates and the bindings of an item, each map only if it has any."""
+    bindings = validate_bindings(value, bindable, expressions)
     if expressions:
         item["expressions"] = expressions
+    if bindings:
+        item[BINDINGS] = bindings
 
 
 def _installed_body(
@@ -318,8 +328,9 @@ def _validate_widget(
     if "region" in value:
         # The region of a basic dashboard the widget fills; its frame follows from it.
         item["region"] = string(value["region"], "region", 64)
-    _with_expressions(
+    _add_driven_fields(
         item,
+        value,
         _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=place.relative)),
     )
     item["_type"] = body["type"]
@@ -360,7 +371,8 @@ def _validate_primitive(
             expressed=frozenset(expressions),
         ),
     }
-    _with_expressions(item, expressions)
+    bindable = walk.primitives.keys_with_entity_value(primitive_type)
+    _add_driven_fields(item, value, expressions, bindable)
     if place.parent_mode is not None:
         _check_direct_placement(item, walk.primitives)
     item["_type"] = primitive_type
@@ -475,8 +487,9 @@ def _validate_container(
         item["savedBackground"] = validate_background(
             value["savedBackground"], "savedBackground"
         )
-    _with_expressions(
+    _add_driven_fields(
         item,
+        value,
         _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=True)),
     )
     item["_type"] = CONTAINER_KIND

@@ -65,6 +65,7 @@ type PackageErrorCode = Literal[
     "several_packages",
     "needs_newer_studio",
     "reserved_id",
+    "provided_id",
     "changed_upload",
     "changed_installed",
     "is_checkout",

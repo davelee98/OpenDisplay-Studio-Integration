@@ -1763,6 +1763,7 @@ class TestTheLastReload:
         assert "is installed" in response["error"]["message"]
         assert response["error"]["translation_placeholders"] == {
             "folder": "aaa",
+            "path": str(installer.root / "aaa"),
             "seconds": "0.5",
         }
         assert studio.widgets is before

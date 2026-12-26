@@ -30,6 +30,8 @@ const actions = (): CommandActions => ({
   enterGroup: vi.fn(),
   exitGroup: vi.fn(),
   deselect: vi.fn(),
+  selectAll: vi.fn(),
+  matchSize: vi.fn(),
   copy: vi.fn(),
   cut: vi.fn(),
   paste: vi.fn(),

@@ -13,6 +13,7 @@ import {
   DAY,
   DRAFT,
   KEPT,
+  loseSecondAnswer,
   NOW,
   openDisplays,
   row,
@@ -503,7 +504,31 @@ test("a lost answer is forgotten once the change turns out to be stored", async 
 
   await expect.poll(() => callCount(page, SET)).toBe(1);
   await expect(automatic(page)).not.toBeChecked();
-  await expect(details(page).getByRole("alert")).toHaveCount(0);
+  const alert = details(page).getByRole("alert");
+  await expect(alert).toContainText("No answer came");
+  await changeDisplay(page, "hallway", {});
+  await expect(alert).toHaveCount(0);
+});
+
+test("old news do not prove that an unanswered change was stored", async ({
+  page,
+}) => {
+  await openDisplays(page);
+  await changeDisplay(page, "hallway", { schedule: KEPT });
+  await loseSecondAnswer(page, SET);
+  await automatic(page).click();
+  await automatic(page).click();
+  const alert = details(page).getByRole("alert");
+  await expect(alert).toContainText("No answer came");
+  await changeDisplay(page, "hallway", {
+    schedule: { ...KEPT, automatic: false },
+  });
+  await expect(automatic(page)).not.toBeChecked();
+  await expect(alert).toContainText("No answer came");
+  await changeDisplay(page, "hallway", { schedule: KEPT });
+
+  await expect(automatic(page)).toBeChecked();
+  await expect(alert).toHaveCount(0);
 });
 
 for (const place of ["Fonts", "Back to dashboards"]) {

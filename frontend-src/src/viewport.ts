@@ -168,7 +168,7 @@ const LINE_HEIGHT = 16;
 const PAGE_HEIGHT = 800;
 
 /** Wheel deltas in pixels, whatever unit the browser reported them in. */
-const wheelPixels = (delta: number, mode: number): number => {
+export const wheelPixels = (delta: number, mode: number): number => {
   if (mode === 1) return delta * LINE_HEIGHT;
   if (mode === 2) return delta * PAGE_HEIGHT;
   return delta;
