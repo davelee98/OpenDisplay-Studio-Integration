@@ -144,6 +144,7 @@ the map, and `bound_values.py` replaces each binding by a plain value before the
 - All states are read once, before anything is measured. So the layout, the picture and the Code
   view, which shows the value, always agree.
 - Nothing that was drawn from an entity is stored, also not its last known value.
+- The check of a proposal reads no entity ([What a picture may read](#what-a-picture-may-read)).
 - Which fields can have a binding is part of the definition of a primitive (`entityValue`).
 
 Only the text of a Text element has it today. [Studio functionality](docs/studio-functionality.md)
@@ -800,6 +801,44 @@ held back, the file is written once an hour, or when more than these times is ne
 
 A failure that began before the last delivery is no failure. What ends one is a delivery that counts
 for the interval, or a picture that the display shows already.
+
+### What a picture may read
+
+`async_render_dashboard` and `async_compile_dashboard` take an `access`
+([`outside_access.py`](custom_components/opendisplay_studio/outside_access.py)). Every picture today
+has `FULL`. The two others are for proposals of assistants (roadmap 22.1), and no command uses them
+yet. They go through the same code and the same render places. A check has to start with
+`async_render_dashboard` in `delivery.py`: only that has the limits on time and render places, and
+tells an error that ends the check by its type. `async_compile_dashboard` alone has neither.
+
+| | `NOTHING`, the check | `WITHOUT_WEB`, the review |
+|---|---|---|
+| Web addresses of pictures | gray box | gray box |
+| Other pictures | gray box | loaded |
+| Templates | only parsed, the stored value beside them is drawn | evaluated |
+| Entities of [bindings](#bindings) | not looked up, the stored value beside them is drawn | shown |
+| Data of Inklets | an example of `states.yml`, or else every source is missing; no provider is asked | real |
+| Plots | made-up values, the recorder is not asked | real |
+| Battery mark, frame of the display | left out | as in a preview |
+
+- `unchecked` of the result names what was left out: in `fields` those with a template or a binding,
+  and in `pictures` the pictures. The review gets each address that was not loaded, also one from a
+  template or from the code of an Inklet. The check gets only the element, because an address can
+  hold a password.
+- A check does not warn of a binding to a missing entity, because that tells what the home has.
+- Without the web means that Studio loads no web address of the dashboard. A `camera` or `image`
+  entity is asked for its picture as in a preview, and Home Assistant may fetch that from the web.
+- A check never compiles a template. Jinja calculates constants while it compiles, and that runs
+  filters of Home Assistant that read a state. Names of filters and tests are only looked up.
+- A check may pass on `warnings`, `item_bounds` and `unchecked`. They do not depend on a state, the
+  recorder or a picture of the home. Errors are told by their type, because a message can quote a
+  value. The elements and the picture have the texts that are stored in the dashboard.
+- The log is not part of that answer. Studio writes a failure of a check only at debug level, but
+  the renderer writes its own errors to the log of Home Assistant, with their text.
+- `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
+  home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
+- A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
+  `ai_task`). Resolving another one can already send its address, such as a text to be spoken.
 
 ### Deliveries
 

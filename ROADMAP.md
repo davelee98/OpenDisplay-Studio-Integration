@@ -2782,6 +2782,11 @@ works without it.
   including during checks and previews. Only the user can approve those requests.
   - A proposal stays separate from the working copy and saved dashboard. The tools cannot
     approve proposals, save, delete, send, change Ready status or modify schedules.
+  - *Done so far (22.1a):* the backend can draw a dashboard without loading its web addresses, for
+    the review of a proposal, and without anything of the home, for the check that an assistant is
+    told about. In the review, a camera or image entity of Home Assistant may still fetch its
+    picture from the web by itself. Nothing uses either of them yet, so there is nothing to see in
+    Studio.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

@@ -23,6 +23,14 @@ def missing_widget_elements(box: Box, widget_type: str) -> list[dict[str, Any]]:
     ]
 
 
+def unloaded_picture_elements(box: Box, label: str) -> list[dict[str, Any]]:
+    """Draw a gray box that says in one line why there is no picture in it."""
+    return [
+        rectangle(box, fill="light_gray", outline="black", width=OUTLINE),
+        *_centered_lines(box, [truncate(label, _room(box), TEXT_SIZE)]),
+    ]
+
+
 def failed_widget_elements(
     box: Box, name: str, strings: dict[str, str]
 ) -> list[dict[str, Any]]:

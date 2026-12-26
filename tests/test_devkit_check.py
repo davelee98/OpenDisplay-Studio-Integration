@@ -681,6 +681,18 @@ async def test_a_built_in_inklet_needs_every_german_text(tmp_path: Path) -> None
     ]
 
 
+@pytest.mark.parametrize("empty", ["", " "])
+def test_an_empty_text_over_a_shared_one_is_missing(check: Check, empty: str) -> None:
+    # It hides the text of Studio, so the user would see nothing.
+    english = {**LABELS, "runtime.picture_not_loaded": "Later"}
+    german = {**LABELS, "runtime.picture_not_loaded": empty}
+
+    code, output = check(words={"en": english, "de": german})
+
+    assert code == 1
+    assert "translations/de.json has no text for runtime.picture_not_loaded" in output
+
+
 def test_a_known_defect_covers_its_state_axis_and_sizes_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
