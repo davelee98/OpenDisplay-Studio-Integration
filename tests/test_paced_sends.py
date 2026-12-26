@@ -141,6 +141,7 @@ async def home(
 ) -> AsyncIterator[Home]:
     freezer.move_to(TEN)
     value = Home(hass, studio, freezer)
+    monkeypatch.setattr(hass.loop, "run_in_executor", value._work.run_in_executor)
     draw = sending.async_render_for_displays
 
     async def noted(hass: HomeAssistant, stored: Any, **options: Any) -> Any:
