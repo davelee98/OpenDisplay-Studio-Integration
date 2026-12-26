@@ -12,13 +12,15 @@ from typing import Any
 import yaml  # type: ignore[import-untyped]
 
 from custom_components.opendisplay_studio.data_providers.resolver import provider_params
+from custom_components.opendisplay_studio.widgets.manifest import fields_with_data
 from custom_components.opendisplay_studio.widgets.options import option_defaults
 
 LOGGER = logging.getLogger(__name__)
 STATES_FILE = "states.yml"
 DATETIME_KEYS = {"now", "start", "end", "datetime", "due"}
-# When something goes out of date. Older packages can have any other text here.
-UNTIL_KEY = "until"
+# When something goes out of date, or was drawn. Older packages can have any other text
+# here.
+LENIENT_DATETIME_KEYS = {"until", "drawn_at"}
 
 
 def load_states(folder: Path) -> dict[str, dict[str, Any]]:
@@ -30,7 +32,7 @@ def load_states(folder: Path) -> dict[str, dict[str, Any]]:
     return states or {}
 
 
-def _until(text: str) -> datetime | str:
+def _moment(text: str) -> datetime | str:
     """Return the time in a text, or the text when it is no time with a zone."""
     try:
         moment = datetime.fromisoformat(text)
@@ -42,8 +44,8 @@ def _until(text: str) -> datetime | str:
 def _with_datetime(key: Any, value: Any) -> Any:
     if isinstance(value, str) and key in DATETIME_KEYS:
         return datetime.fromisoformat(value)
-    if isinstance(value, str) and key == UNTIL_KEY:
-        return _until(value)
+    if isinstance(value, str) and key in LENIENT_DATETIME_KEYS:
+        return _moment(value)
     return with_datetimes(value)
 
 
@@ -57,6 +59,24 @@ def with_datetimes(value: Any) -> Any:
 
 
 type State = dict[str, Any]
+
+
+def field_data_of(state: State, manifest: State) -> dict[str, list[State]]:
+    """Return the data of the entities in the fields of each pick, all of them."""
+    given = state.get("field_data", {})
+    found: dict[str, list[State]] = {}
+    for source in manifest["sources"]:
+        key = source["key"]
+        fields = fields_with_data(source)
+        if not fields:
+            continue
+        picks = state["sources"].get(key, [])
+        found[key] = given.get(key, [{} for _ in picks])
+        named = [{field for field in fields if pick.get(field)} for pick in picks]
+        if [set(values) for values in found[key]] != named:
+            message = f"field_data.{key} must have the data of every field of each pick"
+            raise ValueError(message)
+    return found
 
 
 def _filled(state: State, manifest: State) -> bool:
@@ -83,6 +103,7 @@ def _filled(state: State, manifest: State) -> bool:
             and (not isinstance(data[key], list) or len(data[key]) != len(picks))
         ):
             raise ValueError("unmatched data")
+    field_data_of(state, manifest)
     return True
 
 

@@ -37,6 +37,7 @@ from custom_components.opendisplay_studio.safe_values import (
 from .manifest import (
     MANIFEST_KEYS,
     ManifestError,
+    fields_with_data,
     package_version,
     parse_manifest,
 )
@@ -358,11 +359,13 @@ class WidgetRegistry:
         """Reject a package that reads data through a provider nobody offers."""
         offered = self.providers.keys() | package.providers.keys()
         manifest = package.manifest
+        sources = {source["data"] for source in manifest["sources"] if "data" in source}
+        for source in manifest["sources"]:
+            sources.update(fields_with_data(source).values())
         wanted = {
-            "sources": {
-                source["data"] for source in manifest["sources"] if "data" in source
-            },
+            "sources": sources,
             "homeData": set(manifest["homeData"].values()),
+            "displayData": set(manifest["displayData"].values()),
         }
         for field, names in wanted.items():
             missing = sorted(names - offered)

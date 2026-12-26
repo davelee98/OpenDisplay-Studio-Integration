@@ -14,6 +14,8 @@ export interface DeliveryLine {
   deviceId: string;
   name: string;
   message: DeliveryMessage;
+  /** Whether the display has the picture that was sent, or still gets it. */
+  isSentThere: boolean;
 }
 
 /** One of the displays that the user chose, and why nothing was sent to it, if so. */
@@ -112,6 +114,15 @@ export class DisplayDeliveries {
     return this.several?.isAnswered ? undefined : this.own.message(hass);
   }
 
+  /** Whether a display has the picture that was sent. Nobody knows of one not followed. */
+  public isSentThere(deviceId: string): boolean {
+    const addressee = this.several?.addressees.find(
+      ({ target }) => target.id === deviceId
+    );
+    if (addressee) return !addressee.error && addressee.watch.isSentThere;
+    return deviceId === this.ownId && this.own.isSentThere;
+  }
+
   /** What is said of each display after a send to others than its own. */
   public lines(
     hass: HomeAssistant | undefined,
@@ -143,7 +154,9 @@ export class DisplayDeliveries {
     { id, name }: Addressee["target"],
     message?: DeliveryMessage
   ): DeliveryLine[] {
-    return message ? [{ deviceId: id, name, message }] : [];
+    if (!message) return [];
+    const isSentThere = this.isSentThere(id);
+    return [{ deviceId: id, name, message, isSentThere }];
   }
 
   private promptsLine(prompts: string[]): DeliveryLine[] {

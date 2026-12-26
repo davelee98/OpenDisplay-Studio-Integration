@@ -10,5 +10,19 @@
   "options.valueSize.medium": "Mittel",
   "options.valueSize.large": "Groß",
   "options.showSeparator": "Trennlinie zeigen",
-  "options.align.auto": "Automatisch"
+  "options.align.auto": "Automatisch",
+  "sources.secondary": "Zweite Zeile",
+  "sources.secondary.attribute": "Attribut",
+  "options.secondaryText": "Text der zweiten Zeile",
+  "sections.stateColors": "Farbe nach Zustand",
+  "options.coloredStates": "Anzahl der Zustände",
+  "options.coloredStates.none": "Keine",
+  "options.state1": "Zustand 1",
+  "options.stateColor1": "Farbe 1",
+  "options.state2": "Zustand 2",
+  "options.stateColor2": "Farbe 2",
+  "options.state3": "Zustand 3",
+  "options.stateColor3": "Farbe 3",
+  "options.state4": "Zustand 4",
+  "options.stateColor4": "Farbe 4"
 }

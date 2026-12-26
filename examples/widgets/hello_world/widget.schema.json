@@ -136,6 +136,10 @@
                   "type": "object",
                   "minProperties": 1,
                   "maxProperties": 1
+                },
+                "data": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -156,6 +160,17 @@
       }
     },
     "homeData": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "displayData": {
       "type": "object",
       "propertyNames": {
         "type": "string",

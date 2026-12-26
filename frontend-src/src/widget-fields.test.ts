@@ -15,6 +15,7 @@ import {
   optionDefaults,
   optionsFromForm,
   picksFromIds,
+  pickContext,
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
@@ -52,7 +53,9 @@ describe("the built-in widget definitions", () => {
       "Sensor chart",
       "Sensor list",
       "Status list",
+      "Status strip",
       "Sun and moon",
+      "Table",
       "Thermometer",
       "To-do list",
       "Waste collection",
@@ -78,7 +81,9 @@ describe("the built-in widget definitions", () => {
       "Wykres czujnika",
       "Lista czujników",
       "Lista stanów",
+      "Pasek stanu",
       "Słońce i Księżyc",
+      "Tabela",
       "Termometr",
       "Lista zadań",
       "Wywóz śmieci",
@@ -166,7 +171,7 @@ describe("picks", () => {
       { id: "b", label: "Jan" },
     ];
 
-    const picks = picksFromIds(previous, ["b", "c", "a"]);
+    const picks = picksFromIds(calendars, previous, ["b", "c", "a"]);
 
     expect(picks).toEqual([
       { id: "b", label: "Jan" },
@@ -175,10 +180,42 @@ describe("picks", () => {
     ]);
   });
 
+  it("keep the fields of a place when one thing replaces another there", () => {
+    const row = { id: "b", label: "Kitchen", value2: "sensor.humidity" };
+    const previous = [{ id: "a", label: "Hall" }, row, { id: "c" }];
+
+    expect(picksFromIds(calendars, previous, ["a", "x", "c"])).toEqual([
+      previous[0],
+      { ...row, id: "x" },
+      { id: "c" },
+    ]);
+    expect(picksFromIds(calendars, [row], "x")).toEqual([{ ...row, id: "x" }]);
+  });
+
+  it("start without fields when it is not clear which thing was replaced", () => {
+    const previous = [
+      { id: "a", label: "Hall" },
+      { id: "b", label: "Attic" },
+    ];
+
+    expect(picksFromIds(calendars, previous, ["x", "y"])).toEqual([
+      { id: "x" },
+      { id: "y" },
+    ]);
+    expect(picksFromIds(calendars, previous, ["b", "x"])).toEqual([
+      previous[1],
+      { id: "x" },
+    ]);
+    expect(picksFromIds(calendars, previous, ["a", "b", "x"])).toEqual([
+      ...previous,
+      { id: "x" },
+    ]);
+  });
+
   it("accept a single id, and none", () => {
-    expect(picksFromIds([], "x")).toEqual([{ id: "x" }]);
-    expect(picksFromIds([{ id: "x" }], "")).toEqual([]);
-    expect(picksFromIds([{ id: "x" }], undefined)).toEqual([]);
+    expect(picksFromIds(calendars, [], "x")).toEqual([{ id: "x" }]);
+    expect(picksFromIds(calendars, [{ id: "x" }], "")).toEqual([]);
+    expect(picksFromIds(calendars, [{ id: "x" }], undefined)).toEqual([]);
   });
 
   it("change one field of one pick, and drop a field that was emptied", () => {
@@ -193,10 +230,17 @@ describe("picks", () => {
   });
 
   it("lose their attribute with their entity", () => {
-    const previous = [{ id: "climate.hall", attribute: "temperature" }];
+    const [entities] = widgetDefinition("sensor-list").sources;
+    const previous = [
+      { id: "climate.hall", label: "Hall", attribute: "temperature" },
+    ];
 
-    expect(picksFromIds(previous, "climate.bath")).toEqual([
-      { id: "climate.bath" },
+    expect(picksFromIds(entities!, previous, ["climate.bath"])).toEqual([
+      { id: "climate.bath", label: "Hall" },
+    ]);
+    expect(picksFromIds(entities!, previous, ["climate.hall", "x"])).toEqual([
+      ...previous,
+      { id: "x" },
     ]);
   });
 
@@ -209,6 +253,39 @@ describe("picks", () => {
     );
 
     expect(changed).toEqual([{ id: "a", label: "Ola" }]);
+  });
+});
+
+describe("pickContext", () => {
+  const states = { key: "state1", label: "State", selector: { state: {} } };
+  const attributes = {
+    key: "attribute",
+    label: "Attribute",
+    selector: { attribute: {} },
+  };
+
+  it("tells a list of attributes or states of which entity they are", () => {
+    const pick = { id: "lock.door" };
+
+    expect(pickContext(attributes, pick)).toEqual({ filter_entity: "id" });
+    expect(pickContext(states, pick)).toEqual({ filter_entity: "id" });
+  });
+
+  it("offers the values of the attribute that is shown instead of the state", () => {
+    const pick = { id: "climate.hall", attribute: "hvac_action" };
+
+    expect(pickContext(states, pick)).toEqual({
+      filter_entity: "id",
+      filter_attribute: "attribute",
+    });
+    expect(pickContext(attributes, pick)).toEqual({ filter_entity: "id" });
+  });
+
+  it("is nothing for any other list and without a pick", () => {
+    const entity = { key: "id", label: "Entity", selector: { entity: {} } };
+
+    expect(pickContext(entity, { id: "lock.door" })).toBeUndefined();
+    expect(pickContext(states, undefined)).toBeUndefined();
   });
 });
 
@@ -431,6 +508,20 @@ describe("the options that show", () => {
     );
     expect(shownOptions(clock, { format: "date" })).not.toContain("use24h");
   });
+});
+
+it("waits for each source that a widget needs, also when another one is chosen", () => {
+  const second = widgetItem("second");
+  second.widget.sources = { entities: [], secondary: [{ id: "sensor.b" }] };
+  const both = widgetItem("both");
+  both.widget.sources = {
+    entities: [{ id: "sensor.a" }],
+    secondary: [{ id: "sensor.b" }],
+  };
+
+  expect(widgetsAwaitingSources([second, both], widgetDefinitions)).toEqual([
+    second,
+  ]);
 });
 
 it("names only visible widgets that still need a source after sending", () => {

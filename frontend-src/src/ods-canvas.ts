@@ -22,6 +22,7 @@ import { canvasFrames } from "./canvas-frames";
 import { isPictureOf } from "./dashboards";
 import { isAdditiveClick, isMacPlatform, leaveTree, usesSpace } from "./dom";
 import { dropPlaceAt, isPictured, type DropPlace } from "./drop-place";
+import { freeHandles, hasFullSide, isFullSize } from "./display-fill";
 import { emit, type BasicStep, type OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
 import { outwardRange, resizeConstraints, workingArea } from "./geometry";
@@ -74,7 +75,7 @@ import type { Guide, SpacingMark, StickyState } from "./snapping";
 import { itemLocks } from "./locks";
 import { clamp } from "./math";
 import { isResizable } from "./primitive-resize";
-import { RESIZE_HANDLES, type ResizeHandle } from "./resize";
+import type { ResizeHandle } from "./resize";
 import {
   isTurnable,
   originPercent,
@@ -1180,6 +1181,7 @@ export class OdsCanvas extends LitElement {
     const locks = itemLocks(target, this.primitives);
     if (!this.policy.allows("drag", moving)) return;
     if (target.locked || locks.position.length > 0) return;
+    if (isFullSize(target)) return;
     if (this.policy.isArranged(target.id)) {
       this.beginDragInLayout(event, target);
       return;
@@ -1239,7 +1241,7 @@ export class OdsCanvas extends LitElement {
         clear();
         if (!activated) return;
         const place =
-          moving.length === 1 ? this.dropPlaceUnder(last, target) : undefined;
+          moving.length === 1 ? this.placeOfMoved(last, target) : undefined;
         const drop = place && { itemId: target.id, place };
         emit(this, "item-transform-end", { before, drop });
       },
@@ -1324,6 +1326,16 @@ export class OdsCanvas extends LitElement {
     const place = this.dropPlaceAt(item, point);
     if (place.kind === "absolute" && !isOfLayout) return place;
     return this.isUncoveredAt(clientX, clientY) ? place : { kind: "nothing" };
+  }
+
+  /**
+   * The same for an element that was moved. A container with a full side stays directly on the
+   * display, because it would not follow that any more in another container.
+   */
+  private placeOfMoved(pointer: PointerEvent, item: StudioItem): DropPlace {
+    return hasFullSide(item)
+      ? { kind: "absolute" }
+      : this.dropPlaceUnder(pointer, item);
   }
 
   private isUncoveredAt(clientX: number, clientY: number): boolean {
@@ -1589,7 +1601,7 @@ export class OdsCanvas extends LitElement {
 
   /** Shows what letting go of an element does that is moved together with the pointer. */
   private showPlaceOfMoved(pointer: PointerEvent, item: StudioItem): void {
-    const place = this.dropPlaceUnder(pointer, item);
+    const place = this.placeOfMoved(pointer, item);
     this.showDropPlace(place, item.id);
     if (place.kind === "layout") {
       // The layout decides where it goes, so there is nothing to line it up with.
@@ -1729,8 +1741,23 @@ export class OdsCanvas extends LitElement {
           ? html`
               <ha-icon class="lock-badge" icon="mdi:lock"></ha-icon>
             `
-          : this.renderExpressionLock(item)
+          : [this.renderExpressionLock(item), this.renderFullSize(item)]
       }
+    `;
+  }
+
+  /** Says why a container cannot be dragged: both of its sides follow the display. */
+  private renderFullSize(item: StudioItem): TemplateResult | typeof nothing {
+    if (!isFullSize(item)) return nothing;
+    const reason = strings.canvas.fillsDisplay;
+    return html`
+      <ha-icon
+        class="lock-badge full-size"
+        icon="mdi:fit-to-screen-outline"
+        role="img"
+        title=${reason}
+        aria-label=${reason}
+      ></ha-icon>
     `;
   }
 
@@ -1779,12 +1806,13 @@ export class OdsCanvas extends LitElement {
     // A line is shaped by its two ends, which have handles of their own.
     if (item.kind === "primitive" && item.primitive.type === "line") return [];
     const disabled = itemLocks(item, this.primitives).handles;
-    return RESIZE_HANDLES.filter((handle) => !disabled.includes(handle)).map(
-      (handle) =>
+    return freeHandles(item)
+      .filter((handle) => !disabled.includes(handle))
+      .map((handle) =>
         this.renderResizeHandle(item, handle, (event) =>
           this.onHandlePointerDown(event, item, handle)
         )
-    );
+      );
   }
 
   /**

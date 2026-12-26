@@ -84,7 +84,8 @@ A physical display is optional for design and Media Source use.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
-  than a dashboard can store moves nearer, and one that is too large gets smaller. A background
+  than a dashboard can store moves nearer, and one that is too large gets smaller. A container with
+  the full width or height gets the size of the new display and is not named for that. A background
   the new palette lacks becomes white, and comes back when the user picks a display that has it
   before leaving the dialog.
 - Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
@@ -327,6 +328,12 @@ outlines and drop targets on the backend image using measured item bounds.
 - Drag an element within, into, out of or between containers that arrange their elements. A
   marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and
   cut and paste do the same without a pointer.
+- Give a container directly on the display the full width, the full height or both with switches in
+  its properties. It fills the display inside the outer padding and follows another display, a turn
+  and another padding. A full side has no handles, its fields are read-only, and dragging, arrow
+  keys, aligning and distributing leave it alone. The switches go off in another container and in a
+  group. In YAML they are `fillsWidth` and `fillsHeight`. The numbers of a full side can be left out
+  there, and others written beside it are replaced by the size of the display.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
@@ -356,7 +363,7 @@ and [field coverage](odl-coverage.md).
 ## Widgets and live data
 
 Both editors mark widgets showing **Example data** on the canvas and in their properties.
-A widget with a required source can show an example until the first pick. The ODL tab,
+A widget can show an example until each source that it requires has a pick. The ODL tab,
 earlier versions, Media Source and device use the widget's own source prompt. Sending proceeds
 immediately and names the widgets whose source prompts appear in the sent picture.
 
@@ -382,12 +389,14 @@ only when it matters. A hidden one keeps its value, and
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
-| Sensor card | Fit one entity reading to a tile |
+| Sensor card | Fit one entity reading to a tile, with a second line for a text or another entity and colors for up to four states |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows, with a bar for each on one scale if wanted |
+| Table | Show a row for each room or thing with a name, up to four entities, column titles and a total |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |
+| Status strip | Show when the picture was made, with the battery and signal of the display it is on, without any setup |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc, or on a bar that lies or stands |
@@ -399,12 +408,13 @@ Home Assistant's word for it, or the usual unit, where Studio knows it. An attri
 is "—". Web addresses and secrets are not shown, so they are "—" too, even a harmless address. A dial whose entity or attribute has only words asks for an attribute with a number.
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,
-weather forecasts and the energy of the home. Equivalent requests are shared within a render. Python widget renderers receive
-data, time, language, display and frame information and return ODL. The compiler warns when
-the content of a widget does not fit or the widget is below its minimum size. It drops
-elements whose integer anchor lies outside the widget frame. It does not check the entire
-drawing, so text or shapes can still extend beyond the edge.
+widgets. Shared providers cover entity state, history and long-term statistics, device readings,
+calendar events, to-do items, weather forecasts, the energy of the home and the status of the
+display. Equivalent requests are shared within a render. Python widget renderers receive data,
+time, language, display and frame information and return ODL. The compiler warns when the content
+of a widget does not fit or the widget is below its minimum size. It drops elements whose integer
+anchor lies outside the widget frame. It does not check the entire drawing, so text or shapes can
+still extend beyond the edge.
 
 The `{}` control keeps a literal alongside a template. Primitive fields and item visibility
 can use expressions. Widget options and container geometry have no general template support.
@@ -512,8 +522,10 @@ Optional `device_id` names one or more displays to use instead of the linked one
 call it.
 
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
-  frames hide the same pixels, or nothing, get the same picture. It goes to one display after the
-  other, as **Send to device** would send it.
+  frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
+  has its own picture, with its own battery and signal. The time and the data of all other Inklets
+  are the same. Templates, images and the history of plots are read again for each display. The
+  picture goes to one display after the other, as **Send to device** would send it.
 - The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
   that are not saved.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
@@ -915,10 +927,11 @@ makes it.
 
 | On the card | What it says or does |
 |---|---|
+| **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, the card says until when, with the day if that is not today, and has **Resume** instead. While a picture waits for the display, it says that this one may still arrive. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
 | **Last update** | When a picture of Studio last arrived |
-| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval |
+| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval. During a pause: after the pause. If only the user can solve what is wrong, such as a deleted dashboard, it says that too |
 | **Last sends** | The last sends of Studio to the display, the newest first: five, and up to 20 after **Show all**. See below |
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
@@ -954,6 +967,13 @@ display is kept up to date with another dashboard, the editor says that this one
 update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
 button replaces. After a send to several displays there is one button for all of them, without those
 that failed. The dashboard that returns is named in the line of its display.
+
+If the display is paused, the editor says after each send that this picture stays until the pause ends
+or another one is sent, and promises no return. The button still works: the display is kept up to
+date with the dashboard after the pause. After a send to several displays only the lines of the
+paused ones say so. It is not said of a picture that did not get there, or once another one took its
+place or is on its way. The last step of the guide says the same
+instead of promising updates.
 
 Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended,
 or began if it still goes on, and a sentence that says why the display was updated, or why not. They

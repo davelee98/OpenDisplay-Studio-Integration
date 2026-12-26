@@ -361,6 +361,14 @@ async def test_example_data_is_never_converted(call: Call, widget_id: str) -> No
     assert error["translation_placeholders"].keys() == {"name"}
 
 
+async def test_a_card_with_only_its_second_line_is_not_converted(call: Call) -> None:
+    picks = {"entities": [], "secondary": [{"id": "sensor.b"}]}
+
+    error = await refused(call, [widget_item("sensor-card", sources=picks)])
+
+    assert error["code"] == "sources_missing"
+
+
 def picks_of(widget_id: str) -> dict[str, list[Item]]:
     """Return a choice for each source that Home Assistant does not know."""
     return {
@@ -391,6 +399,23 @@ async def test_only_what_is_gone_is_named(call: Call, hass: HomeAssistant) -> No
 
     error = await refused(call, [item])
 
+    assert error["translation_placeholders"]["sources"] == "sensor.gone"
+
+
+async def test_an_entity_in_a_field_that_is_gone_is_named(
+    call: Call, hass: HomeAssistant
+) -> None:
+    hass.states.async_set("sensor.bath", "21.4")
+    hass.states.async_set("sensor.bath_humidity", "unavailable")
+    row = {"id": "sensor.bath", "value2": "sensor.bath_humidity"}
+    gone = {**row, "value3": "sensor.gone"}
+
+    await converted(call, [widget_item("table", sources={"rows": [row]}, frame=FRAME)])
+    error = await refused(
+        call, [widget_item("table", sources={"rows": [gone]}, frame=FRAME)]
+    )
+
+    assert error["code"] == "sources_missing"
     assert error["translation_placeholders"]["sources"] == "sensor.gone"
 
 

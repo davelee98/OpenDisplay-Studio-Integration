@@ -3,11 +3,12 @@
 import { hasSameContent, type DashboardSettings } from "./dashboards";
 import { suggestedMapping, type ColorToMap } from "./dashboard-file";
 import { needsNewItems } from "./display-choice";
+import { hasFullSide, isFull } from "./display-fill";
 import { PALETTE_SWATCHES } from "./palettes";
 import { pivotOf, rotationOf, type Position } from "./rotation";
 import { strings } from "./strings";
 import * as api from "./studio-api";
-import { isAutomatic, isContainer } from "./tree";
+import { absoluteBox, isAutomatic, isContainer, type Offset } from "./tree";
 import type {
   ComposePreviewResponse,
   ContainerItem,
@@ -118,36 +119,86 @@ const isArrangedAnew = (
   fitted?.kind === "container" &&
   (item.width !== fitted.width || item.height !== fitted.height);
 
+/** The same for any container among `items`; `fitted` are they as the new display takes them. */
+const isAnyArrangedAnew = (
+  items: StudioItem[],
+  fitted: StudioItem[]
+): boolean =>
+  items.some((item, index) => {
+    const next = fitted[index];
+    if (!isContainer(item) || !next || !isContainer(next)) return false;
+    return (
+      isArrangedAnew(item, next) ||
+      isAnyArrangedAnew(item.children, next.children)
+    );
+  });
+
+/** Where an element is on the new display: a full side is there already as long as that is. */
+const boxAfter = (
+  box: ItemBounds,
+  fitted: StudioItem | undefined,
+  shift: Offset
+): ItemBounds => {
+  const after = absoluteBox(box, shift);
+  if (!fitted || !isContainer(fitted)) return after;
+  const { x, y, width, height } = fitted;
+  return {
+    ...after,
+    ...(isFull(fitted, "x") ? { x, width } : {}),
+    ...(isFull(fitted, "y") ? { y, height } : {}),
+  };
+};
+
 /**
  * The names of the elements that a new display cuts or does not show, although the display
  * before showed all of them, or that it no longer shows any of. `fitted` are the elements as
- * the new display takes them. Of a container that is named as gone, nothing else is named.
+ * the new display takes them, and `drawn` is where they are now. Only the picture of the new
+ * display, `drawnAnew`, can tell where a container puts its elements that arranges them anew.
+ * Of a container that is named as gone, nothing else is named.
  */
 export const leftOutside = (
   before: Dashboard,
   canvas: Canvas,
   fitted: StudioItem[],
-  drawn: DrawnDashboard
+  drawn: DrawnDashboard,
+  drawnAnew?: DrawnDashboard
 ): string[] => {
-  const isLost = (box: ItemBounds): boolean =>
+  const isGone = (box: ItemBounds | undefined): boolean =>
+    box === undefined || isGoneFrom(box, canvas);
+  const isLost = (box: ItemBounds, next: ItemBounds | undefined): boolean =>
     fitsOn(box, before.display)
-      ? !fitsOn(box, canvas)
-      : !isGoneFrom(box, before.display) && isGoneFrom(box, canvas);
+      ? next === undefined || !fitsOn(next, canvas)
+      : !isGoneFrom(box, before.display) && isGone(next);
 
-  const namesIn = (items: StudioItem[], after: StudioItem[]): string[] =>
+  const namesIn = (
+    items: StudioItem[],
+    after: StudioItem[],
+    shift: Offset,
+    isAnew: boolean
+  ): string[] =>
     items.flatMap((item, index) => {
       if (coversDisplay(item)) return [];
-      const box = drawnBox(item, drawn);
-      const isNamed = box !== undefined && isLost(box);
-      const names = isNamed ? [item.name.trim() || item.id] : [];
       const next = after[index];
-      if (!isContainer(item) || isArrangedAnew(item, next)) return names;
-      if (isNamed && isGoneFrom(box, canvas)) return names;
+      const shown = drawnBox(item, drawn);
+      const box =
+        isAnew && drawnAnew
+          ? drawnBox(item, drawnAnew)
+          : shown && boxAfter(shown, next, shift);
+      const isNamed = shown !== undefined && isLost(shown, box);
+      const names = isNamed ? [item.name.trim() || item.id] : [];
+      if (!isContainer(item) || (isNamed && isGone(box))) return names;
+      const isInsideAnew = isAnew || isArrangedAnew(item, next);
+      if (isInsideAnew && !drawnAnew) return names;
       const children = next?.kind === "container" ? next.children : [];
-      return [...names, ...namesIn(item.children, children)];
+      const moved =
+        shown && box ? { x: box.x - shown.x, y: box.y - shown.y } : shift;
+      return [
+        ...names,
+        ...namesIn(item.children, children, moved, isInsideAnew),
+      ];
     });
 
-  return namesIn(before.items, fitted);
+  return namesIn(before.items, fitted, { x: 0, y: 0 }, false);
 };
 
 /** The colors to begin with: what the user picked before, if the palette has it. */
@@ -200,22 +251,41 @@ interface Questions {
   agreed?: AgreedReview;
 }
 
+/** A dashboard with the colors of another one, for which none was picked anew yet. */
+const withItsColors = (
+  dashboard: Dashboard,
+  { display: { palette, background } }: Dashboard
+): Dashboard => ({
+  ...dashboard,
+  display: { ...dashboard.display, palette, background },
+});
+
 /** What a change of the display means for a dashboard that the user has not agreed to. */
 const reviewOf = async (
   before: Dashboard,
-  { display }: DashboardSettings,
+  settings: DashboardSettings,
   { content, colorsToMap, moved }: DisplayChange,
   draw: Questions["draw"]
 ): Promise<DisplayReview> => {
+  const { display } = settings;
   // Colors that the display lacked already are not new to the user.
   const colors = before.display.palette === display.palette ? [] : colorsToMap;
   const review = { of: before, colors, outside: [], moved };
   // The regions of a basic dashboard adapt to any display.
-  if (before.mode === "basic" || hasRoomFor(display, before.display)) {
-    return review;
-  }
+  if (before.mode === "basic") return review;
+  // A full side can get shorter on a larger display too, because of its padding.
+  const isKept =
+    hasRoomFor(display, before.display) && !before.items.some(hasFullSide);
+  if (isKept) return review;
   const drawn = await draw(before);
-  const outside = drawn && leftOutside(before, display, content.items, drawn);
+  if (!drawn) return { ...review, outside: undefined };
+  const { items } = content;
+  const isAnew = isAnyArrangedAnew(before.items, items);
+  const drawnAnew = isAnew
+    ? await draw(withItsColors({ ...before, ...settings, items }, before))
+    : undefined;
+  if (isAnew && !drawnAnew) return { ...review, outside: undefined };
+  const outside = leftOutside(before, display, items, drawn, drawnAnew);
   return { ...review, outside };
 };
 

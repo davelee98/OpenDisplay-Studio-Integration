@@ -2,6 +2,7 @@ import type { AlignTarget } from "./align-selection";
 import type { CommandId } from "./commands";
 import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
+import type { FullSide } from "./display-fill";
 import type { AgreedReview } from "./display-review";
 import type { DropPlace } from "./drop-place";
 import type { AskedSize } from "./layout-resize";
@@ -21,6 +22,7 @@ import type {
   DisplaySchedule,
   GridLayout,
   Margins,
+  PauseChange,
   QuietHours,
   Rotation,
   Starter,
@@ -88,6 +90,7 @@ export interface OdsEventMap {
   "schedule-change": { changes: Partial<DisplaySchedule> };
   "quiet-hours-change": { hours: QuietHours | null };
   "margins-save": { margins: Margins };
+  "pause-change": { change: PauseChange };
   "update-offer-close": undefined;
   // settings of the open dashboard
   "dashboard-settings-open": undefined;
@@ -237,6 +240,7 @@ export interface OdsEventMap {
   "inspector-collapse": { collapsed: boolean };
   "inspector-resize": { width: number };
   "item-number-change": { key: string; value: number };
+  "full-side-change": { side: FullSide; isFull: boolean };
   "display-number-change": {
     key: "padding" | "snapSize";
     value: number;

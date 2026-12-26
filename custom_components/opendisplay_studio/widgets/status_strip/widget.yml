@@ -1,0 +1,60 @@
+api: 1
+id: status-strip
+name: Status strip
+version: 1.0.0
+description: When the picture was made, and the battery and signal of the display it is on.
+icon: mdi:cellphone-information
+category: General
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 296, height: 32 }
+  minSize: { width: 96, height: 20 }
+
+displayData:
+  display: display_status
+
+options:
+  - section: content
+    fields:
+      - key: showTime
+        label: Show the time of the last update
+        default: true
+        selector: { boolean: {} }
+      - key: use24h
+        label: 24 h clock
+        default: true
+        selector: { boolean: {} }
+        showWhen: { showTime: true }
+      - key: showBattery
+        label: Show the battery
+        default: true
+        selector: { boolean: {} }
+      - key: showSignal
+        label: Show the signal
+        default: true
+        selector: { boolean: {} }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }

@@ -1,0 +1,112 @@
+api: 1
+id: table
+name: Table
+version: 1.0.0
+description: One row for each room or thing, with up to four values side by side.
+icon: mdi:table
+category: Sensors
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 360, height: 200 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  - key: rows
+    label: First column, one entity per row
+    selector:
+      entity: { multiple: true }
+    required: true
+    max: 20
+    data: entity_state
+    perSource:
+      - key: label
+        label: Name
+        selector: { text: {} }
+      - key: icon
+        label: Icon
+        selector: { icon: {} }
+      - key: value2
+        label: Second column
+        selector: { entity: {} }
+        data: entity_state
+      - key: value3
+        label: Third column
+        selector: { entity: {} }
+        data: entity_state
+      - key: value4
+        label: Fourth column
+        selector: { entity: {} }
+        data: entity_state
+
+options:
+  - section: titles
+    fields:
+      - key: nameTitle
+        label: Names
+        default: ""
+        selector: { text: {} }
+      - key: title1
+        label: First column
+        default: ""
+        selector: { text: {} }
+      - key: title2
+        label: Second column
+        default: ""
+        selector: { text: {} }
+      - key: title3
+        label: Third column
+        default: ""
+        selector: { text: {} }
+      - key: title4
+        label: Fourth column
+        default: ""
+        selector: { text: {} }
+  - section: content
+    fields:
+      - key: showTotal
+        label: Show total
+        default: false
+        selector: { boolean: {} }
+      - key: showDividers
+        label: Show dividers
+        default: true
+        selector: { boolean: {} }
+      - key: showUnit
+        label: Show unit
+        default: true
+        selector: { boolean: {} }
+      - key: decimals
+        label: Decimals
+        default: auto
+        selector:
+          select:
+            options: [auto, "0", "1", "2", "3"]
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+      - key: textSize
+        label: Text size
+        optional: true
+        selector: { number: { min: 10, max: 128, mode: box } }

@@ -25,7 +25,13 @@ from .converted_widget import (
     check_template,
     converted_widget,
 )
-from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
+from .data_providers.resolver import (
+    HOME,
+    NO_DISPLAY,
+    DataResolver,
+    RequestKey,
+    provider_params,
+)
 from .element_check import checked_elements
 from .expressions import (
     Resolution,
@@ -59,11 +65,13 @@ from .sdk.layout_overflow import render_with_overflows
 from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
 from .widgets.examples import example_elements
-from .widgets.manifest import is_awaiting_source
+from .widgets.manifest import fields_with_data, is_awaiting_source
 from .widgets.options import option_defaults
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+    from .data_providers.shared_readings import SharedReadings
 
 # Runs a function with these arguments in a thread, and returns what it returns.
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
@@ -129,6 +137,8 @@ class _WidgetJob:
     show_example: bool = False
     example: list[dict[str, Any]] = field(default_factory=list)
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
+    # For each pick, the requests for the entities in its fields.
+    field_requests: dict[str, list[dict[str, RequestKey]]] = field(default_factory=dict)
     # What the renderer reports, once it has drawn.
     next_change: datetime | None = None
 
@@ -136,6 +146,21 @@ class _WidgetJob:
     def awaiting_source(self) -> bool:
         """The normal drawing prompts for a first source."""
         return is_awaiting_source(self.package.manifest, self.picks)
+
+    @property
+    def requests_by_pick(self) -> dict[str, list[list[RequestKey]]]:
+        """Return all requests of each pick: for itself and for its fields."""
+        found = {
+            key: [[request] for request in requests]
+            for key, requests in self.requests.items()
+        }
+        for key, picks in self.field_requests.items():
+            own = found.get(key, [[] for _ in picks])
+            found[key] = [
+                [*requests, *fields.values()]
+                for requests, fields in zip(own, picks, strict=True)
+            ]
+        return found
 
 
 def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
@@ -168,7 +193,8 @@ def _next_changes(
             continue
         reported = [
             resolver.next_change(request)
-            for requests in job.requests.values()
+            for picks in job.requests_by_pick.values()
+            for requests in picks
             for request in requests
         ]
         change = first_change([job.next_change, *reported], resolver.started_at)
@@ -253,6 +279,36 @@ class _WidgetSettings:
 
     fonts: InstalledFonts
     time_format: str | None
+    # The display that the picture is for, empty without one.
+    device_id: str
+
+
+def _widget_settings(
+    dashboard: dict[str, Any], fonts: InstalledFonts, device_id: str | None = None
+) -> _WidgetSettings:
+    """Return them for a picture for a display, or else for the linked one."""
+    shown_on = device_id or dashboard["display"].get("deviceId") or NO_DISPLAY
+    return _WidgetSettings(fonts, dashboard.get("timeFormat"), shown_on)
+
+
+def _field_requests(
+    job: _WidgetJob, source: dict[str, Any], resolver: DataResolver
+) -> list[dict[str, RequestKey]]:
+    """Register the entities in the fields of each pick that the user has set."""
+    providers = fields_with_data(source)
+    # Without the pick, whose attribute says nothing about the other entities.
+    params = {
+        provider: provider_params(job.package.manifest, provider, job.options)
+        for provider in providers.values()
+    }
+    return [
+        {
+            field_key: resolver.request(provider, pick[field_key], params[provider])
+            for field_key, provider in providers.items()
+            if pick.get(field_key)
+        }
+        for pick in job.picks.get(source["key"], [])
+    ]
 
 
 def _plan_widget(
@@ -274,6 +330,8 @@ def _plan_widget(
         options["use24h"] = settings.time_format == "24"
     job = _WidgetJob(placed, package, options, widget.get("sources", {}))
     for source in manifest["sources"]:
+        if fields_with_data(source):
+            job.field_requests[source["key"]] = _field_requests(job, source, resolver)
         provider_name = source.get("data")
         if provider_name is None:
             continue
@@ -288,6 +346,10 @@ def _plan_widget(
     for key, provider_name in manifest["homeData"].items():
         params = provider_params(manifest, provider_name, options)
         job.requests[key] = [resolver.request(provider_name, HOME, params)]
+    for key, provider_name in manifest["displayData"].items():
+        params = provider_params(manifest, provider_name, options)
+        request = resolver.request_display(provider_name, settings.device_id, params)
+        job.requests[key] = [request]
     return job
 
 
@@ -390,6 +452,12 @@ def _placeholder_elements(
     return failed_widget_elements(frame, item["name"], strings)
 
 
+def _oldest(resolver: DataResolver, requests: list[RequestKey]) -> datetime | None:
+    """Return when the oldest data of some requests was read, or None if all is new."""
+    times = (resolver.old_since(request) for request in requests)
+    return min((time for time in times if time is not None), default=None)
+
+
 def _render_widget(
     job: _WidgetJob,
     resolver: DataResolver,
@@ -415,8 +483,15 @@ def _render_widget(
         now=now,
         strings=registry.strings(item["widget"]["type"], language),
         old_data={
-            key: [resolver.old_since(request) for request in requests]
-            for key, requests in job.requests.items()
+            key: [_oldest(resolver, requests) for requests in picks]
+            for key, picks in job.requests_by_pick.items()
+        },
+        field_data={
+            key: [
+                {name: resolver.value(request) for name, request in fields.items()}
+                for fields in picks
+            ]
+            for key, picks in job.field_requests.items()
         },
     )
     started = monotonic()
@@ -590,7 +665,7 @@ async def async_convert_widget(  # noqa: PLR0913
     placed = _shown_widget(item, items, arrangement)
     if item["widget"]["type"] not in registry.widget_types:
         raise ConversionError(NOTHING, "its widget is not installed", item)
-    settings = _WidgetSettings(installed, dashboard.get("timeFormat"))
+    settings = _widget_settings(dashboard, installed)
     job = _plan_widgets([placed], registry, resolver, settings, failures).get(
         item["id"]
     )
@@ -633,8 +708,11 @@ def _sources_gone(
         picks = [pick["id"] for pick in job.picks.get(source["key"], [])]
         if "entity" in source["selector"]:
             gone |= dict.fromkeys(pick for pick in picks if not hass.states.get(pick))
-        requests = job.requests.get(source["key"], [])
-        gone |= dict.fromkeys(key[1] for key in requests if resolver.is_missing(key))
+        # Those of the entities in the fields of a pick too.
+        for requests in job.requests_by_pick.get(source["key"], []):
+            gone |= dict.fromkeys(
+                key[1] for key in requests if resolver.is_missing(key)
+            )
     return list(gone)
 
 
@@ -679,6 +757,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     examples: bool = False,
     run_job: RunJob = asyncio.to_thread,
     run_limited: RunLimited = _async_run_unlimited,
+    device_id: str | None = None,
+    shared: SharedReadings | None = None,
 ) -> CompiledDashboard:
     """
     Resolve declared data once, then compile every item in z-order.
@@ -688,19 +768,22 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     calculation in a thread, one job for the layouts and one for the primitives.
     `run_limited` does it for each Inklet, which is code that may never return. So other
     pictures get their turn between the Inklets of this one.
+
+    `displayData` is about the display `device_id`, or else about the linked one. With
+    `shared` the picture shows the same time and data as others of the same dashboard.
     """
     started = monotonic()
     warnings: list[RenderWarning] = []
     resolution, installed, items = await _async_inputs(hass, dashboard, warnings)
     resolver = DataResolver(
-        registry.providers, registry.last_data, registry.failure_log
+        registry.providers, registry.last_data, registry.failure_log, shared
     )
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
     jobs = _plan_widgets(
         flatten_items(items),
         registry,
         resolver,
-        _WidgetSettings(installed, dashboard.get("timeFormat")),
+        _widget_settings(dashboard, installed, device_id),
         failures,
     )
     await resolver.async_resolve(hass, dashboard["language"])
@@ -718,7 +801,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     widget_elements: dict[str, list[dict[str, Any]]] = {}
     example_messages: dict[str, list[dict[str, Any]]] = {}
     item_bounds: dict[str, dict[str, int]] = {}
-    now = dt_util.now()
+    now = dt_util.now() if shared is None else shared.now
     for placed in placed_items:
         item = placed.item
         try:

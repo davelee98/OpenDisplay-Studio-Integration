@@ -320,3 +320,107 @@ test("the offer can be closed and fits a phone", async ({ page }) => {
 
   await expect(offer(page)).toHaveCount(0);
 });
+
+test.describe("a paused display", () => {
+  const STAYS =
+    "Hallway display is paused. This picture stays until the pause ends, or until you send another one.";
+  const setPause = (page: Page) =>
+    changeDisplay(page, "hallway", { pause: { until: null } });
+
+  test("keeps the picture instead of the usual dashboard", async ({ page }) => {
+    await open(page);
+    await keepWeather(page);
+    await setPause(page);
+    await send(page);
+
+    await expect(offer(page)).toContainText(STAYS);
+    await expect(offer(page)).not.toContainText("returns");
+    await expect(offer(page)).toContainText(
+      "The usual dashboard of Hallway display is “Weather”. The button puts this one in its place."
+    );
+    await changeDisplay(page, "hallway", { pause: null });
+    await expect(offer(page)).toContainText(RETURNS);
+    await expect(offer(page)).not.toContainText("paused");
+  });
+
+  test("is kept up to date after the pause only", async ({ page }) => {
+    await open(page);
+    await setPause(page);
+    await send(page);
+    await expect(offer(page)).toContainText(STAYS);
+    await keep(page).click();
+
+    await expect(offer(page)).toContainText(
+      "Hallway display is paused. When the pause ends, Studio keeps it up to date with this dashboard."
+    );
+    await expect(offer(page)).not.toContainText("Studio now keeps");
+    // It is kept already, so the next send offers nothing. It is still paused.
+    await send(page);
+    await expect(offer(page)).toContainText(STAYS);
+    await expect(keep(page)).toHaveCount(0);
+  });
+
+  for (const [what, lose] of [
+    [
+      "expired",
+      (page: Page) =>
+        page.evaluate(() =>
+          window.__ODS_E2E__.dropPicture("hallway", "expired")
+        ),
+    ],
+    [
+      "gave way to another",
+      (page: Page) =>
+        page.evaluate(() =>
+          window.__ODS_E2E__.sendElsewhere("hallway", "Office")
+        ),
+    ],
+  ] as const) {
+    test(`does not keep a picture that ${what}`, async ({ page }) => {
+      await open(page, "ready", "/?asleep");
+      await keepWeather(page);
+      await setPause(page);
+      await send(page);
+      await expect(offer(page)).toContainText(STAYS);
+      await lose(page);
+
+      await expect(offer(page)).not.toContainText("This picture stays");
+      await expect(offer(page)).toContainText(
+        "The usual dashboard of Hallway display is “Weather”."
+      );
+      await expect(keep(page)).toBeVisible();
+      // Closing the hint does not bring the promise back.
+      await page
+        .locator("ods-delivery-status")
+        .getByRole("button", { name: /close|dismiss/i })
+        .click();
+      await expect(offer(page)).not.toContainText("This picture stays");
+
+      await send(page);
+      await expect(offer(page)).toContainText(STAYS);
+    });
+  }
+
+  test("has nothing to say of a lost draft", async ({ page }) => {
+    await open(page, "draft", "/?asleep");
+    await setPause(page);
+    await send(page);
+    await expect(offer(page)).toContainText(STAYS);
+    await page.evaluate(() =>
+      window.__ODS_E2E__.dropPicture("hallway", "expired")
+    );
+
+    await expect(offer(page)).toHaveCount(0);
+  });
+
+  test("says so for a draft, without the button", async ({ page }) => {
+    await open(page, "draft");
+    await keepWeather(page);
+    await setPause(page);
+    await send(page);
+
+    await expect(offer(page)).toContainText(STAYS);
+    await expect(offer(page)).not.toContainText("The button");
+    await expect(keep(page)).toHaveCount(0);
+  });
+});

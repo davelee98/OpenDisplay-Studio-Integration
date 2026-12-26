@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import WidgetContext
@@ -65,12 +66,24 @@ def format_value(
 
     A state that is not a number is shown as Home Assistant words it. A number is shown
     as reported, with `decimals` as "auto", or rounded to that many places.
+    A text such as "7e1234567" is no number, because none is that large.
     """
     number = number_of(state)
     if number is None:
         return display_state
-    text = state if decimals == "auto" else f"{number:.{int(decimals)}f}"
+    as_reported = decimals == "auto" or not isfinite(number)
+    text = state if as_reported else f"{number:.{int(decimals)}f}"
     return number_text(text, language)
+
+
+def value_of(
+    data: dict[str, Any], decimals: str, language: str = DEFAULT_LANGUAGE
+) -> str:
+    """Return the state in the data of an entity, or its attribute, as it is shown."""
+    # An attribute is a number with all its digits, unlike a state.
+    is_rounded = data.get("attribute") and decimals == "auto"
+    state = data["display_state"] if is_rounded else data["state"]
+    return format_value(state, data["display_state"], decimals, language)
 
 
 def format_temperature(
@@ -119,22 +132,14 @@ def readings_of(context: WidgetContext, ink: str) -> list[Reading]:
         context.sources["entities"], context.data["entities"], strict=True
     ):
         alert = is_alert(data["state"], options)
-        is_attribute = bool(data.get("attribute"))
-        is_rounded = is_attribute and options["decimals"] == "auto"
         found.append(
             Reading(
                 name=pick.get("label") or data["name"],
                 icon=pick.get("icon") or data["icon"],
-                value=format_value(
-                    # An attribute is a number with all its digits, unlike a state.
-                    data["display_state"] if is_rounded else data["state"],
-                    data["display_state"],
-                    options["decimals"],
-                    context.language,
-                ),
+                value=value_of(data, options["decimals"], context.language),
                 unit=data["unit"] if options["showUnit"] else "",
                 color=options["alertColor"] if alert else ink,
-                is_attribute=is_attribute,
+                is_attribute=bool(data.get("attribute")),
             )
         )
     return found

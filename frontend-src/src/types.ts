@@ -291,6 +291,13 @@ export interface ContainerItem extends ItemState {
   y: number;
   width: number;
   height: number;
+  /**
+   * Its full width or height is that of the display inside its outer padding. Then `x` and
+   * `width`, or `y` and `height`, follow the display (`display-fill.ts`). Only a container
+   * directly on the display that is no group can have them.
+   */
+  fillsWidth?: boolean;
+  fillsHeight?: boolean;
   grouped: boolean;
   background: ContainerBackground | null;
   /**
@@ -493,12 +500,12 @@ export interface WidgetFieldDefinition {
   optional?: boolean;
   /** The one option that this one depends on, with the values it is shown for. */
   showWhen?: Record<string, WidgetValue[]>;
+  /** The data provider that reads what a source or a field of a pick holds. */
+  data?: string;
 }
 export interface WidgetSourceDefinition extends WidgetFieldDefinition {
   required: boolean;
   max: number;
-  /** The data provider that resolves the picks on the backend. */
-  data?: string;
   perSource: WidgetFieldDefinition[];
 }
 export interface WidgetOptionSection {
@@ -1162,6 +1169,15 @@ export interface Margins {
   left: number;
 }
 
+/** While a display has one, only a person can send. It has no end if it is to be resumed. */
+export interface Pause {
+  until: string | null;
+}
+
+/** What to do with the pause of a display. Without `minutes` it lasts until it is resumed. */
+export type PauseChange =
+  { type: "pause"; minutes: number | null } | { type: "resume" };
+
 /** How full the battery of a display is. */
 export interface DisplayBattery {
   /** In percent. Unknown while the display does not tell. */
@@ -1207,8 +1223,7 @@ export interface ScheduledDisplay {
     dashboardId: string;
     sendAt?: string;
   } | null;
-  /** While it is set, only a person can send. It has no end if it is to be resumed. */
-  pause: { until: string | null } | null;
+  pause: Pause | null;
   /** When a picture of Studio last got there. */
   lastDeliveredAt?: string;
   /** Whose picture was sent last, if it got there and that is known. */

@@ -275,3 +275,54 @@ describe("a dashboard that was left", () => {
     expect(lines()).toHaveLength(2);
   });
 });
+
+describe("whether a display has the sent picture", () => {
+  const there = (): string[] =>
+    [OWN, FIRST, SECOND]
+      .map(({ id }) => id)
+      .filter((id) => deliveries.isSentThere(id));
+
+  it("is known of each, also when the answer is hidden", () => {
+    sendTo(
+      [OWN, FIRST, SECOND],
+      [
+        sent("own", QUEUED),
+        sent("first", QUEUED),
+        { deviceId: "second", error: "The display is not available" },
+      ]
+    );
+    tell("own", QUEUED);
+    tell("first", QUEUED);
+    expect(there()).toEqual(["own", "first"]);
+    tell("own", DROPPED);
+    vi.advanceTimersByTime(60_000);
+
+    expect(there()).toEqual(["first"]);
+    const isThere = deliveries
+      .lines(hass, OWN.name)
+      .map((line) => line.isSentThere);
+    expect(isThere).toEqual([false, true, false]);
+  });
+
+  it("is not claimed of others that nobody follows any more", () => {
+    sendTo([OWN, FIRST], [sent("own"), sent("first")]);
+    expect(there()).toEqual(["own", "first"]);
+    deliveries.close();
+
+    expect(there()).toEqual(["own"]);
+  });
+
+  it("is known after a send to its own display alone", () => {
+    deliveries.beginSend().answer({
+      delivery: QUEUED,
+      sourcePrompts: [],
+      isReplaced: false,
+    });
+    tell("own", QUEUED);
+    expect(there()).toEqual(["own"]);
+    tell("own", DROPPED);
+    deliveries.close();
+
+    expect(there()).toEqual([]);
+  });
+});

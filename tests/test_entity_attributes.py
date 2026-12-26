@@ -676,6 +676,38 @@ class TestInTheInklets:
         assert PRIVATE not in str(result.elements)
         assert "—" in texts(result)
 
+    async def test_the_second_line_has_another_attribute_of_the_same_entity(
+        self, hass: HomeAssistant
+    ) -> None:
+        sources = {
+            **pick(attribute="temperature"),
+            "secondary": [{"id": THERMOSTAT, "attribute": "hvac_action"}],
+        }
+        item = widget_item(
+            "sensor-card", sources=sources, options={"secondaryText": "Now:"}
+        )
+
+        result = await compile_widget(hass, item)
+
+        assert {"21.5", "Now: Heating"} <= set(texts(result))
+
+    @pytest.mark.parametrize("attribute", ["access_token", "entity_picture"])
+    async def test_a_secret_is_not_drawn_in_the_second_line(
+        self, hass: HomeAssistant, attribute: str
+    ) -> None:
+        hass.states.async_set("camera.door", "idle", {attribute: PRIVATE})
+        second = [{"id": "camera.door", "attribute": attribute}]
+        item = widget_item(
+            "sensor-card",
+            sources={**pick(), "secondary": second},
+            options={"secondaryText": "Door"},
+        )
+
+        result = await compile_widget(hass, item)
+
+        assert PRIVATE not in str(result.elements)
+        assert "Door —" in texts(result)
+
     async def test_the_field_holds_one_name(self) -> None:
         item = widget_item("sensor-card", sources=pick(attribute=["temperature"]))
 

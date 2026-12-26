@@ -10,6 +10,13 @@ import {
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { emit, type OdsEvent } from "./events";
+import {
+  canFill,
+  FULL_SIDES,
+  isFull,
+  isFullSize,
+  type FullSide,
+} from "./display-fill";
 import { strings } from "./strings";
 import {
   hasCornerFields,
@@ -52,7 +59,7 @@ import {
   formSelector,
   shownOptions,
   idsFromPicks,
-  choosesAttribute,
+  pickContext,
   picksFromIds,
   withPickFields,
   widgetFieldAsPrimitive,
@@ -84,6 +91,14 @@ const namedInFrame = (field: LayoutField): LayoutField => {
   if (field.key === "xsize") return { ...field, label: pictureWidth };
   if (field.key === "ysize") return { ...field, label: pictureHeight };
   return field;
+};
+
+/** The axis of the fields that a full side of a container decides. */
+const AXIS_OF: Partial<Record<string, "x" | "y">> = {
+  x: "x",
+  width: "x",
+  y: "y",
+  height: "y",
 };
 
 const DISPLAY_KEYS = ["padding", "snapSize"] as const;
@@ -443,7 +458,7 @@ export class OdsInspector extends LitElement {
     const chosen = event.detail.value[source.key];
     emit(this, "widget-picks-change", {
       sourceKey: source.key,
-      picks: picksFromIds(previous, chosen),
+      picks: picksFromIds(source, previous, chosen),
     });
   }
 
@@ -602,6 +617,7 @@ export class OdsInspector extends LitElement {
     item: StudioItem
   ): TemplateResult {
     const editable = this.policy.allows(fieldEdit(field.key), [item.id]);
+    const axis = AXIS_OF[field.key];
     const control = html`
       <ods-property-field
         .label=${field.label}
@@ -612,6 +628,7 @@ export class OdsInspector extends LitElement {
         .max=${field.max}
         .decimal=${field.decimal}
         .disabled=${item.locked || !editable}
+        .fixed=${axis !== undefined && isFull(item, axis)}
         @field-change=${(event: OdsEvent<"field-change">) =>
           this.onItemFieldChange(event, field)}
       ></ods-property-field>
@@ -693,6 +710,58 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private onFullSideChoice(
+    event: OdsEvent<"primitive-field-change">,
+    side: FullSide
+  ): void {
+    event.stopPropagation();
+    emit(this, "full-side-change", {
+      side,
+      isFull: event.detail.value === true,
+    });
+  }
+
+  private renderFullSide(
+    item: ContainerItem,
+    side: FullSide,
+    label: string
+  ): TemplateResult {
+    const field: PrimitiveField = {
+      key: side,
+      label,
+      shape: "boolean",
+      section: "layout",
+    };
+    return html`
+      <div class="value-field wide">
+        <ods-value-field
+          .field=${field}
+          .value=${item[side] === true}
+          .disabled=${item.locked}
+          @primitive-field-change=${(
+            event: OdsEvent<"primitive-field-change">
+          ) => this.onFullSideChoice(event, side)}
+        ></ods-value-field>
+      </div>
+    `;
+  }
+
+  /** Lets a container directly on the display be as wide or as high as that. */
+  private renderFullSides(
+    item: StudioItem,
+    parent: ContainerItem | undefined
+  ): TemplateResult | typeof nothing {
+    if (!canFill(item, parent)) return nothing;
+    const text = strings.inspector;
+    return html`
+      <div class="value-fields">
+        ${this.renderFullSide(item, FULL_SIDES.x, text.fullWidth)}
+        ${this.renderFullSide(item, FULL_SIDES.y, text.fullHeight)}
+      </div>
+      <p class="field-help">${text.fullSideHelp}</p>
+    `;
+  }
+
   private onAlignChoice(event: OdsEvent<"anchor-change">): void {
     event.stopPropagation();
     emit(this, "align-in-parent", { place: event.detail.anchor });
@@ -701,7 +770,8 @@ export class OdsInspector extends LitElement {
   /** The 3 x 3 grid that puts the element at a place of its parent, closed until asked for. */
   private renderAlignInParent(item: StudioItem): TemplateResult {
     const locks = itemLocks(item, this.primitives);
-    const blocked = item.locked || locks.position.length > 0;
+    const blocked =
+      item.locked || locks.position.length > 0 || isFullSize(item);
     return html`
       <details class="disclosure">
         <summary>${strings.inspector.alignInParent}</summary>
@@ -813,6 +883,7 @@ export class OdsInspector extends LitElement {
               <p class="field-help">${strings.inspector.automaticInGroup}</p>
             `
       }
+      ${this.renderFullSides(item, parent)}
       ${extra.map((field) => this.renderLayoutField(field, item))}
       ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
       ${this.renderCornerToggle(item)}
@@ -853,10 +924,10 @@ export class OdsInspector extends LitElement {
     field: WidgetFieldDefinition,
     value: unknown,
     change: (key: string, value: unknown) => void,
-    pickId?: string
+    pick?: WidgetPick
   ): TemplateResult {
     const spec = widgetFieldAsPrimitive(field);
-    if (!spec) return this.renderFormField(field, value, change, pickId);
+    if (!spec) return this.renderFormField(field, value, change, pick);
     const wide = spec.shape === "number" ? "value-field" : "value-field wide";
     return html`
       <div class=${wide}>
@@ -883,32 +954,33 @@ export class OdsInspector extends LitElement {
   }
 
   /**
-   * A field that needs one of Home Assistant's pickers keeps its own form. The list of
-   * attributes is told of which entity they are.
+   * A field that needs one of Home Assistant's pickers keeps its own form. The lists of
+   * attributes and states are told of which entity they are.
    */
   private renderFormField(
     field: WidgetFieldDefinition,
     value: unknown,
     change: (key: string, value: unknown) => void,
-    pickId?: string
+    pick?: WidgetPick
   ): TemplateResult {
-    const entityId = choosesAttribute(field) ? pickId : undefined;
-    const schema = this.formSchema(field);
-    if (entityId) schema.context = { filter_entity: "id" };
+    const context = pickContext(field, pick);
+    const schema = { ...this.formSchema(field), context };
+    const known = context ? pick : undefined;
     // A list that is given another entity drops a value that this one lacks. With a new
     // list for each entity, selecting another widget changes nothing.
     return html`
       <div class="value-field wide">
         ${keyed(
-          entityId,
+          known?.id,
           html`
             <ha-form
               .hass=${this.hass}
-              .data=${{ id: entityId, [field.key]: value }}
+              .data=${{ ...known, [field.key]: value }}
               .schema=${[schema]}
               .computeLabel=${formFieldLabel}
               @value-changed=${(event: OdsEvent<"widget-options-change">) =>
-                change(field.key, event.detail.value[field.key])}
+                // An emptied list has no value, which would change nothing.
+                change(field.key, event.detail.value[field.key] ?? "")}
             ></ha-form>
           `
         )}
@@ -937,12 +1009,16 @@ export class OdsInspector extends LitElement {
   private renderPickFields(
     item: WidgetItem,
     source: WidgetSourceDefinition,
-    pick: WidgetPick
+    pick: WidgetPick,
+    index: number
   ): TemplateResult {
+    // The first pick shows that the source has more entities to choose than the picker.
+    const open =
+      index === 0 && source.perSource.some((field) => field.data !== undefined);
     const label =
       typeof pick.label === "string" && pick.label ? pick.label : pick.id;
     return html`
-      <details class="pick-fields" data-pick=${pick.id}>
+      <details class="pick-fields" data-pick=${pick.id} ?open=${open}>
         <summary>${label}</summary>
         <div class="value-fields">
           ${source.perSource.map((field) =>
@@ -951,7 +1027,7 @@ export class OdsInspector extends LitElement {
               pick[field.key],
               (key, value) =>
                 this.setPickField(item, source, pick.id, key, value),
-              pick.id
+              pick
             )
           )}
         </div>
@@ -976,7 +1052,9 @@ export class OdsInspector extends LitElement {
         ></ha-form>
         ${
           source.perSource.length > 0
-            ? picks.map((pick) => this.renderPickFields(item, source, pick))
+            ? picks.map((pick, index) =>
+                this.renderPickFields(item, source, pick, index)
+              )
             : nothing
         }
       </div>
@@ -1053,7 +1131,11 @@ export class OdsInspector extends LitElement {
   private renderOptionSection(
     { widget: { options } }: WidgetItem,
     section: WidgetOptionSection,
-    { shown, open }: { shown: Set<string>; open: boolean }
+    {
+      shown,
+      open,
+      pick,
+    }: { shown: Set<string>; open: boolean; pick?: WidgetPick }
   ): TemplateResult | typeof nothing {
     const isShown = ({ key }: WidgetFieldDefinition): boolean => shown.has(key);
     if (!section.fields.some(isShown)) return nothing;
@@ -1073,7 +1155,8 @@ export class OdsInspector extends LitElement {
                 ? this.renderWidgetField(
                     field,
                     options[field.key],
-                    (key, value) => this.setWidgetOption(key, value)
+                    (key, value) => this.setWidgetOption(key, value),
+                    pick
                   )
                 : nothing
             )}
@@ -1112,10 +1195,16 @@ export class OdsInspector extends LitElement {
     const { options } = definition;
     const { timeFormat } = this.dashboard;
     const shown = shownOptions(options, item.widget.options, timeFormat);
+    // An option that lists states means those of what the widget is about.
+    const pick = item.widget.sources[definition.sources[0]?.key ?? ""]?.[0];
     return html`
       ${this.renderSources(item, definition)}
       ${options.map((section, index) =>
-        this.renderOptionSection(item, section, { shown, open: index === 0 })
+        this.renderOptionSection(item, section, {
+          shown,
+          open: index === 0,
+          pick,
+        })
       )}
     `;
   }

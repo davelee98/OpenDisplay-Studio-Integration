@@ -103,7 +103,8 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
 - `items` is a tree of `primitive`, `widget` and `container`. The last sibling is drawn on top. A
   group is a container with `grouped: true` and no background.
 - Children store coordinates relative to their container; the compiler makes them absolute.
-  Container geometry is never an expression.
+  Container geometry is never an expression. A container directly on the display can have
+  `fillsWidth` and `fillsHeight`; the backend then sets that side to the working area.
 - **Items may hang out of the display.** Positions go from one display length before it to one
   length after it, sizes up to twice the display (`validation.py`). The renderer must never fail
   because of that, and the editor never moves items back by itself.

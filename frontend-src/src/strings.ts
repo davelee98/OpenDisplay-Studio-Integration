@@ -268,6 +268,31 @@ export const strings = {
       external: "Cable",
       unknown: "Power source unknown",
     } satisfies Record<ScheduledDisplay["power"], string>,
+    pause: {
+      open: "Pause updates",
+      withoutEnd: "Until I resume",
+      until: (time: string): string => `Paused until ${time}`,
+      untilResumed: "Paused until you resume",
+      resume: "Resume",
+      effect:
+        "The display keeps what it shows. You can still send to it by hand.",
+      mayArrive: "A picture that is already on its way may still arrive.",
+      limits: "Other apps that use OpenDisplay are not paused.",
+      refused: "This pause is not possible. Nothing changed.",
+      /** In the editor, after a send by hand. */
+      afterSend: (display: string): string =>
+        `${display} is paused. ` +
+        "This picture stays until the pause ends, or until you send another one.",
+      /** In the guide, instead of the promise that updates follow. */
+      willKeep: (display: string): string =>
+        `${display} is paused. ` +
+        "When you send this dashboard, it still goes out and stays until the pause ends. " +
+        "Then Studio keeps the display up to date with it.",
+      kept: (display: string): string =>
+        `${display} is paused. ` +
+        "When the pause ends, Studio keeps it up to date with this dashboard. " +
+        "You can change that in the settings, under Displays.",
+    },
     dashboard: "Usual dashboard",
     choose: "Choose a dashboard",
     noneFits:
@@ -332,7 +357,7 @@ export const strings = {
     quietSame: "Choose an end that differs from the start.",
     studioOnly: "Studio only",
     studioOnlyHelp:
-      "These limits hold only for Studio. Other apps and automations that send a picture with OpenDisplay are not held back. Studio sends over their picture after the longest interval at the latest.",
+      "These limits hold only for Studio. Other apps and automations that send a picture with OpenDisplay are not held back. Studio sends over their picture after the longest interval at the latest, unless the display is paused.",
     waiting: {
       other: (name: string): string => `“${name}” is waiting for this display.`,
       at: (time: string): string => `About ${time}.`,
@@ -343,7 +368,7 @@ export const strings = {
         "The display is asleep, and a picture that was sent before waits for it. That one goes first.",
       automation: "A picture that an automation asked for goes first.",
       quiet_hours: "The display has quiet hours now.",
-      paused: "The display is paused.",
+      paused: "After the pause.",
       other_display: "Studio is updating another display first.",
       retry: "The last try did not work. Studio tries again.",
       starting:
@@ -975,6 +1000,10 @@ export const strings = {
       "This element is in an automatic layout. Drag it on the canvas to move it. Change its size in the YAML tab.",
     automaticSelection:
       "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
+    fullWidth: "Full width",
+    fullHeight: "Full height",
+    fullSideHelp:
+      "Follows the display when you turn it or choose another one. The outer padding stays free.",
     automaticInGroup:
       "This group cannot be resized, because an automatic layout is in it.",
     unplaced:
@@ -1150,6 +1179,8 @@ export const strings = {
   },
 
   canvas: {
+    fillsDisplay:
+      "Fills the display. To move or resize it, turn off Full width or Full height.",
     rendering: "Rendering…",
     menuLabel: "Canvas actions",
     hiddenBy: (display: string): string =>

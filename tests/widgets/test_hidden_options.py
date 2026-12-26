@@ -50,6 +50,7 @@ SAMPLES = {
         [],
         [{"from": None, "color": "yellow"}, {"from": 20, "color": "red"}],
     ],
+    "state": ["21.4", "unlocked", "heating"],
     "text": ["", "Something else"],
     "opendisplay_color": ["black", "red", "white"],
     "opendisplay_font": [DEFAULT_FONT, "rbm.ttf"],

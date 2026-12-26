@@ -21,6 +21,9 @@ The answer is content for the editor, and nothing is stored. For another display
 item bounds of the current preview. `display-trial.ts` goes the same way with a copy, for a
 display that is only tried, and asks `preview_sending` for the picture.
 
+A container with the full width or height gets the size of the display from `display_fill.py`, before
+each validation, and from `display-fill.ts` after each edit. The document keeps the result in pixels.
+
 Only the backend converts Inklets to a new version, in `items.py`. When the packages are
 reloaded, the editor sends those of the open dashboard and its undo and redo steps to
 `opendisplay_studio/migrate_widgets`, and those on the clipboard when they are pasted.
@@ -153,7 +156,7 @@ and a little of the accent color in it. `needs_battery_mark` asks `DisplayBatter
 in `delivery.py` joins that with the `Fit`: it has all that a display changes about a picture. For
 a preview, the list, a version and the Media Source it is that of the linked display. For a send,
 each display has its own. The dashboard is compiled once and drawn once for each different
-`PictureTraits`.
+`PictureTraits`. One with [data of the display](#data-of-the-display) is the exception.
 
 `ContainedDrawing` puts the elements after those of the dashboard. So they lie on top, are made
 smaller with a `Fit` and are turned with the picture. They belong to no item. If the renderer ever
@@ -198,6 +201,16 @@ takes `device_id`. Both are for administrators only and answer `{pause: {until}}
 `{pause: null}`. The errors are `display_unknown`, `invalid_pause` and `save_unconfirmed`. If the
 file cannot be read, no display counts as paused, and `subscribe_displays` has the `pausesError`
 `pauses_unreadable`.
+
+In the panel, `ods-display-pause` pauses and resumes, and `pause-saves.ts` stores that. Like
+`margin-saves.ts` it is a `DisplaySaves` (`display-saves.ts`): one save for each display. After no
+answer it stays in doubt until the backend tells that the display has the value. The error about a
+pause also goes once the backend tells another pause than when it failed. `display-pause.ts`
+is pure and has the lengths and the sentences. A pause is over when the backend says so, never by
+the clock of the browser. `nextUpdateText` has what the card says about the next update, and
+`afterSendText` what follows a send in the editor. Both know what a pause holds back. That the
+picture stays is said only while `isSentThere` (`delivery-status.ts`) holds: the sent picture is on
+the display or still waits for it, and no other one took its place or is on its way.
 
 ### Rules
 
@@ -315,6 +328,25 @@ gone, the page says so. The elements are `ods-settings-displays` with
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`,
 `display_size`, `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
+
+### Data of the display
+
+An Inklet with `displayData` shows something about the display itself, such as Status strip its
+battery and signal. A dashboard with one is compiled and drawn for each display of a send
+(`_async_render_for_each` in `delivery.py`). Any other dashboard still has one compile for all.
+
+`SharedReadings` keeps the time and all other readings of the first compile for the next ones. So
+no source of an Inklet is asked twice. Each compile gets copies, because a renderer may change what
+it is given. Images, templates and the history of plots are read for each display, so they can
+differ when something changes in between.
+
+`DataResolver.request_display` asks the provider with the ID of the device, or with `NO_DISPLAY`
+for a dashboard without one. This ID is never a dependency and is in no warning. Old data does not
+stand in for a failed reading, because an old battery or time would look like a new one.
+`display_status` takes its values from `DisplayBatteries` and `BluetoothContacts`, so a strip and
+the mark of a low battery use the same rule, though not at the same moment. Previews, the list,
+versions and the Media Source take the linked display. Only the preview follows the battery sensor.
+An update by itself does not, because the sensor belongs to the display that the picture goes to.
 
 ### Condition of a display
 
@@ -461,7 +493,8 @@ known to have arrived, one that was handed over since, and the last one that fai
 if the display got nothing since. What ends a problem is decided by the order in which things
 happen, because a clock can go back. After a restart the stored order and times tell.
 
-In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
+In the panel, the card of the display follows this command with a `LiveWatch`. `ods-last-sends` shows
+the sends, and `ods-display-pause` says whether a picture is still on its way.
 `last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
 tells them in the order in which they began. A cause, result or reason needs a type in `types.ts`
 and a text in each `strings` file. One that the page does not know leaves a plain sentence.

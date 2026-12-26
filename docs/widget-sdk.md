@@ -103,6 +103,32 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 `label`, `color`) and what the provider returned in `context.data["calendars"]`, one
 entry per pick in the same order.
 
+One pick can hold more entities, so that a room has a temperature, a humidity and a battery. Give a
+field its own `data`:
+
+```yaml
+    perSource:
+      - key: humidity
+        label: Humidity
+        selector: { entity: { filter: { domain: sensor } } }
+        data: entity_state
+```
+
+`context.field_data["rooms"][i].get("humidity")` is what the provider returned for it, or `None` when
+the user left the field empty. `context.data` has only the pick itself. Studio reads each entity once,
+draws again when one of them changes and asks for all of them when somebody imports the dashboard. In
+`states.yml` write these values under `field_data`, one map per pick:
+
+```yaml
+  field_data:
+    rooms:
+      - humidity: { state: "48", unit: "%" }
+      - {}
+```
+
+A package with such a field needs a Studio newer than 0.3.0. An older one skips it, see
+[Name the Studio version you need](#name-the-studio-version-you-need).
+
 To pick a device, use `selector: { device: {} }` and `data: device_entities`. Each pick gives
 you the device name, model, area and a list of entities with their current states, without settings,
 controls and the entities that Studio adds to a display. See
@@ -200,6 +226,20 @@ the provider return what follows from it, and not the location.
 The shared provider `home_energy` works the same way. It gives your widget the power now and the
 energy today of what the energy dashboard has: solar, grid, battery and home. The
 [specification](inklet-spec.md#shared-providers) lists its keys.
+
+For something about the display that shows the picture, use `displayData`. **Status strip** gets the
+battery and signal of the display this way:
+
+```yaml
+minStudioVersion: 0.4.0       # the first Studio that knows displayData
+displayData:
+  display: display_status
+```
+
+`context.data["display"]` is again a list with one entry. Any value in it can be `None`, because a
+dashboard need not have a display and a display need not report everything. When a dashboard goes to
+several displays, your widget is drawn for each of them. Think twice before you show the time
+`drawn_at`: it is always new, so the display gets a new picture at every check.
 
 ## 3. Draw inside the box
 
@@ -451,6 +491,22 @@ tells a dial that the user has to choose an attribute with a number.
 0.3.0. An older one passes the text on as it is, so name the version as described
 [below](#name-the-studio-version-you-need).
 
+### Let the user pick a state
+
+An option with the selector `state` offers the states of the entity that is picked first in your first
+source, with Home Assistant's names in the user's language. It stores the state itself, such as
+`unlocked`, so compare it with `state` and not with `display_state`:
+
+```yaml
+- { key: warnState, label: Warn when, default: "", selector: { state: {} } }
+```
+
+When the pick shows an [attribute](#read-an-attribute-of-an-entity), in a field with the key
+`attribute`, the list has the values of that one.
+
+This needs a Studio newer than 0.3.0. An older one shows the list without the states of the entity, so
+name the version as described [below](#name-the-studio-version-you-need).
+
 ### Hide an option that does nothing
 
 An option can show only while another one has a certain value. Name that option and the value, or
@@ -497,13 +553,13 @@ the widget are kept, and it works again after the update.
 
 ## 5. Preview it with simulated states
 
-The dashboard editor also uses these states for **Example data** when a widget needs a
-source and the user has chosen none. Put a useful example first, with a pick for each
-required source and one reading per pick. Studio prefers states that match the
-most provider parameters and then English examples. It draws with the state's time and the dashboard's
-options and language. Keep drawing a clear prompt with no picks. That is what appears on
-the display, in the Media Source and in the ODL tab. Reload widgets after editing the file
-to refresh the examples in Studio.
+The dashboard editor also uses these states for **Example data** when a widget needs a source that
+has no pick yet, also when the user has chosen another one. Put a useful example first, with a pick
+for each required source and one reading per pick. Studio prefers states that match the most
+provider parameters and then English examples. It draws with the state's time and the dashboard's
+options and language. Keep drawing a clear prompt while a required source has no pick. That is what
+appears on the display, in the Media Source and in the ODL tab. Reload widgets after editing the
+file to refresh the examples in Studio.
 
 A widget looks different with ten calendar entries, with two and with none. Put those
 situations in `states.yml`, next to `widget.yml`; each is one scenario:
