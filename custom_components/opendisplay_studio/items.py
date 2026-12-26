@@ -10,6 +10,7 @@ from typing import Any, Final
 
 import voluptuous as vol
 
+from .display_fill import FULL_SIDES
 from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
 from .validation import (
@@ -403,6 +404,20 @@ def validate_background(value: object, name: str) -> dict[str, Any] | None:
     }
 
 
+def _full_sides(
+    value: dict[str, Any], *, grouped: bool, relative: bool
+) -> dict[str, bool]:
+    """Return the switches for a full width and height, of those that are written."""
+    switches = {key: boolean(value[key], key) for key in FULL_SIDES if key in value}
+    for key, is_full in switches.items():
+        if is_full and (relative or grouped):
+            fail(
+                f"{key} is only for a container that is directly on the display and "
+                "is not a group"
+            )
+    return switches
+
+
 def _validate_container(
     value: dict[str, Any], walk: _Walk, place: _Place
 ) -> dict[str, Any]:
@@ -429,6 +444,7 @@ def _validate_container(
         "y": y,
         "width": integer(value.get("width"), "width", 1, size_limit(width)),
         "height": integer(value.get("height"), "height", 1, size_limit(height)),
+        **_full_sides(value, grouped=grouped, relative=place.relative),
         "grouped": grouped,
         "background": background,
         "children": [

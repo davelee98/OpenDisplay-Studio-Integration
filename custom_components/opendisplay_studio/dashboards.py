@@ -24,6 +24,7 @@ from .const import (
 )
 from .dashboard_names import DashboardSummary
 from .devices import sent_picture_size
+from .display_fill import fill_display
 from .items import element_label, validate_items
 from .listeners import Listeners
 from .palette import PALETTE_COLORS
@@ -158,6 +159,8 @@ def validate_dashboard(
     if value.get("mode") == "basic":
         layout = validate_layout(value.get("layout"))
         raw_items = in_regions(raw_items, layout, area)
+    else:
+        raw_items = fill_display(raw_items, area)
     items = validate_items(
         raw_items, registry, primitives, area["width"], area["height"]
     )

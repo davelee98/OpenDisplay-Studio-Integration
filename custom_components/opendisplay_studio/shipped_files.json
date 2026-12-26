@@ -45,6 +45,7 @@
   "display_contacts.py",
   "display_entities.py",
   "display_entries.py",
+  "display_fill.py",
   "display_readings.py",
   "display_refresher.py",
   "display_settings.py",

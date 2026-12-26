@@ -14,6 +14,7 @@ import {
   moveRelative,
   removeFromTree,
 } from "./tree";
+import { canFill, type FullSide } from "./display-fill";
 import {
   constrainItem,
   itemBounds,
@@ -327,6 +328,19 @@ export const setDisplayBackground = (
   if (PALETTE_COLORS[dashboard.display.palette].includes(color)) {
     dashboard.display.background = color;
   }
+};
+
+/** Gives a container its full width or height, or lets it keep the size it has. */
+export const setFullSide = (
+  dashboard: Dashboard,
+  itemId: string,
+  side: FullSide,
+  isFull: boolean
+): void => {
+  const found = locate(dashboard.items, itemId);
+  if (!found || found.item.locked || !canFill(found.item, found.parent)) return;
+  if (isFull) found.item[side] = true;
+  else delete found.item[side];
 };
 
 export const toggleItemState = (

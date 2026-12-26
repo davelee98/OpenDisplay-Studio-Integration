@@ -19,6 +19,7 @@ from homeassistant.generated.languages import LANGUAGES
 from .basic_layout import CUTS, MAX_LINES, MAX_SPLITS, SIZES
 from .const import OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
+from .display_fill import FULL_SIDES
 from .fonts import BUNDLED_FONTS
 from .items import CONTAINER_KIND, ITEM_EXPRESSIONS, MAX_DEPTH
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_RULES, accepts_layout_value
@@ -54,7 +55,7 @@ ITEM_KEYS: Final = frozenset(
     {
         *("id", "name", "kind", "locked", "hidden", "expressions", LAYOUT_RULES),
         *("primitive", "widget", "frame", "layout", "region"),
-        *(*FRAME, "grouped", "background", "savedBackground", "children"),
+        *(*FRAME, *FULL_SIDES, "grouped", "background", "savedBackground", "children"),
     }
 )
 
@@ -228,7 +229,7 @@ class DashboardOutliner:
             if "region" in item:
                 result["region"] = _region_number(item["region"], region_ids)
         elif kind == CONTAINER_KIND:
-            result |= _numbers(item, FRAME) | _switches(item, ("grouped",))
+            result |= _numbers(item, FRAME) | _switches(item, (*FULL_SIDES, "grouped"))
             result["hasBackground"] = item.get("background") is not None
         # Off is the usual state and says nothing.
         flags = _switches(item, ("hidden", "locked"))
