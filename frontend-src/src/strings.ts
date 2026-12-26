@@ -81,6 +81,12 @@ export const strings = {
       horizontal: "Space out evenly, left to right",
       vertical: "Space out evenly, top to bottom",
     },
+    selectAll: "Select all",
+    matchSize: { width: "Same width", height: "Same height" },
+    matchSizeOf: {
+      width: (name: string): string => `As wide as ${name}`,
+      height: (name: string): string => `As tall as ${name}`,
+    },
     save: "Save dashboard",
     toggleCode: "Switch between design and ODL",
     tryDisplay: "Try another display",

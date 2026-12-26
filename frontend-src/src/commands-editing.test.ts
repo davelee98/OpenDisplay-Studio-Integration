@@ -6,6 +6,7 @@ import {
   TREE_MENU,
   commandById,
   commandForKey,
+  commandView,
   isCommandId,
   menuEntries,
   type CommandActions,
@@ -26,6 +27,8 @@ const actions = (): CommandActions => ({
   enterGroup: vi.fn(),
   exitGroup: vi.fn(),
   deselect: vi.fn(),
+  selectAll: vi.fn(),
+  matchSize: vi.fn(),
   copy: vi.fn(),
   cut: vi.fn(),
   paste: vi.fn(),
@@ -194,6 +197,64 @@ describe("keys shared by several commands", () => {
   });
 });
 
+describe("selecting all", () => {
+  const all: CommandContext = { ...idle, canSelectAll: true };
+
+  it("has Ctrl+A, and is off in Basic and when there is nothing", () => {
+    const pressed = key("a", { ctrlKey: true });
+
+    expect(commandForKey(pressed, all)?.id).toBe("select-all");
+    expect(commandForKey(pressed, { ...all, basic: true })).toBeUndefined();
+    expect(commandForKey(pressed, idle)).toBeUndefined();
+    expect(commandById("select-all").anywhere).toBeFalsy();
+  });
+
+  it("keeps its key from the browser, which would mark the page", () => {
+    expect(commandById("select-all").keepsKey).toBe(true);
+  });
+});
+
+describe("the size of the first", () => {
+  const [first, second] = [circleItem("first"), circleItem("second")];
+  const chosen: CommandContext = { ...idle, targets: [first, second] };
+  const matching = {
+    modelName: "Clock",
+    plan: (side: string) => (side === "width" ? [second] : []),
+  };
+
+  it("goes to the selection, where that changes somebody", () => {
+    const effects = actions();
+
+    commandById("match-width").run({ ...chosen, matching }, effects);
+
+    expect(effects.matchSize).toHaveBeenCalledWith(
+      ["first", "second"],
+      "width"
+    );
+    const isEnabled = (id: "match-width" | "match-height") =>
+      commandById(id).isEnabled({ ...chosen, matching });
+    expect(isEnabled("match-width")).toBe(true);
+    expect(isEnabled("match-height")).toBe(false);
+    expect(commandById("match-width").isEnabled(chosen)).toBe(false);
+  });
+
+  it("says in the tooltip whose size it is", () => {
+    const titleOf = (id: "match-width" | "match-height", context = chosen) =>
+      commandView(commandById(id), context).title;
+
+    expect(titleOf("match-width", { ...chosen, matching })).toBe(
+      "As wide as Clock"
+    );
+    expect(titleOf("match-height", { ...chosen, matching })).toBe(
+      "As tall as Clock"
+    );
+    expect(titleOf("match-width")).toBe("Same width");
+    expect(commandView(commandById("match-width"), chosen).label).toBe(
+      "Same width"
+    );
+  });
+});
+
 describe("menus", () => {
   const withGroup: CommandContext = {
     ...idle,
@@ -212,6 +273,7 @@ describe("menus", () => {
       "cut",
       "paste",
       "duplicate",
+      "select-all",
       "delete-item",
       "bring-to-front",
       "send-to-back",
@@ -220,7 +282,7 @@ describe("menus", () => {
     ]);
     expect(
       entries.filter((entry) => entry.separatorBefore).map((entry) => entry.id)
-    ).toEqual(["delete-item", "bring-to-front", "ungroup"]);
+    ).toEqual(["select-all", "delete-item", "bring-to-front", "ungroup"]);
   });
 
   it("show the shortcut of each command, and dim the ones that cannot run", () => {
@@ -273,14 +335,14 @@ describe("menus", () => {
     );
   });
 
-  it("offer only Paste and Paste here on empty canvas", () => {
+  it("offer only Paste, Paste here and Select all on empty canvas", () => {
     const ids = menuEntries(
       EMPTY_CANVAS_MENU,
       { ...idle, canPaste: true },
       false
     ).map((entry) => entry.id);
 
-    expect(ids).toEqual(["paste", "paste-here"]);
+    expect(ids).toEqual(["paste", "paste-here", "select-all"]);
   });
 
   it("know which strings are command ids", () => {

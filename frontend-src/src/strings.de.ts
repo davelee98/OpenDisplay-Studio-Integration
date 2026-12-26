@@ -88,6 +88,12 @@ export const german: StringsOverride = {
       horizontal: "Gleichmäßig verteilen, von links nach rechts",
       vertical: "Gleichmäßig verteilen, von oben nach unten",
     },
+    selectAll: "Alles auswählen",
+    matchSize: { width: "Gleiche Breite", height: "Gleiche Höhe" },
+    matchSizeOf: {
+      width: (name: string): string => `So breit wie ${name}`,
+      height: (name: string): string => `So hoch wie ${name}`,
+    },
   },
 
   app: {

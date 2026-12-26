@@ -2660,8 +2660,8 @@ dashboard without any setting.
 Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part of
 [Lean Taffy](#milestone-0--lean-taffy). Step 19.9 depends on the [layout backlog](LAYOUT_BACKLOG.md).
 
-- [ ] **19.1 Select all and same size.** `Ctrl+A` selects all, and several elements can get the same
-  width or height as the first one.
+- [x] **19.1 Select all and same size** (`match-size.ts`). `Ctrl+A` selects all, and several elements
+  can get the same width or height as the first one.
 - [ ] **19.2 Shared settings.** With several elements selected, the properties show the settings
   they share, such as color or font. Different values show as mixed. A change is one undo step.
 - [ ] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its

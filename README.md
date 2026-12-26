@@ -1013,6 +1013,7 @@ Home Assistant ends that wait, and the time goes on with the next picture.
 | Middle button, or <kbd>Space</kbd> + drag | Move the view |
 | <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + drag on the empty canvas | Move the view |
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>A</kbd> | Select all, or everything in the group that is open |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
 | Arrow keys on a line between regions, on the *Layout* tab in Basic | Move the line by 1 px, or with <kbd>Shift</kbd> to the next easy part or the end |
@@ -1035,7 +1036,8 @@ On a touch screen:
 | Hold a finger on an element | Open its menu, if your browser offers that |
 
 In Basic, on the *Widgets* tab, first tap a region and then drag its widget. To draw a box around
-several elements you need a mouse or a pen.
+several elements you need a mouse or a pen. **Select all** is in the menu that opens when you hold
+a finger on an element, if your browser offers that.
 
 ### On a phone or a tablet
 
@@ -1067,6 +1069,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Copy, Cut, Paste | <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> | Use the clipboard of the panel |
 | Paste here | context menu of the empty canvas | Paste at the place that was clicked |
 | Duplicate | <kbd>Ctrl</kbd> + <kbd>D</kbd> | Copy the selection 8 px to the side. In a container that arranges its elements the copy comes next in the order |
+| Select all | <kbd>Ctrl</kbd> + <kbd>A</kbd>, context menus of the canvas, not in Basic | Select everything on the display, or in the group that is open. Hidden elements are left out |
 | Delete | <kbd>Del</kbd> | Remove the selection, after asking |
 | Rename | <kbd>F2</kbd> | Rename a layer |
 | Hide, Lock | tree buttons, context menu of the tree | Hide an element from the picture, or keep it from being moved |
@@ -1080,6 +1083,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Move up, Move down | <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>, arrange bar, context menus | Move the element one row up or down in the tree |
 | Align | arrange bar | Put the edges or the middles of the selection on one line |
 | Space out evenly | arrange bar | Make the gaps between the elements equal |
+| Same width, Same height | arrange bar | Give the selection the size of the element that was selected first |
 | Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size or as far as the next column. In a container that arranges its elements the arrow keys change the order. In Basic the arrow keys move the widget to the next region |
 | Save | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save the dashboard |
 | Design / ODL | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated ODL |
@@ -1114,6 +1118,7 @@ click (the second click takes an element out again), or drag a box around them.
 | Align left edges, centers horizontally, right edges | 2 elements | The edges or the middles sit on one vertical line, that of the selection's box |
 | Align top edges, centers vertically, bottom edges | 2 elements | The same on a horizontal line |
 | Space out evenly, left to right / top to bottom | 3 elements | The outer two stay; the ones between are moved so that every gap is equal |
+| Same width, Same height | 2 elements | The others get the size of the element that was selected first. Their top left corner stays |
 | Bring to front, Move up, Move down, Send to back | 1 element | Change the drawing order |
 
 Two buttons beside them choose what the others measure against. **Align to the selection**
@@ -1127,6 +1132,13 @@ column. Locked elements and elements whose position comes from an expression are
 they are, and an element inside a selected container moves with it. Gaps that cannot be
 equal in whole pixels differ by at most one. Every press is one undo step, and a press that
 would change nothing does not add one.
+
+For the same size, first select the element that has the size you want. It has a stronger frame,
+and the tooltip of the two buttons names it. After **Select all** or a box it is the lowest one in
+the drawing order. Icons, circles and QR codes keep their proportions, so they get the size that
+comes closest. Texts and turned elements stay as they are, and so do locked ones, those with a
+place or size from an expression, those in a container that arranges its elements, and a side that
+fills the display. An element stops at the smallest size of its widget.
 
 Press <kbd>?</kbd> in the editor for the complete list. Elements may hang out of
 the canvas; the renderer simply draws what is in view.

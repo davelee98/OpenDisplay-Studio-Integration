@@ -18,7 +18,6 @@ import {
   type CommandContext,
   type CommandId,
 } from "./commands";
-import { canvasFrames } from "./canvas-frames";
 import { columnLines } from "./column-grid";
 import { isPictureOf } from "./dashboards";
 import {
@@ -32,7 +31,12 @@ import { dropPlaceAt, isPictured, type DropPlace } from "./drop-place";
 import { freeHandles, hasFullSide, isFullSize } from "./display-fill";
 import { emit, type BasicStep, type OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
-import { outwardRange, resizeConstraints, workingArea } from "./geometry";
+import {
+  outwardRange,
+  packageMinSize,
+  resizeConstraints,
+  workingArea,
+} from "./geometry";
 import type { Marker } from "./insertion-slot";
 import {
   handleStyle,
@@ -91,10 +95,11 @@ import {
 } from "./polygon-points";
 import { hasZoomBar, roomForFit } from "./canvas-bars";
 import { displayBox, shownArea } from "./framed-picture";
-import { remeasured } from "./primitive-shape";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
 import { itemLocks } from "./locks";
 import { clamp } from "./math";
+import { sizeMatching } from "./match-size";
+import { measuredBox, type Measurement } from "./measured-box";
 import { isResizable } from "./primitive-resize";
 import type { ResizeHandle } from "./resize";
 import {
@@ -179,6 +184,7 @@ const DISTRIBUTE_COMMANDS: CommandId[] = [
   "distribute-horizontal",
   "distribute-vertical",
 ];
+const MATCH_COMMANDS: CommandId[] = ["match-width", "match-height"];
 const ORDER_COMMANDS: CommandId[] = [
   "bring-to-front",
   "move-up",
@@ -324,9 +330,15 @@ export class OdsCanvas extends LitElement {
         align-items: center;
         gap: 2px;
         padding: 0 16px;
+        /* A scrollbar would take its height from the buttons. */
         overflow-x: auto;
+        scrollbar-width: none;
         border-bottom: 1px solid var(--studio-border);
         background: var(--studio-surface);
+      }
+      /* Squeezed ones would be too small for a finger. */
+      .arrange-bar button {
+        flex: none;
       }
       .arrange-bar .separator {
         flex: none;
@@ -503,6 +515,11 @@ export class OdsCanvas extends LitElement {
         border: var(--border) solid var(--overlay);
         box-shadow: var(--overlay-ring);
         background: color-mix(in srgb, var(--overlay) 14%, transparent);
+      }
+      /* The first of several, which the others can get their size from. */
+      .selection.selected.model {
+        --border: calc(4px * var(--ui, 1));
+        border-color: var(--overlay);
       }
       /* Two colors, so that it shows on every picture. */
       .insertion-marker {
@@ -1297,51 +1314,17 @@ export class OdsCanvas extends LitElement {
    * The item being resized and what was measured for it when the drag began. A preview
    * that arrives mid-drag must not change the size the drag is working from.
    */
-  private resizing?: { original: StudioItem; measured?: ItemBounds };
+  private resizing?: Measurement & { original: StudioItem };
 
   /** What the backend measured for the item, brought up to date for edits it has not rendered. */
   private measure = (
     item: StudioItem,
     arranged = false
   ): MeasuredBox | undefined => {
-    if (arranged) {
-      const { itemBounds: pictured } = this.preview ?? {};
-      return pictured && canvasFrames(this.dashboard.items, pictured)[item.id];
-    }
-    const measured = this.measureSize(item);
-    if (measured && this.isPlacedByExpression(item)) {
-      return { ...measured, absolute: true };
-    }
-    return measured;
+    const { resizing } = this;
+    const since = resizing?.original.id === item.id ? resizing : undefined;
+    return measuredBox(this, item, arranged, since);
   };
-
-  /** An element whose position or size an expression drives is drawn where the backend put it. */
-  private isPlacedByExpression(item: StudioItem): boolean {
-    const locks = itemLocks(item, this.primitives);
-    return locks.position.length > 0 || locks.handles.length > 0;
-  }
-
-  private measureSize = (item: StudioItem): ItemBounds | undefined => {
-    const base = this.resizing;
-    if (base?.original.id === item.id) {
-      return this.remeasure(base.original, item, base.measured);
-    }
-    const measured = this.preview?.itemBounds[item.id];
-    if (!measured || item.kind !== "primitive") return measured;
-    const composed = findItem(this.preview?.composedFrom.items ?? [], item.id);
-    return this.remeasure(composed, item, measured);
-  };
-
-  private remeasure(
-    from: StudioItem | undefined,
-    to: StudioItem,
-    measured: ItemBounds | undefined
-  ): ItemBounds | undefined {
-    if (!measured || from?.kind !== "primitive" || to.kind !== "primitive") {
-      return measured;
-    }
-    return remeasured(from.primitive, to.primitive, measured);
-  }
 
   /** The display pixel under a screen point; points outside the canvas are clamped to it. */
   private clampedPointAt(
@@ -1711,7 +1694,7 @@ export class OdsCanvas extends LitElement {
     if (!frame || !parent || !isPictured(this, item.id)) return undefined;
     const { minimumWidth, minimumHeight } = resizeConstraints(
       item,
-      this.packageMinSize(item)
+      packageMinSize(item, this.widgets)
     );
     return {
       item,
@@ -1725,15 +1708,6 @@ export class OdsCanvas extends LitElement {
         this.preview?.itemBounds
       ),
     };
-  }
-
-  /** The smallest size of an Inklet, which its package gives. */
-  private packageMinSize(
-    item: StudioItem
-  ): { width: number; height: number } | undefined {
-    if (item.kind !== "widget") return undefined;
-    return this.widgets.find(({ id }) => id === item.widget.type)?.layout
-      .minSize;
   }
 
   private beginResize(
@@ -1759,7 +1733,7 @@ export class OdsCanvas extends LitElement {
       item.id,
       this.measure
     );
-    const minSize = this.packageMinSize(item);
+    const minSize = packageMinSize(item, this.widgets);
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
@@ -2472,6 +2446,8 @@ export class OdsCanvas extends LitElement {
     return {
       selection: true,
       selected,
+      model:
+        this.selectedItemIds.length > 1 && this.selectedItemIds[0] === item.id,
       container: isContainer(item),
       group: isContainer(item) && item.grouped,
       entered: item.id === this.enteredGroupId,
@@ -2692,6 +2668,7 @@ export class OdsCanvas extends LitElement {
       targets,
       policy: this.policy,
       alignTo: this.alignTo,
+      matching: sizeMatching(this, this.selectedItemIds),
     };
   }
 
@@ -2719,7 +2696,7 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
-  /** Align, space out and stack the selection; each button lights up when enough is selected. */
+  /** Align, space out, match and stack the selection; a button lights up when it can do it. */
   private renderArrangeBar(): TemplateResult {
     return html`
       <div
@@ -2730,6 +2707,8 @@ export class OdsCanvas extends LitElement {
         ${this.renderArrangeGroup(ALIGN_COMMANDS)}
         <span class="separator"></span>
         ${this.renderArrangeGroup(DISTRIBUTE_COMMANDS)}
+        <span class="separator"></span>
+        ${this.renderArrangeGroup(MATCH_COMMANDS)}
         <span class="separator"></span>
         ${this.renderAlignTargetButton(
           "selection",

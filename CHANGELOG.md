@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Select everything with Ctrl+A or "Select all" in the menu of the canvas. In a group that you
+  opened, it selects what is in the group. "Same width" and "Same height" beside the align buttons
+  give all selected elements the size of the one you selected first. It has a stronger frame, and
+  the tooltip names it. Icons and QR codes keep their proportions. Texts, turned and locked elements
+  stay as they are. One undo takes it back.
 - Add widgets that other people made, without copying folders by hand. Open the settings, choose
   Widgets and Add package, or drop the ZIP file there. Studio shows what the file says about itself,
   and what it would replace, and installs it after you confirm. If dashboards would stop working, it
