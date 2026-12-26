@@ -495,6 +495,30 @@ async def test_the_outline_shows_how_the_picture_is_sent(
     assert_private(report)
 
 
+async def test_the_outline_has_the_column_grid(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    grid = {"columns": 12, "rows": 8, "margin": 8, "gap": 4}
+    valid, broken = advanced_dashboard(), advanced_dashboard()
+    valid["display"]["columnGrid"] = grid
+    broken["display"]["columnGrid"] = {**grid, "gap": marker(), marker(): 4}
+    broken["id"] = marker()
+    await load(hass, storage, valid, broken)
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    [shown] = report["dashboards"]["list"]
+    assert shown["display"]["columnGrid"] == grid
+    [damaged] = report["brokenDashboards"]["list"]
+    assert damaged["display"]["columnGrid"] == {
+        **grid,
+        "gap": "unknown",
+        "unknownKeys": 1,
+    }
+    assert "unknownKeys" not in damaged["display"]
+    assert_private(report)
+
+
 def keys(value: Any) -> Iterator[str]:
     """Yield the keys of every object in a part of the report."""
     for path in leaves(value):

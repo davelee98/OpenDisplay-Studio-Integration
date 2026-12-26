@@ -105,6 +105,17 @@ class TestFile:
         assert file["group"]["name"] == "Weather block"
         assert "kitchen" not in json.dumps(file)
 
+    def test_the_columns_of_a_dashboard_are_not_part_of_a_group(self) -> None:
+        columns = {"columns": 6, "rows": 4, "margin": 10, "gap": 10}
+        group = container("g", [text()], x=31, grouped=True)
+
+        file = exported(group, columnGrid=columns)
+        result = prepared(file, {**LARGE, "columnGrid": columns})
+
+        assert file["display"] == LARGE
+        assert result["group"]["x"] == 31
+        assert result["adjusted"] is False
+
     def test_only_a_container_can_be_exported(self) -> None:
         with pytest.raises(ValueError, match="container"):
             exported(text())
