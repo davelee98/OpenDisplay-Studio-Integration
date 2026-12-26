@@ -12,6 +12,7 @@ import type { DeliveryMessage } from "./delivery-status";
 import { DeliveryWatch } from "./delivery-watch";
 import { afterSendText } from "./display-pause";
 import { emit } from "./events";
+import type { GuideNews } from "./guide-session";
 import { sendRow } from "./last-sends";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { clockOf, momentText } from "./moment-text";
@@ -31,6 +32,9 @@ import type {
   ScheduledDisplay,
   SentPicture,
 } from "./types";
+
+/** So long a newer picture is shown before it can be sent. */
+const LOOK_FIRST_MS = 800;
 
 /** A picture that is loaded, and the size it has. */
 interface LoadedPicture extends SentPicture {
@@ -144,12 +148,18 @@ export class OdsSentPicture extends LitElement {
   /** The entry as it is now, or as it was last if it left the list. */
   @property({ attribute: false }) public send!: LastSend;
 
+  /** Says in the page why nothing was sent, once the dialog is gone. */
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
+
   @state() private shown?: LoadedPicture;
   @state() private isLoading = false;
   @state() private isSending = false;
   /** The picture was sent from here, and was not left out for a newer one. */
   @state() private hasSent = false;
   @state() private problem?: PictureProblem;
+  /** The button in the same place showed this picture, and may be pressed once more. */
+  @state() private isNew = false;
+  private lookTimer?: number;
 
   protected readonly modal = new ModalDialog(this, () => this.close());
   /** What became of the picture that was sent from here. */
@@ -191,6 +201,33 @@ export class OdsSentPicture extends LitElement {
     this.isLoading = false;
   }
 
+  /** A second press at once must not send what nobody has seen yet. */
+  private async loadAgain(): Promise<void> {
+    window.clearTimeout(this.lookTimer);
+    this.isNew = true;
+    await this.load();
+    this.lookTimer = window.setTimeout(() => {
+      this.isNew = false;
+    }, LOOK_FIRST_MS);
+  }
+
+  private onSend(event: MouseEvent): void {
+    if (this.isNew || event.detail > 1) return;
+    void this.resend();
+  }
+
+  /** What the picture is, for those who no longer see it. */
+  private get description(): string {
+    const time = momentText(this.shown?.at ?? this.send.at, clockOf(this.hass));
+    return strings.displays.sentPicture.of(time, this.display.name);
+  }
+
+  private tellProblem({ text, next }: PictureProblem): void {
+    const { about, notSent } = strings.displays.sentPicture;
+    const why = next === "newer" ? notSent : text;
+    this.tell?.({ type: "warning", text: about(this.description, why) });
+  }
+
   private async resend(): Promise<void> {
     const { hass, display, send, shown } = this;
     if (!shown || this.isSending || !display.isLoaded) return;
@@ -209,6 +246,7 @@ export class OdsSentPicture extends LitElement {
       this.hasSent = true;
     } catch (error) {
       this.problem = resendProblem(error);
+      if (!this.isConnected) this.tellProblem(this.problem);
     }
     this.isSending = false;
   }
@@ -227,13 +265,11 @@ export class OdsSentPicture extends LitElement {
   private renderHeader(): TemplateResult {
     const clock = clockOf(this.hass);
     const { dashboard } = sendRow(this.send, this.hass.states, clock);
-    const { of } = strings.displays.sentPicture;
-    const time = momentText(this.shown?.at ?? this.send.at, clock);
     return html`
       <header>
         <div>
           <h2 id="sent-picture-title">${dashboard}</h2>
-          <p>${of(time, this.display.name)}</p>
+          <p>${this.description}</p>
         </div>
         <button
           class="icon-button"
@@ -309,7 +345,7 @@ export class OdsSentPicture extends LitElement {
       `;
     }
     const time = momentText(shown.at, clockOf(this.hass));
-    const next = this.hasSent ? undefined : nextDashboard(display);
+    const next = this.outcome ? undefined : nextDashboard(display);
     const texts = [exact(display.name, time), ...(next ? [returns(next)] : [])];
     return html`
       <p class="note">${texts.join(" ")}</p>
@@ -345,8 +381,8 @@ export class OdsSentPicture extends LitElement {
       <ha-button
         appearance="filled"
         aria-busy=${isSending ? "true" : "false"}
-        .disabled=${!doesLoad && !this.display.isLoaded}
-        @click=${doesLoad ? this.load : this.resend}
+        .disabled=${!doesLoad && (this.isNew || !this.display.isLoaded)}
+        @click=${doesLoad ? this.loadAgain : this.onSend}
       >
         ${doesLoad ? label : send}
       </ha-button>

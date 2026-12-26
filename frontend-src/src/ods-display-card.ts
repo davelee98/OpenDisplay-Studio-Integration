@@ -13,6 +13,7 @@ import {
 } from "./display-schedules";
 import { inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
+import type { GuideNews } from "./guide-session";
 import type { DisplaySave } from "./display-saves";
 import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
@@ -116,6 +117,9 @@ export class OdsDisplayCard extends LitElement {
   @property({ attribute: false }) public marginSave!: DisplaySave;
   /** There is none if Studio cannot read the pauses. */
   @property({ attribute: false }) public pauseSave?: DisplaySave;
+
+  /** Says in the page why a picture was not sent after its dialog was closed. */
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
   private readonly sends = new LiveWatch<SendsNews>(this, (connection, tell) =>
     api.subscribeSends(connection, this.display.deviceId, tell)
@@ -382,6 +386,7 @@ export class OdsDisplayCard extends LitElement {
         .display=${this.display}
         .news=${this.sends.news}
         .isRefused=${this.sends.isRefused}
+        .tell=${this.tell}
       ></ods-last-sends>
     `;
   }

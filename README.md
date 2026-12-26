@@ -909,8 +909,8 @@ meanwhile, the display then gets one picture with the data of now. The shortest 
 hours still count.
 
 - **What you send yourself still goes out at once**: from the editor, with **Send again** in the last
-  sends, and with **Dashboard** or **Send now** in Home Assistant. The pause goes on, and the editor says that the picture stays until
-  it ends.
+  sends, and with **Dashboard** or **Send now** in Home Assistant. The pause goes on. The editor, or
+  the dialog with the picture, says that the picture stays until it ends.
 - **Automations get the answer `paused`** from the action `opendisplay_studio.send_dashboard`. It is
   no error, and what they asked for is not sent later. Last sends shows "Not sent: the display is
   paused". The action still fails if OpenDisplay has not loaded the display, or if the dashboard has

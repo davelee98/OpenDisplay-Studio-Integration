@@ -990,14 +990,15 @@ are in the order of these times:
 - The last picture that is known to have arrived keeps its row, however many sends failed since.
 
 Studio keeps the pictures of these sends in memory, at most 16 MiB for all displays, until Home
-Assistant restarts. It never writes them to a file. **Show the picture** in a row opens the picture as it was
-sent, upright, with its time, the display and what became of it. **Send again** sends exactly this
-picture to the same display, with the data of then. It goes out at once, also in a pause, and gets a
-row of its own. The dialog stays open and says whether the picture arrived or waits, and what follows:
-the usual dashboard at the next update, or nothing until the pause ends. A row whose picture is gone
-says why instead of the button. The dialog says why a picture cannot be sent: the display is out of
-reach or needs another size now, or the picture is gone meanwhile. If the same send was tried again
-and has a newer picture, the dialog offers to look at that one first.
+Assistant restarts. It never writes them to a file. **Show the picture** in a row opens the picture
+as it was sent, upright, with its time, the display and what became of it. **Send again** sends
+exactly this picture to the same display, with the data of then. It goes out at once, also in a
+pause, and gets a row of its own. The dialog stays open and says whether the picture arrived or
+waits, and what follows: the usual dashboard at the next update, or nothing until the pause ends. A
+row whose picture is gone says why instead of the button. The dialog says why a picture cannot be
+sent: the display is out of reach or needs another size now, or the picture is gone meanwhile. If
+the same send was tried again and has a newer picture, the dialog offers to look at that one first.
+If the dialog is closed while it sends, a problem is told in the page.
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.

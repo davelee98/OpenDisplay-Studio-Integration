@@ -138,6 +138,7 @@ export class OdsSettingsDisplays extends LitElement {
           .hass=${this.hass}
           .display=${this.changes.applyTo(display)}
           .dashboards=${this.dashboards}
+          .tell=${this.tell}
           .failure=${this.changes.failureOf(display.deviceId)}
           .marginSave=${this.marginSaves.of(display.deviceId)}
           .pauseSave=${arePausesLost ? undefined : pauseSave}

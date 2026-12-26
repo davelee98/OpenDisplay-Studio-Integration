@@ -398,7 +398,6 @@ export const strings = {
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
-    /** The list of the last sends in the card. */
     /** The picture of one of the last sends. */
     sentPicture: {
       show: "Show the picture",
@@ -422,11 +421,16 @@ export const strings = {
         "The picture is no longer there. Studio keeps pictures only until Home Assistant restarts.",
       changed:
         "This send was tried again meanwhile and has a newer picture now. Look at it before you send it.",
+      /** In the page, once the dialog is closed. */
+      notSent:
+        "Nothing was sent. This send was tried again meanwhile and has a newer picture now.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
       showNewer: "Show the newer picture",
       noAnswer:
         "No answer came, so Studio does not know whether the picture was sent. The last sends show it once Home Assistant is back.",
       failed: "The picture could not be sent.",
     },
+    /** The list of the last sends in the card. */
     sends: {
       title: "Last sends",
       loading: "Loading the last sends…",

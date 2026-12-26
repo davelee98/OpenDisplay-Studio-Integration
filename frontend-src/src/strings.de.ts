@@ -416,6 +416,9 @@ export const german: StringsOverride = {
         "Das Bild ist nicht mehr da. Studio behält Bilder nur, bis Home Assistant neu startet.",
       changed:
         "Das wurde inzwischen erneut versucht, und es gibt ein neueres Bild. Sieh es dir an, bevor du es sendest.",
+      notSent:
+        "Es wurde nichts gesendet. Das wurde inzwischen erneut versucht, und es gibt ein neueres Bild.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
       showNewer: "Neueres Bild ansehen",
       noAnswer:
         "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das Bild gesendet wurde. Sobald Home Assistant wieder da ist, steht es unter „Zuletzt gesendet“.",

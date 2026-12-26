@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import type { GuideNews } from "./guide-session";
 import { newestFirst, sendRow, type SendRow } from "./last-sends";
 import { clockOf, type Clock } from "./moment-text";
 import { strings } from "./strings";
@@ -92,6 +93,8 @@ export class OdsLastSends extends LitElement {
   @property({ attribute: false }) public news?: SendsNews;
   /** Home Assistant refused to tell. What is known may be old. */
   @property({ type: Boolean }) public isRefused = false;
+  /** Says in the page why a picture was not sent after its dialog was closed. */
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
   @state() private isShowingAll = false;
   /** The send whose picture is shown, as it was told last. */
@@ -160,6 +163,7 @@ export class OdsLastSends extends LitElement {
         .hass=${this.hass}
         .display=${this.display}
         .send=${this.opened}
+        .tell=${this.tell}
         @sent-picture-close=${this.closePicture}
       ></ods-sent-picture>
     `;
@@ -192,13 +196,14 @@ export class OdsLastSends extends LitElement {
 
   private renderButton(count: number): TemplateResult | typeof nothing {
     // The list can get shorter, and the focus must not be lost with the button.
-    const isInUse = this.isShowingAll || this.shadowRoot?.activeElement;
+    const focused = this.shadowRoot?.activeElement;
+    const isInUse = this.isShowingAll || focused?.classList.contains("toggle");
     if (count <= FIRST && !isInUse) return nothing;
     const { showAll, showFewer } = strings.displays.sends;
     const label = this.isShowingAll ? showFewer : showAll(count);
     return html`
       <button
-        class="text-button"
+        class="text-button toggle"
         aria-expanded=${this.isShowingAll ? "true" : "false"}
         aria-label=${`${label}: ${this.display.name}`}
         @click=${this.onToggle}

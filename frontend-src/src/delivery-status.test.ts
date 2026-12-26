@@ -770,3 +770,48 @@ describe("whether the display has the sent picture, or still gets it", () => {
     expect(isSentThere(next)).toBe(true);
   });
 });
+
+describe("a picture of no dashboard that was sent from here", () => {
+  const weather = { dashboardId: "", dashboardName: "Weather" };
+  const calendar = { dashboardId: "", dashboardName: "Calendar" };
+  const textOf = (state: DeliveryState) =>
+    deliveryMessage(state, {
+      dashboardId: "",
+      language: "en",
+      locale: locale("en"),
+      now: NOW,
+    })?.text;
+  const answered = (sent: Delivery, isReplaced = false) =>
+    afterAnswer(
+      {},
+      {
+        delivery: sent,
+        sourcePrompts: [],
+        isReplaced,
+      }
+    );
+
+  it("is told as this picture", () => {
+    expect(textOf(answered(queued(1, weather)))).toBe(WAITING);
+  });
+
+  it("is not mistaken for one that somebody sent elsewhere", () => {
+    const next = queued(2, calendar);
+    const end = dropped(1, "replaced", weather);
+    const state = afterNews(
+      { ...answered(queued(1, weather)), answer: undefined },
+      news(next, [next], end)
+    );
+    expect(textOf(state)).toContain("“Calendar” is waiting for this display");
+    const there = arrived(2, calendar);
+    expect(textOf(afterNews(state, news(there, [], there)))).toContain(
+      "“Calendar” arrived on this display"
+    );
+  });
+
+  it("names the one that was newer", () => {
+    expect(textOf(answered(arrived(2, calendar), true))).toBe(
+      "A newer picture was sent to this display meanwhile: “Calendar”"
+    );
+  });
+});

@@ -89,6 +89,8 @@ export class ModalDialog implements ReactiveController {
   }
 
   public hostUpdated(): void {
+    // An element that was removed can still be drawn once more. It opens nothing.
+    if (!this.host.isConnected) return;
     if (!this.dialog) {
       this.dialog = this.host.renderRoot.querySelector("dialog") ?? undefined;
       this.dialog?.addEventListener("cancel", this.onNativeCancel);
@@ -120,8 +122,9 @@ export class ModalDialog implements ReactiveController {
     this.onCancel();
   };
 
-  private readonly onClick = (event: Event): void => {
-    if (this.staysOnClickBeside) return;
+  private readonly onClick = (event: MouseEvent): void => {
+    // The second click of two was meant for what opened the dialog.
+    if (this.staysOnClickBeside || event.detail > 1) return;
     if (event.target === this.dialog) this.onCancel();
   };
 

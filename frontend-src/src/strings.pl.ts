@@ -420,6 +420,9 @@ export const polish: StringsOverride = {
         "Tego obrazu już nie ma. Studio zachowuje obrazy tylko do ponownego uruchomienia Home Assistant.",
       changed:
         "W międzyczasie ponowiono próbę i jest nowszy obraz. Obejrzyj go, zanim go wyślesz.",
+      notSent:
+        "Nic nie wysłano. W międzyczasie ponowiono próbę i jest nowszy obraz.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
       showNewer: "Pokaż nowszy obraz",
       noAnswer:
         "Nie było odpowiedzi, więc Studio nie wie, czy obraz został wysłany. Gdy Home Assistant znów będzie dostępny, zobaczysz to w części „Ostatnio wysłane”.",

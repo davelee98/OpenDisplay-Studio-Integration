@@ -58,6 +58,13 @@ const shape = async (page: Page): Promise<number> => {
   return width / height;
 };
 
+const pageErrors: string[] = [];
+test.beforeEach(({ page }) => {
+  pageErrors.length = 0;
+  page.on("pageerror", ({ message }) => pageErrors.push(message));
+});
+test.afterEach(() => expect(pageErrors).toEqual([]));
+
 test("shows a picture with its time, its display and its fate", async ({
   page,
 }) => {
@@ -383,3 +390,129 @@ for (const [language, tab, settings, look, again] of [
     ).toBe(0);
   });
 }
+
+const newer = (page: Page): Locator =>
+  dialog(page).getByRole("button", { name: "Show the newer picture" });
+/** The picture that is open got a newer one in its place, and the dialog says so. */
+const openChanged = async (page: Page) => {
+  await start(page);
+  await setPicture(page, { digest: "old" });
+  await open(page);
+  await setPicture(page, { digest: "new" });
+  await resend(page).click();
+  await expect(newer(page)).toBeVisible();
+};
+
+test("a double click does not send the newer picture", async ({ page }) => {
+  await openChanged(page);
+  await newer(page).dblclick();
+  await expect(resend(page)).toBeEnabled();
+
+  expect(await callCount(page, RESEND)).toBe(1);
+});
+
+for (const [what, clickCount] of [
+  ["slow second click", 1],
+  ["second click of two", 2],
+] as const) {
+  test(`a ${what} does not send the newer picture`, async ({ page }) => {
+    await openChanged(page);
+    await newer(page).click();
+    await expect(resend(page)).toBeVisible();
+    const { x, y, width, height } = (await resend(page).boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2, { clickCount });
+    await expect(resend(page)).toBeEnabled();
+    expect(await callCount(page, RESEND)).toBe(1);
+    await resend(page).click();
+
+    await expect(rows(page)).toHaveCount(2);
+  });
+}
+
+for (const [what, command] of [
+  ["loads", SHOW],
+  ["sends", RESEND],
+] as const) {
+  test(`it can be closed while it ${what}`, async ({ page }) => {
+    await start(page);
+    if (command === RESEND) await open(page);
+    await onCommand(page, command, "wait");
+    if (command === RESEND) await resend(page).click();
+    else await show(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await close(page);
+    await expect(dialog(page)).toHaveCount(0);
+    await finishCommands(page);
+    // The errors of the page count at the end, so its last render has to be over.
+    await page.waitForTimeout(100);
+
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(show(page).last()).toBeFocused();
+    await expect(page.locator("ods-app .guide-news")).toHaveCount(0);
+  });
+}
+
+for (const [code, text] of [
+  ["picture_gone", "The picture is no longer there."],
+  [
+    "picture_changed",
+    "Nothing was sent. This send was tried again meanwhile and has a newer picture now.",
+  ],
+  ["send_failed", "in the words of the backend"],
+] as const) {
+  test(`a problem after it was closed is told in the page: ${code}`, async ({
+    page,
+  }) => {
+    await start(page);
+    await open(page);
+    await onCommand(page, RESEND, { code });
+    await onCommand(page, RESEND, "wait");
+    await resend(page).click();
+    await close(page);
+    await finishCommands(page);
+
+    await expect(page.locator("ods-app .guide-news")).toContainText(
+      `Picture of 14:05 for Hallway display: ${text}`
+    );
+    await expect(page.locator("ods-app .guide-news")).not.toContainText(
+      "Look at it"
+    );
+  });
+}
+
+test("a short list gets no button to show all of it", async ({ page }) => {
+  await start(page);
+  await open(page);
+  await close(page);
+  await expect(show(page)).toBeFocused();
+  await setLastSends(page, "hallway", [{ ...WEATHER, count: 2 }]);
+  await expect(rows(page)).toContainText("2 times");
+
+  await expect(list(page).getByRole("button")).toHaveCount(1);
+});
+
+test("a double click opens it and does not close it", async ({ page }) => {
+  await start(page);
+  await show(page).dblclick();
+  await expect(picture(page)).toBeVisible();
+
+  await expect(dialog(page)).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test("says again what returns once another picture came", async ({ page }) => {
+  await start(page);
+  await changeDisplay(page, "hallway", { schedule: KEPT });
+  await open(page);
+  await resend(page).click();
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  await page.evaluate(() =>
+    window.__ODS_E2E__.sendElsewhere("hallway", "Office")
+  );
+
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+  await expect(dialog(page)).toContainText(
+    "“My day” returns with the next update."
+  );
+});
