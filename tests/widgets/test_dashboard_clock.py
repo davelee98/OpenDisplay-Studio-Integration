@@ -45,11 +45,12 @@ async def test_all_outputs_use_the_dashboard_clock(
         for pick, data in zip(sources.get(key, [{"id": HOME}]), values, strict=True)
     }
 
-    async def read(_hass, source_id, *_):
+    async def read(_provider, _hass, source_id, *_):
         return readings[source_id]
 
+    # On the class: undone on the object, which all tests share, it would stay there.
     for provider in DEFAULT_REGISTRY.providers.values():
-        monkeypatch.setattr(provider, "async_fetch", read)
+        monkeypatch.setattr(type(provider), "async_fetch", read)
 
     width, height = sizes(widget)["default"]
     frame = {"x": 0, "y": 0, "width": width, "height": height}
