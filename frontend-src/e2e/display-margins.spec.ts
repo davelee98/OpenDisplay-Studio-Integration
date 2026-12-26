@@ -319,7 +319,7 @@ test.describe("the pixels that the frame hides", () => {
     });
     const warning = page.locator("ods-display-card ha-alert");
     await expect(warning).toContainText(
-      "enter the pixels that the frame hides again"
+      "check the pixels that the frame hides"
     );
     await expect(warning).not.toContainText("margins.top");
 

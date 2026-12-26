@@ -366,7 +366,7 @@ export class OdsInspector extends LitElement {
   public widgetDefinition?: WidgetDefinition;
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property({ attribute: false }) public preview?: ComposePreviewResponse;
-  /** The name of the display of the dashboard, if it is known. */
+  /** The name of the display that the picture was drawn for, if it is known. */
   @property() public displayName = "";
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];

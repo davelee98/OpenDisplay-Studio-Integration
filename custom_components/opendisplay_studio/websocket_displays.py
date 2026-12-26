@@ -139,8 +139,8 @@ def _describe_battery(hass: HomeAssistant, device_id: str) -> dict[str, Any] | N
     battery = studio.display_batteries.get(device_id)
     if battery is None:
         return None
-    is_mark_shown = studio.display_settings.has_battery_mark(device_id)
-    return {**battery.as_dict(), "isMarkShown": is_mark_shown}
+    settings = studio.display_settings.shown(device_id)
+    return {**battery.as_dict(), "isMarkShown": settings.has_battery_mark}
 
 
 def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str, Any]:

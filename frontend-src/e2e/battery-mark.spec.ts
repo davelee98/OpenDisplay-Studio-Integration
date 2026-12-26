@@ -16,10 +16,10 @@ import {
 const SET = "opendisplay_studio/set_display_battery_mark";
 const COMPOSE = "opendisplay_studio/compose_preview";
 const HELP =
-  "A small battery in the top right corner of the picture, from 15 % down.";
+  "A small battery in the top right corner of the picture, from 15 % down until it has 20 % again.";
 const NOTE =
   "The battery of Hallway display is low. Studio adds the mark at the top right. " +
-  "You can turn it off in the settings, under Displays.";
+  "You can turn it off in the settings, under Displays: open More on its card.";
 const LOW = { level: 12, isLow: true, isMarkShown: true };
 const FULL = { level: 80, isLow: false, isMarkShown: true };
 
@@ -136,8 +136,9 @@ test.describe("the card of a display", () => {
     const marginsError = "Hall: lowBatteryMark must be true or false";
     await changeDisplay(page, "hallway", { marginsError });
     const alert = card(page).getByRole("alert");
-    await expect(alert).toContainText("the pixels that the frame hides");
-    await expect(alert).toContainText("whether a low battery is shown");
+    await expect(alert).toContainText(
+      "Open More, check the pixels that the frame hides and whether a low battery is shown, and save."
+    );
     await expect(alert).not.toContainText("lowBatteryMark");
 
     await markSwitch(page).click();
@@ -148,6 +149,39 @@ test.describe("the card of a display", () => {
     await expect(alert).not.toContainText("battery");
   });
 });
+
+const NOT_HIDDEN = { top: 0, right: 0, bottom: 0, left: 0 };
+const HIDDEN = { top: 7, right: 13, bottom: 21, left: 2 };
+
+for (const [what, margins, isMarkShown] of [
+  ["the mark", HIDDEN, true],
+  ["the margins", NOT_HIDDEN, false],
+  ["both", NOT_HIDDEN, true],
+] as const) {
+  test(`what is shown can be saved if damage is in ${what}`, async ({
+    page,
+  }) => {
+    await openMore(page);
+    // The backend tells what is valid by itself.
+    await changeDisplay(page, "hallway", {
+      marginsError: "Hall: something is wrong",
+      margins,
+      battery: { ...LOW, isMarkShown },
+    });
+    const fields = page.locator("ods-display-margins");
+    const top = fields.getByRole("spinbutton", { name: "Top", exact: true });
+    await expect(top).toHaveValue(String(margins.top));
+    await expect(markSwitch(page)).toBeChecked({ checked: isMarkShown });
+    await fields.getByRole("button", { name: "Save", exact: true }).click();
+
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
+    expect(
+      await lastCall(page, "opendisplay_studio/set_display_margins")
+    ).toMatchObject({ margins });
+    await expect(top).toHaveValue(String(margins.top));
+    await expect(markSwitch(page)).toBeChecked({ checked: isMarkShown });
+  });
+}
 
 for (const [language, settings, tab, more, name, low] of [
   [
@@ -214,6 +248,52 @@ test.describe("the editor", () => {
       await openLow(page, battery);
       await expect(page.locator("ods-inspector .telemetry")).toBeVisible();
 
+      await expect(note(page)).toHaveCount(0);
+    });
+  }
+
+  for (const how of ["wait", "refuse"] as const) {
+    test(`names the display of the picture that is still there (${how})`, async ({
+      page,
+    }) => {
+      await openWithDashboards(page, [DAY], {
+        devices: ["hallway", "kitchen"],
+      });
+      await page.evaluate(() =>
+        window.__ODS_E2E__.resizeDevices({
+          hallway: [800, 480],
+          kitchen: [800, 480],
+        })
+      );
+      await changeDisplay(page, "hallway", { battery: LOW });
+      await openDashboard(page, "My day");
+      await expect(note(page)).toHaveText(NOTE);
+
+      await page
+        .locator("ods-header")
+        .getByRole("button", { name: "Dashboard settings" })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Dashboard settings",
+        exact: true,
+      });
+      await onCommand(page, COMPOSE, how);
+      await dialog
+        .getByRole("combobox")
+        .filter({ has: page.locator('option[value="kitchen"]') })
+        .selectOption("kitchen");
+      await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator("ods-header")).toContainText("Kitchen");
+      if (how === "refuse") {
+        await expect(
+          page.locator('ods-app ha-alert[alert-type="error"]')
+        ).toBeVisible();
+      }
+      await expect(note(page)).toHaveText(NOTE);
+      if (how === "refuse") return;
+
+      await finishCommands(page);
       await expect(note(page)).toHaveCount(0);
     });
   }

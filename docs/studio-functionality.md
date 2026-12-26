@@ -947,13 +947,14 @@ dashboard. Turned to the right, the left edge of the display is at the top. Whic
 turned, Studio stores the edges of the display itself. The frame can hide at most half of each side.
 The fields are disabled while the display is not loaded. If what is stored does not count, because
 it is damaged or does not fit a smaller display, the card says so. They are stored together with the
-choice about the mark of a low battery, so damage in one of them stops both, and the card asks to
-check both. If no answer comes to a save, the card says that too, until the display has the numbers.
+choice about the mark of a low battery, so damage in one of them stops both until the user saves
+again. The card shows what is still valid and asks to check both. If no answer comes to a save, the
+card says that too, until the display has the numbers.
 
-On the canvas the hidden edges are hatched around the dashboard. What hangs out of the
-dashboard shows through. Positions and sizes stay those of the
-dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
-gets a new picture. It does not become unsaved, and there is nothing to undo.
+On the canvas the hidden edges are hatched around the dashboard. What hangs out of the dashboard
+shows through. Positions and sizes stay those of the dashboard, so everything is edited as on a
+display without a frame. After a save the dashboard that is open in the same window gets a new
+picture. It does not become unsaved, and there is nothing to undo.
 
 When the battery of a display is low, its pictures have a small mark in the top right corner of the
 upright dashboard: from 15 % down, until it is 20 % or more. A display that sleeps since keeps it.
@@ -964,10 +965,10 @@ in the YAML, the ODL or an exported file, and it cannot be selected. The card wi
 the corners never has it. A battery that gets low or is charged sends nothing by itself.
 
 **Show when the battery is low** turns the mark off or on for one display, also while Home Assistant
-cannot reach it. A change updates the display only if its battery is low, and gives the open
-dashboard a new picture. While the mark is in the picture, the panel with the properties says whose
-battery is low and where the mark can be turned off. In a window of 900 px or less that panel is not
-there, and so neither is the sentence.
+cannot reach it. A change updates the display only if its battery is low, and gives the dashboard
+that is open in the same window a new picture. While the mark is in the picture, the panel with the
+properties says whose battery is low and where the mark can be turned off. The sentence is not there
+while that panel is collapsed, nor in a window of 900 px or less, which has no such panel.
 
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the

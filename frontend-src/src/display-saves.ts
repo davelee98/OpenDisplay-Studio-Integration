@@ -78,7 +78,10 @@ export class DisplaySaves<Value> {
     return before !== undefined && before !== told;
   }
 
-  /** Stores a value. Says why that did not work, in words for any place of the panel. */
+  /**
+   * Stores a value. Says why that did not work, in words for any place of the panel, but
+   * nothing if a newer value took its place meanwhile.
+   */
   public async send(
     hass: HomeAssistant,
     deviceId: string,
@@ -95,7 +98,7 @@ export class DisplaySaves<Value> {
       return "";
     } catch (error) {
       const text = failureText(error);
-      if (!this.isLast(deviceId, sent)) return text;
+      if (!this.isLast(deviceId, sent)) return "";
       const isUnsure = isUnanswered(error);
       if (isUnsure) this.unsure.set(deviceId, value);
       const failure = isUnsure ? noAnswerOnCard() : text;

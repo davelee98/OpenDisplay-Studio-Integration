@@ -60,7 +60,8 @@ it.each(["accept", "refuse"] as const)(
     const off = saves.send(hass, "hall", false);
     const on = saves.send(hass, "hall", true);
     answers[0][answer]({ code: "save_unconfirmed" });
-    await off;
+    // Nobody has to know what became of a choice that another one replaced.
+    expect(await off).toBe("");
 
     // The backend tells of the first, and the second is still on its way.
     expect(isShown(saves, false)).toBe(true);
@@ -87,6 +88,18 @@ it("doubts a choice without an answer until the display has it", async () => {
   expect(saves.of("hall").failure).toBe(strings.displays.noAnswerOnCard);
   saves.noteDisplays([hall(false)]);
   expect(saves.of("hall").failure).toBe("");
+});
+
+it("tells only once that the connection broke", async () => {
+  const saves = new BatteryMarkSaves(vi.fn());
+  const { hass, answers } = slowHass();
+  const both = [
+    saves.send(hass, "hall", false),
+    saves.send(hass, "hall", true),
+  ];
+  for (const { refuse } of answers) refuse({ code: 3 });
+
+  expect((await Promise.all(both)).filter(Boolean)).toHaveLength(1);
 });
 
 it("forgets an old refusal once the mark is changed elsewhere", async () => {

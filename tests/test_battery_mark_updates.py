@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from custom_components.opendisplay_studio.display_settings import SETTINGS_KEY
+
 from . import test_auto_refresh as automatic
 from . import test_display_commands as commands
 from . import test_paced_sends as paced
@@ -255,3 +257,72 @@ async def test_the_battery_and_the_rules_of_a_display_are_told_together(
     await home.settle()
     [hall] = await panel.newest()
     assert (hall["battery"]["isLow"], hall["rules"]) == (True, [renamed])
+
+
+HIDDEN = {"top": 7, "right": 13, "bottom": 21, "left": 2}
+NOT_HIDDEN = dict.fromkeys(HIDDEN, 0)
+GOOD_MARGINS: dict[str, Any] = {"margins": HIDDEN, "configuredRotation": 90}
+
+
+@pytest.mark.parametrize(
+    ("entry", "margins", "is_mark_shown"),
+    [
+        # OpenDisplay does not turn the pictures now, so the edges are other ones.
+        (
+            {**GOOD_MARGINS, "lowBatteryMark": "no"},
+            {"top": 2, "right": 7, "bottom": 13, "left": 21},
+            True,
+        ),
+        ({"margins": {"top": -1}, "lowBatteryMark": False}, NOT_HIDDEN, False),
+        (
+            {**GOOD_MARGINS, "configuredRotation": 45, "lowBatteryMark": False},
+            NOT_HIDDEN,
+            False,
+        ),
+        ({"margins": {"top": -1}, "lowBatteryMark": "no"}, NOT_HIDDEN, True),
+        (7, NOT_HIDDEN, True),
+    ],
+    ids=["mark", "margins", "rotation", "both", "all"],
+)
+@pytest.mark.parametrize("first", ["margins", "mark"])
+async def test_what_is_valid_in_damaged_settings_is_told_and_never_lost(  # noqa: PLR0913
+    hass_storage: dict[str, Any],
+    home: Home,
+    panel: Panel,
+    call: Call,
+    *,
+    entry: Any,
+    margins: dict[str, int],
+    is_mark_shown: bool,
+    first: str,
+) -> None:
+    measure(home.hass, "Hall", 80)
+    hass_storage[SETTINGS_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": SETTINGS_KEY,
+        "data": {"displays": {home.hall: entry}},
+    }
+    settings = home.studio.display_settings
+    await settings.async_load()
+
+    [hall] = await panel.subscribe()
+
+    assert hall["marginsError"]
+    assert hall["margins"] == margins
+    assert hall["battery"]["isMarkShown"] is is_mark_shown
+    # Reading changes nothing, and until a save nothing of it counts in a picture.
+    assert hass_storage[SETTINGS_KEY]["data"]["displays"] == {home.hall: entry}
+    assert settings.margins(home.hall)._asdict() == NOT_HIDDEN
+    assert settings.has_battery_mark(home.hall)
+
+    # Whatever the user saves as it is shown, the other one stays too.
+    if first == "margins":
+        command, change = "set_display_margins", {"margins": margins}
+    else:
+        command, change = "set_display_battery_mark", {"shown": is_mark_shown}
+    assert (await call(command, device_id=home.hall, **change))["success"]
+    [hall] = await panel.newest()
+    assert "marginsError" not in hall
+    assert hall["margins"] == margins
+    assert hall["battery"]["isMarkShown"] is is_mark_shown

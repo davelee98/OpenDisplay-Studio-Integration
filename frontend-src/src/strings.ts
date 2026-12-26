@@ -325,7 +325,7 @@ export const strings = {
         level === null ? "Battery low" : `Battery low (${level} %)`,
       markLabel: "Show when the battery is low",
       markHelp:
-        "A small battery in the top right corner of the picture, from 15 % down.",
+        "A small battery in the top right corner of the picture, from 15 % down until it has 20 % again.",
     },
     /** The backend counts all of them as damaged if one is. */
     pictureSettingsDamaged: ({
@@ -333,14 +333,12 @@ export const strings = {
       battery,
     }: Pick<ScheduledDisplay, "isLoaded" | "battery">): string => {
       const problem =
-        "Studio cannot use the stored settings for the pictures of this display, so it keeps nothing free for the frame.";
+        "Studio cannot use all of the stored settings for the pictures of this display, so it keeps nothing free for the frame until you save them again.";
       const pixels = isLoaded
-        ? "Open More, enter the pixels that the frame hides again and save."
-        : "Once Home Assistant reaches the display, open More, enter the pixels that the frame hides again and save.";
-      const mark = battery
-        ? " Then check whether a low battery is shown as you want it."
-        : "";
-      return `${problem} ${pixels}${mark}`;
+        ? "Open More, check the pixels that the frame hides"
+        : "Once Home Assistant reaches the display, open More, check the pixels that the frame hides";
+      const mark = battery ? " and whether a low battery is shown" : "";
+      return `${problem} ${pixels}${mark}, and save.`;
     },
     margins: {
       title: "Hidden by the frame",
@@ -1000,7 +998,7 @@ export const strings = {
   inspector: {
     batteryMark: (display: string): string =>
       `The battery of ${display || "the display"} is low. Studio adds the mark at the top right. ` +
-      "You can turn it off in the settings, under Displays.",
+      "You can turn it off in the settings, under Displays: open More on its card.",
     advanced: "Advanced",
     reset: "reset",
     resetTitle: (section: string): string => `Reset ${section} to the defaults`,

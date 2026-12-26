@@ -5145,9 +5145,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		battery: {
 			low: (e) => e === null ? "Battery low" : `Battery low (${e} %)`,
 			markLabel: "Show when the battery is low",
-			markHelp: "A small battery in the top right corner of the picture, from 15 % down."
+			markHelp: "A small battery in the top right corner of the picture, from 15 % down until it has 20 % again."
 		},
-		pictureSettingsDamaged: ({ isLoaded: e, battery: t }) => `Studio cannot use the stored settings for the pictures of this display, so it keeps nothing free for the frame. ${e ? "Open More, enter the pixels that the frame hides again and save." : "Once Home Assistant reaches the display, open More, enter the pixels that the frame hides again and save."}${t ? " Then check whether a low battery is shown as you want it." : ""}`,
+		pictureSettingsDamaged: ({ isLoaded: e, battery: t }) => `Studio cannot use all of the stored settings for the pictures of this display, so it keeps nothing free for the frame until you save them again. ${e ? "Open More, check the pixels that the frame hides" : "Once Home Assistant reaches the display, open More, check the pixels that the frame hides"}${t ? " and whether a low battery is shown" : ""}, and save.`,
 		margins: {
 			title: "Hidden by the frame",
 			how: "Enter how many pixels the frame covers at each edge. Turn the drawing with the arrows until it hangs like your display.",
@@ -5663,7 +5663,7 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		expandRow: (e) => `Expand ${e}`
 	},
 	inspector: {
-		batteryMark: (e) => `The battery of ${e || "the display"} is low. Studio adds the mark at the top right. You can turn it off in the settings, under Displays.`,
+		batteryMark: (e) => `The battery of ${e || "the display"} is low. Studio adds the mark at the top right. You can turn it off in the settings, under Displays: open More on its card.`,
 		advanced: "Advanced",
 		reset: "reset",
 		resetTitle: (e) => `Reset ${e} to the defaults`,
@@ -7652,9 +7652,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		battery: {
 			low: (e) => e === null ? "Batterie schwach" : `Batterie schwach (${e} %)`,
 			markLabel: "Schwache Batterie anzeigen",
-			markHelp: "Eine kleine Batterie oben rechts im Bild, wenn höchstens 15 % übrig sind."
+			markHelp: "Eine kleine Batterie oben rechts im Bild, ab 15 % und bis sie wieder 20 % hat."
 		},
-		pictureSettingsDamaged: ({ isLoaded: e, battery: t }) => `Studio kann die gespeicherten Einstellungen für die Bilder dieses Displays nicht verwenden. Deshalb hält es für den Rahmen nichts frei. ${e ? "Öffne „Mehr“, gib die Pixel, die der Rahmen verdeckt, neu ein und speichere." : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, gib die Pixel, die der Rahmen verdeckt, neu ein und speichere."}${t ? " Prüfe danach, ob eine schwache Batterie so angezeigt wird, wie du es möchtest." : ""}`,
+		pictureSettingsDamaged: ({ isLoaded: e, battery: t }) => `Studio kann nicht alle gespeicherten Einstellungen für die Bilder dieses Displays verwenden. Bis du sie neu speicherst, hält es für den Rahmen nichts frei. ${e ? "Öffne „Mehr“, prüfe die Pixel, die der Rahmen verdeckt," : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, prüfe die Pixel, die der Rahmen verdeckt,"}${t ? " und ob eine schwache Batterie angezeigt wird," : ""} und speichere.`,
 		margins: {
 			title: "Vom Rahmen verdeckt",
 			how: "Gib ein, wie viele Pixel der Rahmen an jeder Kante verdeckt. Drehe die Zeichnung mit den Pfeilen, bis sie so hängt wie dein Display.",
@@ -8149,7 +8149,7 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		reorder: (e) => `${e} neu anordnen`
 	},
 	inspector: {
-		batteryMark: (e) => `Die Batterie von ${e || "diesem Display"} ist schwach. Studio setzt das Zeichen oben rechts ins Bild. Du kannst es in den Einstellungen unter Displays ausschalten.`,
+		batteryMark: (e) => `Die Batterie von ${e || "diesem Display"} ist schwach. Studio setzt das Zeichen oben rechts ins Bild. Ausschalten kannst du es in den Einstellungen unter Displays: Öffne „Mehr“ auf der Karte des Displays.`,
 		background: "Hintergrund",
 		backgroundEnabled: "Hintergrund",
 		backgroundFill: "Füllung",
@@ -8965,9 +8965,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		battery: {
 			low: (e) => e === null ? "Słaba bateria" : `Słaba bateria (${e}%)`,
 			markLabel: "Pokazuj słabą baterię",
-			markHelp: "Mała bateria w prawym górnym rogu obrazu, gdy zostało najwyżej 15%."
+			markHelp: "Mała bateria w prawym górnym rogu obrazu, od 15% w dół, aż znów będzie 20%."
 		},
-		pictureSettingsDamaged: ({ isLoaded: e, battery: t }) => `Studio nie może użyć zapisanych ustawień obrazów tego wyświetlacza, więc nie zostawia wolnego miejsca na ramkę. ${e ? "Otwórz „Więcej”, wpisz ponownie piksele, które zakrywa ramka, i zapisz." : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, wpisz ponownie piksele, które zakrywa ramka, i zapisz."}${t ? " Potem sprawdź, czy słaba bateria jest pokazywana tak, jak chcesz." : ""}`,
+		pictureSettingsDamaged: ({ isLoaded: e, battery: t }) => `Studio nie może użyć wszystkich zapisanych ustawień obrazów tego wyświetlacza, więc dopóki nie zapiszesz ich ponownie, nie zostawia wolnego miejsca na ramkę. ${e ? "Otwórz „Więcej”, sprawdź piksele, które zakrywa ramka," : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, sprawdź piksele, które zakrywa ramka,"}${t ? " i czy słaba bateria jest pokazywana," : ""} i zapisz.`,
 		margins: {
 			title: "Zakryte przez ramkę",
 			how: "Wpisz, ile pikseli zakrywa ramka przy każdej krawędzi. Obracaj rysunek strzałkami, aż będzie wisiał tak jak Twój wyświetlacz.",
@@ -9462,7 +9462,7 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		reorder: (e) => `Zmień kolejność: ${e}`
 	},
 	inspector: {
-		batteryMark: (e) => `${e ? `Bateria wyświetlacza ${e}` : "Bateria wyświetlacza"} jest słaba. Studio dodaje znacznik w prawym górnym rogu. Możesz go wyłączyć w ustawieniach, w części Wyświetlacze.`,
+		batteryMark: (e) => `${e ? `Bateria wyświetlacza ${e}` : "Bateria wyświetlacza"} jest słaba. Studio dodaje znacznik w prawym górnym rogu. Możesz go wyłączyć w ustawieniach, w części Wyświetlacze: otwórz „Więcej” na karcie wyświetlacza.`,
 		background: "Tło",
 		backgroundEnabled: "Tło",
 		backgroundFill: "Wypełnienie",
@@ -26406,7 +26406,7 @@ var hk = {
 			return await r(e, t, n), this.isLast(t, o) && this.note(t, hk), "";
 		} catch (e) {
 			let r = i(e);
-			if (!this.isLast(t, o)) return r;
+			if (!this.isLast(t, o)) return "";
 			let s = o_(e);
 			s && this.unsure.set(t, n);
 			let c = s ? a() : r;
@@ -33213,8 +33213,14 @@ var nj = (e, t) => d(e.items, t).map((e) => e.id), rj = "opendisplay_studio.clip
 		};
 	}
 	get deviceName() {
-		let e = this.current?.display.deviceId, { devices: t } = this.knownDisplays;
-		return t.find(({ id: t }) => t === e)?.name ?? "";
+		return this.nameOf(this.current);
+	}
+	get pictureDeviceName() {
+		return this.nameOf(this.preview?.composedFrom);
+	}
+	nameOf(e) {
+		let t = e?.display.deviceId, { devices: n } = this.knownDisplays;
+		return n.find(({ id: e }) => e === t)?.name ?? "";
 	}
 	mutate(e, t = !0, n = !0) {
 		if (!this.current) return;
@@ -34776,7 +34782,7 @@ var nj = (e, t) => d(e.items, t).map((e) => e.id), rj = "opendisplay_studio.clip
 		return M`
       <ods-canvas
         .dashboard=${e}
-        .displayName=${this.deviceName}
+        .displayName=${this.pictureDeviceName}
         .preview=${this.preview}
         .policy=${this.policy}
         .widgets=${this.widgets}
@@ -34823,7 +34829,7 @@ var nj = (e, t) => d(e.items, t).map((e) => e.id), rj = "opendisplay_studio.clip
         .widgetDefinition=${this.selectedDefinition}
         .primitives=${this.primitives}
         .preview=${this.preview}
-        .displayName=${this.deviceName}
+        .displayName=${this.pictureDeviceName}
         .policy=${this.policy}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}
