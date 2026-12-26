@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from .compiler import CompiledDashboard
     from .dashboards import Dashboard
     from .delivery_record import Delivery
+    from .display_settings import SettingsChange
     from .send_history import CauseKind
     from .sending import Outcome
 
@@ -81,7 +82,7 @@ class AutoRefresh:
         studio = self._studio
         self._stops = [
             studio.schedules.async_listen(self._note_choice),
-            studio.display_settings.async_listen(self._note_margins),
+            studio.display_settings.async_listen_to_changes(self._note_settings),
             studio.dashboards.notify_on_change(self._note_dashboards),
             studio.sent_pictures.async_listen(self._note_delivery),
             studio.pending_sends.async_listen(self._look_again),
@@ -187,10 +188,15 @@ class AutoRefresh:
         self._drawn_at[device_id] = refresher.drawn_at
 
     @callback
-    def _note_margins(self, device_id: str) -> None:
+    def _note_settings(self, device_id: str, change: SettingsChange) -> None:
+        """Draw anew if the user changed something that the picture shows now."""
+        if change == "battery_mark":
+            battery = self._studio.display_batteries.get(device_id)
+            if battery is None or not battery.is_low:
+                return
         refresher = self._refreshers.get(device_id)
         if refresher is not None:
-            refresher.draw_anew(Cause("margins"))
+            refresher.draw_anew(Cause(change))
 
     @callback
     def _note_dashboards(self) -> None:

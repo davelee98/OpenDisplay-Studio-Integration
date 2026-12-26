@@ -939,6 +939,15 @@ dashboard shows through. Positions and sizes stay those of the
 dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
 gets a new picture. It does not become unsaved, and there is nothing to undo.
 
+When the battery of a display is low, its pictures have a small mark in the top right corner of the
+upright dashboard: from 15 % down, until it is 20 % or more. A display that sleeps since keeps it.
+The mark lies above everything and covers what is there. A small display has a mark of 20 x 12 px,
+one of 800 x 480 px has 40 x 24 px. The editor, the list, the Media Source and earlier versions show
+it for the display of the dashboard, and a send shows the battery of each display. The mark is not
+in the YAML, the ODL or an exported file, and it cannot be selected. The card with the numbers in
+the corners never has it. A battery that gets low or is charged sends nothing by itself. The command
+`set_display_battery_mark` turns the mark off for a display. The panel has no switch for it yet.
+
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
 display is kept up to date with another dashboard, the editor says that this one returns at the next

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from custom_components.opendisplay_studio import compiler
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
     async_compile_dashboard,
@@ -387,6 +388,31 @@ class TestElementsOutsideTheFrame:
             hint("below_minimum_size", "height", 40, 50),
             DROPPED,
         ]
+
+
+@pytest.mark.parametrize(("seconds", "codes"), [(0.2, []), (0.201, ["widget_slow"])])
+async def test_a_widget_that_takes_too_long_gives_a_warning(
+    compiled_widget: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    seconds: float,
+    codes: list[str],
+) -> None:
+    """Only the clock of the test goes on, so a busy computer changes nothing."""
+    now = 0.0
+
+    def render_slowly(*arguments: Any) -> Any:
+        nonlocal now
+        now += seconds
+        return render_with_overflows(*arguments)
+
+    monkeypatch.setattr(compiler, "RENDER_BUDGET_SECONDS", 0.2)
+    monkeypatch.setattr(compiler, "monotonic", lambda: now)
+    monkeypatch.setattr(compiler, "render_with_overflows", render_slowly)
+
+    compiled = await compiled_widget("return compose(context, column(90))")
+
+    about = {"itemId": "w", "itemName": "Weather", "budget": 200}
+    assert sent(compiled) == [{"code": code, **about} for code in codes]
 
 
 async def test_an_element_placed_over_an_edge_gives_no_hint(
