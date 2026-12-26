@@ -35,10 +35,8 @@ private details in commits, pull requests or shared records.
 
 ## Verify and deliver
 
-- Follow the test-first and local verification rules in the root guide. Run affected backend and
-  browser tests locally; run linters, type checks, Vitest and the build as required there before a
-  pull request. Run heavy local jobs one at a time. Do not run deliberate load tests or repeat
-  passing checks on the same code without a reason.
+- Follow [`TESTS.md`](../TESTS.md) for what to test, what to run locally and what passes before a
+  pull request. Run heavy local jobs one at a time.
 - For cross-repository changes, test the matching library revisions in Studio, check installed
   versions and the manifest, and record the integration results. Merge dependencies before their
   consumers. Rebuild the Studio frontend bundle from merged source rather than merging it by hand.
