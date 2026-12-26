@@ -408,11 +408,7 @@ def _checked_manifest(
 
 
 def _check_code_file(role: str, path: str, files: Mapping[str, bytes]) -> None:
-    try:
-        name = PurePosixPath(package_path(path)).as_posix()
-    except vol.Invalid as err:
-        _refuse(f"{MANIFEST_FILE}: {role}: {err}")
-    if name not in files:
+    if PurePosixPath(path).as_posix() not in files:
         _refuse(f"{MANIFEST_FILE}: {role}: the package has no file {path}")
 
 
