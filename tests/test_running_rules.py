@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import random
 from collections import Counter
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import replace
 from datetime import time, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -1336,6 +1336,59 @@ class TestTheUserChangesSomething:
         await wall.until(HOUR)
 
         assert wall.times == [(0.1, "N"), (20, "L")]
+
+
+class TestADisplayThatFails:
+    """What happens to the normal dashboard under a rule is no reason to try it."""
+
+    @pytest.fixture
+    async def tries(self, wall: Wall, uploads: Uploads) -> list[tuple[float, str]]:
+        """Let a rule without an end run on a display that no longer answers."""
+        await wall.show_normal(minimumMinutes=1)
+        await wall.add("S")
+        await wall.until(2)
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await wall.start("S")
+        await wall.until(100)
+        wall.times.clear()
+        return wall.times
+
+    @staticmethod
+    def warnings(caplog: pytest.LogCaptureFixture) -> int:
+        told = [one for one in caplog.records if "kept up to date" in one.message]
+        return len([one for one in told if one.levelname == "WARNING"])
+
+    async def test_the_normal_dashboard_is_saved(
+        self,
+        wall: Wall,
+        tries: list[tuple[float, str]],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        told = self.warnings(caplog)
+        for minute in range(101, 111):
+            await wall.draft("N", status="ready")
+            await wall.until(minute)
+
+        assert tries == []
+        assert self.warnings(caplog) == told
+
+    async def test_the_dashboard_of_the_rule_is_saved(
+        self, wall: Wall, tries: list[tuple[float, str]]
+    ) -> None:
+        await wall.draft("S", status="ready")
+        await wall.until(101)
+
+        assert tries == [(100, "S"), (101, "S")]
+
+    async def test_the_inklets_are_loaded_again(
+        self, wall: Wall, tries: list[tuple[float, str]]
+    ) -> None:
+        """They may change what is shown, so it is tried, but once for both."""
+        wall.studio.widgets = copy(wall.studio.widgets)
+        wall.studio.dashboards.revalidate(wall.studio.widgets)
+        await wall.until(110)
+
+        assert tries == [(100, "S"), (101.5, "S"), (106.5, "S")]
 
 
 @pytest.mark.usefixtures("uploads")

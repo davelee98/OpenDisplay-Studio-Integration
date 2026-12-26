@@ -95,6 +95,9 @@ class Change:
     # Whether a trigger has just fired. Nothing else goes out in the first minutes after
     # the start of Home Assistant.
     has_fired: bool = False
+    # Whether it is the turn of the dashboard in a list. What somebody else sent goes
+    # first, but the display still gets the dashboard after it.
+    is_turn: bool = False
     # The rule whose trigger asks for it, unless that was a press. It counts for the
     # limit in `rule_limit.py`.
     rule_id: str | None = None
@@ -107,6 +110,15 @@ class Change:
     def is_hurried(self) -> bool:
         """Return whether it goes out without regard to the shortest interval."""
         return self.is_return or self.pace == "at_once"
+
+    @property
+    def is_next_turn(self) -> bool:
+        """
+        Return whether a list went on by itself, and nobody chose the dashboard.
+
+        That can also be the rest of the return after a rule.
+        """
+        return self.cause.kind == "turn"
 
     def in_pause(self) -> Change:
         """Return it without its hurry, because the end of a pause passes nothing."""
@@ -135,7 +147,7 @@ def due_now(change: Change | None, latest: Delivery | None) -> Change | None:
     """Return the change if nothing on its way brings it or is newer."""
     if change is None or latest is None:
         return change
-    if _was_replaced(change, latest):
+    if was_replaced(change, latest):
         return None
     if latest.has_failed:
         return change
@@ -151,7 +163,7 @@ def after_news(
 
     `latest` is the newest picture of Studio.
     """
-    if latest is not None and _was_replaced(change, latest):
+    if latest is not None and was_replaced(change, latest):
         return None
     if delivery.counts_from is None:
         return change
@@ -164,7 +176,7 @@ def is_overtaken(change: Change, latest: Delivery | None) -> bool:
     return latest is not None and not latest.has_failed and _is_newer(latest, change)
 
 
-def _was_replaced(change: Change, latest: Delivery) -> bool:
+def was_replaced(change: Change, latest: Delivery) -> bool:
     """
     Return whether somebody sent a picture past Studio instead of this change.
 
@@ -174,5 +186,7 @@ def _was_replaced(change: Change, latest: Delivery) -> bool:
 
 
 def _is_newer(delivery: Delivery, change: Change) -> bool:
-    """Return whether somebody else asked for this after the change."""
+    """Return whether somebody else asked for this after the change, and it stays."""
+    if change.is_turn:
+        return False
     return delivery.origin in OTHERS and delivery.request > change.since

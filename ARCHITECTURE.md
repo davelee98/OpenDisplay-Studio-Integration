@@ -386,8 +386,8 @@ be shown (it is there, Ready, valid and has the right size), else that of an old
 normal dashboard. A start puts a rule on top and counts anew. One without an end removes the earlier
 ones without an end. `until` is the next time that the clock says so after the start.
 
-`running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`:
-`{"displays": {<owner>: {"running": [...], "checkedAt": <time>}}}`. The owner is the device ID so
+`running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`: `{"displays":
+{<owner>: {"running": [...], "checkedAt": <time>, "place": {...}}}}`. The owner is the device ID so
 far. What it does not know in that file stays there: other keys, and what runs with another `kind`.
 A display where nothing runs has no `running`, and one without rules no `checkedAt`. Without that,
 nothing is made up for. The file is written 1 second after a change, then at most once a minute, and
@@ -441,6 +441,7 @@ no request is stored, and `is_overridden` asks once more right before the upload
 |---|---|---|---|---|
 | `switch` | a change in a hurry | no | no | a person who sends now, and the picture of a person that waits for the sleeping display |
 | `rule` | a `paced` change | yes | no | the same, and an automation that asked later |
+| `turn` | the next dashboard of a [list](#lists-of-dashboards) | yes | no | people and automations |
 | `refresh` | the content | yes | yes | people and automations |
 
 - A `switch` replaces the upload of an automation or of Studio. If somebody pressed a button, it
@@ -473,10 +474,90 @@ does not know gets a neutral sentence. All times there are on the clock of Home 
 `until` is (`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard
 that can be shown, a sentence takes the place of the button that ends what runs.
 
+### Lists of dashboards
+
+The normal dashboard of a display can be a list of dashboards that take turns. The panel cannot make
+one yet. It is the key `list` of the schedule in `opendisplay_studio.schedules`, with 2 to 20
+entries: `id`, `dashboardId` and `minutes` (1 to 10080, or null for one that stays). The same
+dashboard may be there more than once. The list is in use while `dashboardId` is null. A single
+dashboard can be chosen beside it, and then the list is kept but not used.
+
+`dashboard_list.py` is pure. `place_at` says whose turn it is, from the list, an earlier **place**
+and the clock. So nothing has to happen at each turn, and after a stop of Home Assistant the list
+has gone on. `list_places.py` (`ListPlaces`, as `RunningRules.places`) keeps the place of each
+display, `{entryId, since, hasArrived}`, as the key `place` beside `running` in
+`opendisplay_studio.running`. `ScheduleStore.normal_dashboard_id` asks it, so all others only see
+that the normal dashboard is another one.
+
+- **The time of an entry counts from the arrival of its first picture**, or from when an integration
+  that tells nothing accepted it, or when the same picture was there already. Until then it counts
+  from when its turn was due. So the list also goes on while nothing arrives, because the display
+  sleeps or cannot be reached, in a pause, or while a rule is shown. Turns that nobody saw are never
+  made up for. If another picture arrives first, the time begins only when the shortest interval lets
+  the dashboard go out.
+- **The time stands still** while the first picture of a turn has not arrived and anybody sends to
+  the display through Studio, or it only waits for other displays (`RunningRules.note_hold`).
+  Otherwise uploads that take longer than a turn would leave out dashboards, always the same ones
+  if their times fit. It goes on when that ends, however it ends. So a display that fails cannot
+  stop the list. In a send to several displays each is free once its own upload is done. An upload
+  that never ends counts for 15 minutes. So a dashboard is only left out if the display cannot be
+  updated for a whole turn, or if others send their pictures more often than the shortest interval.
+  What is held is not stored: after a restart of Home Assistant the time of an upload counts, and
+  turns may have passed in it.
+- An entry whose dashboard is deleted, a Draft, broken or of another size is passed over, and has no
+  time of its own. If only one can be shown it stays. If none can, the place stays, and the display
+  says what is wrong as for a single dashboard.
+- The entry of now stays when the user changes the list, also at another place. If it is removed,
+  the one that takes its place in the order follows. A new list, or one that is used again, begins
+  with its first entry and ends the rules that run.
+- With `automatic` off nothing moves on. When it is turned on, the entry of now gets its whole time.
+- If the clock goes back, a time that lies ahead begins now. This is noticed at the next look, at
+  most 15 minutes later.
+
+**A turn** is a `paced` change of `due_changes.py` with `is_turn`. It is there as long as the entry
+of now has not arrived. Other than for a change of a rule, a newer picture of a person or an
+automation does not void it: that stays for the shortest interval, and then the turn follows. Only
+a picture that somebody sent past Studio stays for the rest of the turn. This also holds for the
+dashboard that returns after a rule: if another picture takes its place, it has its turn
+afterwards. The turn goes out with the origin `turn` and the cause `turn`, or `chosen` if the user
+made the list or chose the dashboard. It does not wait for the five seconds of a refresh. The
+content of a dashboard is not refreshed if the next one would have to wait because of that picture.
+This holds for each cause, but not for the first picture of an entry and not after a failure.
+
+A turn is nobody's choice, so a display that cannot be reached is not tried more often because of
+it, and only the first failure is a warning in the log. The failures of a display are therefore in
+one place, `DisplayRetries`, which `AutoRefresh` keeps for all its refreshers. Those of drawing
+stay with the dashboard. A picture that arrives, a choice, a press, a pause, the return after a
+rule, that the display was away, and saving the dashboard that is shown forget them. So does a
+change of the settings of the display or of the Inklets. Saving another dashboard, such as the
+normal one while a rule shows its own, does not. For a list any picture that arrives forgets them,
+whoever sent it. A single dashboard is still tried again at its time after the picture of somebody
+else.
+
+The place is written 1 second after the user moved it. What follows from the clock is written at
+most every 15 minutes, and at a normal stop. The timer that looks at the next end of a rule also
+looks at the next turn.
+
+A damaged entry is passed over, and a list that is no list is not used. The log says so. Both stay
+in the file until the user stores another list, and the rest of the schedule works. With a damaged
+place the list begins with its first entry. Other keys of an entry and of the place are kept.
+
+`turn_too_short` refuses an entry that is shorter than the shortest interval in force. It is checked
+only when the user changes the list or the interval, or uses the list again. A default that grows
+later refuses nothing: the turns come late then. A list that is not in use does not stand in the way
+of a longer interval.
+
+The `select` of a display shows the dashboard of now, so its state changes with each turn. Choosing
+one that is in the list goes to its next entry, ends the rules that run, and the turns go on from
+there. Any other one takes the place of the list. The request of an automation for the usual
+dashboard is void once the list has moved on. For the 24 hours of a display that cannot be updated,
+a turn is no new choice. The problem report has only the number of entries (`listEntries`).
+
 ### Automatic refreshing
 
-`schedules.py` has what the user decides for each display: its normal dashboard, whether Studio
-keeps it up to date, the shortest and the longest interval, quiet hours, and its rules.
+`schedules.py` has what the user decides for each display: its normal dashboard or a
+[list](#lists-of-dashboards) of them, whether Studio keeps it up to date, the shortest and the
+longest interval, quiet hours, and its rules.
 `schedule_store.py` stores that in `opendisplay_studio.schedules`, and nothing else of the
 refreshing is stored. Its `normal_dashboard_id` is the one place that says what a display shows
 without a rule.
@@ -525,18 +606,21 @@ The panel gets all of this with two commands, both for administrators only:
   arrived. `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the
   `id`, `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or
   `deleted`. The panel relies on it, because another browser may have made or renamed the dashboard.
+  With a list it is the dashboard of now, and `turn` has the `entryId` and, if it ends, `endsAt`.
   `pending` has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an
   automation goes before a refresh. `pause` is null, or has the time `until` which the display is
   paused, null if the pause has no end. The message has the `error` `schedules_unreadable` if the
   file with the schedules could not be read. No display has a schedule then, and none can be
   changed.
-- `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `automatic`,
-  `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from` and `to` as
-  `HH:MM`). What is left out stays, and null means the default. If what is stored cannot be used, a
-  change starts from the defaults. The first `dashboardId` turns `automatic` on unless the call says
-  otherwise. The answer is `{schedule: {...}}`. The errors are `display_unknown`,
-  `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`, `dashboard_broken`,
-  `invalid_schedule` and `save_unconfirmed`.
+- `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `list`,
+  `automatic`, `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from`
+  and `to` as `HH:MM`). What is left out stays, and null means the default. If what is stored cannot
+  be used, a change starts from the defaults. The first `dashboardId` or `list` turns `automatic` on
+  unless the call says otherwise. An entry of `list` that has the `id` of a known one is that one,
+  and any other gets an ID. Only new ones have to be Ready. The answer is `{schedule: {...}}`. The
+  errors are `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`,
+  `dashboard_draft`, `dashboard_broken`, `turn_too_short`, `invalid_schedule` and
+  `save_unconfirmed`.
 
 In the panel, `display-watch.ts` follows the first command for every element that needs it. It is a
 `LiveWatch` (`live-watch.ts`), which asks again after a refusal and ends with its element.

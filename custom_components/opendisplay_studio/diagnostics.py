@@ -243,6 +243,7 @@ class _DisplayReport:
                 "display": number,
                 **_contained(partial(_display, entry, registry)),
                 **_contained(partial(_margins, hass, entry, registry)),
+                **_contained(partial(_lists, hass, entry, registry)),
                 **_contained(partial(_rules, hass, entry, registry)),
             }
             for number, entry in enumerate(entries[:MAX_DISPLAYS], 1)
@@ -279,6 +280,19 @@ def _margins(
         return {}
     hidden = margins._asdict().items()
     return {"margins": {edge: whole_number(pixels) for edge, pixels in hidden}}
+
+
+def _lists(
+    hass: HomeAssistant, entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dict[str, Any]:
+    """Count the dashboards that take turns on a display, without any detail."""
+    schedules = hass.data[DOMAIN].schedules
+    count = sum(
+        len(schedule.entries)
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        if (schedule := schedules.get(device.id)) is not None
+    )
+    return {"listEntries": count} if count else {}
 
 
 def _rules(

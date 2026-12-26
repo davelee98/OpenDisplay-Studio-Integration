@@ -444,6 +444,8 @@ export const strings = {
       dashboard_draft: "This dashboard is a draft. Set it to Ready first.",
       dashboard_broken: "This dashboard is broken and cannot be shown.",
       invalid_schedule: "These settings do not fit together. Nothing changed.",
+      turn_too_short:
+        "One of these dashboards would be over before the display may be updated again. Choose a longer time for it, or a shorter interval for the display.",
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
@@ -625,6 +627,7 @@ export const strings = {
         start: "Studio had just started or found the display",
         chosen: `this dashboard was chosen or “${keepUpToDate}” was turned on`,
         returned: "the display showed another picture before",
+        turn: "it was its turn in the list of the display",
         retry: "the last try did not work",
         margins: "the margins of the display were changed",
         rule: "a rule started",
