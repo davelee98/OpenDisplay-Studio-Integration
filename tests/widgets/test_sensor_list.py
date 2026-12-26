@@ -7,12 +7,13 @@ from typing import Any
 
 import pytest
 
+from custom_components.opendisplay_studio.sdk.typeface import render_in_font
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
 )
 from scripts.widget_devkit.scenario import context_for, load_states, with_options
-from tests.widgets.text_boxes import outside, overlapping, texts_on_bars
+from tests.widgets.text_boxes import FONTS, outside, overlapping, texts_on_bars
 
 WIDGET = "sensor-list"
 STATES = load_states(BUILTIN_WIDGET_DIRECTORY / "sensor_list")
@@ -194,3 +195,35 @@ def test_nothing_overlaps_beside_a_bar(
         assert bar["x_end"] - bar["x_start"] >= 20
     values = [value for value in _texts(elements) if value[:1].isdigit()]
     assert not any(value.endswith("...") for value in values)
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize(
+    "size",
+    [
+        (200, 120),
+        (240, 160),
+        DEFAULT_SIZE,
+        (380, 300),
+        (400, 300),
+        (414, 167),
+        (800, 480),
+    ],
+)
+@pytest.mark.parametrize("text_size", [None, 60])
+def test_a_value_beside_a_bar_is_on_one_line_in_every_font(
+    font: str, size: tuple[int, int], text_size: int | None
+) -> None:
+    state = deepcopy(STATES["bars"])
+    for entity in state["data"]["entities"]:
+        entity |= {"state": "40.7", "display_state": "40.7", "unit": "µg/m³"}
+    state["options"] |= {"font": font, "textSize": text_size}
+    context = context_for(DEFAULT_REGISTRY, WIDGET, state, size)
+
+    elements = render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
+
+    texts = _texts(elements)
+    assert len(_bars(elements)) == 5
+    assert texts[1::2] == ["40.7 µg/m³"] * 5
+    if size[0] >= 380:
+        assert texts[::2] == ["Living room", "Bedroom", "Office", "Bathroom", "Kitchen"]

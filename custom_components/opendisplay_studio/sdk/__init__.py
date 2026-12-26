@@ -20,6 +20,7 @@ from .bars import (
     MIN_WIDTH_WITH_BARS,
     bar,
     bar_share,
+    bar_text_width,
     colored_bar,
 )
 from .changes import earliest, next_hour, next_midnight
@@ -108,6 +109,7 @@ __all__ = [
     "WidgetContext",
     "bar",
     "bar_share",
+    "bar_text_width",
     "clamp",
     "clip",
     "colored_bar",

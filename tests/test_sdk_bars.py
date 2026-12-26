@@ -54,6 +54,20 @@ def test_a_scale_without_a_length_is_one_unit_long() -> None:
     assert scale_of({"min": -10, "max": 10}) == (-10, 10)
 
 
+@pytest.mark.parametrize("end", [1e17, -1e17, 1e308])
+def test_a_scale_without_a_length_may_have_a_huge_number(end: float) -> None:
+    low, high = scale_of({"min": end, "max": end})
+
+    assert low == end < high
+
+
+def test_a_bar_accepts_a_scale_without_a_length() -> None:
+    assert bar_share("5", (5, 5)) == 0
+    assert bar_share("7", (5, 5)) == 100
+    assert bar_share("5", (1e17, 1e17)) == 0
+    assert colored_bar(LOOK, 7, (5, 5), [])["children"][0]["progress"] == 100
+
+
 def test_a_bar_has_its_paper_only_in_a_frame() -> None:
     bare = Look(ink="black", paper="white", framed=False, radius=6)
 

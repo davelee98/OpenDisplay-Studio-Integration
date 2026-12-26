@@ -11,13 +11,13 @@ from custom_components.opendisplay_studio.sdk import (
     Reading,
     Span,
     WidgetContext,
+    bar_text_width,
     clamp,
     colored_bar,
     fit_height,
-    fit_text,
+    largest_size,
     line_height,
-    text_room,
-    text_width,
+    widest_digits,
 )
 
 HORIZONTAL: Final = "horizontal"
@@ -87,16 +87,25 @@ def _value(look: Look, gauge: BarGauge, size: int, **fields: Any) -> dict[str, A
 
 
 def _value_size(gauge: BarGauge, width: int, height: int) -> int | None:
-    """Return the largest size of the value, None when it has no room at all."""
+    """
+    Return the largest size of the value, None when it has no room at all.
+
+    It depends on how long the value is and not on which digits it has.
+    """
     if line_height(MIN_TEXT) > height + REACH:
         return None
     highest = fit_height(height, MAX_VALUE)
-    return fit_text(gauge.reading.text, width - REACH, highest, steady_digits=True)
+    text = gauge.reading.text
+    return largest_size(
+        highest,
+        lambda size: bar_text_width(widest_digits(text, size), size) <= width,
+        MIN_TEXT,
+    )
 
 
 def _is_shown(gauge: BarGauge, room: Room, size: int, width: int) -> bool:
     """Return whether the value is whole in this width, or may be cut."""
-    return room.cut or text_width(gauge.reading.text, size) <= width - REACH
+    return room.cut or bar_text_width(gauge.reading.text, size) <= width
 
 
 def _texts(look: Look, gauge: BarGauge, room: Room) -> tuple[Nodes, bool]:
@@ -139,7 +148,7 @@ def _lying(look: Look, gauge: BarGauge, value: float, room: Room) -> tuple[Nodes
         nodes.append(
             {"type": "row", "justify": "space-between", "children": [low, high]}
         )
-        ends_width = sum(text_room(end, room.limit_size) for end in gauge.ends)
+        ends_width = sum(bar_text_width(end, room.limit_size) for end in gauge.ends)
         fits = fits and ends_width + 2 * GAP <= room.width
     return nodes, fits
 
@@ -163,7 +172,7 @@ def _standing_bar(
     parts = [_bar(look, gauge, value, w=thickness, direction="up")]
     width = thickness
     if room.limits:
-        limits_width = max(text_room(end, room.limit_size) for end in gauge.ends)
+        limits_width = max(bar_text_width(end, room.limit_size) for end in gauge.ends)
         width += GAP + limits_width
         low, high = (look.text(end, size=room.limit_size) for end in gauge.ends)
         limits = {
@@ -199,6 +208,10 @@ def _standing(
     if room.width > room.height:
         beside = replace(room, width=room.width - width - 2 * GAP)
         texts, fits = _texts(look, gauge, beside)
+        if room.limits and room.name:
+            # Without the limits the name has more width.
+            name_width = bar_text_width(gauge.reading.name, beside.name_size)
+            fits = fits and name_width <= beside.width
         column = {"type": "column", "grow": 1, "gap": GAP, "justify": "center"}
         parts = [{**bar, "w": width}, {**column, "children": texts}]
         row = {"type": "row", "gap": 2 * GAP, "align": "stretch", "children": parts}

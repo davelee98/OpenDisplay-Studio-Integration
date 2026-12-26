@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.sdk import (
     WidgetContext,
     bar,
     bar_share,
+    bar_text_width,
     clamp,
     compose,
     largest_size,
@@ -24,7 +25,6 @@ from custom_components.opendisplay_studio.sdk import (
     scale_of,
     show_old_data,
     size_limit,
-    text_room,
     text_width,
 )
 
@@ -48,6 +48,7 @@ class Bars:
     shares: list[int | None]
     size: int
     length: int
+    name_width: int
     value_width: int
 
 
@@ -179,12 +180,17 @@ def _bars(
         return None
 
     def value_width(size: int) -> int:
-        return max(text_room(reading.text, size) for reading in measured)
+        return max(bar_text_width(reading.text, size) for reading in measured)
+
+    def room_beside_value(size: int) -> int:
+        """Return what a row has left for its name and its bar."""
+        taken = _needed_width(options, "", "", size) + value_width(size)
+        return width - taken - ROW_GAP
 
     def room(name: str, size: int) -> int:
         """Return what a row with this name has left for its bar."""
-        needed = _needed_width(options, "", name, size) + value_width(size)
-        return width - needed - ROW_GAP - REACH
+        name_width = bar_text_width(name, size) if options["showName"] else 0
+        return room_beside_value(size) - name_width
 
     def has_room(size: int) -> bool:
         """Return whether every row has the start of its name and a short bar."""
@@ -204,7 +210,8 @@ def _bars(
         length = clamp(left, MIN_BAR, round(width * LONGEST_BAR_SHARE))
     else:
         length = room("", size)
-    return Bars(shares, size, length, value_width(size))
+    name_width = room_beside_value(size) - length
+    return Bars(shares, size, length, name_width, value_width(size))
 
 
 def _bar_row(
@@ -219,6 +226,9 @@ def _bar_row(
         h=round(bars.size * BAR_HEIGHT_SHARE),
     )
     row = _row(look, context.options, reading, bars.size, drawn)
+    if context.options["showName"]:
+        # Without a width the layout takes some from all three when a name is long.
+        row["children"][-3]["w"] = bars.name_width
     row["children"][-1] |= {"w": bars.value_width, "align": "right"}
     return row
 

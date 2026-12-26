@@ -6,8 +6,9 @@ from collections.abc import Sequence
 from math import isfinite
 from typing import Any, Final
 
+from .fitting import line_width
 from .look import Look
-from .ranges import Span
+from .ranges import Span, with_length
 from .readings import number_of
 
 FULL: Final = 100
@@ -19,7 +20,7 @@ MIN_WIDTH_WITH_BARS: Final = 120
 
 def _share(value: float, scale: tuple[float, float]) -> int:
     """Return how far a value is along a scale, in whole percent as a bar stores it."""
-    low, high = scale
+    low, high = with_length(*scale)
     reach = min(1.0, max(0.0, (value - low) / (high - low)))
     return round(FULL * reach)
 
@@ -81,3 +82,12 @@ def colored_bar(
     for shorter in bars[1:]:
         shorter["background"] = None
     return {"type": "stack", **fields, "children": bars}
+
+
+def bar_text_width(value: str, size: int) -> int:
+    """
+    Return the width in which a text beside a bar is whole and on one line.
+
+    A unit such as µg/m³ in IBM Plex Mono needs a pixel more than `line_width` has.
+    """
+    return line_width(value, size) + 1

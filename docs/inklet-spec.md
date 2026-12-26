@@ -1065,7 +1065,7 @@ that counts what has no place. Status list and Battery overview use them.
 | `dial` | The module with the drawing functions below |
 | `Span(first, last, color)` | A stretch of a scale in one color |
 | `spans_of(ranges, low, high)` | Turns an `opendisplay_ranges` value into sorted spans |
-| `scale_of(options)` | The options `min` and `max` as `(low, high)`. A scale without a length is one unit long |
+| `scale_of(options)` | The options `min` and `max` as `(low, high)`. A scale without a length is one unit long, or ends at the next number when one unit is nothing beside a huge one |
 
 Functions of `dial`, all taking a `Dial` first: `band(first, last, *, thickness, color)`,
 `outline_band(first, last, *, thickness, stroke)`, `ticks(values, *, inner, outer, stroke)`,
@@ -1080,6 +1080,7 @@ and `ticks` return lists; `pointer`, `needle` and `hub` return one element.
 | `bar_share(state, scale)` | How full the bar of a state is, in whole percent from 0 to 100, or `None` when it is not a number. A value outside the scale is 0 or 100 |
 | `bar(look, progress, *, color, **fields)` | A `progress_bar` node for `compose` in one color. `fields` are its size (`w`, `h`, `grow`) and `direction` (`right`, `left`, `up`, `down`) |
 | `colored_bar(look, value, scale, spans, *, direction="right", **fields)` | A bar in the color of each span it passes, in ink before the first one |
+| `bar_text_width(value, size)` | The width in which a text beside a bar stays whole and on one line, in every font |
 | `BAR_HEIGHT_SHARE`, `MIN_WIDTH_WITH_BARS` | The height of a bar in a line of text, as a share of the text size, and the narrowest frame of a list with bars |
 
 #### What `compose` accepts

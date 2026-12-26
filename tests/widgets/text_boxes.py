@@ -5,8 +5,16 @@ from __future__ import annotations
 from itertools import combinations
 from typing import Any
 
+from custom_components.opendisplay_studio.fonts import DEFAULT_FONT, STUDIO_FOLDER
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import line_height, text_width
+
+# Every font a user can pick without adding one; the letters of each differ in width.
+FONTS = [
+    DEFAULT_FONT,
+    "rbm.ttf",
+    *sorted(path.name for path in STUDIO_FOLDER.glob("*.ttf")),
+]
 
 # A letter may reach this far over the edge or into a neighbour.
 REACH = 3

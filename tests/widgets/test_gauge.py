@@ -14,7 +14,7 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
 )
 from scripts.widget_devkit.scenario import context_for, draw, load_states, with_options
-from tests.widgets.text_boxes import outside, overlapping, texts_on_bars
+from tests.widgets.text_boxes import FONTS, outside, overlapping, texts_on_bars
 
 WIDGET = "gauge"
 STATES = load_states(BUILTIN_WIDGET_DIRECTORY / WIDGET)
@@ -382,11 +382,57 @@ async def test_a_bar_lies_or_stands(
     assert bar.get("direction", "right") == ("up" if is_standing else "right")
 
 
+ROOMY = [WIDE, (160, 240), (250, 122), (300, 80), (400, 240), (400, 300), (800, 480)]
+READINGS = [("0", "%"), ("64", "%"), ("-4", "hPa"), ("21", "°C"), ("7", "EUR/kWh")]
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("orientation", ["horizontal", "vertical"])
+@pytest.mark.parametrize("size", ROOMY)
+async def test_a_value_beside_a_bar_is_whole_in_every_font(
+    font: str, size: tuple[int, int], orientation: str
+) -> None:
+    for value, unit in READINGS:
+        state = with_value(value, style="bar", orientation=orientation, font=font)
+        state["data"]["entities"][0]["unit"] = unit
+
+        _, elements = await drawn_state(state, size)
+
+        words = words_of(elements)
+        assert f"{value}.0 {unit}" in words
+        assert "Living room" in words
+
+
+@pytest.mark.parametrize("size", [(104, 72), (120, 80), (140, 90)])
+@pytest.mark.parametrize("name", ["Processor", "Living room", "Water tank"])
+async def test_the_limits_go_before_the_name_is_cut(
+    name: str, size: tuple[int, int]
+) -> None:
+    state = with_value("58", style="bar", orientation="vertical")
+    state["sources"]["entities"][0]["label"] = name
+    _, without = await drawn_state(with_options(state, {"showLimits": False}), size)
+
+    _, elements = await drawn_state(state, size)
+
+    words = words_of(elements)
+    assert name in words or words == words_of(without)
+
+
+@pytest.mark.parametrize("style", ["needle", "arc", "bar"])
+@pytest.mark.parametrize("end", [1e17, -1e17, 1e308])
+async def test_a_scale_without_a_length_may_have_a_huge_number(
+    end: float, style: str
+) -> None:
+    _, elements = await drawn_state(with_value("5", min=end, max=end, style=style))
+
+    assert "5.0 %" in words_of(elements)
+
+
 async def test_limits_that_would_run_into_each_other_are_left_out() -> None:
     state = with_value("30", style="bar", min=-123456, max=123456, showName=False)
 
     _, wide = await drawn_state(state)
-    _, narrow = await drawn_state(state, (110, 100))
+    _, narrow = await drawn_state(state, (100, 100))
 
     assert {"-123456", "123456"} <= set(words_of(wide))
     assert words_of(narrow) == ["30.0 %"]
