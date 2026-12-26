@@ -37,6 +37,7 @@ export class OdsConfirmDialog extends LitElement {
         color: var(--studio-muted);
         font-size: 13px;
         line-height: 1.5;
+        overflow-wrap: anywhere;
       }
       .content > ha-alert {
         display: block;

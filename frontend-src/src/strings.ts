@@ -2,6 +2,8 @@ import { timeAgo } from "./time-ago";
 import type {
   DitherMode,
   RefreshMode,
+  RuleErrorCode,
+  RuleProblem,
   ScheduledDisplay,
   ScheduleErrorCode,
   SendCause,
@@ -445,6 +447,88 @@ export const strings = {
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
+    /** What a display shows when something happens. */
+    rules: {
+      title: "Rules",
+      unnamed: "Unnamed rule",
+      showsFor: (dashboard: string, duration: string): string =>
+        `Shows ${dashboard} for ${duration}`,
+      showsUntil: (dashboard: string, time: string): string =>
+        `Shows ${dashboard} until ${time}`,
+      shows: (dashboard: string): string =>
+        `Shows ${dashboard} until something else changes it`,
+      usualFor: (duration: string): string =>
+        `Goes back to the usual dashboard for ${duration}`,
+      usualUntil: (time: string): string =>
+        `Goes back to the usual dashboard until ${time}`,
+      usual: "Goes back to the usual dashboard",
+      otherShow: "Changes what the display shows",
+      /** Both stand in the place of a name in a sentence. */
+      deletedDashboard: "a deleted dashboard",
+      someDashboard: "a dashboard",
+      runningUntil: (dashboard: string, time: string): string =>
+        `${dashboard} until ${time}`,
+      runningDashboard: "A dashboard",
+      runsNow: "Runs now",
+      showUsual: "Show the usual dashboard",
+      /** Instead of that button. */
+      chooseUsual: "Choose a usual dashboard to end this rule.",
+      usualNotShown:
+        "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
+      /** Only for somebody whose clock shows another time. */
+      serverTimes: "These times are those of Home Assistant.",
+      inPause:
+        "The display is paused, so a rule changes what it shows only after the pause.",
+      remove: "Delete",
+      removeTitle: "Delete this rule?",
+      removeBody: (rule: string): string =>
+        `“${rule}” will no longer change what the display shows. This action cannot be undone.`,
+      removeConfirm: "Delete rule",
+      about: (rule: string, text: string): string => `Rule “${rule}”: ${text}`,
+      damaged:
+        "Studio cannot use this rule, so it does nothing. It can only be deleted.",
+      /** `words` is what Home Assistant says about it. */
+      triggerRefused: (words?: string): string => {
+        const text =
+          "Home Assistant does not accept something that starts this rule, so that does not start it. Choose it again.";
+        return words ? `${text} Home Assistant says: “${words}”` : text;
+      },
+      /** `time` is empty if nobody knows it. */
+      tooOften: (time: string): string => {
+        const end = time ? `until ${time}` : "for now";
+        return `Ignored ${end}, because it wanted to change the display 12 times in an hour.`;
+      },
+      unknownProblem:
+        "This rule has a problem that this page does not know. Reload the page.",
+      problems: {
+        no_normal_dashboard:
+          "This display has no usual dashboard to go back to. Choose one above.",
+        trigger_missing:
+          "Something that starts this rule is no longer in Home Assistant. Add it again, or choose something else that starts the rule.",
+        dashboard_unknown:
+          "The dashboard was deleted, so this rule has no dashboard to show. Choose another one for it.",
+        dashboard_draft:
+          "The dashboard is a draft. Set it to Ready and save it, and the rule works.",
+        dashboard_broken:
+          "The dashboard is broken. The list of dashboards says what is wrong with it.",
+        display_size:
+          "The dashboard has another size than the display. Change the dashboard, or choose another one for this rule.",
+      } satisfies Record<
+        Exclude<RuleProblem, "invalid_trigger" | "too_often">,
+        string
+      >,
+      /** The other refusals are those of the settings of a display. */
+      failures: {
+        no_normal_dashboard:
+          "This display has no usual dashboard yet. Choose one first.",
+        invalid_rule: "Studio cannot store this rule. Nothing changed.",
+        invalid_trigger:
+          "Home Assistant does not accept what starts this rule. Nothing changed.",
+        rule_unknown: "This rule was already deleted.",
+        too_many_rules:
+          "A display can have at most 20 rules. Delete one of them first.",
+      } satisfies Record<Exclude<RuleErrorCode, ScheduleErrorCode>, string>,
+    },
     /** The picture of one of the last sends. */
     sentPicture: {
       show: "Show the picture",

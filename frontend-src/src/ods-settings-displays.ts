@@ -13,6 +13,7 @@ import { MarginSaves } from "./margin-saves";
 import "./ods-display-details";
 import "./ods-display-overview";
 import { PauseSaves } from "./pause-saves";
+import { RuleSaves } from "./rule-saves";
 import { ScheduleChanges } from "./schedule-changes";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
@@ -99,12 +100,14 @@ export class OdsSettingsDisplays extends LitElement {
   /** The user went to the other level, so the focus has to follow. */
   private hasMoved = false;
   private hadFocus = false;
+  private notedNews?: DisplaysNews;
 
   private readonly watch = new DisplayWatch(this);
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
   private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
   private readonly markSaves = new BatteryMarkSaves(() => this.requestUpdate());
   private readonly pauseSaves = new PauseSaves(() => this.requestUpdate());
+  private readonly ruleSaves = new RuleSaves(() => this.requestUpdate());
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -117,14 +120,23 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   protected willUpdate(): void {
-    const displays = this.watch.news?.displays ?? [];
+    this.noteNews();
+    if (!this.hasUpdated && this.firstDeviceId) this.enter(this.firstDeviceId);
+    if (this.watch.news) this.chooseLevel(this.watch.news);
+    this.hadFocus = Boolean(this.shadowRoot?.activeElement);
+  }
+
+  /** Each news once. Old ones say nothing about a command that failed after them. */
+  private noteNews(): void {
+    const { news } = this.watch;
+    if (!news || news === this.notedNews) return;
+    this.notedNews = news;
+    const { displays } = news;
     this.changes.noteDisplays(displays);
     this.marginSaves.noteDisplays(displays);
     this.markSaves.noteDisplays(displays);
     this.pauseSaves.noteDisplays(displays);
-    if (!this.hasUpdated && this.firstDeviceId) this.enter(this.firstDeviceId);
-    if (this.watch.news) this.chooseLevel(this.watch.news);
-    this.hadFocus = Boolean(this.shadowRoot?.activeElement);
+    this.ruleSaves.noteDisplays(displays);
   }
 
   protected updated(): void {
@@ -195,8 +207,9 @@ export class OdsSettingsDisplays extends LitElement {
 
   private goBack(): void {
     if (!this.mayLeave()) return;
-    // It is about pixels that the user gave up.
+    // They are about pixels that the user gave up, or rules that may be gone.
     this.marginSaves.forgetFailure(this.openedId);
+    this.ruleSaves.forgetFailure(this.openedId);
     this.unsaved.clear();
     this.notice = "";
     this.openedId = "";
@@ -286,6 +299,17 @@ export class OdsSettingsDisplays extends LitElement {
     this.tellIfLeft(display, failure, pauseSaves);
   }
 
+  private async onRuleChange(
+    display: ScheduledDisplay,
+    event: OdsEvent<"rule-change">
+  ): Promise<void> {
+    const { hass, ruleSaves } = this;
+    if (!hass) return;
+    const { change } = event.detail;
+    const failure = await ruleSaves.send(hass, display.deviceId, change);
+    this.tellIfLeft(display, failure, ruleSaves);
+  }
+
   /** The details say it as long as they are there. What the page told is not said there again. */
   private tellIfLeft(
     display: ScheduledDisplay,
@@ -317,7 +341,8 @@ export class OdsSettingsDisplays extends LitElement {
 
   /** A display with the changes that are on their way. */
   private asShown(display: ScheduledDisplay): ScheduledDisplay {
-    return this.markSaves.applyTo(this.changes.applyTo(display));
+    const changed = this.markSaves.applyTo(this.changes.applyTo(display));
+    return this.ruleSaves.applyTo(changed);
   }
 
   private renderNotice(): TemplateResult | typeof nothing {
@@ -363,7 +388,10 @@ export class OdsSettingsDisplays extends LitElement {
         .marginSave=${this.marginSaves.of(display.deviceId)}
         .markFailure=${this.markSaves.of(display.deviceId).failure}
         .pauseSave=${arePausesLost ? undefined : pauseSave}
+        .ruleSave=${this.ruleSaves.of(display.deviceId)}
         @unsaved-input=${this.onUnsaved}
+        @rule-change=${(event: OdsEvent<"rule-change">) =>
+          this.onRuleChange(display, event)}
         @pause-change=${(event: OdsEvent<"pause-change">) =>
           this.onPauseChange(display, event)}
         @battery-mark-change=${(event: OdsEvent<"battery-mark-change">) =>

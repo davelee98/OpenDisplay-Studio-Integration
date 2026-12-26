@@ -54,11 +54,14 @@ export class DisplaySaves<Value> {
     this.note(deviceId, NONE);
   }
 
-  protected valueOnItsWay(deviceId: string): Value | undefined {
+  public valueOnItsWay(deviceId: string): Value | undefined {
     return this.onTheirWay.get(deviceId)?.value;
   }
 
-  /** Forgets the failures that what the displays have now shows to be over. */
+  /**
+   * Forgets the failures that what the displays have now shows to be over. Only for news that
+   * just came: older ones would take a value that was there before for an answer.
+   */
   public noteDisplays(displays: ScheduledDisplay[]): void {
     for (const display of displays) {
       const { deviceId } = display;

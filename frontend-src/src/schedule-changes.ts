@@ -68,7 +68,7 @@ export class ScheduleChanges {
     if (this.failures.delete(deviceId)) this.onChange();
   }
 
-  /** The backend told how the displays are. A change that nobody answered may be stored. */
+  /** The backend just told how the displays are. A change that nobody answered may be stored. */
   public noteDisplays(displays: ScheduledDisplay[]): void {
     for (const display of displays) {
       const failure = this.failures.get(display.deviceId);

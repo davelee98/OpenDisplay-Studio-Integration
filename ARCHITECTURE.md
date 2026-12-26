@@ -273,9 +273,10 @@ file cannot be read, no display counts as paused, and `subscribe_displays` has t
 
 In the panel, `ods-display-pause` pauses and resumes, and `pause-saves.ts` stores that. Like
 `margin-saves.ts` it is a `DisplaySaves` (`display-saves.ts`): one save for each display. After no
-answer it stays in doubt until the backend tells that the display has the value. The error about a
-pause also goes once the backend tells another pause than when it failed. For a new length that is
-another end than before, because the old pause can have an end too (`replaces` in `PauseChange`).
+answer it stays in doubt until the backend tells that the display has the value, in news that come
+after the failure (`noteNews` in `ods-settings-displays`). The error about a pause also goes once
+the backend tells another pause than when it failed. For a new length that is another end than
+before, because the old pause can have an end too (`replaces` in `PauseChange`).
 `display-pause.ts` is pure and has the lengths and the sentences. A pause is over when the backend
 says so, never by the clock of the browser. `nextUpdateText` has what the details say about the next
 update, and `afterSendText` what follows a send in the editor. Both know what a pause holds back.
@@ -461,6 +462,15 @@ that runs. The error is `display_unknown`. `subscribe_displays` has `running` fo
 or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` there is still the
 normal one. The panel does not promise after a send that this one returns while a rule shows another
 (`returningDashboard`).
+
+In the panel, `ods-display-rules` lists the rules in the details of a display and turns them off,
+deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems and
+the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has one
+`DisplaySaves` for each rule. A switch sends the rule as it was told last, with only `enabled`
+changed. A time that is over disappears without news. A `problem` or a kind of `show` that the panel
+does not know gets a neutral sentence. All times there are on the clock of Home Assistant, as
+`until` is (`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard
+that can be shown, a sentence takes the place of the button that ends what runs.
 
 ### Automatic refreshing
 

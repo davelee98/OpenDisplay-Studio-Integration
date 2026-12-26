@@ -18,6 +18,7 @@ import {
   baseStyles,
   popoverEntryStyles,
   settingsStyles,
+  stateStyles,
 } from "./studio-styles";
 import type { HomeAssistant, PauseChange, ScheduledDisplay } from "./types";
 
@@ -39,6 +40,7 @@ export class OdsDisplayPause extends LitElement {
     baseStyles,
     popoverEntryStyles,
     settingsStyles,
+    stateStyles,
     css`
       :host {
         display: grid;
@@ -47,52 +49,6 @@ export class OdsDisplayPause extends LitElement {
       }
       p {
         margin: 0;
-      }
-      .state {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 6px 8px;
-      }
-      .state.paused {
-        padding: 8px 8px 8px 12px;
-        border-radius: 10px;
-        background: var(--studio-accent-soft);
-      }
-      .state p {
-        flex: 1 1 140px;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        font-size: 13px;
-        font-weight: 700;
-      }
-      .state p:empty {
-        position: absolute;
-      }
-      .change {
-        min-height: 34px;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 0 12px;
-        border: 1px solid var(--studio-border);
-        border-radius: 999px;
-        background: var(--studio-surface);
-        color: var(--studio-text);
-        font-size: 12px;
-        font-weight: 600;
-      }
-      .change:hover {
-        border-color: var(--studio-accent);
-      }
-      .change[aria-disabled="true"] {
-        opacity: 0.5;
-        cursor: default;
-      }
-      .change ha-icon {
-        --mdc-icon-size: 16px;
-        width: 16px;
-        height: 16px;
       }
       .effect {
         margin-top: 8px;
@@ -266,7 +222,7 @@ export class OdsDisplayPause extends LitElement {
     const isPaused = this.display.pause !== null;
     const text = pausedText(this.display, clockOf(this.hass));
     return html`
-      <div class=${classMap({ state: true, paused: isPaused })}>
+      <div class=${classMap({ state: true, marked: isPaused })}>
         <p role="status" .textContent=${text}></p>
         ${this.renderButtons()}
       </div>

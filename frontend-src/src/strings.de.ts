@@ -441,6 +441,80 @@ export const german: StringsOverride = {
       save_unconfirmed:
         "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist.",
     },
+    rules: {
+      title: "Regeln",
+      unnamed: "Regel ohne Namen",
+      showsFor: (dashboard: string, duration: string): string =>
+        `Zeigt ${dashboard} ${duration} lang`,
+      showsUntil: (dashboard: string, time: string): string =>
+        `Zeigt ${dashboard} bis ${time}`,
+      shows: (dashboard: string): string =>
+        `Zeigt ${dashboard}, bis etwas anderes das ändert`,
+      usualFor: (duration: string): string =>
+        `Zeigt ${duration} lang wieder das übliche Dashboard`,
+      usualUntil: (time: string): string =>
+        `Zeigt bis ${time} wieder das übliche Dashboard`,
+      usual: "Zeigt wieder das übliche Dashboard",
+      otherShow: "Ändert, was das Display zeigt",
+      deletedDashboard: "ein gelöschtes Dashboard",
+      someDashboard: "ein Dashboard",
+      runningUntil: (dashboard: string, time: string): string =>
+        `${dashboard} bis ${time}`,
+      runningDashboard: "Ein Dashboard",
+      runsNow: "Läuft gerade",
+      showUsual: "Übliches Dashboard zeigen",
+      chooseUsual: "Wähle ein übliches Dashboard, um diese Regel zu beenden.",
+      usualNotShown:
+        "Das übliche Dashboard kann gerade nicht gezeigt werden. Wähle oben ein anderes, um diese Regel zu beenden.",
+      serverTimes: "Diese Zeiten sind die von Home Assistant.",
+      inPause:
+        "Das Display ist pausiert. Deshalb ändert eine Regel erst nach der Pause, was es zeigt.",
+      remove: "Löschen",
+      removeTitle: "Diese Regel löschen?",
+      removeBody: (rule: string): string =>
+        `„${rule}“ ändert dann nicht mehr, was das Display zeigt. ` +
+        "Das kann nicht rückgängig gemacht werden.",
+      removeConfirm: "Regel löschen",
+      about: (rule: string, text: string): string => `Regel „${rule}“: ${text}`,
+      damaged:
+        "Studio kann diese Regel nicht verwenden. Deshalb tut sie nichts. Sie lässt sich nur löschen.",
+      triggerRefused: (words?: string): string => {
+        const text =
+          "Home Assistant akzeptiert etwas nicht, das diese Regel starten soll. Davon startet sie nicht. Wähle es neu.";
+        return words ? `${text} Home Assistant meldet: „${words}“` : text;
+      },
+      tooOften: (time: string): string => {
+        const end = time ? `Bis ${time}` : "Vorerst";
+        return `${end} ignoriert, weil sie das Display 12-mal in einer Stunde ändern wollte.`;
+      },
+      unknownProblem:
+        "Diese Regel hat ein Problem, das diese Seite nicht kennt. Lade die Seite neu.",
+      problems: {
+        no_normal_dashboard:
+          "Dieses Display hat kein übliches Dashboard, das es wieder zeigen könnte. Wähle oben eins.",
+        trigger_missing:
+          "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr. Füge es wieder hinzu oder wähle etwas anderes, das die Regel startet.",
+        dashboard_unknown:
+          "Das Dashboard wurde gelöscht. Deshalb hat diese Regel kein Dashboard, das sie zeigen kann. Wähle ein anderes für sie.",
+        dashboard_draft:
+          "Das Dashboard ist ein Entwurf. Markiere es als fertig und speichere es, dann funktioniert die Regel.",
+        dashboard_broken:
+          "Das Dashboard ist defekt. In der Liste der Dashboards steht, was damit nicht stimmt.",
+        display_size:
+          "Das Dashboard hat eine andere Größe als das Display. Ändere das Dashboard oder wähle ein anderes für diese Regel.",
+      },
+      failures: {
+        no_normal_dashboard:
+          "Dieses Display hat noch kein übliches Dashboard. Wähle zuerst eins.",
+        invalid_rule:
+          "Studio kann diese Regel nicht speichern. Es wurde nichts geändert.",
+        invalid_trigger:
+          "Home Assistant akzeptiert nicht, was diese Regel startet. Es wurde nichts geändert.",
+        rule_unknown: "Diese Regel wurde schon gelöscht.",
+        too_many_rules:
+          "Ein Display kann höchstens 20 Regeln haben. Lösche zuerst eine davon.",
+      },
+    },
     sentPicture: {
       show: "Bild ansehen",
       of: (time: string, display: string): string =>
