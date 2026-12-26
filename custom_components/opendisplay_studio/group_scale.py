@@ -5,8 +5,8 @@ A group that is too large for the display is scaled down as a whole, so that it 
 it did. It is never made larger.
 
 This is another scale and not another room: when the user drags the handles of a group,
-`scale.ts` leaves alone the elements and rules of a container that arranges its elements,
-and the backgrounds of containers. Here they get smaller too. What both do alike is
+`scale.ts` leaves alone the elements and rules of a container that arranges them, and
+the backgrounds of containers. Here they get smaller too. What both do alike is
 checked with `tests/fixtures/scaled_groups.json`.
 """
 

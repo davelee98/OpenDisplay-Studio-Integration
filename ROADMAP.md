@@ -2353,6 +2353,9 @@ the same display.
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment. Count duration from the
   trigger. At expiry or retry, recompute what is due and discard any expired request in Studio.
+  - [x] **15.3a** What runs, which dashboard follows from it, the end and the restart, with the tests
+    of 15.6 and 15.9 for that. A command ends what runs. Nothing starts a rule by itself before
+    15.2b.
 - [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
   and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
   restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.
@@ -2402,7 +2405,8 @@ the same display.
     hours, 1 day, 1 week or until resumed, say until when, and have a button to resume. During a
     pause neither the details nor the editor after a send nor the guide promises an update before
     its end. What they say about a running rule comes with the rules (15.2).
-  - [ ] The tests with rules and lists come with 15.2, 15.3 and 15.7.
+  - [ ] The tests with rules came with 15.3a, except those with real triggers, which come with
+    15.2b. Those with lists come with 15.7.
 - [x] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
   everything else, and the editor and the Media Source show it for the linked display, so all

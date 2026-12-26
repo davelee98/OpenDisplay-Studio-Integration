@@ -17,6 +17,7 @@ from .kept_pictures import KeptPictures
 from .send_failures import DisplayClock, DisplayFailures, restored_failures
 from .send_history import restored
 from .send_log import SendLog
+from .stored_file import SparingSave
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -63,8 +64,7 @@ class DeliveryTimes:
         self._hass = hass
         self._store = Store[dict[str, Any]](hass, DELIVERIES_VERSION, DELIVERIES_KEY)
         self._times: dict[str, datetime] = {}
-        self._is_save_planned = False
-        self._saved_at: datetime | None = None
+        self._save = SparingSave(self._store, self._data, SAVE_DELAY, SAVE_INTERVAL)
         self.send_log = SendLog(self.plan_save)
         # Of these sends, and never in the file.
         self.kept_pictures = KeptPictures(self.send_log)
@@ -181,20 +181,10 @@ class DeliveryTimes:
     @callback
     def plan_save(self) -> None:
         """Write the file soon, or later if that was done a short time ago."""
-        if self._is_save_planned:
-            return
-        self._is_save_planned = True
-        delay = SAVE_DELAY
-        if self._saved_at is not None:
-            # The clock may have gone back meanwhile.
-            passed = abs(dt_util.utcnow() - self._saved_at)
-            delay = max(delay, SAVE_INTERVAL - passed)
-        self._store.async_delay_save(self._data, delay.total_seconds())
+        self._save.plan()
 
     def _data(self) -> dict[str, Any]:
         """Return what is written now, without displays that were removed."""
-        self._is_save_planned = False
-        self._saved_at = dt_util.utcnow()
         devices = dr.async_get(self._hass)
         device_ids = dict.fromkeys(
             [*self._times, *self.send_log.displays(), *self.failures]

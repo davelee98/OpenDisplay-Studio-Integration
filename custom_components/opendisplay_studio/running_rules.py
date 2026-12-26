@@ -1,0 +1,762 @@
+"""
+Which rules run on each display, and what it should show because of them.
+
+It draws and sends nothing. `AutoRefresh` hears of a change and asks here which
+dashboard a display should show, and how fast it has to get there.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any, Final, cast
+
+from homeassistant.core import HassJob, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN, LOGGER, LONGEST_TIMER
+from .devices import display_name
+from .due_changes import (
+    Change,
+    Pace,
+    Showing,
+    after_news,
+    due_now,
+    is_overtaken,
+    new_change,
+    showing,
+)
+from .listeners import Listeners
+from .rules import Rule
+from .send_checks import dashboard_problem
+from .send_history import Cause
+from .send_rules import OTHERS
+from .stored_file import SparingSave
+from .what_runs import (
+    Running,
+    Target,
+    ends_at,
+    restored_running,
+    still_running,
+    what_should_show,
+    with_started,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
+
+    from . import OpenDisplayStudioData
+    from .delivery_record import Delivery
+    from .send_history import CauseKind
+
+RUNNING_KEY: Final = f"{DOMAIN}.running"
+RUNNING_VERSION: Final = 1
+# A start is written soon, but a trigger can fire each second, and the file may be on an
+# SD card.
+SAVE_DELAY: Final = timedelta(seconds=1)
+SAVE_INTERVAL: Final = timedelta(minutes=1)
+
+
+class RunningRules:
+    """
+    Keeps what runs, also over a restart, and which change a display still has to get.
+
+    What runs belongs to an owner, which is the display itself so far. A change belongs
+    to a display, because each one gets there by itself. It is not stored: after a
+    restart it follows from what runs and from the last sends.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Know of nothing that runs."""
+        self._hass = hass
+        self._store = Store[dict[str, Any]](
+            hass, RUNNING_VERSION, RUNNING_KEY, atomic_writes=True
+        )
+        self._save = SparingSave(self._store, self._data, SAVE_DELAY, SAVE_INTERVAL)
+        # What was read. It may hold things that only a newer Studio knows.
+        self._stored: dict[str, Any] = {}
+        # What runs, the newest last, and what each display has to get. A change stays
+        # until the display has it, see `due_changes.py`.
+        self._running: dict[str, tuple[Running, ...]] = {}
+        self._changes: dict[str, Change] = {}
+        # What each display should show, as of the last look.
+        self._targets: dict[str, Target | None] = {}
+        self._listeners = Listeners[str]("Could not tell which rule runs")
+        self._stops: list[CALLBACK_TYPE] = []
+        self._cancel_timer: CALLBACK_TYPE | None = None
+        # A file that could not be read is never written over. A newer Studio may need
+        # it.
+        self._is_readable = True
+
+    @property
+    def _studio(self) -> OpenDisplayStudioData:
+        return cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
+
+    def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
+        """
+        Call `listener` with a display when a rule starts or ends there.
+
+        Returns what stops this.
+        """
+        return self._listeners.add(listener)
+
+    async def async_load(self) -> None:
+        """Read what ran when Home Assistant was stopped."""
+        try:
+            data = await self._store.async_load()
+        except Exception as err:  # noqa: BLE001 - whatever is wrong with the file
+            self._is_readable = False
+            self._note_damage(str(err))
+            return
+        if data is None:
+            return
+        displays = data.get("displays") if isinstance(data, dict) else None
+        if not isinstance(displays, dict):
+            self._note_damage("it has no displays")
+            return
+        self._stored = data
+        damaged = [
+            device_id
+            for device_id, entry in displays.items()
+            if not self._restore(device_id, entry)
+        ]
+        if damaged:
+            self._note_damage(f"{len(damaged)} displays cannot be read")
+
+    def _note_damage(self, reason: str) -> None:
+        LOGGER.warning(
+            "Could not read which rules run. The displays concerned show their normal "
+            "dashboards until the next rule starts: %s",
+            reason,
+        )
+
+    def _restore(self, device_id: str, entry: object) -> bool:
+        """Take in what is stored for a display. Return false if it is damaged."""
+        stored = entry.get("running", []) if isinstance(entry, dict) else None
+        if not isinstance(stored, list):
+            return False
+        known = [value for value in stored if not _is_of_newer_studio(value)]
+        running = [restored_running(value) for value in known]
+        readable = tuple(one for one in running if one is not None)
+        if readable:
+            self._running[device_id] = readable
+        return len(readable) == len(running)
+
+    @callback
+    def open(self) -> None:
+        """
+        Go on with what runs, once Studio is loaded.
+
+        What ended meanwhile is over now. That is the same after a restart and after
+        Studio was only loaded again.
+        """
+        studio = self._studio
+        self._stops = [
+            studio.sent_pictures.async_listen(self._note_delivery),
+            studio.pauses.async_listen(self.check_change),
+            self._hass.bus.async_listen(
+                dr.EVENT_DEVICE_REGISTRY_UPDATED, self._note_device
+            ),
+        ]
+        self.look_at_all()
+
+    @callback
+    def close(self) -> None:
+        """Leave no timer and no listener. What runs is still stored."""
+        for stop in self._stops:
+            stop()
+        self._stops = []
+        self._stop_timer()
+        self._targets.clear()
+        self._changes.clear()
+
+    @property
+    def is_open(self) -> bool:
+        """Whether rules can start."""
+        return bool(self._stops)
+
+    def _find_rule(self, owner: str, rule_id: str) -> Rule | None:
+        """Return a rule that can run."""
+        schedule = self._studio.schedules.get(owner)
+        rule = schedule.rule(rule_id) if schedule else None
+        return rule if isinstance(rule, Rule) and rule.is_enabled else None
+
+    def _still_running(self, owner: str) -> tuple[Running, ...]:
+        return self._not_over(owner, self._running.get(owner, ()))
+
+    def _not_over(
+        self, owner: str, running: tuple[Running, ...]
+    ) -> tuple[Running, ...]:
+        return still_running(
+            running,
+            lambda rule_id: self._find_rule(owner, rule_id),
+            dt_util.utcnow(),
+            dt_util.get_default_time_zone(),
+        )
+
+    def target(self, device_id: str) -> Target | None:
+        """
+        Return which dashboard a display should show at this moment.
+
+        None if it has no normal dashboard and no rule runs.
+        """
+        return what_should_show(
+            self._still_running(device_id),
+            lambda rule_id: self._find_rule(device_id, rule_id),
+            self._studio.schedules.normal_dashboard_id(device_id),
+            lambda dashboard_id: (
+                dashboard_problem(self._hass, dashboard_id, device_id) is None
+            ),
+        )
+
+    def may_return(self, device_id: str) -> set[str]:
+        """Return the dashboards that a display can go back to when a rule ends."""
+        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
+        shown = self._dashboards_of(device_id, self._still_running(device_id))
+        return {*shown, normal_id} if normal_id else shown
+
+    def decides_about(self, device_id: str) -> bool:
+        """Return whether a rule runs, or a display still has to get a change."""
+        return bool(self._running.get(device_id)) or device_id in self._changes
+
+    def describe(self, device_id: str) -> dict[str, Any] | None:
+        """Return what the panel is told: the rule whose dashboard is shown."""
+        target = self.target(device_id)
+        if target is None or target.running is None or target.rule is None:
+            return None
+        zone = dt_util.get_default_time_zone()
+        end = ends_at(target.rule, target.running.started_at, zone)
+        return {
+            "kind": target.running.kind,
+            "ruleId": target.running.rule_id,
+            "dashboardId": target.dashboard_id,
+            **({"endsAt": end.isoformat()} if end else {}),
+        }
+
+    def change(self, device_id: str) -> Change | None:
+        """
+        Return the change that a display should get before anything else, if any.
+
+        None while a picture that brings it, or a newer one of somebody else, is on its
+        way.
+        """
+        return due_now(self._changes.get(device_id), self._latest(device_id))
+
+    @callback
+    def start(
+        self,
+        owner: str,
+        rule_id: str,
+        at: datetime | None = None,
+        *,
+        is_press: bool = False,
+    ) -> bool:
+        """
+        Start a rule, or count it again from now if it runs already.
+
+        With `at` it was missed while Studio did not run, and counts from then. Returns
+        whether it asks for a picture, and false too if it cannot run or is over.
+        """
+        rule = self._find_rule(owner, rule_id)
+        if not self.is_open or rule is None or display_name(self._hass, owner) is None:
+            return False
+        # What is over by now ends first, also if its timer comes later.
+        self.look_again(owner)
+        now = dt_util.utcnow()
+        new = Running(rule_id, now if at is None else min(at, now))
+        if not self._not_over(owner, (new,)):
+            return False
+        asked = self._number()
+        new = replace(new, asked=asked)
+        is_hurried = is_press or rule.is_urgent or _has_end(rule)
+        wanted = Change(
+            asked,
+            "at_once" if is_hurried else "paced",
+            Cause("rule", rule.name),
+            since=asked,
+            is_press=is_press,
+            has_fired=at is None,
+        )
+        shown, was_waiting = self._targets.get(owner), owner in self._changes
+        self._look(owner, started=(new, wanted))
+        self._plan_save()
+        self._listeners.tell(owner)
+        target = self._targets.get(owner)
+        is_another = (shown and shown.dashboard_id) != (target and target.dashboard_id)
+        return owner in self._changes and (is_another or not was_waiting)
+
+    @callback
+    def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
+        """End what runs, because the user wants the normal dashboard."""
+        had_unknown = self._forget_unknown(owner)
+        if not self._running.get(owner):
+            if had_unknown:
+                self._plan_save()
+            return
+        self._look(owner, ended_for=cause)
+        self._plan_save()
+        self._listeners.tell(owner)
+
+    def _forget_unknown(self, owner: str) -> bool:
+        """
+        Forget what a newer Studio had started, because that runs as well.
+
+        Returns whether there may have been something.
+        """
+        displays = self._stored.get("displays", {})
+        entry = displays.get(owner)
+        if not isinstance(entry, dict) or "running" not in entry:
+            return False
+        left = {key: value for key, value in entry.items() if key != "running"}
+        self._stored = {**self._stored, "displays": {**displays, owner: left}}
+        return True
+
+    @callback
+    def _note_device(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        """Forget what runs on a display that was removed. Its rules stay."""
+        if event.data["action"] != "remove":
+            return
+        owner = event.data["device_id"]
+        self._targets.pop(owner, None)
+        self._changes.pop(owner, None)
+        if self._running.pop(owner, None):
+            self._plan_save()
+
+    @callback
+    def look_again(self, owner: str) -> bool:
+        """
+        Take in what ended, or what follows from another schedule or dashboard.
+
+        Returns whether the display should show something else now, or get there faster.
+        """
+        ran, change = self._running.get(owner, ()), self._changes.get(owner)
+        target = self._targets.get(owner)
+        self._look(owner)
+        if ran != self._running.get(owner, ()):
+            self._plan_save()
+        return target != self._targets[owner] or change != self._changes.get(owner)
+
+    @callback
+    def end_what_is_over(self, owner: str) -> None:
+        """Do the same if the time of a rule is over, and tell of it."""
+        is_over = self._still_running(owner) != self._running.get(owner, ())
+        if is_over and self.look_again(owner):
+            self._listeners.tell(owner)
+
+    @callback
+    def look_at_all(self) -> None:
+        """Do the same for each display that has a schedule."""
+        for owner in {**self._studio.schedules.all(), **self._running}:
+            self.look_again(owner)
+
+    def _latest(self, device_id: str) -> Delivery | None:
+        return self._studio.sent_pictures.latest(device_id)
+
+    def _set_change(self, device_id: str, change: Change | None) -> None:
+        latest = self._latest(device_id)
+        if change is not None and latest is not None:
+            # It may be there already, or something newer.
+            change = after_news(change, latest, latest)
+        if change is None:
+            self._changes.pop(device_id, None)
+        else:
+            self._changes[device_id] = self._as_paused(device_id, change)
+
+    @callback
+    def check_change(self, device_id: str) -> None:
+        """Drop the change of a display that is superfluous, or slow it in a pause."""
+        self._set_change(device_id, self._changes.get(device_id))
+
+    @callback
+    def note_shown(self, device_id: str, picture: Delivery | None) -> None:
+        """
+        Note that a display gets the dashboard that it should show.
+
+        `picture` is what brings it, or None if nothing had to be sent.
+        """
+        change = self._changes.get(device_id)
+        if change is None:
+            return
+        if picture is None or picture.status != "queued":
+            self._set_change(device_id, None)
+            return
+        # It may even have arrived before this answer that it waits.
+        change = replace(change, brought_by=picture.generation)
+        self._set_change(device_id, change)
+
+    @callback
+    def _note_delivery(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001
+        device_id = delivery.device_id
+        change = self._changes.get(device_id)
+        if change is not None:
+            latest = self._latest(device_id)
+            self._set_change(device_id, after_news(change, delivery, latest))
+
+    def _as_paused(self, device_id: str, change: Change) -> Change:
+        is_paused = self._studio.pauses.current(device_id) is not None
+        return change.in_pause() if is_paused else change
+
+    def _look(
+        self,
+        owner: str,
+        *,
+        started: tuple[Running, Change] | None = None,
+        ended_for: CauseKind | None = None,
+    ) -> None:
+        """
+        Take in what ended, and decide what the display has to get.
+
+        `started` is what begins now and how it wants to be shown. With `ended_for` the
+        user ends everything.
+        """
+        before = self._running.get(owner, ())
+        left = () if ended_for else self._not_over(owner, before)
+        ids = {one.rule_id for one in left}
+        ended = [one for one in before if one.rule_id not in ids]
+        running = left
+        if started is not None:
+            running = with_started(
+                left, started[0], lambda one: self._find_rule(owner, one)
+            )
+        if running:
+            self._running[owner] = running
+        else:
+            self._running.pop(owner, None)
+        target = self.target(owner)
+        if target is None:
+            change = None
+        elif started and target.running == started[0]:
+            change = self._change_by_start(owner, target, started[1])
+        elif owner not in self._targets:
+            change = self._change_after_restart(owner, target, ended)
+        else:
+            change = self._next_change(owner, target, ended, ended_for)
+        self._targets[owner] = target
+        self._set_change(owner, change)
+        self._plan_look()
+        if target is not None and target.running is not None:
+            # What an automation asked for before that is older. But a rule that cannot
+            # show its dashboard takes the place of nothing.
+            self._studio.pending_sends.note_served(owner, target.running.asked)
+
+    def _next_change(
+        self,
+        device_id: str,
+        target: Target,
+        ended: list[Running],
+        ended_for: CauseKind | None,
+    ) -> Change | None:
+        """Return what the display has to get, given what it should show before."""
+        shown = self._targets[device_id]
+        change = self._changes.get(device_id)
+        if shown is None:
+            # Its first dashboard is refreshed like any other.
+            return self._change_to(target) if target.rule else None
+        # Somebody else may have sent something, but the user wants the usual one.
+        is_wanted = ended_for == "rule_ended"
+        if shown.dashboard_id == target.dashboard_id and not is_wanted:
+            if change is None or not ended:
+                return change
+            if not self._what_is_over(device_id, target, ended):
+                return change
+            return replace(change, is_return=True)
+        if shown.is_normal and target.is_normal and not is_wanted:
+            # The user chose another one. It is refreshed like any other, unless the
+            # display may still show what is over.
+            chosen = change and replace(
+                change, number=self._number(), cause=Cause("chosen"), brought_by=None
+            )
+            return chosen and new_change(
+                chosen, target.dashboard_id, self._latest(device_id)
+            )
+        return self._change_back(device_id, shown, target, ended, ended_for)
+
+    def _number(self) -> int:
+        return self._studio.sent_pictures.number_request()
+
+    def _change_back(
+        self,
+        device_id: str,
+        shown: Target,
+        target: Target,
+        ended: list[Running],
+        ended_for: CauseKind | None,
+    ) -> Change | None:
+        """
+        Return the change from one dashboard to another without a start.
+
+        What somebody else sent stays until the next refresh, unless a rule that still
+        runs is newer. But the user who ends the rules wants to see the dashboard.
+        """
+        now = self._showing(device_id)
+        if ended_for is None and now.is_newer_than(target.running):
+            return None
+        # The dashboard of a rule may also be a Draft now, or the rule has another one.
+        is_over = bool(self._what_is_over(device_id, target, ended)) or (
+            shown.rule is not None and shown.dashboard_id in now.dashboards
+        )
+        if ended_for == "chosen" and not is_over:
+            # It is refreshed like any other that the user chose.
+            return None
+        change = self._change_to(target)
+        cause = self._why(device_id, target)
+        if ended_for:
+            change = replace(change, since=change.number)
+        if ended_for == "chosen":
+            cause = Cause("chosen")
+        is_return = is_over or ended_for is not None
+        change = replace(change, cause=cause, is_return=is_return)
+        if self._is_there(device_id, target):
+            return None
+        return new_change(change, target.dashboard_id, self._latest(device_id))
+
+    def _showing(self, device_id: str) -> Showing:
+        logged = self._studio.send_log.last_shown(device_id)
+        return showing(self._latest(device_id), logged)
+
+    def _is_there(self, device_id: str, target: Target) -> bool:
+        """Return whether a display shows a dashboard since before the restart."""
+        is_same = self._showing(device_id).dashboards == {target.dashboard_id}
+        return is_same and self._latest(device_id) is None
+
+    def _why(self, device_id: str, target: Target) -> Cause:
+        """Return why a display goes to another dashboard than before, for the log."""
+        shown = self._targets.get(device_id)
+        ids = {one.rule_id for one in self._running.get(device_id, ())}
+        before = shown.running if shown else None
+        if shown and shown.rule and before and before.rule_id not in ids:
+            return Cause("rule_ended", shown.rule.name)
+        now = target.running
+        if target.rule and now and not (before and before.started_at > now.started_at):
+            return Cause("rule", target.rule.name)
+        # The dashboard of a rule cannot be shown any more.
+        return Cause("returned")
+
+    def _change_by_start(
+        self, device_id: str, target: Target, wanted: Change
+    ) -> Change | None:
+        """Return what the display has to get because a rule starts."""
+        shown = self._targets.get(device_id)
+        latest = self._latest(device_id)
+        change = self._changes.get(device_id)
+        # Nothing may keep what is over, whoever else sends something meanwhile.
+        is_return = change is not None and change.is_return
+        if change is not None and is_overtaken(change, latest):
+            change = None
+        wanted = replace(wanted, is_return=is_return)
+        if shown is None or shown.dashboard_id != target.dashboard_id:
+            return new_change(wanted, target.dashboard_id, latest)
+        if change is not None:
+            # It is still on its way. The new start makes it newer, and never slower.
+            # But only a press is another attempt after a failure.
+            return replace(
+                wanted,
+                number=wanted.number if wanted.is_press else change.number,
+                pace="at_once" if "at_once" in (change.pace, wanted.pace) else "paced",
+                is_press=change.is_press or wanted.is_press,
+                brought_by=change.brought_by,
+            )
+        # It is there already, unless somebody else sent something since.
+        is_on_its_way = (
+            latest is not None and latest.origin in OTHERS and not latest.has_failed
+        )
+        if not is_on_its_way and not self._showing(device_id).is_of_others:
+            return None
+        return new_change(wanted, target.dashboard_id, latest)
+
+    def _change_to(self, target: Target) -> Change:
+        """
+        Return the change to a dashboard that nothing starts right now.
+
+        It is as fast as the start of its rule was, and as new as that.
+        """
+        running, rule = target.running, target.rule
+        is_hurried = rule is not None and (rule.is_urgent or _has_end(rule))
+        cause = Cause("rule", rule.name if rule else None)
+        pace: Pace = "at_once" if is_hurried else "paced"
+        since = running.asked if running else 0
+        return Change(self._number(), pace, cause, since)
+
+    def _change_after_restart(
+        self, device_id: str, target: Target, ended: list[Running]
+    ) -> Change | None:
+        """
+        Return what the display has to get after a start of Studio.
+
+        Nothing says what was still to do. So it follows from what the display showed
+        last, as far as the log of the last sends tells.
+        """
+        now = self._showing(device_id)
+        if now.is_newer_than(target.running):
+            return None
+        shown_by_ended = self._dashboards_of(device_id, ended)
+        over = [
+            dashboard_id
+            for dashboard_id in now.dashboards - {target.dashboard_id}
+            if dashboard_id in shown_by_ended
+            or self._was_of_rule(device_id, dashboard_id, target)
+        ]
+        latest = self._latest(device_id)
+        change = replace(self._change_to(target), is_return=bool(over))
+        if target.rule is not None:
+            if _has_end(target.rule):
+                # It would be over before a refresh may go, so it is sent once more.
+                change = replace(change, cause=Cause("start"))
+            elif self._is_there(device_id, target):
+                return None
+            return new_change(change, target.dashboard_id, latest)
+        if not ended and not over:
+            return None
+        name = self._name_of(device_id, ended, next(iter(over), None))
+        change = replace(change, cause=Cause("rule_ended", name), is_return=True)
+        return new_change(change, target.dashboard_id, latest)
+
+    def _was_of_rule(self, device_id: str, dashboard_id: str, target: Target) -> bool:
+        """
+        Return whether a display showed a dashboard only because of a rule.
+
+        A rule without an end waits for the shortest interval, unless it replaces one
+        that had an end.
+        """
+        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
+        causes = {
+            send.cause.kind
+            for send in self._studio.send_log.sends(device_id)
+            if send.dashboard_id == dashboard_id
+        }
+        rules = [
+            rule
+            for rule in self._rules_of(device_id)
+            if (rule.dashboard_id or normal_id) == dashboard_id
+        ]
+        if target.rule is not None and not any(_has_end(rule) for rule in rules):
+            return False
+        if causes & {"rule", "chosen"}:
+            # One that was chosen was the normal one, perhaps also that of a rule.
+            return "rule" in causes
+        # The log may have forgotten the start, or it came at the end of another rule,
+        # as a normal one does too. Then only the rule tells.
+        return any(rule.is_enabled for rule in rules)
+
+    def _name_of(
+        self, device_id: str, ended: list[Running], dashboard_id: str | None
+    ) -> str | None:
+        """Return the name of the rule that ended while Studio did not run."""
+        ids = {one.rule_id for one in ended[-1:]}
+        for rule in self._rules_of(device_id):
+            if rule.id in ids if ids else rule.dashboard_id == dashboard_id:
+                return rule.name
+        return None
+
+    def _rules_of(self, device_id: str) -> list[Rule]:
+        """Return the rules of a display that can be used, also those turned off."""
+        schedule = self._studio.schedules.get(device_id)
+        rules = schedule.rules if schedule else ()
+        return [rule for rule in rules if isinstance(rule, Rule)]
+
+    def _dashboards_of(self, device_id: str, running: Iterable[Running]) -> set[str]:
+        """Return the dashboards of what runs or ran, as the rules say it now."""
+        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
+        ids = {one.rule_id for one in running}
+        shown = {
+            rule.dashboard_id or normal_id
+            for rule in self._rules_of(device_id)
+            if rule.id in ids
+        }
+        return {dashboard_id for dashboard_id in shown if dashboard_id}
+
+    def _what_is_over(
+        self, device_id: str, target: Target, ended: list[Running]
+    ) -> set[str]:
+        """
+        Return the dashboards that a display may show although nothing asks for them.
+
+        The normal one is among them only if a rule that just ended showed it.
+        """
+        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
+        wanted = self._dashboards_of(device_id, self._still_running(device_id))
+        if normal_id and normal_id not in self._dashboards_of(device_id, ended):
+            wanted.add(normal_id)
+        shown = self._showing(device_id).dashboards
+        return set(shown - wanted - {target.dashboard_id})
+
+    def _stop_timer(self) -> None:
+        if self._cancel_timer is not None:
+            self._cancel_timer()
+            self._cancel_timer = None
+
+    def _plan_look(self) -> None:
+        """
+        Look again at the next end.
+
+        The clock can jump, so nothing waits for longer than `LONGEST_TIMER` as long as
+        anything runs.
+        """
+        self._stop_timer()
+        if not self.is_open or not self._running:
+            return
+        zone = dt_util.get_default_time_zone()
+        ends = [
+            end
+            for owner, running in self._running.items()
+            for one in running
+            if (rule := self._find_rule(owner, one.rule_id)) is not None
+            and (end := ends_at(rule, one.started_at, zone)) is not None
+        ]
+        now = dt_util.utcnow()
+        wait = min([LONGEST_TIMER, *(end - now for end in ends)])
+        self._cancel_timer = async_call_later(
+            self._hass, max(wait, timedelta()), HassJob(self._note_time)
+        )
+
+    @callback
+    def _note_time(self, _now: datetime) -> None:
+        self._cancel_timer = None
+        for owner in list(self._running):
+            self.end_what_is_over(owner)
+        self._plan_look()
+
+    def _plan_save(self) -> None:
+        if self._is_readable:
+            self._save.plan()
+
+    def _data(self) -> dict[str, Any]:
+        """Return what is written now, without displays that were removed."""
+        devices = dr.async_get(self._hass)
+        stored = self._stored.get("displays", {})
+        entries = {
+            device_id: self._entry(device_id, stored.get(device_id))
+            for device_id in {**stored, **self._running}
+            if devices.async_get(device_id) is not None
+        }
+        displays = {device_id: entry for device_id, entry in entries.items() if entry}
+        return {**self._stored, "displays": displays}
+
+    def _entry(self, device_id: str, stored: object) -> dict[str, Any]:
+        """Return the entry of a display. What Studio does not know in it stays."""
+        known = stored if isinstance(stored, dict) else {}
+        more = {key: value for key, value in known.items() if key != "running"}
+        values = known.get("running")
+        unknown = [
+            value
+            for value in (values if isinstance(values, list) else [])
+            if _is_of_newer_studio(value)
+        ]
+        running = [one.as_dict() for one in self._running.get(device_id, ())]
+        if unknown or running:
+            return {**more, "running": [*unknown, *running]}
+        return more
+
+
+def _is_of_newer_studio(value: object) -> bool:
+    """Return whether something else runs than a rule."""
+    return isinstance(value, dict) and value.get("kind", "rule") != "rule"
+
+
+def _has_end(rule: Rule) -> bool:
+    return rule.for_minutes is not None or rule.until is not None

@@ -30,6 +30,7 @@ from .kept_pictures import KeptPicture
 from .send_history import REASONS, Cause
 from .send_log import harmless
 from .send_rules import (
+    OWN,
     SENDING_LIMIT,
     DisplayState,
     Paused,
@@ -154,6 +155,8 @@ class SendRequest(NamedTuple):
     waits_again: Callable[[], bool] | None = None
     # Why Studio refreshes the display, for the log. Others are their own cause.
     cause: Cause | None = None
+    # Whether somebody pressed a button that started a rule.
+    is_press: bool = False
 
     @property
     def why(self) -> Cause:
@@ -211,7 +214,7 @@ def _sent_pictures(hass: HomeAssistant) -> SentPictures:
 
 
 def decision_for(
-    hass: HomeAssistant, device_id: str, origin: Origin
+    hass: HomeAssistant, device_id: str, origin: Origin, *, is_press: bool = False
 ) -> Send | Wait | Paused:
     """Decide with what Studio knows about a display now, its schedule included."""
     studio = _studio(hass)
@@ -236,8 +239,9 @@ def decision_for(
         sending_since=since,
         queued_picture_until=sent_pictures.queued_picture_until(device_id, origin),
         pause=studio.pauses.current(device_id),
+        is_press=is_press,
     )
-    if origin == "refresh":
+    if origin in OWN:
         waiting = studio.pending_sends.get(device_id)
         schedule = studio.schedules.get(device_id)
         state = state._replace(
@@ -252,11 +256,18 @@ def decision_for(
 def is_overridden(
     hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
 ) -> bool:
-    """Return whether an automation asked for a choice that does not count any more."""
+    """
+    Return whether a dashboard was asked for that does not count any more.
+
+    That is another choice than the one of an automation, or a rule that is over.
+    """
+    studio = _studio(hass)
+    if request.origin in OWN:
+        target = studio.running_rules.target(device_id)
+        return target is None or target.dashboard_id != dashboard_id
     if request.origin != "automation" or not request.is_for_usual:
         return False
-    schedule = _studio(hass).schedules.get(device_id)
-    return schedule is None or schedule.dashboard_id != dashboard_id
+    return studio.schedules.normal_dashboard_id(device_id) != dashboard_id
 
 
 def _postpone(
@@ -282,12 +293,12 @@ def _postponed_now(
     hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
 ) -> Outcome | None:
     """Return how a send ends that may not go now, or None if it may."""
-    decision = decision_for(hass, device_id, request.origin)
+    decision = decision_for(hass, device_id, request.origin, is_press=request.is_press)
     if isinstance(decision, Send):
         return None
     if isinstance(decision, Paused):
         return decision
-    if request.origin == "refresh":
+    if request.origin in OWN:
         # Nobody has to keep it: the display stays due, and is drawn anew then.
         return Postponed(decision.until)
     return _postpone(hass, device_id, dashboard_id, request)
