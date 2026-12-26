@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable, Iterator
+from pathlib import PureWindowsPath
 from typing import Any, Final
 
 import voluptuous as vol
@@ -84,6 +85,21 @@ def package_version(value: object) -> str:
         message = f"must have at most {MAX_VERSION_LENGTH} characters"
         raise vol.Invalid(message)
     return value
+
+
+def package_path(value: object) -> str:
+    """
+    Return the path of a file that stays in the folder of its package, or raise.
+
+    An upload is refused without it. The schema below does not ask for it yet, so a
+    package that was copied by hand loads as before.
+    """
+    # Windows also knows drives, and reads everything that is a path elsewhere.
+    path = PureWindowsPath(value) if isinstance(value, str) else None
+    if path is None or path.anchor or ".." in path.parts or "\\" in str(value):
+        message = "must be a path inside the folder of the package, written with /"
+        raise vol.Invalid(message)
+    return str(value)
 
 
 def _api(value: object) -> int:

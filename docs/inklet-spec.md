@@ -79,8 +79,9 @@ Within a root, folders load in alphabetical order. Only direct subfolders are re
 `id <id> is already installed; copy a package under a new id to customise it`. A user package
 therefore cannot replace a built-in.
 
-**Trust.** A package is Python code that runs inside Home Assistant without a sandbox. Nothing is
-uploaded or downloaded from the panel.
+**Trust.** A package is Python code that runs inside Home Assistant without a sandbox. The panel
+cannot upload or install one yet. The backend can already [review an upload](#review-of-an-upload),
+which reads it as data only and installs nothing.
 
 ### Manifest: `widget.yml`
 
@@ -1327,6 +1328,55 @@ stores nothing.
   rest.
 - An edited text in the YAML tab stays as it is. **Apply** converts it.
 
+### Review of an upload
+
+Sources: [`package_upload.py`][upload], [`installed_packages.py`][installed],
+[`websocket_packages.py`][review].
+
+The panel does not use this yet. The command tells what an uploaded package is and what it would
+replace. **Nothing of the package runs, is imported or compiled, or is written to the disk**, and
+nothing is kept after the answer. A mistake in its Python code is therefore not found. That the
+command accepts a package does not mean that it is safe.
+
+| Command | Access | Result |
+|---|---|---|
+| `opendisplay_studio/review_widget_package`, with `data`: the ZIP file in base64 | Admin | `{"digest", "id", "name", "version", "author", "description", "preview", "replaces"}` |
+
+- `digest` is the SHA-256 of the ZIP file. `preview` is a data URL, or `null` without a usable picture.
+- `name`, `author` and `description` come from the manifest, in one line, without control and
+  direction characters, and with at most 100, 100 and 300 characters. `author` is `""` when the
+  manifest has none.
+- `replaces` is `null` when the folder of the package is free. Otherwise it is
+  `{"version", "author", "change", "fingerprint", "usedBy"}`. It is read from the disk, so a package
+  that did not load is told too. `version` is `null` when its `widget.yml` does not say it.
+- `change` is `newer`, `older`, `same` for the same version with other files, `identical` for the
+  same files, or `unknown` without an installed version.
+- `fingerprint` is a hash over the paths and contents of the installed files. `usedBy` lists the
+  `id` and `name` of each stored dashboard with this Inklet, also of a broken one.
+
+**The ZIP file** holds one package, at any depth: the folder of its only `widget.yml`, which can have
+any name. What is beside that folder is left out, and so are `__pycache__`, `__MACOSX`, `*.pyc` and
+names that begin with a dot.
+
+| What | Limit | Error code |
+|---|---|---|
+| ZIP file | 2 MB | `package_too_large` |
+| Entries in it, also beside the package | 1000 | `package_too_large` |
+| Package, unpacked | 8 MB and 200 files, counted while reading | `package_too_large` |
+| `widget.yml` | 64 KB, UTF-8, without YAML aliases | `invalid_package` |
+| `id` | 64 characters | `invalid_package` |
+| Path of an entry | 200 characters. Not absolute, and without `..`, a backslash, a colon and control characters. None twice, also not in other case. No links or devices | `invalid_package` |
+| Packing | Stored or deflate, without a password | `invalid_package` |
+
+| Error code | When |
+|---|---|
+| `several_packages` | There is more than one `widget.yml` |
+| `needs_newer_studio` | `minStudioVersion` is newer than this Studio. Checked before the rest of the manifest |
+| `reserved_id` | The `id` belongs to a built-in |
+| `invalid_package` | Also when the file is no ZIP file or a damaged one, the manifest is wrong, or the renderer, the provider or `translations/en.json` is missing. `renderer` and `provider` must be paths in the package. The loader does not ask for that yet |
+
+Reviews run in the executor, one at a time.
+
 ### What the panel receives and shows
 
 Sources: [`widgets/__init__.py`][registry], [`websocket.py`][websocket],
@@ -1792,6 +1842,7 @@ _To be written._
 [look]: ../custom_components/opendisplay_studio/sdk/look.py
 [look-39]: ../custom_components/opendisplay_studio/sdk/look.py#L39
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
+[installed]: ../custom_components/opendisplay_studio/installed_packages.py
 [media-source]: ../custom_components/opendisplay_studio/media_source.py
 [migrations]: ../custom_components/opendisplay_studio/widgets/migrations.py
 [next-change]: ../custom_components/opendisplay_studio/next_change.py
@@ -1806,6 +1857,7 @@ _To be written._
 [registry]: ../custom_components/opendisplay_studio/widgets/__init__.py
 [reload]: ../custom_components/opendisplay_studio/widget_reload.py
 [last-data]: ../custom_components/opendisplay_studio/data_providers/last_data.py
+[review]: ../custom_components/opendisplay_studio/websocket_packages.py
 [resolver]: ../custom_components/opendisplay_studio/data_providers/resolver.py
 [roadmap-560]: ../ROADMAP.md#L560
 [roadmap-645]: ../ROADMAP.md#L645
@@ -1860,6 +1912,7 @@ _To be written._
 [home-energy]: ../custom_components/opendisplay_studio/data_providers/home_energy.py
 [display-status]: ../custom_components/opendisplay_studio/data_providers/display_status.py
 [status-strip-yml]: ../custom_components/opendisplay_studio/widgets/status_strip/widget.yml
+[upload]: ../custom_components/opendisplay_studio/package_upload.py
 [weather-forecast]: ../custom_components/opendisplay_studio/data_providers/weather_forecast.py
 [weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml
 [websocket]: ../custom_components/opendisplay_studio/websocket.py

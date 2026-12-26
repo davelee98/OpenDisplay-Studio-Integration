@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -75,6 +76,8 @@ class OpenDisplayStudioData:
     display_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
+    # Held while an uploaded package is unpacked in memory, so that only one ever is.
+    package_reviews: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property
     def send_log(self) -> SendLog:

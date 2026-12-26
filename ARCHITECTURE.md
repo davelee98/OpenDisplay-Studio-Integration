@@ -30,6 +30,12 @@ reloaded, the editor sends those of the open dashboard and its undo and redo ste
 `widget-versions.ts` puts the answers in place by content, so a late one never changes
 something that was edited meanwhile.
 
+An uploaded package of an Inklet is only data until an administrator confirms it.
+`package_upload.py` unpacks and checks the ZIP file in memory, `installed_packages.py` reads what it
+would replace from the disk, and `websocket_packages.py` reports both. None of them runs code of a
+package or writes anything, and the panel does not ask them yet (R 20.1). See
+[Review of an upload](docs/inklet-spec.md#review-of-an-upload).
+
 For both preview and Media Source resolution, the backend performs the same
 steps:
 
