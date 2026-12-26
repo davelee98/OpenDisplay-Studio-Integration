@@ -972,6 +972,17 @@ Home Assistant ends that wait, and the time goes on with the next picture.
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd> | Undo and redo |
 | Drag the round handle above a selection, with <kbd>Shift</kbd> | Turn it, in steps of 15° |
 
+### On a phone or a tablet
+
+When there is little room beside each other, the picture gets the full width and the panels move
+into a bar at the bottom. Tap **Add**, **Elements** or **Properties** to open one, in Basic **Layout**,
+**Widgets** or **Properties**, and tap it again to close it. After you add something, its properties
+open by themselves. The menu button at the top left opens the menu of Home Assistant.
+
+<p align="center">
+  <img src="docs/images/basic-phone.webp" alt="The editor on a phone: the dashboard above, and below it the list of widgets over a bar with the tabs Layout, Widgets and Properties" width="300">
+</p>
+
 ## Commands
 
 Every action is one command, and the toolbar buttons, the keyboard, the two context menus

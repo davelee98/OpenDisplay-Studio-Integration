@@ -525,7 +525,7 @@ its shortcut and asserts the resulting document and PNG.
 - [ ] **7.2 Responsive.** When Studio itself is narrower than 900 px, whatever the width of the
   window, both side panels give way to one bar with tabs at the bottom. The canvas has the full
   width. From 900 px up nothing changes.
-  - [ ] **7.2a** The bar has `Add`, `Elements` and `Properties`, in Basic `Layout`, `Widgets` and
+  - [x] **7.2a** The bar has `Add`, `Elements` and `Properties`, in Basic `Layout`, `Widgets` and
     `Properties`. A tab opens a sheet above the bar with the same panel as in the wide editor.
     Selecting an element never opens the sheet or moves the canvas.
   - [ ] **7.2b** A handle sets the height of the sheet. While the sheet is closed, a floating bar
@@ -2750,7 +2750,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Properties have icons on the sections, a `Hidden` switch and `Visibility` as the last section | No icons and no switch. The visibility is the last field of `Layout` (2.5) | The tree, the context menu and the keyboard hide elements |
 | Strips along the edges resize too | Only the eight squares (2.7). On a small element they reach less far inside or stand outside its frame | Small elements must stay movable. The size can also be typed |
 | One finger pans | It moves the selected element, and the view everywhere else (2.10, planned) | A finger has to do both, and a full display has no empty place to move the view from |
-| Side panels become rails in a small window | One bar with tabs at the bottom opens them (7.2, planned) | The canvas keeps the full width, and all panels open in the same way |
+| Side panels become rails in a small window | One bar with tabs at the bottom opens them (7.2) | The canvas keeps the full width, and all panels open in the same way |
 | Shift+arrow nudges 10 px | Nudges by the dashboard snap size | Consistent with snap setting |
 | Drop from the library centres the element on the pointer | Top-left at the drop point, grid-rounded | Matches the reference designer (measured) |
 | Fixed 5 px grid | Grid step is the dashboard `snapSize`; all other thresholds as measured | Displays differ in resolution; user already sets snap size |

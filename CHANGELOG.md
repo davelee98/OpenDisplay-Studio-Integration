@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Use the whole editor on a phone, on a tablet and beside an open Home Assistant sidebar. When there
+  is little room, the picture has the full width, and a bar at the bottom opens Add, Elements and
+  Properties, in Basic Layout, Widgets and Properties. Before, the properties could not be opened
+  there at all. A new button at the top left opens the menu of Home Assistant where it is hidden.
 - Move small elements on the canvas. Drag a selected icon, a short text or a thin rectangle by its
   middle and it moves, at every zoom and also with a finger. Before, it often became larger instead.
   The squares that change the size now stand further out on a small element. A short line and a small

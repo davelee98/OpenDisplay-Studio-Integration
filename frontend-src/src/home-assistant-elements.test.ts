@@ -38,9 +38,22 @@ describe("the elements of Home Assistant", () => {
   });
 
   it("are not loaded twice", async () => {
-    await loadHomeAssistantElements(registry("ha-form"), () => {
-      throw new Error("nothing to load");
-    });
+    await loadHomeAssistantElements(
+      registry("ha-form", "ha-menu-button"),
+      () => {
+        throw new Error("nothing to load");
+      }
+    );
+  });
+
+  it("are loaded when only the button of the sidebar is missing", async () => {
+    let loaded = false;
+    await loadHomeAssistantElements(registry("ha-form"), () =>
+      resolver(async () => {
+        loaded = true;
+      })
+    );
+    expect(loaded).toBe(true);
   });
 
   it.each([

@@ -48,20 +48,20 @@ export class OdsZoomBar extends LitElement {
         color: #fff;
         background: var(--studio-accent);
       }
-      @media (max-width: 900px) {
-        .zoom-controls {
-          right: 8px;
-          bottom: 8px;
-        }
-        .zoom-controls button:nth-of-type(2),
-        .zoom-controls button:nth-of-type(4) {
-          display: none;
-        }
+      :host([narrow]) .zoom-controls {
+        right: 8px;
+        bottom: 8px;
+      }
+      :host([narrow]) .zoom-controls button:nth-of-type(2),
+      :host([narrow]) .zoom-controls button:nth-of-type(4) {
+        display: none;
       }
     `,
   ];
 
   @property({ type: Number }) public zoom = 1;
+  /** Whether Studio is narrow, so that there is room only for the steps used most. */
+  @property({ type: Boolean, reflect: true }) public narrow = false;
 
   private zoomTo(zoom: number): void {
     emit(this, "zoom-change", { zoom });

@@ -274,11 +274,13 @@ export class OdsLibrary extends LitElement {
       .catalog-drag-ghost .drag-add-icon {
         color: var(--studio-accent);
       }
-      @media (max-width: 900px) {
-        .toolbox,
-        .panel-rail {
-          display: none;
-        }
+      /* The sheet has a title and a button to close it, and is as wide as Studio. */
+      :host([in-sheet]) .toolbox {
+        padding-top: 10px;
+        border-right: 0;
+      }
+      :host([in-sheet]) .catalog-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       }
     `,
   ];
@@ -287,6 +289,9 @@ export class OdsLibrary extends LitElement {
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property({ type: Boolean }) public collapsed = false;
+  /** In a narrow Studio the library is in the sheet over the bar with the tabs. */
+  @property({ type: Boolean, attribute: "in-sheet", reflect: true })
+  public inSheet = false;
   /** The basic editor offers widgets only: no containers and no primitives. */
   @property({ type: Boolean }) public widgetsOnly = false;
 
@@ -639,6 +644,26 @@ export class OdsLibrary extends LitElement {
       : strings.library.heading;
   }
 
+  private renderTitle(): TemplateResult | typeof nothing {
+    if (this.inSheet) return nothing;
+    return html`
+      <div class="panel-title">
+        <div>
+          <span class="eyebrow">${strings.library.title}</span>
+          <h2>${this.heading}</h2>
+        </div>
+        <button
+          class="icon-button"
+          title=${strings.library.collapse}
+          aria-label=${strings.library.collapse}
+          @click=${() => emit(this, "library-collapse", { collapsed: true })}
+        >
+          <ha-icon icon="mdi:chevron-left"></ha-icon>
+        </button>
+      </div>
+    `;
+  }
+
   protected render(): TemplateResult {
     if (this.collapsed) {
       return html`
@@ -663,20 +688,7 @@ export class OdsLibrary extends LitElement {
     return html`
       ${this.renderGhost()}
       <aside class="panel toolbox">
-        <div class="panel-title">
-          <div>
-            <span class="eyebrow">${strings.library.title}</span>
-            <h2>${this.heading}</h2>
-          </div>
-          <button
-            class="icon-button"
-            title=${strings.library.collapse}
-            aria-label=${strings.library.collapse}
-            @click=${() => emit(this, "library-collapse", { collapsed: true })}
-          >
-            <ha-icon icon="mdi:chevron-left"></ha-icon>
-          </button>
-        </div>
+        ${this.renderTitle()}
         <label class="search">
           <ha-icon icon="mdi:magnify"></ha-icon>
           <input

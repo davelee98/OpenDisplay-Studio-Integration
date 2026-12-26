@@ -37,6 +37,8 @@ export type EditorTab = "design" | "yaml" | "code";
 export type EditorView = "dashboards" | EditorTab | "settings";
 /** The two tabs of the basic editor: cut the screen into regions, then fill them. */
 export type BasicStep = "layout" | "widgets";
+/** A panel that a narrow Studio opens from the bar at the bottom. */
+export type PanelTabId = "add" | "elements" | "properties" | BasicStep;
 export type DashboardAction =
   | "rename"
   | "duplicate"
@@ -164,6 +166,9 @@ export interface OdsEventMap {
   // saving
   "conflict-choose": { choice: ConflictChoice };
   "conflict-cancel": undefined;
+  // the bar of a narrow Studio
+  /** Shows a panel in place of the one that is open; without one the sheet closes. */
+  "panel-open": { panel?: PanelTabId };
   // library
   "library-collapse": { collapsed: boolean };
   "catalog-add": { value: string };

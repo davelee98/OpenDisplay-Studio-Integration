@@ -9,6 +9,7 @@ import {
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
+import { isInside } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import {
   canFill,
@@ -74,6 +75,9 @@ import "./ods-value-field";
 import type { OdsLayoutRules } from "./ods-layout-rules";
 import type { OdsStructure } from "./ods-structure";
 import "./ods-structure";
+
+/** The sheet of a narrow Studio shows the tree or the properties; the wide editor has both. */
+export type InspectorPart = "all" | "elements" | "properties";
 
 const MIN_WIDTH = 340;
 const MAX_WIDTH = 560;
@@ -348,11 +352,12 @@ export class OdsInspector extends LitElement {
         font-weight: 700;
         cursor: pointer;
       }
-      @media (max-width: 900px) {
-        .inspector,
-        .panel-rail {
-          display: none;
-        }
+      :host([shows="elements"]) .properties,
+      :host([shows="properties"]) ods-structure {
+        display: none;
+      }
+      :host(:not([shows="all"])) .inspector {
+        border-left: 0;
       }
     `,
   ];
@@ -375,6 +380,8 @@ export class OdsInspector extends LitElement {
   @property() public renameRequestId = "";
   @property({ type: Boolean }) public collapsed = false;
   @property({ type: Number }) public width = 350;
+  /** What is not shown stays as it is, so that it comes back with its search and its rows. */
+  @property({ reflect: true }) public shows: InspectorPart = "all";
 
   /** A box or line shows its four stored corners instead of left, top and size. */
   @state() private showCorners = false;
@@ -387,6 +394,11 @@ export class OdsInspector extends LitElement {
   /** Ends a drag in the layers without moving anything. */
   public cancelDrag(): void {
     this.structure?.cancelDrag();
+  }
+
+  /** Whether an element is in the tree, and not in the properties. */
+  public isInTree(element: Element): boolean {
+    return this.structure ? isInside(this.structure, element) : false;
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
@@ -1375,7 +1387,7 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  /** A widget asks for its data first and its layout last; a primitive the other way. */
+  /** The layout comes first for every element. A region of Basic sets it for its widget. */
   private renderItemSections(item: StudioItem): TemplateResult {
     if (item.kind === "widget") {
       return html`
@@ -1538,7 +1550,22 @@ export class OdsInspector extends LitElement {
         .enteredGroupId=${this.enteredGroupId}
         .focusSource=${this.focusSource}
         .renameRequestId=${this.renameRequestId}
+        .inSheet=${this.shows !== "all"}
       ></ods-structure>
+    `;
+  }
+
+  /** The sheet is as wide as Studio, so there is nothing to change. */
+  private renderResizer(): TemplateResult | typeof nothing {
+    if (this.shows !== "all") return nothing;
+    return html`
+      <div
+        class="panel-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label=${strings.inspector.resize}
+        @pointerdown=${this.startResize}
+      ></div>
     `;
   }
 
@@ -1549,14 +1576,7 @@ export class OdsInspector extends LitElement {
     const item = findItem(this.dashboard.items, this.selectedItemId);
     return html`
       <aside class="panel inspector">
-        <div
-          class="panel-resizer"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label=${strings.inspector.resize}
-          @pointerdown=${this.startResize}
-        ></div>
-        ${this.renderStructure()}
+        ${this.renderResizer()} ${this.renderStructure()}
         <section class="properties">${this.renderProperties(item)}</section>
       </aside>
     `;

@@ -893,6 +893,13 @@ export const german: StringsOverride = {
     unavailable: (names: string): string => `Gerade nicht erreichbar: ${names}`,
   },
 
+  panels: {
+    label: "Bereiche",
+    add: "Hinzufügen",
+    properties: "Eigenschaften",
+    close: "Bereich schließen",
+  },
+
   library: {
     containers: "Container",
     container: "Container",

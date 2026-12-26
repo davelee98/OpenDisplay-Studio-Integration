@@ -85,6 +85,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   catalogCascadePosition,
@@ -140,7 +141,9 @@ import {
   downloadFile,
   focusedElement,
   focusOnce,
+  isFilledSearch,
   isInPopup,
+  isInside,
   isMacPlatform,
   isTypingTarget,
   usesEnter,
@@ -169,6 +172,7 @@ import {
   type EditorView,
   type GalleryFailure,
   type OdsEvent,
+  type PanelTabId,
 } from "./events";
 import {
   applyReadyMade,
@@ -300,6 +304,9 @@ import { WidgetVersions } from "./widget-versions";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
 import type { OdsHeader } from "./ods-header";
+import { isAnyPartOpen } from "./floating-part";
+import { basicStepOf, panelTabs, type PanelTab } from "./panel-tabs";
+import { StudioWidth } from "./studio-width";
 import "./ods-canvas";
 import "./ods-display-trial";
 import "./ods-code-view";
@@ -320,9 +327,10 @@ import "./ods-update-offer";
 import "./ods-layout-panel";
 import "./ods-settings";
 import "./ods-header";
-import type { OdsInspector } from "./ods-inspector";
+import type { InspectorPart, OdsInspector } from "./ods-inspector";
 import "./ods-inspector";
 import "./ods-library";
+import "./ods-panel-sheet";
 import "./ods-new-dashboard-dialog";
 
 const ancestorIds = (dashboard: Dashboard, id: string): string[] =>
@@ -516,6 +524,9 @@ export class OdsApp extends LitElement {
         --studio-surface: var(--card-background-color, #fff);
         --studio-text: var(--primary-text-color, #202124);
         --studio-muted: var(--secondary-text-color, #68727a);
+        /* For a narrow Studio, where the hints stand clear of both. */
+        --panel-bar-height: calc(49px + var(--safe-area-inset-bottom, 0px));
+        --panel-sheet-height: 40dvh;
         display: block;
         width: 100%;
         height: 100vh;
@@ -551,18 +562,16 @@ export class OdsApp extends LitElement {
       }
       .layout {
         flex: 1;
-        min-height: 0;
-        display: grid;
-        grid-template-columns: var(--toolbox-width) minmax(0, 1fr) var(
-            --inspector-width
-          );
-        overflow: hidden;
       }
       .basic-left {
         min-width: 0;
         min-height: 0;
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
+      }
+      /* The bar has the steps, so only the tools of one are left. */
+      .basic-left.in-sheet {
+        grid-template-rows: minmax(0, 1fr);
       }
       .dashboard-empty {
         position: relative;
@@ -592,26 +601,16 @@ export class OdsApp extends LitElement {
       .hints > ha-alert {
         justify-self: center;
       }
-      .narrow-warning {
-        display: none;
+      .hints.narrow {
+        inset-inline: 8px;
       }
-      @media (max-width: 900px) {
-        .layout {
-          grid-template-columns: minmax(0, 1fr) !important;
-        }
-        .hints {
-          inset-inline: 8px;
-        }
-        .narrow-warning {
-          display: block;
-        }
-        /* The tools scroll by themselves and leave room for the canvas below them. */
-        .layout.basic {
-          grid-template-rows: auto minmax(0, 1fr);
-        }
-        .basic-left {
-          max-height: 50vh;
-        }
+      .hints.over-bar {
+        bottom: calc(56px + var(--panel-bar-height));
+      }
+      .hints.over-sheet {
+        bottom: calc(
+          56px + var(--panel-bar-height) + var(--panel-sheet-height)
+        );
       }
     `,
   ];
@@ -709,6 +708,11 @@ export class OdsApp extends LitElement {
   @state() private alignTo: AlignTarget = "selection";
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
   private readonly focusSource = new FocusSource(this);
+  private readonly studioWidth = new StudioWidth(this, (isNarrow) =>
+    this.onNarrowChange(isNarrow)
+  );
+  /** The panel that a narrow Studio shows in the sheet. The wide editor has all of them. */
+  @state() private openPanel?: PanelTabId;
   @state() private newDashboardOpen = false;
   @state() private newDashboard = freshDashboard("en");
   /** What the new dashboard begins with; without one it is empty. */
@@ -768,6 +772,7 @@ export class OdsApp extends LitElement {
   @query("ods-header") private header?: OdsHeader;
   @query(".shell") private editor?: HTMLElement;
   @query("ods-inspector") private inspector?: OdsInspector;
+  @query("[slot=start]") private startPanel?: HTMLElement;
 
   private previewTimer?: number;
   private stateTimer?: number;
@@ -940,6 +945,62 @@ export class OdsApp extends LitElement {
       chosen ?? firstDisplay(display, this.displayDevices);
   }
 
+  // --- narrow Studio ---------------------------------------------------------------------------
+
+  /**
+   * A drag ends as with Escape, because what it is about moves away from the pointer. A panel
+   * in which the user is typing or choosing something stays in view.
+   */
+  private onNarrowChange(isNarrow: boolean): void {
+    this.canvas?.cancelDrag();
+    this.inspector?.cancelDrag();
+    if (isNarrow) this.openPanel = this.panelInUse ?? this.openPanel;
+  }
+
+  /** The panel with the field that is typed in, or with the control whose popover is open. */
+  private get panelInUse(): PanelTabId | undefined {
+    const focused = focusedElement();
+    const isInUse =
+      focused?.matches("input, textarea, select") || isAnyPartOpen();
+    if (!focused || !isInUse) return undefined;
+    const { inspector, startPanel, isBasic } = this;
+    if (startPanel && isInside(startPanel, focused)) {
+      return isBasic ? this.basicStep : "add";
+    }
+    if (!inspector || !isInside(inspector, focused)) return undefined;
+    return inspector.isInTree(focused) ? "elements" : "properties";
+  }
+
+  private get panelTabs(): PanelTab[] {
+    const count = this.preview?.warnings.length ?? 0;
+    const hint = count > 0 ? strings.warnings.count(count) : undefined;
+    return panelTabs(this.isBasic ? "basic" : "advanced").map((tab) =>
+      tab.id === "properties" ? { ...tab, hint } : tab
+    );
+  }
+
+  private onPanelOpen(event: OdsEvent<"panel-open">): void {
+    this.showPanel(event.detail.panel);
+  }
+
+  private showPanel(panel: PanelTabId | undefined): void {
+    this.openPanel = panel;
+    this.basicStep = (panel && basicStepOf(panel)) ?? this.basicStep;
+  }
+
+  /** Escape closes the sheet first, and only the next one is about the selection. */
+  private closesSheet(event: KeyboardEvent): boolean {
+    return (
+      event.key === "Escape" &&
+      this.studioWidth.isNarrow &&
+      this.view === "design" &&
+      this.openPanel !== undefined &&
+      !this.settingsDialog &&
+      !isInPopup(event) &&
+      !isFilledSearch(event)
+    );
+  }
+
   /** Somebody who has no dashboard yet is guided to the first one, but only once. */
   private offerGuide(): void {
     const isEmpty = this.dashboards.length + this.brokenDashboards.length === 0;
@@ -1079,6 +1140,7 @@ export class OdsApp extends LitElement {
       this.newDashboardOpen = false;
       this.show("design");
       this.basicStep = "layout";
+      this.openPanel = undefined;
       this.clearHistory();
     } catch (error) {
       this.error = messageFrom(error, strings.app.createFailed);
@@ -1561,6 +1623,7 @@ export class OdsApp extends LitElement {
     this.current = structuredClone(dashboard);
     this.sendChoice = undefined;
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
+    this.openPanel = undefined;
     this.dirty = false;
     this.clearHistory();
     this.viewedDisplay = undefined;
@@ -2126,6 +2189,7 @@ export class OdsApp extends LitElement {
     distribute: (itemIds, direction) => this.distribute(itemIds, direction),
     rename: (itemId) => {
       this.renameRequestId = itemId;
+      if (this.studioWidth.isNarrow) this.showPanel("elements");
     },
     save: () => void this.saveDashboard(),
     toggleCode: () => this.changeTab(this.view === "code" ? "design" : "code"),
@@ -2237,6 +2301,11 @@ export class OdsApp extends LitElement {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
+    if (this.closesSheet(event)) {
+      event.preventDefault();
+      this.showPanel(undefined);
+      return;
+    }
     if (
       // Its focus can get lost, and the editor behind the dialog must not take the keys.
       this.settingsDialog ||
@@ -3809,8 +3878,12 @@ export class OdsApp extends LitElement {
     this.leftCollapsed = event.detail.collapsed;
   }
 
+  /** The sheet goes on to the settings, because most Inklets need a source next. */
   private onCatalogAdd(event: OdsEvent<"catalog-add">): void {
+    const before = this.current;
     this.addFromCatalog(event.detail.value);
+    const isAdded = this.current !== before;
+    if (isAdded && this.studioWidth.isNarrow) this.showPanel("properties");
   }
 
   private onCatalogDrag(event: OdsEvent<"catalog-drag">): void {
@@ -4663,10 +4736,12 @@ export class OdsApp extends LitElement {
   private renderLibrary(widgetsOnly: boolean): TemplateResult {
     return html`
       <ods-library
+        slot=${widgetsOnly ? nothing : "start"}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         .primitives=${this.primitives}
-        .collapsed=${this.leftCollapsed}
+        .collapsed=${this.leftCollapsed && !this.studioWidth.isNarrow}
+        .inSheet=${this.studioWidth.isNarrow}
         .widgetsOnly=${widgetsOnly}
         @widgets-reload=${this.reloadWidgets}
         @library-collapse=${this.onLibraryCollapse}
@@ -4701,6 +4776,7 @@ export class OdsApp extends LitElement {
         .basicStep=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
         .moveMessage=${this.moveMessage}
+        .narrow=${this.studioWidth.isNarrow}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
         @item-transform-end=${this.onItemTransformEnd}
@@ -4720,9 +4796,16 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** The wide editor has the tree over the properties, and the sheet has one of them. */
+  private get shownInspector(): InspectorPart {
+    if (!this.studioWidth.isNarrow) return "all";
+    return this.openPanel === "elements" ? "elements" : "properties";
+  }
+
   private renderInspector(dashboard: Dashboard): TemplateResult {
     return html`
       <ods-inspector
+        slot="end"
         .hass=${this.hass}
         .dashboard=${dashboard}
         .widgets=${this.widgets}
@@ -4736,7 +4819,8 @@ export class OdsApp extends LitElement {
         .enteredGroupId=${this.enteredGroupId}
         .focusSource=${this.focusSource}
         .renameRequestId=${this.renameRequestId}
-        .collapsed=${this.rightCollapsed}
+        .collapsed=${this.rightCollapsed && !this.studioWidth.isNarrow}
+        .shows=${this.shownInspector}
         .width=${this.inspectorWidth}
         @inspector-collapse=${this.onInspectorCollapse}
         @inspector-resize=${this.onInspectorResize}
@@ -4770,9 +4854,13 @@ export class OdsApp extends LitElement {
 
   private renderDesign(dashboard: Dashboard): TemplateResult {
     return html`
-      <div
+      <ods-panel-sheet
         class="layout"
         style=${this.layoutStyle()}
+        .narrow=${this.studioWidth.isNarrow}
+        .tabs=${this.panelTabs}
+        .open=${this.openPanel}
+        @panel-open=${this.onPanelOpen}
         @item-select=${this.onItemSelect}
         @selection-change=${this.onSelectionChange}
         @group-enter=${this.onGroupEnter}
@@ -4783,19 +4871,28 @@ export class OdsApp extends LitElement {
       >
         ${this.renderLibrary(false)} ${this.renderCanvas(dashboard)}
         ${this.renderInspector(dashboard)}
-      </div>
+      </ods-panel-sheet>
       ${this.renderDialogs()}
+    `;
+  }
+
+  /** In a narrow Studio the bar with the tabs has the steps. */
+  private renderBasicSteps(): TemplateResult | typeof nothing {
+    if (this.studioWidth.isNarrow) return nothing;
+    return html`
+      <ods-basic-steps
+        .step=${this.basicStep}
+        @basic-step-change=${this.onBasicStepChange}
+      ></ods-basic-steps>
     `;
   }
 
   /** The left panel of the basic editor: the tabs, and below them the tab's own tools. */
   private renderBasicLeft(dashboard: Dashboard): TemplateResult {
+    const { isNarrow } = this.studioWidth;
     return html`
-      <div class="basic-left">
-        <ods-basic-steps
-          .step=${this.basicStep}
-          @basic-step-change=${this.onBasicStepChange}
-        ></ods-basic-steps>
+      <div class="basic-left ${isNarrow ? "in-sheet" : ""}" slot="start">
+        ${this.renderBasicSteps()}
         ${
           this.basicStep === "layout"
             ? html`
@@ -4805,6 +4902,7 @@ export class OdsApp extends LitElement {
                   .display=${dashboard.display}
                   .splitting=${this.splitting}
                   .showsRegions=${this.layoutFrames !== undefined}
+                  .inSheet=${isNarrow}
                   @ready-made-pick=${this.onReadyMadePick}
                   @grid-change=${this.onGridChange}
                   @display-number-change=${this.onDisplayNumberChange}
@@ -4822,16 +4920,20 @@ export class OdsApp extends LitElement {
    */
   private renderBasicDesign(dashboard: Dashboard): TemplateResult {
     return html`
-      <div
+      <ods-panel-sheet
         class="layout basic"
         style=${this.layoutStyle()}
+        .narrow=${this.studioWidth.isNarrow}
+        .tabs=${this.panelTabs}
+        .open=${this.openPanel}
+        @panel-open=${this.onPanelOpen}
         @item-select=${this.onItemSelect}
         @selection-change=${this.onSelectionChange}
         @command=${this.onCommand}
       >
         ${this.renderBasicLeft(dashboard)} ${this.renderCanvas(dashboard)}
         ${this.renderInspector(dashboard)}
-      </div>
+      </ods-panel-sheet>
       ${this.renderDialogs()}
     `;
   }
@@ -5025,9 +5127,9 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
-  /** On a narrow screen there is no properties panel to show the warnings. */
+  /** In a narrow Studio the properties, which have the warnings, are not always in view. */
   private renderNarrowWarning(): TemplateResult | typeof nothing {
-    if (this.view !== "design") return nothing;
+    if (this.view !== "design" || !this.studioWidth.isNarrow) return nothing;
     const warnings = (this.preview?.warnings ?? []).filter(
       (warning) => !this.closedWarnings.includes(warningKey(warning))
     );
@@ -5056,8 +5158,16 @@ export class OdsApp extends LitElement {
 
   /** What lies over every tab of the editor, one below the other. */
   private renderHints(): TemplateResult {
+    const { isNarrow } = this.studioWidth;
+    const hasBar = isNarrow && this.view === "design";
+    const classes = classMap({
+      hints: true,
+      narrow: isNarrow,
+      "over-bar": hasBar,
+      "over-sheet": hasBar && this.openPanel !== undefined,
+    });
     return html`
-      <div class="hints" style=${this.layoutStyle()}>
+      <div class=${classes} style=${this.layoutStyle()}>
         <ods-delivery-status
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
