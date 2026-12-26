@@ -1,6 +1,6 @@
 import { folderOf, pathOf } from "./installed-packages";
 import type { NamedSentence } from "./named-sentence";
-import type { PackageQuestion } from "./package-work";
+import type { PackageQuestion, Successor } from "./package-work";
 import { strings } from "./strings";
 import type { PackageReplaced, PackageReview } from "./types";
 
@@ -56,6 +56,14 @@ export const workingText = (question: PackageQuestion): NamedSentence => {
   return "review" in question ? installing : removing;
 };
 
+/** An integration that brings the same widget keeps the package from being added again. */
+const inUseNote = (successor: Successor | undefined): string => {
+  const { inUseBody, inUseTakenOver, inUseBlocked } = texts();
+  if (!successor) return inUseBody;
+  const { integration, takesOver } = successor;
+  return takesOver ? inUseTakenOver(integration) : inUseBlocked(integration);
+};
+
 export const questionText = (question: PackageQuestion): QuestionText => {
   const text = texts();
   switch (question.kind) {
@@ -78,7 +86,7 @@ export const questionText = (question: PackageQuestion): QuestionText => {
     case "in-use":
       return {
         heading: text.inUseTitle,
-        note: text.inUseBody,
+        note: inUseNote(question.successor),
         confirm: text.removeAnyway,
       };
   }

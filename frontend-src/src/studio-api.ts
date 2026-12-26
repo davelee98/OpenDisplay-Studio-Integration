@@ -17,6 +17,7 @@ import type {
   InstalledCatalog,
   Margins,
   PauseChange,
+  RuleChange,
   SavedDashboard,
   SendingPreview,
   SendsNews,
@@ -464,6 +465,35 @@ export const changeDisplayPause = async (
           type: "opendisplay_studio/pause_display",
           device_id: deviceId,
           minutes: change.minutes,
+        }
+  );
+};
+
+/** Stores or deletes a rule of a display, or ends what runs. */
+export const changeDisplayRules = async (
+  hass: HomeAssistant,
+  deviceId: string,
+  change: RuleChange
+): Promise<void> => {
+  const target = { device_id: deviceId };
+  if (change.type === "end") {
+    await hass.callWS({
+      type: "opendisplay_studio/end_display_rules",
+      ...target,
+    });
+    return;
+  }
+  await hass.callWS(
+    change.type === "delete"
+      ? {
+          type: "opendisplay_studio/delete_display_rule",
+          ...target,
+          rule_id: change.id,
+        }
+      : {
+          type: "opendisplay_studio/set_display_rule",
+          ...target,
+          rule: change.rule,
         }
   );
 };

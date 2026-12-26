@@ -32,6 +32,7 @@ class WarningCode(StrEnum):
     ELEMENT_FAILED = "element_failed"
     FONT_NOT_INSTALLED = "font_not_installed"
     EXPRESSION_FAILED = "expression_failed"
+    ENTITY_MISSING = "entity_missing"
     SOURCE_FAILED = "source_failed"
     IMAGE_FAILED = "image_failed"
     RECORDER_NOT_RUNNING = "recorder_not_running"

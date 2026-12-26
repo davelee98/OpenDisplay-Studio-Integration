@@ -135,6 +135,8 @@ for (const isStored of [true, false]) {
     const alert = details(page).getByRole("alert");
     if (isStored) {
       await expect(state(page)).toHaveText("Paused until Thu, Dec 31, 18:20");
+      await expect(alert).toContainText("No answer came");
+      await changeDisplay(page, "hallway", {});
       await expect(alert).toHaveCount(0);
       return;
     }
@@ -307,6 +309,8 @@ for (const isStored of [true, false]) {
     const alert = details(page).getByRole("alert");
     if (isStored) {
       await expect(state(page)).toHaveText("Paused until 19:20");
+      await expect(alert).toContainText("No answer came");
+      await changeDisplay(page, "hallway", {});
       await expect(alert).toHaveCount(0);
       return;
     }

@@ -19,6 +19,7 @@ import type {
   ItemBounds,
   PrimitiveDefinition,
   StudioItem,
+  WidgetDefinition,
 } from "./types";
 
 /**
@@ -168,6 +169,15 @@ export interface ResizeItemOptions {
 }
 
 const DEFAULT_WIDGET_MIN_SIZE = { width: 60, height: 48 };
+
+/** The smallest size of an Inklet, which its package gives. */
+export const packageMinSize = (
+  item: StudioItem,
+  widgets: WidgetDefinition[]
+): { width: number; height: number } | undefined => {
+  if (item.kind !== "widget") return undefined;
+  return widgets.find(({ id }) => id === item.widget.type)?.layout.minSize;
+};
 
 /** How small dragging a handle can make an item; `minSize` is that of its package. */
 export const resizeConstraints = (

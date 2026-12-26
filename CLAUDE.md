@@ -128,13 +128,15 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
 Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
 [`docs/widget-sdk.md`](docs/widget-sdk.md).
 
-- Built-in and user packages use the same format and loader. The core never treats a widget id
-  specially.
+- Built-in packages, those of the user and those of other integrations use the same format and
+  loader. The core never treats a widget id specially.
 - **Providers fetch, renderers draw.** A renderer is a pure function: no HA, I/O or network. It
   stays inside `ctx.box`, adapts to its size, and draws a message when a source is missing.
 - Describe the layout and let `sdk.compose` place it. Use the `sdk` helpers, and `sdk.Look` for the
   shared `appearance` options.
 - A broken package is reported and skipped. A missing one keeps its item and draws a placeholder.
+- An uploaded package is read as data only. Nothing of it runs or is written to the disk before an
+  administrator has confirmed exactly that file.
 - Rename, remove or limit an option or source of a released widget only with a new version and a
   migration in `migrations.py`. Never reuse an old key for another meaning.
 - Every built-in has `states.yml` (with a `missing-sources` state), `preview.yml` and English
@@ -186,6 +188,11 @@ Test what the user or the Media Source sees: a pixel, `itemBounds`, a rendered s
 a shortcut. Do not test that a function was called. Check claims about `odl-renderer` against its
 source or a real render. Snapshots exist for linux and win32; update both on purpose and say so.
 
+Minimize test runs. Locally, run only the backend and browser tests that the change affects. GitHub
+runs the full suites on the pull request. Do not repeat what already passed on the same code. No
+deliberate load tests: never slow the machine down on purpose or repeat runs to provoke rare
+failures.
+
 `studio_v2` needs the development libraries: replace the `pip` line below with
 `python -m scripts.dev_environment` and use its Python (see the README).
 
@@ -205,7 +212,8 @@ npm run build         # writes the committed bundle; commit it with its source
 npm run test:e2e      # Playwright
 ```
 
-All of them pass before a change is finished.
+Linters, type checks, `npm test`, the build and the affected tests pass before a pull request is
+opened. All of them pass on GitHub before it is merged.
 
 ## Release
 

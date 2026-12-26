@@ -47,6 +47,7 @@ from custom_components.opendisplay_studio.widgets import (
     LoadError,
     WidgetRegistry,
 )
+from custom_components.opendisplay_studio.widgets.origin import BUILT_IN
 
 from .test_images import WEB, png
 from .test_items import container, dashboard, text
@@ -856,7 +857,11 @@ class TestLoadingInStudio:
             result = (await call(command))["result"]
 
             assert result["widgetErrors"] == [
-                {"folder": "bad", "message": message, "builtin": False}
+                {
+                    "folder": "bad",
+                    "message": message,
+                    "origin": "user",
+                }
             ]
             installed = {widget["id"] for widget in result["widgets"]}
             assert installed == {*DEFAULT_REGISTRY.widget_types, "good"}
@@ -872,21 +877,29 @@ class TestLoadingInStudio:
 
             assert response["success"], response
             assert response["result"]["widgetErrors"] == [
-                {"folder": "bad", "message": "half ?", "builtin": False}
+                {
+                    "folder": "bad",
+                    "message": "half ?",
+                    "origin": "user",
+                }
             ]
 
     async def test_an_inklet_of_studio_that_failed_is_told_apart(
         self, hass: HomeAssistant, call: Call, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # The panel offers to remove only what the user added.
-        failed = LoadError("gauge", "it is broken", builtin=True)
+        failed = LoadError("gauge", "it is broken", BUILT_IN)
         # All tests share this catalog, so it must be as before afterwards.
         monkeypatch.setattr(hass.data[DOMAIN].widgets, "errors", [failed])
 
         result = (await call("list_widgets"))["result"]
 
         assert result["widgetErrors"] == [
-            {"folder": "gauge", "message": "it is broken", "builtin": True}
+            {
+                "folder": "gauge",
+                "message": "it is broken",
+                "origin": "builtin",
+            }
         ]
 
     async def test_an_error_that_interrupts_when_described_is_reported(

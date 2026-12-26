@@ -52,6 +52,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     is_awaiting_source,
 )
 from custom_components.opendisplay_studio.widgets.options import normalize_options
+from custom_components.opendisplay_studio.widgets.origin import Origin
 from scripts.widget_devkit.known_defects import KNOWN_DEFECTS, is_known
 from scripts.widget_devkit.scenario import (
     DEFAULT_PALETTE,
@@ -151,17 +152,17 @@ class Packages:
 class _Registry(WidgetRegistry):
     """The registry of Studio, which also tells an author where a package fails."""
 
-    def _add(self, directory: Path, *, builtin: bool) -> None:
+    def _add(self, directory: Path, origin: Origin) -> None:
         try:
-            super()._add(directory, builtin=builtin)
+            super()._add(directory, origin)
         except SystemExit as error:
             text = _words(error, directory)
-            self.errors.append(LoadError(directory.name, text, builtin))
+            self.errors.append(LoadError(directory.name, text, origin))
 
     def _report(
-        self, folder: str, error: Any, files: dict[Path, str], *, builtin: bool
+        self, folder: str, error: Any, files: dict[Path, str], origin: Origin
     ) -> None:
-        super()._report(folder, error, files, builtin=builtin)
+        super()._report(folder, error, files, origin)
         if isinstance(error, ManifestError | WidgetPackageError):
             return
         # The files are only known once the manifest is.

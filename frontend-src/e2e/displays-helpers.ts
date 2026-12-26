@@ -34,6 +34,30 @@ export const row = (page: Page, name: string): Locator =>
 export const back = (page: Page): Locator =>
   page.getByRole("button", { name: "All displays" });
 
+/**
+ * Answers the first of two quick commands of a type, but its news stay away. The second gets no
+ * answer, because the connection is lost.
+ */
+export const loseSecondAnswer = (page: Page, type: string) =>
+  page.evaluate((command) => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { callWS: (message: { type: string }) => Promise<unknown> };
+    };
+    const { hass } = panel;
+    let answerFirst: ((value: null) => void) | undefined;
+    const callWS = async (message: { type: string }): Promise<unknown> => {
+      if (message.type !== command) return hass.callWS(message);
+      if (!answerFirst) {
+        return new Promise((resolve) => {
+          answerFirst = resolve;
+        });
+      }
+      answerFirst(null);
+      throw { code: 3, message: "Connection lost" };
+    };
+    panel.hass = { ...hass, callWS };
+  }, type);
+
 export const openDisplays = async (
   page: Page,
   {

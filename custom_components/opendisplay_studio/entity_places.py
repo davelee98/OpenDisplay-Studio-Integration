@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import Any, Final
 
+from .bindings import BINDINGS
 from .home_entities import ENTITY_SELECTOR, entity_config
 from .items import every_item
 from .primitives import ENTITY_ID_PATTERN, ENTITY_SHAPES, PrimitiveRegistry
@@ -87,6 +88,9 @@ class EntityPlaces:
         for item in every_item(items):
             for key, template in item.get("expressions", {}).items():
                 item["expressions"][key] = visit_template(template, item)
+            for binding in item.get(BINDINGS, {}).values():
+                # The user may choose any entity for it, so any entity can replace it.
+                binding["entity"] = visit_entity(binding["entity"], {}, item)
             if item["kind"] == "primitive":
                 primitive = item["primitive"]
                 fields = self._primitives.definition(primitive["type"])["fields"]

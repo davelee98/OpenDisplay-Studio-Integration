@@ -52,6 +52,7 @@ from .sent_pictures import SentPictures, async_watch_other_senders
 from .thumbnails import Thumbnails
 from .update_problems import UpdateProblems
 from .websocket import async_register_commands
+from .widget_platforms import WidgetPlatforms
 from .widget_reload import (
     WidgetReloads,
     async_load_registry,
@@ -86,6 +87,7 @@ class OpenDisplayStudioData:
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
     widget_reloads: WidgetReloads = field(default_factory=WidgetReloads)
+    widget_platforms: WidgetPlatforms = field(default_factory=WidgetPlatforms)
     # Held while an uploaded package is unpacked in memory, so that only one ever is.
     package_reviews: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -165,6 +167,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     await async_pace_sends(hass)
     await async_register_send_action(hass)
     await async_register_panel(hass)
+    # The last step: if the setup fails, nothing may listen any more.
+    hass.data[DOMAIN].widget_platforms.start(hass)
     return True
 
 

@@ -52,6 +52,8 @@ export const warningText = (warning: RenderWarning): string => {
       );
     case "expression_failed":
       return `${warning.itemName}.${warning.field}: ${warning.message}`;
+    case "entity_missing":
+      return texts.entityMissing(warning.itemName, warning.entity);
     case "source_failed":
       return warning.age === undefined
         ? `${warning.source}: ${warning.message}`
@@ -80,6 +82,7 @@ export const warningKey = (warning: RenderWarning): string =>
     "itemId",
     "axis",
     "field",
+    "entity",
     "source",
     "url",
     "font",

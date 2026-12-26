@@ -34,6 +34,21 @@ export interface ItemFrame {
 /** Templates beside an item's literal fields, keyed by field (or `visible`). */
 export type ItemExpressions = Record<string, string>;
 
+/** The value of an entity in a text. */
+export interface EntityBinding {
+  kind: "entity";
+  entity: string;
+  /** "auto" shows a number as the entity reports it. */
+  decimals: "auto" | number;
+  unit: "auto" | "none" | { text: string };
+  before: string;
+  after: string;
+}
+/** What a field shows without a template; the backend turns it into a plain value. */
+export type Binding = EntityBinding;
+/** Beside an item's literal fields too; a field has a template or a binding, never both. */
+export type ItemBindings = Record<string, Binding>;
+
 export interface ItemState {
   id: string;
   /** What the structure tree and dialogs call the item; unique in a dashboard. */
@@ -41,6 +56,7 @@ export interface ItemState {
   locked: boolean;
   hidden: boolean;
   expressions?: ItemExpressions;
+  bindings?: ItemBindings;
   /** What the item asks of the automatic container it is in; never a calculated frame. */
   layoutRules?: LayoutChildRules;
 }
@@ -524,7 +540,14 @@ export interface WidgetOptionSection {
   section: string;
   fields: WidgetFieldDefinition[];
 }
-export interface WidgetDefinition {
+/** Who brings a widget package. Only one from `user` can be removed. */
+export interface WidgetOrigin {
+  /** `builtin`, `user`, or the domain of the integration it comes with. */
+  origin: string;
+  /** The name of that integration; missing for the other two. */
+  originName?: string;
+}
+export interface WidgetDefinition extends WidgetOrigin {
   id: string;
   version: string;
   name: string;
@@ -532,7 +555,7 @@ export interface WidgetDefinition {
   icon: string;
   category: string;
   author: string;
-  /** False for a package an administrator installed in the config folder. */
+  /** Whether Studio ships it, which is the same as the origin `builtin`. */
   builtin: boolean;
   /** The widget's `preview.png` as a data URL, for the list of widgets; null if it has none. */
   preview: string | null;
@@ -544,11 +567,10 @@ export interface WidgetDefinition {
   options: WidgetOptionSection[];
 }
 /** A widget package that could not be loaded, and why. */
-export interface WidgetLoadError {
+export interface WidgetLoadError extends WidgetOrigin {
+  /** For all packages of an integration at once, its domain. */
   folder: string;
   message: string;
-  /** False for a package of the user. */
-  builtin: boolean;
 }
 
 /** What an upload is, compared with what is installed. */
@@ -632,6 +654,8 @@ export interface PrimitiveField {
   optional?: boolean;
   /** Shown in an unset number: what it is then, such as "Auto". */
   placeholder?: string;
+  /** The field can show the value of an entity. */
+  entityValue?: boolean;
   /** The kinds of entity a field is for. */
   domains?: string[];
   /** The fields of an `object`, or of each entry of `objects`. */
@@ -934,6 +958,7 @@ export type RenderWarning =
       replacement: string;
     })
   | (AboutItem & { code: "expression_failed"; field: string; message: string })
+  | (AboutItem & { code: "entity_missing"; field: string; entity: string })
   | {
       code: "source_failed";
       source: string;
@@ -1237,6 +1262,13 @@ export type StoredRule =
       ignoredUntil?: string;
     })
   | { id: string; name: string | null; problem: "invalid_rule" };
+
+/** What to do with the rules of a display. */
+export type RuleChange =
+  | { type: "store"; rule: DisplayRule }
+  | { type: "delete"; id: string; name: string }
+  /** Whatever rules run are over. */
+  | { type: "end" };
 
 /** Why the backend refuses to store or delete a rule. */
 export type RuleErrorCode =
