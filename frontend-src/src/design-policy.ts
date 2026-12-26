@@ -61,6 +61,10 @@ const independentOfGeometry = new Set<Operation>([
   "undo",
   "redo",
   "deselect",
+  "select-all",
+  // Who takes part is decided for each element (`match-size.ts`).
+  "match-width",
+  "match-height",
   "save",
   "toggle-code",
   "try-display",

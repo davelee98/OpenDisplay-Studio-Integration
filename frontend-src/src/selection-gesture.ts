@@ -419,29 +419,42 @@ export const selectionBox = (
 };
 
 /**
- * The items a marquee touches at the level being edited: the top level, or the children
- * of the group that was entered. A group or container counts as one item.
+ * What can be seen at the level being edited: the top level, or the children of the group that
+ * was entered. A group or container counts as one item.
  */
+const selectable = (
+  { items }: Dashboard,
+  enteredGroupId: string | undefined
+): Placed[] => {
+  const entered = enteredGroupId
+    ? locate(items, enteredGroupId)?.item
+    : undefined;
+  const level = entered && isContainer(entered) ? entered.id : undefined;
+  return withOffsets(items).filter(
+    ({ parent, concealed }) => parent?.id === level && !concealed
+  );
+};
+
+/** Everything that can be selected together, the lowest layer first. */
+export const selectableIds = (
+  dashboard: Dashboard,
+  enteredGroupId: string | undefined
+): string[] => selectable(dashboard, enteredGroupId).map(({ item }) => item.id);
+
+/** The items a marquee touches at the level being edited. */
 export const marqueeSelection = (
   dashboard: Dashboard,
   marquee: ItemBounds,
   enteredGroupId: string | undefined,
   measure: MeasuredBounds
-): string[] => {
-  const entered = enteredGroupId
-    ? locate(dashboard.items, enteredGroupId)?.item
-    : undefined;
-  const level = entered && isContainer(entered) ? entered.id : undefined;
-  return withOffsets(dashboard.items)
-    .filter((placed) => (placed.parent?.id ?? undefined) === level)
-    .filter((placed) => !placed.item.hidden)
+): string[] =>
+  selectable(dashboard, enteredGroupId)
     .filter((placed) => {
       const box = placedBox(placed, measure);
       if (!box || isZeroSized(placed, box)) return false;
       return intersects(box, marquee);
     })
     .map((placed) => placed.item.id);
-};
 
 /** The box between two display points, whichever way it was dragged. */
 export const boxBetween = (

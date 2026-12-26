@@ -16,6 +16,12 @@ const shortage = (
   excess: 40,
 });
 const item = { itemId: "w", itemName: "Weather" };
+const missing = (entity: string): RenderWarning => ({
+  ...item,
+  code: "entity_missing",
+  field: "value",
+  entity,
+});
 
 afterEach(() => applyLanguage("en"));
 
@@ -77,6 +83,15 @@ describe("the text of a warning", () => {
         message: "must be a number",
       })
     ).toBe("Weather.size: must be a number");
+  });
+
+  it.each([
+    ["en", "Weather: Home Assistant has no entity sensor.attic"],
+    ["de", "Weather: Home Assistant hat keine Entität sensor.attic"],
+  ])("names in %s an entity that is missing", (language, text) => {
+    applyLanguage(language);
+
+    expect(warningText(missing("sensor.attic"))).toBe(text);
   });
 
   it("names what a warning without an item is about", () => {
@@ -167,6 +182,12 @@ describe("the key of a warning", () => {
     } as const;
 
     expect(warningKey({ ...warning, age: 720 })).toBe(warningKey(warning));
+  });
+
+  it("differs by the entity that is missing", () => {
+    expect(warningKey(missing("sensor.attic"))).not.toBe(
+      warningKey(missing("sensor.hall"))
+    );
   });
 
   it("differs by element, axis and kind", () => {

@@ -205,6 +205,7 @@
     "src/upload-file.ts",
     "src/listed-names.ts",
     "src/named-sentence.ts",
+    "src/installed-packages.test.ts",
     "src/installed-packages.ts",
     "src/package-results.ts",
     "src/package-texts.ts",

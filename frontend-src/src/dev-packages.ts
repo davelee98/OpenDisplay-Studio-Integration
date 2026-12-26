@@ -2,7 +2,14 @@ import { MockUploads, type UploadedPackages } from "./dev-package-uploads";
 import type { HomeAssistant, WidgetsNews } from "./types";
 
 type Tell = (news: WidgetsNews) => void;
-export type MockPackage = "hello" | "broken" | "rooms" | "notice" | "notice-2";
+export type MockPackage =
+  | "hello"
+  | "broken"
+  | "rooms"
+  | "notice"
+  | "notice-2"
+  /** An integration with one Inklet that works and one that does not. */
+  | "acme";
 
 /** What a page tells the others about its reload. */
 interface Reload {

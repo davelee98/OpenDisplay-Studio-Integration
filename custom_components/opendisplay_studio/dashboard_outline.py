@@ -17,6 +17,7 @@ from typing import Any, Final
 from homeassistant.generated.languages import LANGUAGES
 
 from .basic_layout import CUTS, MAX_LINES, MAX_SPLITS, SIZES
+from .bindings import BINDINGS
 from .column_grid import COLUMN_GRID, GRID_LIMITS
 from .const import OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
@@ -54,8 +55,8 @@ DISPLAY_KEYS: Final = frozenset(
 )
 ITEM_KEYS: Final = frozenset(
     {
-        *("id", "name", "kind", "locked", "hidden", "expressions", LAYOUT_RULES),
-        *("primitive", "widget", "frame", "layout", "region"),
+        *("id", "name", "kind", "locked", "hidden", LAYOUT_RULES),
+        *("expressions", BINDINGS, "primitive", "widget", "frame", "layout", "region"),
         *(*FRAME, *FULL_SIDES, "grouped", "background", "savedBackground", "children"),
     }
 )
@@ -227,10 +228,12 @@ class DashboardOutliner:
         kind = choice(item.get("kind"), KINDS)
         result: Outline = {"kind": kind}
         fields: frozenset[str] = frozenset()
+        bindable: frozenset[str] = frozenset()
         if kind == "primitive":
             primitive = _object(item.get("primitive"))
             primitive_type = choice(primitive.get("type"), self.primitives.types)
             fields = self.primitives.field_keys(primitive_type)
+            bindable = self.primitives.keys_with_entity_value(primitive_type)
             result["type"] = primitive_type
             result |= self._primitive(primitive_type, primitive)
             result |= _unknown_keys(primitive, fields | {"type"})
@@ -244,7 +247,15 @@ class DashboardOutliner:
         # Off is the usual state and says nothing.
         flags = _switches(item, ("hidden", "locked"))
         result |= {key: value for key, value in flags.items() if value is not False}
-        result |= _templates(item, fields | ITEM_EXPRESSIONS)
+        result |= _driven_fields(
+            item.get("expressions"),
+            fields | ITEM_EXPRESSIONS,
+            "templates",
+            "unknownTemplates",
+        )
+        result |= _driven_fields(
+            item.get(BINDINGS), bindable, "bindings", "unknownBindings"
+        )
         if LAYOUT_RULES in item:
             result[LAYOUT_RULES] = _layout_rules(_object(item[LAYOUT_RULES]))
         if unknown := _unknown_keys(item, ITEM_KEYS):
@@ -344,14 +355,16 @@ def _region_number(region: object, region_ids: list[Any]) -> int | str:
     return region_ids.index(region) + 1 if region in region_ids else UNKNOWN
 
 
-def _templates(item: Mapping[str, Any], fields: frozenset[str]) -> Outline:
-    """Name the fields with a template, and count those that cannot have one."""
-    expressions = _object(item.get("expressions"))
-    names = sorted(expressions.keys() & fields)
-    unknown = len(expressions) - len(names)
+def _driven_fields(
+    value: object, fields: frozenset[str], names_key: str, unknown_key: str
+) -> Outline:
+    """Name the fields that a map has something for, and count those it cannot have."""
+    entries = _object(value)
+    names = sorted(entries.keys() & fields)
+    unknown = len(entries) - len(names)
     return {
-        **({"templates": names} if names else {}),
-        **({"unknownTemplates": unknown} if unknown else {}),
+        **({names_key: names} if names else {}),
+        **({unknown_key: unknown} if unknown else {}),
     }
 
 

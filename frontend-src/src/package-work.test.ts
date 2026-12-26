@@ -3,7 +3,7 @@ import type { GuideNews } from "./guide-session";
 import { applyLanguage } from "./i18n";
 import { plainText } from "./package-results";
 import { PackageWork } from "./package-work";
-import { reviewText } from "./package-texts";
+import { questionText, reviewText } from "./package-texts";
 import { strings } from "./strings";
 import type {
   HomeAssistant,
@@ -11,6 +11,7 @@ import type {
   PackageReplaced,
   PackageReview,
   WidgetCatalog,
+  WidgetDefinition,
 } from "./types";
 
 type Message = Record<string, unknown> & { type: string };
@@ -105,7 +106,7 @@ const panel = (...answers: Answer[]) => {
     lists: () =>
       catalog({
         brokenDashboards: [broken("old", "Broken long ago")],
-        widgetErrors: [{ folder: "old", message: "", builtin: false }],
+        widgetErrors: [{ folder: "old", message: "", origin: "user" }],
       }),
     isLooking: () => looks.atPackages,
     tell: (told) => news.push(told),
@@ -276,8 +277,8 @@ describe("adding a package", () => {
             broken("h", "Hall"),
           ],
           widgetErrors: [
-            { folder: "old", message: "", builtin: false },
-            { folder: "dryer", message: "", builtin: false },
+            { folder: "old", message: "", origin: "user" },
+            { folder: "dryer", message: "", origin: "user" },
           ],
         })
     );
@@ -370,6 +371,72 @@ describe("removing a package", () => {
   });
 });
 
+describe("removing one that an integration brings too", () => {
+  const texts = () => strings.settings.widgets.packages;
+  const inUse = (takesOver: boolean) =>
+    refuses("package_in_use", {
+      usedBy: [{ id: "k", name: "Kitchen" }],
+      templates: [],
+      widgets: [],
+      integration: "Acme Solar",
+      takesOver,
+    });
+
+  it.each([true, false])(
+    "does not promise that it can be added again, whether it loads or not: %s",
+    async (takesOver) => {
+      const { work } = panel(inUse(takesOver));
+      work.askToRemove(PACKAGE);
+      await work.confirm();
+
+      const { question } = work.state;
+      expect(question).toBeDefined();
+      const note = question ? questionText(question).note : undefined;
+      const text = takesOver ? texts().inUseTakenOver : texts().inUseBlocked;
+      expect(note).toBe(text("Acme Solar"));
+      expect(note).toContain("cannot add the package again");
+      expect(note).not.toContain("until you add");
+    }
+  );
+
+  it("says that the one of the integration takes its place", async () => {
+    const widget = {
+      id: "washing-machine",
+      origin: "acme_solar",
+      originName: "Acme Solar",
+    } as WidgetDefinition;
+    const { work } = panel(() => catalog({ widgets: [widget] }));
+    work.askToRemove(PACKAGE);
+    await work.confirm();
+
+    expect(work.state.result?.type).toBe("success");
+    expect(work.state.result?.details).toEqual([
+      texts().takenOver("Acme Solar"),
+    ]);
+  });
+
+  it("names the way out when the other one hangs", async () => {
+    const { work } = panel(
+      refuses("load_failed", { integration: "Acme Solar" }),
+      refuses("load_failed")
+    );
+    const said = [];
+    for (let time = 0; time < 2; time += 1) {
+      work.askToRemove(PACKAGE);
+      await work.confirm();
+      expect(work.state.result?.type).toBe("error");
+      expect(work.state.result?.reason).toBe("in the words of the backend");
+      said.push(work.state.result?.details.join());
+    }
+
+    expect(said).toEqual([
+      texts().successorHangs("Acme Solar"),
+      texts().removalNotChecked,
+    ]);
+    expect(said[0]).toContain("Disable the integration");
+  });
+});
+
 /** Every code of the backend that is no question, and whether its own reason is shown. */
 const FAILURES: Array<[code: string, reason: boolean]> = [
   ["invalid_package", true],
@@ -412,6 +479,22 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
     expect(work.state.question).toBeUndefined();
   });
 
+  it("name the integration that brings a widget", async () => {
+    const answer = refuses("provided_id", { integration: "Acme Solar" });
+    const { work } = panel(answer, () => review(), answer);
+
+    await work.add([zip()]);
+    const ofReview = work.state.result;
+    await work.add([zip()]);
+    await work.confirm();
+
+    for (const result of [ofReview, work.state.result]) {
+      expect(result?.type).toBe("error");
+      expect(result?.reason).toBeUndefined();
+      expect(result?.details.join()).toContain("Acme Solar");
+    }
+  });
+
   it("show the words of the backend for a code nobody knows", async () => {
     const { work } = panel(() => review(), refuses("from_the_future"));
     await work.add([zip()]);
@@ -449,6 +532,7 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
       { folder: "slow_one", seconds: 60 },
       ["/config/opendisplay_studio/widgets/slow_one", "60"],
     ],
+    [{ seconds: 60 }, ["Home Assistant", "60"]],
     [{ folder: "washing_machine", reason: "no such module" }, ["no such"]],
     [undefined, ["in the words of the backend"]],
   ])(
