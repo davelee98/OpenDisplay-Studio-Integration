@@ -799,13 +799,8 @@ export interface Starter {
   };
 }
 
-/** What the backend makes of a dashboard file for the dashboard that is open. */
-export interface ImportPlan {
-  /** What replaces the same parts of the open dashboard, all at once. */
-  content: Pick<
-    DashboardDesign,
-    "language" | "timeFormat" | "layout" | "items"
-  >;
+/** What the user has to know and to choose before a file comes into the open dashboard. */
+export interface FileReview {
   /** The colors the file uses that the palette lacks, each with the nearest color. */
   colorsToMap: Array<{ source: string; suggestion: string }>;
   sourcePalette: string | null;
@@ -813,6 +808,25 @@ export interface ImportPlan {
   adjusted: boolean;
   report: ImportReport;
   entities: EntityQuestions;
+}
+
+/** What the backend makes of a dashboard file for the dashboard that is open. */
+export interface ImportPlan extends FileReview {
+  /** What replaces the same parts of the open dashboard, all at once. */
+  content: Pick<
+    DashboardDesign,
+    "language" | "timeFormat" | "layout" | "items"
+  >;
+}
+
+/** What the backend makes of the file of a group for the dashboard that is open. */
+export interface GroupPlan extends FileReview {
+  /** A group or a container with its place on the display. */
+  group: ContainerItem;
+  /** The names of the elements with a place or size from an expression, which stays. */
+  templated: string[];
+  /** The names of the elements that cannot get as small as the rest of the group. */
+  minimum: string[];
 }
 
 /** Something the user has to know before going on. */

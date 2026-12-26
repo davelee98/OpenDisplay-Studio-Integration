@@ -16,6 +16,8 @@ import type {
  * primitive are in its definition.
  */
 
+/** The most elements in a dashboard, containers and what is in them included. */
+export const MAX_ITEMS = 256;
 /** How deep containers can be nested. */
 export const MAX_DEPTH = 8;
 /** The most characters in the name of a dashboard or an element. */

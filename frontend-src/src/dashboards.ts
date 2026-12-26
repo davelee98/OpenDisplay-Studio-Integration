@@ -72,6 +72,12 @@ export const hasSameCanvas = (
   second: { width: number; height: number }
 ): boolean => first.width === second.width && first.height === second.height;
 
+/** Whether elements prepared for one display fit the other as they are. */
+export const takesSameElements = (first: Display, second: Display): boolean =>
+  hasSameCanvas(first, second) &&
+  first.padding === second.padding &&
+  first.palette === second.palette;
+
 /** The canvas after the picture is turned from one rotation to another. */
 export const turnedCanvas = (
   size: { width: number; height: number },

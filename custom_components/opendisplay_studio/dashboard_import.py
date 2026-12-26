@@ -1,8 +1,13 @@
-"""Read a dashboard file, for the dashboard that is open or for a new one."""
+"""
+Read the file of a dashboard or a group.
+
+A dashboard replaces what is in the open one or becomes a new one. A group is added to
+the open one. Everything the user is asked and told about them is the same.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.basic_layout import without_region
@@ -10,8 +15,9 @@ from custom_components.opendisplay_studio.dashboard_files import (
     DashboardFile,
     DashboardFileError,
     read_file,
+    read_group_file,
 )
-from custom_components.opendisplay_studio.dashboards import MODES
+from custom_components.opendisplay_studio.dashboards import MODES, checked_area
 from custom_components.opendisplay_studio.display_change import (
     Installation,
     fitted_design,
@@ -20,13 +26,18 @@ from custom_components.opendisplay_studio.display_change import (
 )
 from custom_components.opendisplay_studio.entity_choices import EntityQuestions
 from custom_components.opendisplay_studio.entity_places import EntityPlaces
+from custom_components.opendisplay_studio.group_scale import group_on_display
 from custom_components.opendisplay_studio.import_report import import_report
 from custom_components.opendisplay_studio.items import element_label
 from custom_components.opendisplay_studio.source_slots import read_slots
 from custom_components.opendisplay_studio.unknown_settings import (
     refuse_unknown_settings,
 )
-from custom_components.opendisplay_studio.validation import fail, string
+from custom_components.opendisplay_studio.validation import (
+    DashboardValidationError,
+    fail,
+    string,
+)
 from custom_components.opendisplay_studio.web_addresses import (
     address_uses,
     addresses_by_id,
@@ -247,21 +258,73 @@ def prepare_import(
     with the widgets, and the display of the open dashboard decides their frames.
     """
     file = _read_for_open(raw_file, mode)
-    design = file.design
-    source_palette = design["display"].get("palette")
-    named = {**design, "name": ANY_NAME}
-    design, filled, fitted = fitted_design(named, display, installation)
-    # True when elements had to be made smaller or moved nearer to fit. The frames of a
-    # basic dashboard always follow from its layout.
-    adjusted = mode == "advanced" and fitted != filled
+    named = replace(file, design={**file.design, "name": ANY_NAME})
+    design, review = _for_open(named, display, choices, installation)
+    # The frames of a basic dashboard always follow from its layout.
+    adjusted = mode == "advanced" and review["adjusted"]
+    content = {key: design[key] for key in REPLACED_KEYS if key in design}
+    return {"content": content, **review, "adjusted": adjusted}
+
+
+def _for_open(
+    file: DashboardFile,
+    display: dict[str, Any],
+    choices: Choices,
+    installation: Installation,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    Bring the design of a file onto the display of the open dashboard.
+
+    Also returns what the user has to know and to choose. `adjusted` says that elements
+    had to be made smaller or moved nearer to fit.
+    """
+    source_palette = file.design["display"].get("palette")
+    design, filled, fitted = fitted_design(file.design, display, installation)
     questions = _questions(file, design["items"], installation)
     design = _with_choices(design, questions, choices, installation)
     design, to_map = with_mapped_colors(design, choices.color_map, installation)
-    return {
-        "content": {key: design[key] for key in REPLACED_KEYS if key in design},
+    return design, {
         "colorsToMap": to_map,
         "sourcePalette": source_palette,
-        "adjusted": adjusted,
+        "adjusted": fitted != filled,
         "report": _report(design["items"], installation, grid_lost=False),
         "entities": questions.report(),
+    }
+
+
+def prepare_group(
+    raw_file: object,
+    display: dict[str, Any],
+    choices: Choices,
+    installation: Installation,
+) -> dict[str, Any]:
+    """
+    Validate the file of a group and bring it onto the display of the open dashboard.
+
+    Returns the `group` with the review of `prepare_import`. One that is too large for
+    the display is scaled down as a whole. `templated` and `minimum` name the elements
+    that did not get smaller with it, or not as much.
+    """
+    try:
+        file = read_group_file(raw_file)
+        in_region = _in_region(file.design["items"])
+        if in_region is not None:
+            fail(f"{in_region}.region belongs to a basic dashboard")
+        # Its own display says which values it may have, before any of them is scaled.
+        made = validated_design(file.design, installation)
+        [group] = made["items"]
+        area = checked_area(display)
+        placed = group_on_display(group, made["display"], area, installation.primitives)
+        on_display = replace(file, design={**made, "items": [placed.group]})
+        design, review = _for_open(on_display, display, choices, installation)
+    except DashboardValidationError as err:
+        code = "invalid_group"
+        raise DashboardFileError(code, str(err)) from err
+    [group_here] = design["items"]
+    return {
+        "group": group_here,
+        **review,
+        "adjusted": placed.group != group or review["adjusted"],
+        "templated": placed.templated,
+        "minimum": placed.minimum,
     }

@@ -11,9 +11,9 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .basic_layout import LAYOUT_LIMITS
 from .compiler import CompiledDashboard
-from .const import DOMAIN, INTEGRATION_VERSION, RENDER_HTTP_PATH
-from .dashboard_files import DashboardFileError, export_file
-from .dashboard_import import Choices, prepare_import, prepare_new
+from .const import DOMAIN, INTEGRATION_VERSION, RENDER_HTTP_PATH, SCHEMA_VERSION
+from .dashboard_files import DashboardFileError, export_file, export_group_file
+from .dashboard_import import Choices, prepare_group, prepare_import, prepare_new
 from .dashboards import (
     MODES,
     Dashboard,
@@ -109,7 +109,7 @@ DISPLAY: Final = vol.Schema(
 # Which color of the palette each color that it lacks becomes.
 COLOR_MAP: Final = {str: str}
 
-# The answers both imports can give to the report of a file.
+# The answers every import can give to the report of a file.
 FILE_CHOICES: Final = {
     vol.Optional("leaveOut", default=list): vol.All(
         [str], vol.Length(max=MAX_WEB_ADDRESSES)
@@ -120,6 +120,11 @@ FILE_CHOICES: Final = {
     vol.Optional("slots", default=dict): vol.All(
         {str: vol.All([str], vol.Length(max=MAX_ENTITIES))}, vol.Length(max=MAX_SLOTS)
     ),
+}
+# The same with the colors, for what comes into the open dashboard.
+CHOICES_FOR_OPEN: Final = {
+    vol.Optional("colorMap", default=dict): COLOR_MAP,
+    **FILE_CHOICES,
 }
 
 
@@ -685,10 +690,7 @@ def websocket_export_broken_dashboard(
         vol.Required("file"): object,
         vol.Required("mode"): vol.In(sorted(MODES)),
         vol.Required("display"): DISPLAY,
-        vol.Optional("choices", default=dict): {
-            vol.Optional("colorMap", default=dict): COLOR_MAP,
-            **FILE_CHOICES,
-        },
+        vol.Optional("choices", default=dict): CHOICES_FOR_OPEN,
     }
 )
 @websocket_api.require_admin
@@ -707,6 +709,61 @@ async def websocket_prepare_import(
             msg["display"],
             _choices(msg["choices"]),
             installation,
+        )
+    except (DashboardFileError, DashboardValidationError) as err:
+        _error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/export_group",
+        vol.Required("group"): dict,
+        vol.Required("display"): DISPLAY,
+    }
+)
+@websocket_api.require_admin
+def websocket_export_group(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the file for a group, with its place on the display of its dashboard."""
+    alone = {
+        "schemaVersion": SCHEMA_VERSION,
+        "name": "Group",
+        "display": msg["display"],
+        "items": [msg["group"]],
+    }
+    try:
+        file = export_group_file(validate_dashboard(alone, _widgets(hass)))
+    except DashboardValidationError as err:
+        _error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], {"file": file})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/prepare_group",
+        vol.Required("file"): object,
+        vol.Required("display"): DISPLAY,
+        vol.Optional("choices", default=dict): CHOICES_FOR_OPEN,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_prepare_group(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the group of a file, ready to be put in the open dashboard."""
+    installation = await _async_installation(hass)
+    try:
+        result = prepare_group(
+            msg["file"], msg["display"], _choices(msg["choices"]), installation
         )
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
@@ -793,6 +850,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_export_dashboard)
     websocket_api.async_register_command(hass, websocket_export_broken_dashboard)
     websocket_api.async_register_command(hass, websocket_prepare_import)
+    websocket_api.async_register_command(hass, websocket_export_group)
+    websocket_api.async_register_command(hass, websocket_prepare_group)
     websocket_api.async_register_command(hass, websocket_change_display)
     websocket_api.async_register_command(hass, websocket_read_dashboard_file)
     websocket_api.async_register_command(hass, websocket_list_icons)

@@ -25,6 +25,7 @@ import type {
   IconCatalog,
   GridLayout,
   ImportChoices,
+  GroupPlan,
   ImportPlan,
   LayoutFrames,
   MigratedWidget,
@@ -447,6 +448,37 @@ export const prepareImport = (
     file,
     mode: open.mode,
     display: open.display,
+    ...(choices && { choices }),
+  });
+
+/** The file for a group, which has its place on the display. Nothing is saved. */
+export const exportGroup = async (
+  hass: HomeAssistant,
+  group: ContainerItem,
+  display: Dashboard["display"]
+): Promise<unknown> => {
+  const result = await hass.callWS<{ file: unknown }>({
+    type: "opendisplay_studio/export_group",
+    group,
+    display,
+  });
+  return result.file;
+};
+
+/**
+ * Checks the file of a group and returns the group for the display of the open dashboard, with
+ * the choices of the user applied. Nothing the file points to is loaded for it.
+ */
+export const prepareGroup = (
+  hass: HomeAssistant,
+  file: unknown,
+  display: Dashboard["display"],
+  choices?: ImportChoices
+): Promise<GroupPlan> =>
+  hass.callWS<GroupPlan>({
+    type: "opendisplay_studio/prepare_group",
+    file,
+    display,
     ...(choices && { choices }),
   });
 

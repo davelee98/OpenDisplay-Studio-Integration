@@ -26,6 +26,8 @@ export const german: StringsOverride = {
     enterGroup: "Gruppe betreten",
     exitGroup: "Gruppe verlassen",
     convertWidget: "In Elemente umwandeln…",
+    exportGroup: "Als Datei exportieren",
+    insertGroup: "Aus Datei einfügen…",
     deselect: "Auswahl aufheben",
     copy: "Kopieren",
     cut: "Ausschneiden",
@@ -92,13 +94,19 @@ export const german: StringsOverride = {
       "Das entfernt den Container und alles darin. Mit „Rückgängig“ lässt es sich wiederherstellen.",
     exportFailed: "Das Dashboard konnte nicht exportiert werden",
     importFailed: "Die Datei konnte nicht gelesen werden",
+    notADashboardFile: "Das ist keine Dashboard-Datei",
+    importStopped:
+      "Das Dashboard wurde nicht importiert, weil du mit etwas anderem weitergemacht hast. " +
+      "Du kannst die Datei noch einmal auswählen.",
+    fileTooNew:
+      "Die Datei stammt aus einer neueren Version von Studio. Aktualisiere Studio und versuche es dann noch einmal.",
     fileTooLarge: (size: string): string =>
-      `Die Datei ist zu groß. Eine Dashboard-Datei darf höchstens ${size} groß sein.`,
+      `Die Datei ist zu groß. Sie darf höchstens ${size} groß sein.`,
     contentTooLarge: (size: string): string =>
-      `Die Datei enthält zu viel. Das Dashboard darin darf höchstens ${size} groß sein.`,
+      `Die Datei enthält zu viel. Der Inhalt darf höchstens ${size} groß sein.`,
     invalidFallbackSize: (name: string) =>
       `${name}.widget.fallbackSize: Breite und Höhe müssen ganze Zahlen von 1 bis 4096 sein`,
-    fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
+    fileTooDeep: "Die Datei ist zu tief verschachtelt",
     notAJsonFile: "Die Datei ist keine JSON-Datei",
     notAYamlFile: "Die Datei ist keine YAML-Datei",
     numberNotFinite:
@@ -982,6 +990,8 @@ export const german: StringsOverride = {
     searchPlaceholder: "Elemente durchsuchen…",
     widgets: "Widgets",
     primitives: "Primitive",
+    insertFileHint:
+      "Fügt eine Gruppe oder einen Container ein, der aus einem Dashboard exportiert wurde.",
     noWidgets: "Keine passenden Widgets",
     reloadWidgets: "Widgets neu laden",
     userWidget: "eigenes",
@@ -1035,6 +1045,43 @@ export const german: StringsOverride = {
     widget: "Widget",
     reorderTitle: "Ebene neu anordnen",
     reorder: (name: string): string => `${name} neu anordnen`,
+  },
+
+  groupFile: {
+    eyebrow: "Aus Datei einfügen",
+    heading: "Gruppe einfügen",
+    confirm: "Einfügen",
+    adjusted:
+      "Die Gruppe wurde für ein größeres Display erstellt. Sie wurde verkleinert oder verschoben, damit sie auf dieses passt.",
+    templated: {
+      title: "Von einem Ausdruck gesteuert",
+      help: "Position oder Größe dieser Elemente wird von einem Ausdruck gesteuert und wurde nicht verkleinert. Prüfe sie, wenn du die Gruppe eingefügt hast.",
+    },
+    minimum: {
+      title: "Schon so klein wie möglich",
+      help: "Diese Elemente können nicht so klein werden wie der Rest der Gruppe. Teile der Gruppe können abgeschnitten sein.",
+    },
+    stopped:
+      "Die Gruppe wurde nicht eingefügt, weil du mit etwas anderem weitergemacht hast. " +
+      "Du kannst die Datei noch einmal auswählen.",
+    exportFailed: (name: string): string =>
+      `„${name}“ konnte nicht exportiert werden`,
+    placeUnknown: (name: string): string =>
+      `„${name}“ wurde nicht exportiert, weil Studio nicht herausfinden konnte, wie der ` +
+      "Container darum es anordnet. Versuche es gleich noch einmal.",
+    isDashboard:
+      "Diese Datei enthält ein ganzes Dashboard und keine Gruppe. " +
+      "Verwende „Importieren“ oben im Dashboard oder in der Liste der Dashboards.",
+    isGroup:
+      "Diese Datei enthält eine Gruppe und kein ganzes Dashboard. Öffne ein erweitertes " +
+      "Dashboard und verwende „Aus Datei einfügen…“ in der Bibliothek.",
+    notAGroupFile: "Das ist keine Datei mit einer Gruppe",
+    tooManyElements: (limit: number): string =>
+      `Die Gruppe hat zu viele Elemente. Ein Dashboard kann höchstens ${limit} haben.`,
+    tooDeep: (limit: number): string =>
+      `Die Gruppe hat zu viele Container ineinander. Höchstens ${limit} sind möglich.`,
+    invalid: (reason: string): string =>
+      `Die Gruppe in dieser Datei kann nicht verwendet werden: ${reason}`,
   },
 
   conversion: {
@@ -1224,6 +1271,8 @@ export const german: StringsOverride = {
     groupFirst: "Gruppiere es zuerst.",
     groupOutside:
       "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",
+    secondGrid:
+      "Ein Dashboard kann „Debug grid“ nur einmal haben, und hier wäre es zweimal da. Entferne zuerst eines davon.",
     lockedContainer: (name: string): string =>
       `${name} ist gesperrt. Entsperre den Container, um etwas hineinzulegen.`,
     tooDeep: (name: string, levels: number): string =>
@@ -1725,7 +1774,7 @@ export const german: StringsOverride = {
         "Prüfe diese Widgets nach dem Import selbst. Sie verwenden etwas anderes aus einem Zuhause, " +
         `etwa ein Gerät oder einen Bereich, und behalten, was in der Datei steht: ${names}`,
       tooMany:
-        "Es sind zu viele Entitäten oder Vorlagen, um dich nach jeder zu fragen. Das Dashboard wird mit den Entitäten der Datei importiert. Prüfe es nach dem Import selbst.",
+        "Es sind zu viele Entitäten oder Vorlagen, um dich nach jeder zu fragen. Der Inhalt der Datei behält seine Entitäten. Prüfe ihn nach dem Import selbst.",
       notInstalled: (names: string): string =>
         "Diese Widgets sind nicht installiert, daher weiß Studio nicht, welche Entitäten sie verwenden. " +
         `Sie behalten, was in der Datei steht: ${names}`,
