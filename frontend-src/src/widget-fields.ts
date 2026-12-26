@@ -296,8 +296,8 @@ export const widgetsAwaitingSources = (
   withOffsets(items).flatMap(({ item, concealed }) => {
     if (concealed || item.kind !== "widget") return [];
     const definition = definitions.find(({ id }) => id === item.widget.type);
-    if (!definition?.sources.some((source) => source.required)) return [];
-    return Object.values(item.widget.sources).some((picks) => picks.length)
-      ? []
-      : [item];
+    const isWaiting = definition?.sources.some(
+      ({ key, required }) => required && !item.widget.sources[key]?.length
+    );
+    return isWaiting ? [item] : [];
   });

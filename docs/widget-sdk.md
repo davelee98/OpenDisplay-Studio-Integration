@@ -463,6 +463,9 @@ source, with Home Assistant's names in the user's language. It stores the state 
 When the pick shows an [attribute](#read-an-attribute-of-an-entity), in a field with the key
 `attribute`, the list has the values of that one.
 
+This needs a Studio newer than 0.3.0. An older one shows the list without the states of the entity, so
+name the version as described [below](#name-the-studio-version-you-need).
+
 ### Hide an option that does nothing
 
 An option can show only while another one has a certain value. Name that option and the value, or
@@ -509,13 +512,13 @@ the widget are kept, and it works again after the update.
 
 ## 5. Preview it with simulated states
 
-The dashboard editor also uses these states for **Example data** when a widget needs a
-source and the user has chosen none. Put a useful example first, with a pick for each
-required source and one reading per pick. Studio prefers states that match the
-most provider parameters and then English examples. It draws with the state's time and the dashboard's
-options and language. Keep drawing a clear prompt with no picks. That is what appears on
-the display, in the Media Source and in the ODL tab. Reload widgets after editing the file
-to refresh the examples in Studio.
+The dashboard editor also uses these states for **Example data** when a widget needs a source that
+has no pick yet, also when the user has chosen another one. Put a useful example first, with a pick
+for each required source and one reading per pick. Studio prefers states that match the most
+provider parameters and then English examples. It draws with the state's time and the dashboard's
+options and language. Keep drawing a clear prompt while a required source has no pick. That is what
+appears on the display, in the Media Source and in the ODL tab. Reload widgets after editing the
+file to refresh the examples in Studio.
 
 A widget looks different with ten calendar entries, with two and with none. Put those
 situations in `states.yml`, next to `widget.yml`; each is one scenario:

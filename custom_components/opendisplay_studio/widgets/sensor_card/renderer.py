@@ -18,12 +18,14 @@ from custom_components.opendisplay_studio.sdk import (
     fit_height,
     fit_text,
     is_alert,
+    largest_size,
     line_height,
     readings_of,
     show_old_data,
     text_width,
     truncate,
     value_of,
+    widest_digits,
     without_line_breaks,
 )
 
@@ -44,6 +46,8 @@ STRIP_VALUE_SHARE: Final = 0.42
 STRIP_GAP: Final = 10
 # With a second line the icon of a square card gives way, so that the value stays large.
 SQUARE_ICON_SHARE_WITH_SECOND: Final = 0.26
+# With a second line the unit beside the value is this part of its size.
+UNIT_SHARE: Final = 0.6
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +197,30 @@ def _value_over_unit(
     return children
 
 
+def _sizes_side_by_side(
+    options: dict[str, Any], reading: Reading, width: int, height: int
+) -> tuple[int, int] | None:
+    """
+    Return the sizes of the value and of the unit beside it, over a second line.
+
+    They shrink together, so that a wide unit is never larger than the value and never
+    reaches into the second line. None when even the smallest are too wide.
+    """
+    largest = _value_size(options, reading.value, width, height)
+    if not reading.unit:
+        return largest, MIN_TEXT
+
+    def unit_size(size: int) -> int:
+        return clamp(round(size * UNIT_SHARE), MIN_TEXT, 40)
+
+    def fits(size: int) -> bool:
+        value_width = text_width(widest_digits(reading.value, size), size)
+        return value_width + _unit_width(reading, unit_size(size)) <= width
+
+    size = largest_size(largest, fits, MIN_TEXT)
+    return (size, unit_size(size)) if fits(size) else None
+
+
 def _unit_width(reading: Reading, unit_size: int) -> int:
     """Return how much width the unit takes beside the value."""
     return text_width(reading.unit, unit_size) + UNIT_GAP if reading.unit else 0
@@ -211,7 +239,7 @@ def _is_too_low(second_height: int, value_height: int) -> bool:
 def _second_text(
     look: Look, second: SecondLine, area: Box, size: int, align: str
 ) -> dict[str, Any]:
-    """Return the second line, smaller when it is wide, and cut as a last resort."""
+    """Return the second line up to `size`, smaller when wide, cut as a last resort."""
     room = area.width - 4
     fitted = fit_text(second.line, room, size, MIN_TEXT, steady_digits=True)
     return look.text(
@@ -258,16 +286,20 @@ def _stacked(
     room -= second_height + GAP if second else 0
     # A square has no room for a line of the unit as well as a second line.
     is_unit_beside = second is not None and not tall
-    unit_size = _unit_size(room, UNIT_SCALE if is_unit_beside else STACKED_UNIT_SCALE)
+    unit_size = _unit_size(room, STACKED_UNIT_SCALE)
     has_unit_line = bool(reading.unit) and not is_unit_beside
     unit_height = line_height(unit_size) if has_unit_line else 0
-    unit_width = _unit_width(reading, unit_size) if is_unit_beside else 0
     value_height = max(MIN_TEXT, room - unit_height)
-    if _is_too_low(second_height, value_height):
+    width = area.width - 4
+    if is_unit_beside:
+        sizes = _sizes_side_by_side(options, reading, width, value_height)
+    else:
+        sizes = (_value_size(options, reading.value, width, value_height), unit_size)
+    if sizes is None or _is_too_low(second_height, value_height):
         return _stacked(context, look, content.without_second(), area, shape)
-    value_size = _value_size(
-        options, reading.value, area.width - unit_width - 4, value_height
-    )
+    value_size, unit_size = sizes
+    if second and not is_unit_beside:
+        unit_size = fit_text(reading.unit, width, min(unit_size, value_size))
     children: list[dict[str, Any]] = []
     if icon_height:
         size = min(icon_height, area.width)
@@ -285,7 +317,9 @@ def _stacked(
         children += _value_over_unit(look, reading, value_size, unit_size, align)
     if second:
         place = Box(0, 0, area.width, second_height)
-        children.append(_second_text(look, second, place, name_size, align))
+        children.append(
+            _second_text(look, second, place, min(name_size, value_size), align)
+        )
     return children
 
 
@@ -310,13 +344,19 @@ def _strip(
     room = area.height - name_height - GAP
     room -= second_height + GAP if second else 0
     value_height = max(MIN_TEXT, min(room, round(area.height * STRIP_VALUE_SHARE)))
-    if _is_too_low(second_height, value_height):
-        return _strip(context, look, content.without_second(), area)
     unit_size = _unit_size(value_height)
-    unit_width = _unit_width(reading, unit_size)
-    value_size = _value_size(
-        options, reading.value, area.width - lead - unit_width - 4, value_height
-    )
+    width = area.width - lead - 4
+    if second:
+        sizes = _sizes_side_by_side(options, reading, width, value_height)
+    else:
+        room_for_value = width - _unit_width(reading, unit_size)
+        sizes = (
+            _value_size(options, reading.value, room_for_value, value_height),
+            unit_size,
+        )
+    if sizes is None or _is_too_low(second_height, value_height):
+        return _strip(context, look, content.without_second(), area)
+    value_size, unit_size = sizes
     texts: list[dict[str, Any]] = []
     if name_height:
         name = look.text(
@@ -326,7 +366,9 @@ def _strip(
     texts.append(_value_row(look, reading, value_size, unit_size, align))
     if second:
         place = Box(0, 0, area.width - lead, second_height)
-        texts.append(_second_text(look, second, place, name_size, align))
+        texts.append(
+            _second_text(look, second, place, min(name_size, value_size), align)
+        )
     children: list[dict[str, Any]] = []
     if show_icon:
         icon = look.icon(reading.icon, size=icon_side, color=reading.color)

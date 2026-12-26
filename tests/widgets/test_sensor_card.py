@@ -502,3 +502,67 @@ def test_the_state_of_an_attribute_is_colored() -> None:
     )
 
     assert text_starting(drawn_elements(card, (400, 240)), "Heizt")["color"] == "red"
+
+
+WIDE_UNITS = [
+    ("0.31", "EUR/kWh"),
+    ("12.4", "µg/m³"),
+    ("1013.25", "hPa"),
+    ("12345.6", "kWh"),
+]
+SQUARE_AND_WIDE = [
+    (160, 160),
+    (176, 200),
+    (200, 212),
+    (240, 240),
+    (280, 240),
+    (200, 128),
+    (240, 160),
+    (280, 160),
+    (400, 120),
+]
+
+
+@pytest.mark.parametrize("size", [*SQUARE_AND_WIDE, (120, 200), (160, 400)])
+@pytest.mark.parametrize(("value", "unit"), WIDE_UNITS)
+def test_a_wide_unit_leaves_room_for_the_second_line(
+    size: tuple[int, int], value: str, unit: str
+) -> None:
+    card = card_state("Balcony", value, decimals="auto", secondaryText="Feels like")
+    state = with_second(with_reading(card, unit=unit))
+
+    elements = drawn_elements(state, size)
+
+    shown = text_starting(elements, value.replace(".", ","))
+    assert text_starting(elements, unit)["size"] <= shown["size"]
+    assert text_starting(elements, "Fe")["size"] <= shown["size"]
+    assert outside(elements, size) == []
+    assert overlapping(elements) == []
+
+
+def test_a_unit_that_does_not_fit_beside_the_value_drops_the_line() -> None:
+    def card(**options: Any) -> dict[str, Any]:
+        state = card_state("Balcony", "0.31", decimals="auto", **options)
+        return with_reading(state, unit="EUR/kWh")
+
+    low = (140, 100)
+
+    with_line = drawn_elements(card(secondaryText="Now"), low)
+
+    assert with_line == drawn_elements(card(), low)
+
+
+@pytest.mark.parametrize("size", [(375, 297), (240, 240), (160, 400), (280, 160)])
+def test_the_second_line_is_never_larger_than_the_value(size: tuple[int, int]) -> None:
+    word = "Heating, cooling, automatic"
+    card = with_reading(
+        card_state("Hall", "", secondaryText="Now"),
+        state=word,
+        display_state=word,
+        unit="",
+    )
+
+    elements = drawn_elements(card, size)
+
+    value = text_starting(elements, "Heating")
+    assert text_starting(elements, "Now")["size"] <= value["size"]

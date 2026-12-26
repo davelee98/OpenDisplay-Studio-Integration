@@ -344,7 +344,8 @@ def _check_conditions(manifest: dict[str, Any], folder: str) -> None:
 
 
 def is_awaiting_source(manifest: dict[str, Any], picks: dict[str, Any]) -> bool:
-    """Return whether an Inklet has no pick but needs one, so that it draws a prompt."""
-    return not any(picks.values()) and any(
-        source["required"] for source in manifest["sources"]
+    """Return whether an Inklet draws a prompt, as a source it needs has no pick."""
+    return any(
+        source["required"] and not picks.get(source["key"])
+        for source in manifest["sources"]
     )

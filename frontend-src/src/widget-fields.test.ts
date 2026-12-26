@@ -467,6 +467,20 @@ describe("the options that show", () => {
   });
 });
 
+it("waits for each source that a widget needs, also when another one is chosen", () => {
+  const second = widgetItem("second");
+  second.widget.sources = { entities: [], secondary: [{ id: "sensor.b" }] };
+  const both = widgetItem("both");
+  both.widget.sources = {
+    entities: [{ id: "sensor.a" }],
+    secondary: [{ id: "sensor.b" }],
+  };
+
+  expect(widgetsAwaitingSources([second, both], widgetDefinitions)).toEqual([
+    second,
+  ]);
+});
+
 it("names only visible widgets that still need a source after sending", () => {
   const empty = widgetItem("empty");
   const hidden = { ...widgetItem("hidden"), hidden: true };

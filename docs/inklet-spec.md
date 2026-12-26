@@ -160,7 +160,7 @@ Schema: [`widgets/manifest.py`][manifest]. Validation of picks: [`widgets/option
 | `key` | name | Yes | | Key in `context.sources` and `context.data` |
 | `label` | string | Yes | | Not empty. Label of the picker |
 | `selector` | map with exactly one entry | Yes | | The Home Assistant selector shown in the panel |
-| `required` | boolean | No | `false` | Marks the picker as required in the panel. The backend does not enforce it |
+| `required` | boolean | No | `false` | Marks the picker as required in the panel. The backend does not enforce it. Until every such source has a pick, the Inklet [waits](#development-and-testing): the editor shows an example, and it cannot become elements |
 | `max` | integer from 1 to 100 | No | `10` | Most picks the backend accepts |
 | `data` | string | No | none | The provider that reads each pick. It must exist, or the package is rejected |
 | `perSource` | list of fields | No | `[]` | Extra fields stored with each pick |
@@ -1328,9 +1328,9 @@ Sources: [`scripts/widget_devkit/`][devkit], [`scripts/widget_docs.py`][docs-gen
 [`tests/widgets/`][golden-tests]. The guide is [`widget-sdk.md`](widget-sdk.md). The devkit needs
 the integration's Python packages, but no running Home Assistant.
 
-**Examples in the dashboard editor.** A visible Inklet with a required source and no picks
-can show a labeled example. The first preview that needs it reads the package's `states.yml`
-off the event loop. Reloading packages clears the cached states. Each candidate needs picks
+**Examples in the dashboard editor.** A visible Inklet waits while any of its required
+sources has no pick, also when another source has one. It can then show a labeled example. The first
+preview that needs it reads the package's `states.yml` off the event loop. Reloading packages clears the cached states. Each candidate needs picks
 for all required sources and corresponding provider data in the same order. Studio prefers
 the most matching provider parameters, then English, then file order. Among as many matches, a
 parameter that the manifest names earlier counts more. The state supplies picks,
@@ -1341,7 +1341,8 @@ The ODL tab, warnings, dependencies and delivered pictures use the actual config
 Only an image prepared for upload resolves as sent media. The send response lists the names
 of visible Inklets that drew a missing-source prompt in `sourcePrompts`.
 An unusable example falls back to the normal drawing. Simulated picks never request live
-images or recorder history. Choosing any source ends the example, even if that source fails.
+images or recorder history. The example ends once every required source has a pick, even if one
+fails.
 
 **`states.yml`** maps each state ID to a scenario. Include at least one state.
 
@@ -1531,7 +1532,6 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
-| [`ROADMAP.md` 767][roadmap-767] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
 | [`ROADMAP.md` 889][roadmap-889] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
 | [`ROADMAP.md` 895][roadmap-895] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
 | [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 39][look-39]) |
@@ -1727,7 +1727,6 @@ _To be written._
 [roadmap-692]: ../ROADMAP.md#L692
 [roadmap-712]: ../ROADMAP.md#L712
 [roadmap-730]: ../ROADMAP.md#L730
-[roadmap-767]: ../ROADMAP.md#L767
 [roadmap-889]: ../ROADMAP.md#L889
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
@@ -1749,7 +1748,6 @@ _To be written._
 [w-battery-overview]: ../custom_components/opendisplay_studio/widgets/battery_overview
 [w-calendar]: ../custom_components/opendisplay_studio/widgets/calendar
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
-[w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
 [w-history]: ../custom_components/opendisplay_studio/widgets/history_chart
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
 [w-clock]: ../custom_components/opendisplay_studio/widgets/clock

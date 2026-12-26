@@ -356,7 +356,7 @@ and [field coverage](odl-coverage.md).
 ## Widgets and live data
 
 Both editors mark widgets showing **Example data** on the canvas and in their properties.
-A widget with a required source can show an example until the first pick. The ODL tab,
+A widget can show an example until each source that it requires has a pick. The ODL tab,
 earlier versions, Media Source and device use the widget's own source prompt. Sending proceeds
 immediately and names the widgets whose source prompts appear in the sent picture.
 
