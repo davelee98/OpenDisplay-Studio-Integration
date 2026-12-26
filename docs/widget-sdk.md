@@ -450,6 +450,19 @@ tells a dial that the user has to choose an attribute with a number.
 0.3.0. An older one passes the text on as it is, so name the version as described
 [below](#name-the-studio-version-you-need).
 
+### Let the user pick a state
+
+An option with the selector `state` offers the states of the entity that is picked first in your first
+source, with Home Assistant's names in the user's language. It stores the state itself, such as
+`unlocked`, so compare it with `state` and not with `display_state`:
+
+```yaml
+- { key: warnState, label: Warn when, default: "", selector: { state: {} } }
+```
+
+When the pick shows an [attribute](#read-an-attribute-of-an-entity), in a field with the key
+`attribute`, the list has the values of that one.
+
 ### Hide an option that does nothing
 
 An option can show only while another one has a certain value. Name that option and the value, or

@@ -36,6 +36,88 @@ attribute-missing:
     entities:
       - {id: climate.hall, missing: false, name: Flur, attribute: current_humidity, state: "unavailable", display_state: "—", unit: "", icon: thermostat, device_class: null, available: false, last_changed: ""}
 
+second-entity:
+  name: A second entity after a text
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    secondaryText: Feels like
+  sources:
+    entities:
+      - id: sensor.balcony_temperature
+    secondary:
+      - id: sensor.balcony_feels_like
+  data:
+    entities:
+      - {id: sensor.balcony_temperature, missing: false, name: Balcony, state: "19.8", display_state: "19.8", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+    secondary:
+      - {id: sensor.balcony_feels_like, missing: false, name: Balcony feels like, state: "18.2", display_state: "18.2", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+
+second-without-text:
+  name: A second entity shows its name without a text
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    decimals: "1"
+  sources:
+    entities:
+      - id: sensor.home_power
+    secondary:
+      - id: sensor.home_energy_today
+  data:
+    entities:
+      - {id: sensor.home_power, missing: false, name: Stromverbrauch, state: "0.412", display_state: "0.412", unit: "kW", icon: flash, device_class: power, available: true, last_changed: ""}
+    secondary:
+      - {id: sensor.home_energy_today, missing: false, name: Heute, state: "8.42", display_state: "8.42", unit: "kWh", icon: flash, device_class: energy, available: true, last_changed: ""}
+
+second-text:
+  name: Only a text as the second line
+  language: pl
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    secondaryText: Wejście od ogrodu
+  sources:
+    entities:
+      - id: cover.garden_gate
+  data:
+    entities:
+      - {id: cover.garden_gate, missing: false, name: Brama, state: "closed", display_state: "Zamknięte", unit: "", icon: gate, device_class: gate, available: true, last_changed: ""}
+
+second-unavailable:
+  name: A second entity without a value
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    secondaryText: Gefühlt
+  sources:
+    entities:
+      - id: sensor.balcony_temperature
+    secondary:
+      - id: sensor.balcony_feels_like
+  data:
+    entities:
+      - {id: sensor.balcony_temperature, missing: false, name: Balkon, state: "19.8", display_state: "19.8", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+    secondary:
+      - {id: sensor.balcony_feels_like, missing: false, name: Balkon gefühlt, state: "unavailable", display_state: "Nicht verfügbar", unit: "°C", icon: thermometer, device_class: temperature, available: false, last_changed: ""}
+
+colored-state:
+  name: A lock in the color of its state
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    coloredStates: "2"
+    state1: unlocked
+    stateColor1: red
+    state2: locked
+    stateColor2: green
+    secondaryText: Lock it before you leave
+  sources:
+    entities:
+      - id: lock.front_door
+  data:
+    entities:
+      - {id: lock.front_door, missing: false, name: Front door, state: "unlocked", display_state: "Unlocked", unit: "", icon: lock, device_class: null, available: true, last_changed: ""}
+
 missing-sources:
   name: No entity chosen yet
   language: en

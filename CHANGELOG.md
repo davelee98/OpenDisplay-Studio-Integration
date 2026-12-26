@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Give a Sensor card a second line, such as "Feels like 18.2 °C" under the temperature. Pick a second
+  entity, write a text, or do both. Without a text the entity shows its name.
+- Color a Sensor card by its state, such as red for "Unlocked" and green for "Locked". Choose how many
+  states get a color, up to four, and pick them from Home Assistant's list. "Alert below" and "Alert
+  above" still come first. Cards you already have do not change.
 - Show an attribute of an entity, such as the target temperature of a thermostat. Sensor card, Sensor
   list, Gauge and Thermometer have the new field "Attribute" for each entity, with Home Assistant's
   own list. The value has Home Assistant's word for it, or the usual unit, where Studio knows it. Web

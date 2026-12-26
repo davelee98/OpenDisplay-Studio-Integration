@@ -15,6 +15,7 @@ import {
   optionDefaults,
   optionsFromForm,
   picksFromIds,
+  pickContext,
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
@@ -209,6 +210,39 @@ describe("picks", () => {
     );
 
     expect(changed).toEqual([{ id: "a", label: "Ola" }]);
+  });
+});
+
+describe("pickContext", () => {
+  const states = { key: "state1", label: "State", selector: { state: {} } };
+  const attributes = {
+    key: "attribute",
+    label: "Attribute",
+    selector: { attribute: {} },
+  };
+
+  it("tells a list of attributes or states of which entity they are", () => {
+    const pick = { id: "lock.door" };
+
+    expect(pickContext(attributes, pick)).toEqual({ filter_entity: "id" });
+    expect(pickContext(states, pick)).toEqual({ filter_entity: "id" });
+  });
+
+  it("offers the values of the attribute that is shown instead of the state", () => {
+    const pick = { id: "climate.hall", attribute: "hvac_action" };
+
+    expect(pickContext(states, pick)).toEqual({
+      filter_entity: "id",
+      filter_attribute: "attribute",
+    });
+    expect(pickContext(attributes, pick)).toEqual({ filter_entity: "id" });
+  });
+
+  it("is nothing for any other list and without a pick", () => {
+    const entity = { key: "id", label: "Entity", selector: { entity: {} } };
+
+    expect(pickContext(entity, { id: "lock.door" })).toBeUndefined();
+    expect(pickContext(states, undefined)).toBeUndefined();
   });
 });
 

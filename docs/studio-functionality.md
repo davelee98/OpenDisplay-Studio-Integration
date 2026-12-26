@@ -382,7 +382,7 @@ only when it matters. A hidden one keeps its value, and
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
-| Sensor card | Fit one entity reading to a tile |
+| Sensor card | Fit one entity reading to a tile, with a second line for a text or another entity and colors for up to four states |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |

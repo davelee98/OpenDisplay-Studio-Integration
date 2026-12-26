@@ -1120,11 +1120,23 @@ Home Assistant's word for it, or the usual unit, where Studio knows it. Web addr
 are not shown. The name stays that of the entity, so give it a **Label**
 such as "Target".
 
+**Second line** is a small line under the value. Pick an entity for it, write a text, or do both: the
+text stands before the value, as in "Feels like 18.2 °C". Without a text the entity shows its name.
+Its **Attribute** field works as above, so one card can show the target and the current temperature
+of a thermostat. When there is little room the text is cut first, and a card that is too low leaves
+the line out.
+
+**Color by state** gives the value and the icon a color for up to four states, such as red for
+"Unlocked". Choose the number of states first. The list has Home Assistant's names, and the color
+stays right in every language. **Alert below** and **Alert above** come first when both apply. Any
+other state has the color of the card. A black and white display shows no difference.
+
 ### Sources
 
 | Source | What to pick | Per pick |
 |---|---|---|
 | Entity | one entity | Label, Icon, Attribute |
+| Second line (optional) | one entity | Attribute |
 
 ### Options
 
@@ -1139,6 +1151,7 @@ such as "Target".
 | Show separator | `showSeparator` | on / off | on |
 | Alignment | `align` | one of `auto`, `left`, `center`, `right` | `auto` |
 | Value size | `valueSize` | one of `auto`, `small`, `medium`, `large` | `auto` |
+| Text of the second line | `secondaryText` | text | empty |
 
 **Thresholds**
 
@@ -1147,6 +1160,20 @@ such as "Target".
 | Alert below | `alertBelow` | text | empty |
 | Alert above | `alertAbove` | text | empty |
 | Alert color | `alertColor` | color | `accent` |
+
+**Color by state**
+
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Number of states | `coloredStates` | one of `none`, `1`, `2`, `3`, `4` | `none` |  |
+| State 1 | `state1` | state | empty | `coloredStates` is `1` or `2` or `3` or `4` |
+| Color 1 | `stateColor1` | color | `accent` | `coloredStates` is `1` or `2` or `3` or `4` |
+| State 2 | `state2` | state | empty | `coloredStates` is `2` or `3` or `4` |
+| Color 2 | `stateColor2` | color | `accent` | `coloredStates` is `2` or `3` or `4` |
+| State 3 | `state3` | state | empty | `coloredStates` is `3` or `4` |
+| Color 3 | `stateColor3` | color | `accent` | `coloredStates` is `3` or `4` |
+| State 4 | `state4` | state | empty | `coloredStates` is `4` |
+| Color 4 | `stateColor4` | color | `accent` | `coloredStates` is `4` |
 
 ### Examples
 
@@ -1157,6 +1184,7 @@ such as "Target".
 <tr><td align="center" valign="top"><img src="images/sensor-card-8.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td><td align="center" valign="top"><img src="images/sensor-card-9.png" alt="In Barlow Condensed, a big value in a narrow tile" width="160"><br><sub>In Barlow Condensed, a big value in a narrow tile</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-card-10.png" alt="In IBM Plex Mono" width="380"><br><sub>In IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/sensor-card-11.png" alt="In Atkinson Hyperlegible" width="240"><br><sub>In Atkinson Hyperlegible</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-card-12.png" alt="In Inter on a strip" width="380"><br><sub>In Inter on a strip</sub></td><td align="center" valign="top"><img src="images/sensor-card-13.png" alt="The target temperature of a thermostat, which is an attribute" width="380"><br><sub>The target temperature of a thermostat, which is an attribute</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sensor-card-14.png" alt="A second line with another entity" width="380"><br><sub>A second line with another entity</sub></td><td align="center" valign="top"><img src="images/sensor-card-15.png" alt="A second line with a text, in the color for the state of a lock" width="380"><br><sub>A second line with a text, in the color for the state of a lock</sub></td></tr>
 </table>
 
 ---

@@ -1035,6 +1035,7 @@ sensor Inklets.
 | `Reading(name, icon, value, unit, color, is_attribute=False)` | What one entity shows. `text` joins value and unit. An attribute can be long, so cut it |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
 | `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
+| `value_of(data, decimals, language="en")` | The value in the data of `entity_state` as `readings_of` shows it, without its unit |
 | `number_text(text, language)` | Write a numeric string with the decimal sign of the dashboard language. |
 | `format_temperature(value, unit, decimals, language="en")` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
 | `number_of(value)` | The number in a text, or `None` |
@@ -1271,6 +1272,7 @@ primitive, so both use the same controls:
 | `opendisplay_font` | Font list |
 | `opendisplay_ranges` | List of ranges |
 | `attribute` in `perSource` | Home Assistant's `ha-form`, with the attributes of the picked entity except those that hold a secret or say nothing on a picture |
+| `state` | Home Assistant's `ha-form`, with the states of an entity: the picked one in `perSource`, and the first pick of the first source in an option. When that pick has a field `attribute`, the list has the values of that attribute |
 | Anything else | Home Assistant's `ha-form` |
 
 An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
@@ -1455,7 +1457,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`section-title`][w-section] | none | 280 × 48 | 80 × 24 | none | `text`, `icon`, `align`, `showLine`, `size` |
-| [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
+| [`sensor-card`][w-card] | `entities`, 1; `secondary`, 1 (optional) | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `secondaryText`, `alertBelow`, `alertAbove`, `coloredStates` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
@@ -1466,9 +1468,8 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
 Clock and date, Energy overview, Section title and Sun and moon have no source. Each other one has
-one, marked `required` except in Countdown, which can use a typed date instead. All are version
-1.1.0 except Energy overview, which is 1.0.0, Sensor card, which is 2.1.0, and History chart, which
-is 1.3.0.
+one, marked `required` except in Countdown, which can use a typed date instead. Sensor card has a
+second, optional one. The versions are in each `widget.yml`.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
