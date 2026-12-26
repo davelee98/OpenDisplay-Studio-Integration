@@ -75,12 +75,31 @@ class SendLog:
         history = self._histories.get(device_id)
         return history.last()[::-1] if history else []
 
+    def find(self, device_id: str, send_id: str) -> LoggedSend | None:
+        """Return one of the last sends to a display by its ID."""
+        sends = self.sends(device_id)
+        return next((send for send in sends if send.id == send_id), None)
+
+    def last_confirmed(self, device_id: str) -> LoggedSend | None:
+        """Return the last send to a display that is known to have arrived."""
+        history = self._histories.get(device_id)
+        return history.last_confirmed if history else None
+
+    def all_sends(self) -> list[LoggedSend]:
+        """Return each send that is remembered, also one that only waits."""
+        listed = (
+            send for history in self._histories.values() for send in history.last()
+        )
+        return list(dict.fromkeys([*listed, *self._queued.values()]))
+
     def displays(self) -> list[str]:
         """Return the IDs of the displays whose sends are known."""
         return list(self._histories)
 
     def restore(self, device_id: str, sends: list[LoggedSend]) -> None:
-        """Take over what was stored, before anything is sent."""
+        """Take over what was stored, before anything is sent. Pictures never are."""
+        for send in sends:
+            send.lost_picture = "restarted" if send.was_drawn else None
         self._histories[device_id] = SendHistory(sends)
 
     @callback
@@ -156,9 +175,13 @@ class SendLog:
         send.end(dt_util.utcnow(), result, reason, words)
         history = self._histories.get(send.device_id)
         if history is not None:
-            history.tidy()
+            history.note_end(send)
             self._tell_result(send.device_id)
         self._end_listeners.tell(send)
+
+    def tell(self, device_id: str) -> None:
+        """Tell whoever shows the sends to a display that they changed."""
+        self._listeners.tell(device_id)
 
     def _tell_result(self, device_id: str) -> None:
         self._note_result()

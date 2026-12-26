@@ -2437,6 +2437,10 @@ the same display.
     unchanged. Record a new entry with the result (14.7) and keep the original entry intact.
   - Test that changing a sensor and editing the dashboard still gives a byte-for-byte match
     on resend. Check a repeated send, a queued send, a failed send and an evicted picture.
+  - [x] **15.16a** The backend: the pictures of the last 20 sends of each display, 16 MiB together.
+    The last one of each display that is known to have arrived goes last. Two commands for the panel
+    show a picture and send it again. A display that needs another size now is refused.
+  - [ ] **15.16b** Picture and "Send again" in the last sends of the panel.
 
 Steps 15.7–15.9 and 15.11–15.16 each bring their own tests with simulated time.
 

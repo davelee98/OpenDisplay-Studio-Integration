@@ -64,6 +64,9 @@
     "display_size": {
       "message": "The display \"{display}\" needs a picture of {display_size} pixels, but the dashboard \"{dashboard}\" gives one of {picture_size}."
     },
+    "display_changed": {
+      "message": "The display \"{display}\" now needs a picture of another size, so this one cannot be sent again."
+    },
     "upload_failed": {
       "message": "The picture could not be sent to the display \"{display}\". The log of Home Assistant says why."
     },

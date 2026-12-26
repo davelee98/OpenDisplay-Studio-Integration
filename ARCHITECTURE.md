@@ -378,7 +378,8 @@ the list is empty. Each has:
   while it waited.
 - `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
   `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
-  (after another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
+  (after another picture of Studio) or `retry`. `resent` is a person who sent an earlier picture
+  again. `detail` is the entity ID for `entity`, the time of the picture for `resent`, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
@@ -387,11 +388,51 @@ the list is empty. Each has:
   `render_failed` if it could not be drawn. `REASONS` in `send_history.py` has them all.
 - `words`: what OpenDisplay said, only with `display_failed`, without addresses and at most 200
   characters.
+- `picture`: `kept`, `no_room`, `restarted` or null, see below. It is not in the file.
+
+The last send that is known to have arrived is always one of the 20, however many failed since. So
+it is known after a restart too.
 
 In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
 `last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
 tells them in the order in which they began. A cause, result or reason needs a type in `types.ts`
 and a text in each `strings` file. One that the page does not know leaves a plain sentence.
+
+### The pictures of the last sends
+
+`kept_pictures.py` keeps the picture of each send in the log, so that a person can look at it and
+send it again. It is part of its `LoggedSend` and goes with it. The pictures can show private things:
+Studio has them in memory only and never writes them to a file or a log, and the problem report has
+only their number and size. If the user turns on the debug log of Home Assistant's WebSocket, that
+has all answers, also the pictures.
+
+All displays together have 16 MiB (`MAX_BYTES`). Equal pictures count once. Without room the oldest
+go first, then those that wait for a sleeping display, and last the newest confirmed picture of each
+display (`last_confirmed`). A picture that is being uploaded is in memory anyway. It counts from the
+end of the upload, so it can take the place of the one confirmed before it. One entry stands for
+several sends in a row that had no effect, and has the picture of the last of them.
+
+`picture` in `subscribe_sends` says whether it can be sent again: `kept`, `no_room` if it gave way to
+newer ones, `restarted` if Home Assistant was restarted since, and null if nothing was drawn. Two
+commands for administrators take `device_id` and `send_id`:
+
+- `opendisplay_studio/sent_picture` answers `{picture, rotation, digest, at}`: the PNG as a `data:`
+  address, how far the dashboard turned it, its digest, and when it was sent first. That can be later
+  than `at` of an entry that stands for several sends.
+- `opendisplay_studio/resend_picture` also takes that `digest` and answers `{delivery, isReplaced}`
+  like `send_to_device`.
+
+The errors are `not_found`, `picture_gone` with `no_room` or `restarted` as the message, and
+`send_failed`. `picture_changed` means that another failure came to the entry, with another picture
+than the one that the user looked at.
+
+`resending.py` draws nothing. It sends the same bytes with the settings of then, without those that
+the installed OpenDisplay no longer offers. It is a send of a person: at once, also in a pause, which
+goes on. A display that is not loaded, or needs a picture of another size (`display_changed`), is
+refused, and that is an entry too. An old picture does not make the display up to date, and it must
+not drop the request of an automation that waits with newer data for the same dashboard. So its
+`Delivery` has the name of the dashboard but no ID. A `resent` entry is never put together with
+another one.
 
 ### A display that cannot be updated
 
