@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
 )
 from scripts.widget_devkit.scenario import context_for, draw, load_states, with_options
+from tests.widgets.text_boxes import outside, overlapping, texts_on_bars
 
 WIDGET = "gauge"
 STATES = load_states(BUILTIN_WIDGET_DIRECTORY / WIDGET)
@@ -304,3 +305,142 @@ async def test_nothing_chosen_says_so() -> None:
     _, elements = await drawn_state(STATES["missing-sources"])
 
     assert any(e["type"] == "text" for e in elements)
+
+
+BAR_SIZES = [(96, 64), (120, 80), WIDE, (160, 240), (296, 128), (300, 80), (800, 480)]
+
+
+def bars_of(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [element for element in elements if element["type"] == "progress_bar"]
+
+
+def words_of(elements: list[dict[str, Any]]) -> list[str]:
+    return [element["value"] for element in elements if element["type"] == "text"]
+
+
+@pytest.mark.parametrize(
+    ("value", "progress"),
+    [("0", 0), ("25", 25), ("100", 100), ("-40", 0), ("250", 100)],
+)
+async def test_a_bar_is_filled_up_to_the_value(value: str, progress: float) -> None:
+    _, elements = await drawn_state(with_value(value, style="bar"))
+
+    assert [element["progress"] for element in bars_of(elements)] == [progress]
+    assert f"{value}.0 %" in words_of(elements)
+
+
+async def test_a_bar_shows_the_pixels_of_its_value() -> None:
+    state = with_value("50", style="bar")
+
+    image, elements = await drawn_state(state)
+
+    bar = bars_of(elements)[0]
+    middle = (bar["y_start"] + bar["y_end"]) // 2
+    length = bar["x_end"] - bar["x_start"]
+    pixels = image.convert("RGB")
+    assert pixels.getpixel((bar["x_start"] + round(length * 0.45), middle)) == BLACK
+    assert pixels.getpixel((bar["x_start"] + round(length * 0.55), middle)) != BLACK
+
+
+async def test_a_bar_has_its_limits_and_name_but_no_ticks() -> None:
+    _, elements = await drawn_state(with_value("40", style="bar", min=-10, max=60))
+
+    assert {"Living room", "-10", "60"} <= set(words_of(elements))
+    assert not [e for e in elements if e["type"] in {"line", "arc"}]
+
+
+async def test_a_bar_takes_the_color_of_each_range_it_passes_like_the_arc() -> None:
+    _, elements = await drawn_state(with_value("60", ranges=TRAFFIC, style="bar"))
+
+    assert [(e["progress"], e["fill"]) for e in bars_of(elements)] == [
+        (60, "yellow"),
+        (40, "green"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("orientation", "size", "is_standing"),
+    [
+        ("horizontal", (160, 240), False),
+        ("vertical", WIDE, True),
+        ("auto", WIDE, False),
+        ("auto", (160, 160), False),
+        ("auto", (160, 240), True),
+    ],
+)
+async def test_a_bar_lies_or_stands(
+    orientation: str, size: tuple[int, int], *, is_standing: bool
+) -> None:
+    state = with_value("30", style="bar", orientation=orientation)
+
+    _, elements = await drawn_state(state, size)
+
+    bar = bars_of(elements)[0]
+    width = bar["x_end"] - bar["x_start"]
+    height = bar["y_end"] - bar["y_start"]
+    assert (height > width) == is_standing
+    assert bar.get("direction", "right") == ("up" if is_standing else "right")
+
+
+async def test_limits_that_would_run_into_each_other_are_left_out() -> None:
+    state = with_value("30", style="bar", min=-123456, max=123456, showName=False)
+
+    _, wide = await drawn_state(state)
+    _, narrow = await drawn_state(state, (110, 100))
+
+    assert {"-123456", "123456"} <= set(words_of(wide))
+    assert words_of(narrow) == ["30.0 %"]
+
+
+async def test_a_standing_bar_has_the_highest_value_at_the_top() -> None:
+    state = with_value("30", style="bar", orientation="vertical")
+
+    _, elements = await drawn_state(state)
+
+    texts = {e["value"]: e for e in elements if e["type"] == "text"}
+    assert texts["100"]["y"] < texts["0"]["y"]
+
+
+async def test_a_sensor_that_cannot_be_read_has_no_bar_and_says_why() -> None:
+    state = with_options(
+        deepcopy(STATES["unavailable"]), {"style": "bar", "showValue": False}
+    )
+
+    _, elements = await drawn_state(state)
+
+    assert bars_of(elements) == []
+    assert words_of(elements) == ["Gone", "unavailable"]
+
+
+@pytest.mark.parametrize("orientation", ["horizontal", "vertical"])
+@pytest.mark.parametrize("size", BAR_SIZES)
+@pytest.mark.parametrize("value", ["7", "-12345.678", "unavailable"])
+async def test_the_value_beside_a_bar_is_whole_at_every_size(
+    value: str, size: tuple[int, int], orientation: str
+) -> None:
+    state = with_value(value, style="bar", orientation=orientation, decimals="auto")
+
+    _, elements = await drawn_state(state, size)
+
+    assert any(word.startswith(value) for word in words_of(elements))
+
+
+@pytest.mark.parametrize("orientation", ["horizontal", "vertical"])
+@pytest.mark.parametrize(
+    "state_id", ["normal", "load", "negative", "out-of-range", "unavailable"]
+)
+@pytest.mark.parametrize("size", [*BAR_SIZES, (24, 24), (64, 400)])
+async def test_nothing_of_a_bar_overlaps_or_leaves_the_frame(
+    state_id: str, size: tuple[int, int], orientation: str
+) -> None:
+    options = {"style": "bar", "orientation": orientation}
+    state = with_options(deepcopy(STATES[state_id]), options)
+
+    _, elements = await drawn_state(state, size)
+
+    assert overlapping(elements) == []
+    assert outside(elements, size) == []
+    assert texts_on_bars(elements) == []
+    for bar in bars_of(elements):
+        assert 0 <= bar["x_start"] <= bar["x_end"] < size[0]
+        assert 0 <= bar["y_start"] <= bar["y_end"] < size[1]

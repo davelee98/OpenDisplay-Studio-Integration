@@ -48,7 +48,7 @@ option of an existing widget, not a new one.
 | Status card: icon, label, big value, secondary text, min/max range, state colour, "all good" line | Sensor card; the second line and colours by state are planned in 9.13c. Sensor chart has the sparkline and min/max |
 | Entity tile shapes (square, wide, tall; with/without icon, name, unit) | Already the adaptive Sensor card |
 | Entity list (rows, separators, max rows) | Sensor list (done) and Status list (9.7) |
-| Progress bar and gauge (bar, ring, thresholds, orientation) | Gauge and Thermometer (done): ring, arc and thresholds; bars are planned in 9.13d |
+| Progress bar and gauge (bar, ring, thresholds, orientation) | Gauge and Thermometer (done): ring, arc, bar, thresholds and orientation. Sensor list has bars for several values (9.13d, done) |
 | Agenda / events with icons and "+N more events" | Agenda (9.2, done): an icon for each calendar and a last line with the number left out (9.13a) |
 | Clock and date, sunrise / sunset, uptime | Clock & date (9.6) |
 | Section title, divider / spacer | Section title (9.5); divider is the `line` primitive |

@@ -53,3 +53,17 @@ def overlapping(elements: list[dict[str, Any]]) -> list[tuple[str, str]]:
         if min(a.right, b.right) - max(a.x, b.x) > REACH
         and min(a.bottom, b.bottom) - max(a.y, b.y) > REACH
     ]
+
+
+def texts_on_bars(elements: list[dict[str, Any]]) -> list[str]:
+    """The texts that cover a part of a progress bar."""
+    bars = [element for element in elements if element["type"] == "progress_bar"]
+    return [
+        value
+        for value, box in _placements(elements)
+        if any(
+            min(box.right, bar["x_end"]) - max(box.x, bar["x_start"]) > REACH
+            and min(box.bottom, bar["y_end"]) - max(box.y, bar["y_start"]) > REACH
+            for bar in bars
+        )
+    ]

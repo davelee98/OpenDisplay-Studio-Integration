@@ -930,7 +930,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   - [ ] **9.13b** Table: rows with a name and up to four entities, column titles, a
     total.
   - [ ] **9.13c** Sensor card: a second line and colors by state.
-  - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.
+  - [x] **9.13d** Bars: a style of Gauge and an option of Sensor list.
   - [ ] **9.13e** Column grid with margin and gap that snapping can use.
   - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the
     review of an import.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show a value as a bar. The Gauge has the new style "Bar", lying or standing, with its minimum and
+  maximum and the colors of its ranges. A Sensor list can show a bar beside each value with "Show
+  bars", all on one scale, to compare the temperatures of rooms. Gauges and lists you already have do
+  not change.
 - Show an attribute of an entity, such as the target temperature of a thermostat. Sensor card, Sensor
   list, Gauge and Thermometer have the new field "Attribute" for each entity, with Home Assistant's
   own list. The value has Home Assistant's word for it, or the usual unit, where Studio knows it. Web

@@ -33,7 +33,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#device-card"><img src="images/device-card-1.png" width="150" alt="Device card"></a> | [**Device card**](#device-card) | The state and readings of one device, chosen automatically. |
 | <a href="#energy-overview"><img src="images/energy-overview-1.png" width="150" alt="Energy overview"></a> | [**Energy overview**](#energy-overview) | Solar, grid, battery and home, now and today, from Home Assistant's energy dashboard. |
-| <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
+| <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial or as a bar, lying or standing. |
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
 | <a href="#history-chart"><img src="images/history-chart-1.png" width="150" alt="History chart"></a> | [**History chart**](#history-chart) | Compare the recorded values of up to four entities. |
 | <a href="#hourly-weather-chart"><img src="images/hourly-weather-chart-1.png" width="150" alt="Hourly weather chart"></a> | [**Hourly weather chart**](#hourly-weather-chart) | The temperature of the next hours as a curve, with the rain as bars below it. |
@@ -628,7 +628,7 @@ None. There is nothing to pick for this widget.
 
 ## Gauge
 
-*The value of a sensor on a half dial, with a marker or a filled arc.*
+*The value of a sensor on a half dial or as a bar, lying or standing.*
 
 | Default size | Smallest | Id |
 |---|---|---|
@@ -637,22 +637,29 @@ None. There is nothing to pick for this widget.
 <p align="center"><img src="images/gauge-1.png" alt="Ranges: green, yellow from 40 and red from 80, as for the load of a processor" width="240"><br><sub>Ranges: green, yellow from 40 and red from 80, as for the load of a processor</sub></p>
 
 Shows the value of one numeric sensor on a half dial. A marker across the arc points
-at the value (or, with **Style: arc**, the arc is filled up to it), and the value is
+at the value (or, with **Style: Filled arc**, the arc is filled up to it), and the value is
 written in the middle, with its unit.
 
+**Style: Bar** draws a bar instead, filled up to the value. **Orientation** says how it lies: along
+the longer side of the frame unless you choose. A horizontal bar fills to the right, under the name
+and the value. A vertical one fills upwards, under the texts or in a wide frame beside them. A sensor
+without a number, such as one that is unavailable, has no bar and only says so.
+
 **Scale** sets the lowest and the highest value the dial shows. A value beyond either end
-is drawn at that end.
+is drawn at that end, and the text still says the true value.
 
 **Ranges** color the arc, as many as you want. Add one for each color and say where it
 starts; it lasts until the next one starts. The first one has no start to give: it begins
 at the lowest value. Green, then yellow from 40 and red from 80 is the usual load of a
 processor; on a scale from 0 to 1 the same ranges start at 0.4 and 0.8. Leave out the
 first range and the arc has no color before the second one starts. The colors are those
-of your display. A filled arc takes the color of each range it passes.
+of your display. A filled arc or a bar takes the color of each range it passes. What a bar fills
+before the first range has the color of the text.
 
-The ticks are one for every tenth of the scale, and under the ends of the arc are the
-lowest and the highest value. In a small frame the ticks and then the limits and the name
-are left out, so the dial itself is as big as it can be.
+On the dial the ticks are one for every tenth of the scale, and under the ends of the arc are the
+lowest and the highest value. A bar has no ticks. In a small frame the ticks and the limits and
+then the name are left out, so the dial or the bar and its value are as big as they can be. When a
+vertical bar leaves no room for a long value in a small frame, the bar lies down.
 
 **Attribute** shows an attribute of the entity instead of its state. A thermostat, water heater,
 humidifier or weather entity needs one, such as the current humidity, because its state is a word.
@@ -673,8 +680,9 @@ humidifier or weather entity needs one, such as the current humidity, because it
 | Show value | `showValue` | on / off | on |  |
 | Show unit | `showUnit` | on / off | on | `showValue` is on |
 | Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `1` | `showValue` is on |
-| Style | `style` | one of `needle`, `arc` | `needle` |  |
-| Show ticks | `showTicks` | on / off | on |  |
+| Style | `style` | one of `needle`, `arc`, `bar` | `needle` |  |
+| Orientation | `orientation` | one of `auto`, `horizontal`, `vertical` | `auto` | `style` is `bar` |
+| Show ticks | `showTicks` | on / off | on | `style` is `needle` or `arc` |
 | Show minimum and maximum | `showLimits` | on / off | on |  |
 
 **Scale**
@@ -701,6 +709,8 @@ humidifier or weather entity needs one, such as the current humidity, because it
 <tr><td align="center" valign="top"><img src="images/gauge-12.png" alt="White on black" width="240"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/gauge-13.png" alt="Nothing chosen yet" width="240"><br><sub>Nothing chosen yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/gauge-14.png" alt="In IBM Plex Mono" width="240"><br><sub>In IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/gauge-15.png" alt="The filled arc in Barlow Condensed" width="240"><br><sub>The filled arc in Barlow Condensed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/gauge-16.png" alt="In Inter on a tall frame" width="160"><br><sub>In Inter on a tall frame</sub></td><td align="center" valign="top"><img src="images/gauge-17.png" alt="In Atkinson Hyperlegible on a tag" width="296"><br><sub>In Atkinson Hyperlegible on a tag</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/gauge-18.png" alt="A bar, lying in a wide frame" width="240"><br><sub>A bar, lying in a wide frame</sub></td><td align="center" valign="top"><img src="images/gauge-19.png" alt="A standing bar in a tall frame, with ranges" width="160"><br><sub>A standing bar in a tall frame, with ranges</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/gauge-20.png" alt="A standing bar beside its texts" width="240"><br><sub>A standing bar beside its texts</sub></td><td align="center" valign="top"><img src="images/gauge-21.png" alt="A bar on a flat tag, with a scale that starts below zero" width="296"><br><sub>A bar on a flat tag, with a scale that starts below zero</sub></td></tr>
 </table>
 
 ---
@@ -1228,6 +1238,12 @@ such as "Target".
 
 <p align="center"><img src="images/sensor-list-1.png" alt="A list in the colors of a Spectra 6 display" width="380"><br><sub>A list in the colors of a Spectra 6 display</sub></p>
 
+**Show bars** puts a bar between the name and the value of each entity. **Minimum of the bars** and
+**Maximum of the bars** are the same for all rows, so that the bars can be compared, such as 18 to 26
+for the temperatures of rooms. A value outside them empties or fills its bar, and the number stays
+true. A row without a number has no bar. A value that sets off an alert colors its bar too. In a
+narrow list the text gets smaller for the bars. A frame with no room for them shows none.
+
 **Attribute** shows an attribute of an entity instead of its state, such as the target temperature of
 a thermostat. Each entity has its own; leave it empty for the state. Web addresses and secrets are not
 shown. An entity can be in the list
@@ -1244,13 +1260,16 @@ two Sensor cards.
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show icon | `showIcon` | on / off | on |
-| Show name | `showName` | on / off | on |
-| Show unit | `showUnit` | on / off | on |
-| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `auto` |
-| Show dividers | `showDividers` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show icon | `showIcon` | on / off | on |  |
+| Show name | `showName` | on / off | on |  |
+| Show unit | `showUnit` | on / off | on |  |
+| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `auto` |  |
+| Show dividers | `showDividers` | on / off | on |  |
+| Show bars | `showBars` | on / off | off |  |
+| Minimum of the bars | `min` | number | `0` | `showBars` is on |
+| Maximum of the bars | `max` | number | `100` | `showBars` is on |
 
 **Thresholds**
 
@@ -1273,7 +1292,7 @@ two Sensor cards.
 <tr><td align="center" valign="top"><img src="images/sensor-list-4.png" alt="Without frame and dividers" width="380"><br><sub>Without frame and dividers</sub></td><td align="center" valign="top"><img src="images/sensor-list-5.png" alt="Names only in Polish" width="380"><br><sub>Names only in Polish</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-list-6.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td><td align="center" valign="top"><img src="images/sensor-list-7.png" alt="A smaller text size" width="380"><br><sub>A smaller text size</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-list-8.png" alt="Numbers that line up in IBM Plex Mono" width="380"><br><sub>Numbers that line up in IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/sensor-list-9.png" alt="In Barlow Condensed" width="380"><br><sub>In Barlow Condensed</sub></td></tr>
-<tr><td align="center" valign="top"><img src="images/sensor-list-10.png" alt="In Atkinson Hyperlegible on a tall frame" width="380"><br><sub>In Atkinson Hyperlegible on a tall frame</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sensor-list-10.png" alt="In Atkinson Hyperlegible on a tall frame" width="380"><br><sub>In Atkinson Hyperlegible on a tall frame</sub></td><td align="center" valign="top"><img src="images/sensor-list-11.png" alt="With bars from 18 to 26 °C, and an alert above 24 °C" width="380"><br><sub>With bars from 18 to 26 °C, and an alert above 24 °C</sub></td></tr>
 </table>
 
 ---

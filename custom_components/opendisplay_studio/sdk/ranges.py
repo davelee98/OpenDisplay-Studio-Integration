@@ -15,6 +15,16 @@ class Span:
     color: str
 
 
+def scale_of(options: dict[str, Any]) -> tuple[float, float]:
+    """
+    Return the lowest and highest value of the options `min` and `max`.
+
+    A scale without a length is one unit long.
+    """
+    low, high = float(options["min"]), float(options["max"])
+    return (low, high) if high > low else (low, low + 1)
+
+
 def spans_of(ranges: list[dict[str, Any]], low: float, high: float) -> list[Span]:
     """
     Return the colored stretches of a scale from `low` to `high`.

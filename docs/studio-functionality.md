@@ -384,13 +384,13 @@ only when it matters. A hidden one keeps its value, and
 | Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
-| Sensor list | Show several entity readings in rows |
+| Sensor list | Show several entity readings in rows, with a bar for each on one scale if wanted |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
-| Gauge | Place a value on a half dial with a marker or arc |
+| Gauge | Place a value on a half dial with a marker or arc, or on a bar that lies or stands |
 | Thermometer | Place a temperature needle on a round dial |
 
 Sensor card, Sensor list, Gauge and Thermometer can show an attribute of an entity instead of its

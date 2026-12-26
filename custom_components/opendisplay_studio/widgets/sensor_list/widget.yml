@@ -1,7 +1,7 @@
 api: 1
 id: sensor-list
 name: Sensor list
-version: 1.2.0
+version: 1.3.0
 description: The values of several entities, one line each.
 icon: mdi:format-list-bulleted
 category: Sensors
@@ -55,6 +55,20 @@ options:
         label: Show dividers
         default: true
         selector: { boolean: {} }
+      - key: showBars
+        label: Show bars
+        default: false
+        selector: { boolean: {} }
+      - key: min
+        label: Minimum of the bars
+        default: 0
+        selector: { number: { mode: box, step: any } }
+        showWhen: { showBars: true }
+      - key: max
+        label: Maximum of the bars
+        default: 100
+        selector: { number: { mode: box, step: any } }
+        showWhen: { showBars: true }
   - section: thresholds
     fields:
       - key: alertBelow
