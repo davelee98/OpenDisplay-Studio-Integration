@@ -52,7 +52,11 @@
     "light.main": {
       "state": "on",
       "attributes": {
-        "brightness_pct": 80
+        "supported_color_modes": [
+          "brightness"
+        ],
+        "color_mode": "brightness",
+        "brightness": 204
       }
     },
     "sensor.indoor_temperature": {
@@ -63,11 +67,15 @@
     },
     "sensor.indoor_lowest": {
       "state": "21.0",
-      "attributes": {}
+      "attributes": {
+        "unit_of_measurement": "°C"
+      }
     },
     "sensor.indoor_highest": {
       "state": "23.5",
-      "attributes": {}
+      "attributes": {
+        "unit_of_measurement": "°C"
+      }
     },
     "lock.main_door": {
       "state": "locked",
@@ -101,8 +109,8 @@
       {
         "start": "2025-08-25T09:00:00+00:00",
         "end": "2025-08-25T10:00:00+00:00",
-        "summary": "Meeting",
-        "location": "Room 2"
+        "summary": "Production meeting",
+        "location": "Conference room"
       },
       {
         "start": "2025-08-25T20:15:00+00:00",
@@ -135,7 +143,13 @@
       {
         "start": "2025-08-25T15:00:00+00:00",
         "end": "2025-08-25T16:00:00+00:00",
-        "summary": "Review",
+        "summary": "Project review",
+        "location": "Office"
+      },
+      {
+        "start": "2025-08-25T16:30:00+00:00",
+        "end": "2025-08-25T17:00:00+00:00",
+        "summary": "Planning",
         "location": "Office"
       }
     ],

@@ -42,7 +42,9 @@ The main dashboard of mockup 02 is rebuilt at 800 × 480 for a black, white, red
 (9.13h). A test draws it and compares it with
 [its picture](../../../tests/fixtures/community_dashboard/picture.png).
 [The dashboard](../../../tests/fixtures/community_dashboard/dashboard.json) is a file that can be
-imported. It has a Clock, a Hero weather, an Agenda and eight Sensor cards. The four
+imported. The import does not bring the background: first copy
+[landscape.png](../../../tests/fixtures/community_dashboard/landscape.png) to the folder `www` in the
+configuration folder of Home Assistant (`config/www`). The dashboard has a Clock, a Hero weather, an Agenda and eight Sensor cards. The four
 status cards have the structure of one group template. ROADMAP 9.13h says what differs from the mockup.
 
 The landscape is made for Studio by `scripts/community_landscape.py`, from polygons and dots. The

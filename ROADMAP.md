@@ -973,14 +973,16 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
     The four status cards have the structure of one group template. The landscape is drawn
     by `scripts/community_landscape.py`, because that of the mockup is not ours.
 
-    *Not as in the mockup, because the Inklets have no option for it:* the weekday and the
-    date in two colors and with the year (Clock); the weather without its icon and the
-    highest temperature in red (Hero weather); colored times, dotted lines between events
-    and longer titles in a narrow Agenda, which cuts them; a value in another color than its
-    icon (Sensor card). A Sensor card needs a height of 80 pixels, so the strip of metrics is
-    higher. In low cards its name and second line are only 10 to 13 pixels, so they are text
-    elements in the groups. The curve of the temperature needs a Sensor chart, so the card
-    shows its range as text.
+    *What Studio cannot do as in the mockup:* the highest temperature of the day in red,
+    because Hero weather has one color for it and templates have no forecast; in an Agenda,
+    colored times, an icon for each event, and dotted lines between the events; and a Sensor
+    card lower than 80 pixels, so the strip of metrics is higher. The name and the second line
+    of a low Sensor card have no option for their size and are only 10 to 13 pixels, so they
+    are text elements in the groups.
+
+    Text and icon elements can also do the red date and an icon in another color than its
+    value, so the black date and the red "412" are choices of this test and not limits of
+    Studio.
 
 - [x] **9.14 Small sizes.** Battery, Calendar, Sensor card, Sensor chart, Sensor list,
   Waste collection and Weather lose nothing between their minimum and default size. Only

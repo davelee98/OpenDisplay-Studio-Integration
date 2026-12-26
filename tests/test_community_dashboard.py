@@ -18,11 +18,13 @@ import pytest
 from homeassistant.core import ServiceCall, SupportsResponse
 from PIL import Image
 
+from custom_components.opendisplay_studio.compiler import async_compile_dashboard
 from custom_components.opendisplay_studio.dashboard_files import export_group_file
 from custom_components.opendisplay_studio.dashboard_import import (
     Installation,
     prepare_new,
 )
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
 from custom_components.opendisplay_studio.items import every_item
 from custom_components.opendisplay_studio.measure import use_font_directories
@@ -181,6 +183,39 @@ async def test_it_looks_as_the_mockup_asks_and_has_no_warning(
         marked = marked_picture(expected, drawn)
         side_by_side([expected, drawn, marked]).save(comparison)
         pytest.fail(f"The dashboard looks different, see {comparison}")
+
+
+@pytest.mark.usefixtures("home")
+@pytest.mark.parametrize(
+    ("state", "attributes", "shown"),
+    [
+        ("on", {"brightness": 204}, "Brightness 80%"),
+        ("on", {"brightness": None}, "Not dimmable"),
+        ("on", {}, "Not dimmable"),
+        ("off", {"brightness": None}, "Switched off"),
+        ("off", {}, "Switched off"),
+        ("unavailable", {}, "No answer"),
+    ],
+)
+async def test_the_card_of_the_light_is_right_in_every_state(
+    hass: HomeAssistant,
+    design: dict[str, Any],
+    state: str,
+    attributes: dict[str, Any],
+    shown: str,
+) -> None:
+    hass.states.async_set("light.main", state, attributes)
+
+    checked = validate_dashboard(design, CATALOG)
+    compiled = await async_compile_dashboard(hass, checked, CATALOG)
+
+    assert compiled.warnings == []
+    elements = compiled.elements
+    texts = [element["value"] for element in elements if element["type"] == "text"]
+    assert shown in texts
+    assert not [text for text in texts if "None" in text]
+    discs = [element["fill"] for element in elements if element["type"] == "circle"]
+    assert discs.count("yellow") == (state == "on")
 
 
 @pytest.mark.usefixtures("home")

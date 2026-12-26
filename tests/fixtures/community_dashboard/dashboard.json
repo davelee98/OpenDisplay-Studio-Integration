@@ -122,9 +122,9 @@
                     "name": "Value",
                     "frame": {
                       "x": 0,
-                      "y": 16,
+                      "y": 9,
                       "width": 146,
-                      "height": 82
+                      "height": 91
                     },
                     "widget": {
                       "type": "sensor-card",
@@ -152,9 +152,9 @@
                     "primitive": {
                       "type": "text",
                       "value": "Feels like",
-                      "x": 54,
-                      "y": 19,
-                      "size": 17,
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
                       "font": "BarlowCondensed-Bold.ttf"
                     }
                   }
@@ -179,9 +179,9 @@
                     "name": "Value",
                     "frame": {
                       "x": 0,
-                      "y": 16,
+                      "y": 9,
                       "width": 146,
-                      "height": 82
+                      "height": 91
                     },
                     "widget": {
                       "type": "sensor-card",
@@ -209,9 +209,9 @@
                     "primitive": {
                       "type": "text",
                       "value": "Humidity",
-                      "x": 54,
-                      "y": 19,
-                      "size": 17,
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
                       "font": "BarlowCondensed-Bold.ttf"
                     }
                   },
@@ -252,9 +252,9 @@
                     "name": "Value",
                     "frame": {
                       "x": 0,
-                      "y": 16,
+                      "y": 9,
                       "width": 146,
-                      "height": 82
+                      "height": 91
                     },
                     "widget": {
                       "type": "sensor-card",
@@ -282,9 +282,9 @@
                     "primitive": {
                       "type": "text",
                       "value": "Wind",
-                      "x": 54,
-                      "y": 19,
-                      "size": 17,
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
                       "font": "BarlowCondensed-Bold.ttf"
                     }
                   },
@@ -325,9 +325,9 @@
                     "name": "Value",
                     "frame": {
                       "x": 0,
-                      "y": 16,
+                      "y": 9,
                       "width": 146,
-                      "height": 82
+                      "height": 91
                     },
                     "widget": {
                       "type": "sensor-card",
@@ -355,9 +355,9 @@
                     "primitive": {
                       "type": "text",
                       "value": "Rain",
-                      "x": 54,
-                      "y": 19,
-                      "size": 17,
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
                       "font": "BarlowCondensed-Bold.ttf"
                     }
                   },
@@ -424,7 +424,8 @@
           },
           "options": {
             "font": "BarlowCondensed-Bold.ttf",
-            "maxEvents": 5,
+            "textSize": 15,
+            "maxEvents": 6,
             "days": 1,
             "groupByDay": false,
             "showLocation": true,
@@ -571,12 +572,12 @@
               "value": "…",
               "x": 40,
               "y": 120,
-              "size": 18,
+              "size": 20,
               "anchor": "lm",
               "font": "BarlowCondensed-Bold.ttf"
             },
             "expressions": {
-              "value": "Brightness {{ state_attr('light.main', 'brightness_pct') }}%"
+              "value": "{% set brightness = state_attr('light.main', 'brightness') %}{% if brightness is number %}Brightness {{ (brightness / 2.55) | round }}%{% elif is_state('light.main', 'on') %}Not dimmable{% elif is_state('light.main', 'off') %}Switched off{% else %}No answer{% endif %}"
             }
           }
         ]
@@ -718,7 +719,7 @@
               "value": "…",
               "x": 40,
               "y": 120,
-              "size": 18,
+              "size": 20,
               "anchor": "lm",
               "font": "BarlowCondensed-Bold.ttf"
             },
@@ -868,7 +869,7 @@
               "value": "…",
               "x": 40,
               "y": 120,
-              "size": 18,
+              "size": 20,
               "anchor": "lm",
               "font": "BarlowCondensed-Bold.ttf"
             },
@@ -1014,7 +1015,7 @@
               "value": "…",
               "x": 40,
               "y": 120,
-              "size": 18,
+              "size": 20,
               "anchor": "lm",
               "font": "BarlowCondensed-Bold.ttf"
             },
