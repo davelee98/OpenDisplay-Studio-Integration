@@ -58,6 +58,10 @@ class RefreshState:
     # How often it could not be sent since it last worked, and when that was.
     failures: int = 0
     failed_at: datetime | None = None
+    # How many of them were because of the display, whatever picture it is, and how many
+    # come from the dashboard before this one.
+    display_failures: int = 0
+    earlier_failures: int = 0
 
     def note_change(self, now: datetime, cause: Cause) -> None:
         """Note that the picture may be out of date."""
@@ -74,18 +78,35 @@ class RefreshState:
     def begin_again(self, now: datetime, cause: Cause) -> None:
         """Note that the display gets this dashboard anew, whatever was before."""
         self.forget_failures()
+        self.begin_turn(now, cause)
+
+    def begin_turn(self, now: datetime, cause: Cause) -> None:
+        """Do the same, but a display that failed before is not tried earlier."""
         self.changed_at = None
         self.note_change(now, cause)
 
-    def note_failure(self, now: datetime) -> None:
-        """Note that the display did not get the picture."""
+    def take_over_failures(self, before: RefreshState) -> None:
+        """Go on with the failures of a display that gets another dashboard now."""
+        self.failures = self.display_failures = before.display_failures
+        self.earlier_failures = before.display_failures
+        self.failed_at = before.failed_at if before.display_failures else None
+
+    def note_earlier_failure(self, now: datetime) -> None:
+        """Note that the display did not get the dashboard before this one."""
+        self.failures += 1
+        self.display_failures = self.earlier_failures = self.failures
+        self.failed_at = now
+
+    def note_failure(self, now: datetime, *, is_of_display: bool = True) -> None:
+        """Note that the display did not get the picture, or that it was not drawn."""
         self.note_change(now, RETRY)
         self.failures += 1
+        self.display_failures += is_of_display
         self.failed_at = now
 
     def forget_failures(self) -> None:
         """Do not wait for the next attempt any longer."""
-        self.failures = 0
+        self.failures = self.display_failures = self.earlier_failures = 0
         self.failed_at = None
 
     def note_begun(self, now: datetime) -> None:
@@ -150,7 +171,7 @@ class RefreshState:
 
     def why(self, longest: timedelta) -> Cause:
         """Return what makes the display due first."""
-        if self.failures:
+        if self.failures > self.earlier_failures:
             return RETRY
         checks = self._checks(longest)
         if not checks or (self.changed_at and self.cause.kind in BEGINNINGS):

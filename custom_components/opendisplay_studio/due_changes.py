@@ -111,6 +111,11 @@ class Change:
         """Return whether it goes out without regard to the shortest interval."""
         return self.is_return or self.pace == "at_once"
 
+    @property
+    def is_next_turn(self) -> bool:
+        """Return whether a list went on by itself, and nobody chose the dashboard."""
+        return self.is_turn and self.cause.kind == "turn"
+
     def in_pause(self) -> Change:
         """Return it without its hurry, because the end of a pause passes nothing."""
         return replace(self, pace="paced", is_return=False, is_press=False)
@@ -138,7 +143,7 @@ def due_now(change: Change | None, latest: Delivery | None) -> Change | None:
     """Return the change if nothing on its way brings it or is newer."""
     if change is None or latest is None:
         return change
-    if _was_replaced(change, latest):
+    if was_replaced(change, latest):
         return None
     if latest.has_failed:
         return change
@@ -154,7 +159,7 @@ def after_news(
 
     `latest` is the newest picture of Studio.
     """
-    if latest is not None and _was_replaced(change, latest):
+    if latest is not None and was_replaced(change, latest):
         return None
     if delivery.counts_from is None:
         return change
@@ -167,7 +172,7 @@ def is_overtaken(change: Change, latest: Delivery | None) -> bool:
     return latest is not None and not latest.has_failed and _is_newer(latest, change)
 
 
-def _was_replaced(change: Change, latest: Delivery) -> bool:
+def was_replaced(change: Change, latest: Delivery) -> bool:
     """
     Return whether somebody sent a picture past Studio instead of this change.
 

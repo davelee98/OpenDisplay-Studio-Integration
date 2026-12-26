@@ -75,6 +75,14 @@ class Waiting(NamedTuple):
     send_at: datetime | None = None
 
 
+class _NotSentError(Exception):
+    """The picture was drawn, but the display did not get it."""
+
+    def __init__(self, reason: HomeAssistantError) -> None:
+        super().__init__()
+        self.reason = reason
+
+
 def _is_hurried(change: Change | None) -> bool:
     return change is not None and change.is_hurried
 
@@ -134,6 +142,24 @@ class DisplayRefresher:
     def dashboard_id(self) -> str:
         """Which dashboard the display is kept up to date with."""
         return self._dashboard_id
+
+    @property
+    def waits_for_others(self) -> bool:
+        """Whether only other displays keep a picture away that has not failed."""
+        reason = self.waiting.reason if self.waiting else None
+        return reason == "other_display" and not self._state.failures
+
+    @callback
+    def take_over_failures(self, before: DisplayRefresher) -> None:
+        """
+        Go on with the failures of the display after another refresher.
+
+        No turn passes while an attempt can still succeed. So one that goes on has just
+        failed, and only the one before does not know it yet.
+        """
+        self._state.take_over_failures(before._state)
+        if before._begun_at is not None:
+            self._state.note_earlier_failure(dt_util.utcnow())
 
     @property
     def drawn_at(self) -> datetime | None:
@@ -293,7 +319,9 @@ class DisplayRefresher:
             self._studio.update_problems.note_failure(
                 self._device_id, begun_at, "not_ended"
             )
-            self._note_failure("The last attempt did not end in time")
+            self._note_failure(
+                "The last attempt did not end in time", is_of_display=True
+            )
         if self._studio.pauses.current(self._device_id) is not None:
             # Nothing is tried in a pause, and after it nothing waits for that.
             self._state.forget_failures()
@@ -349,7 +377,10 @@ class DisplayRefresher:
         is_new = change.number != self._change_number
         self._change_number = change.number
         if is_new and (change.is_press or not had_change):
-            self._state.begin_again(now, change.cause)
+            if change.is_next_turn:
+                self._state.begin_turn(now, change.cause)
+            else:
+                self._state.begin_again(now, change.cause)
         elif self._state.changed_at is None:
             self._state.note_change(now, change.cause)
 
@@ -424,6 +455,8 @@ class DisplayRefresher:
     def _wait(
         self, reason: RefreshReason | None, send_at: datetime | None = None
     ) -> None:
+        if self.waits_for_others and reason != "other_display":
+            self._rules.note_wait_for_others(self._device_id)
         waiting = reason and Waiting(reason, self._dashboard_id, send_at)
         if waiting != self.waiting:
             self.waiting = waiting or None
@@ -480,6 +513,8 @@ class DisplayRefresher:
         """Send the dashboard. The end of the turn makes this look again."""
         try:
             await self._async_send(cause, change)
+        except _NotSentError as err:
+            self._note_failure(without_addresses(err.reason), is_of_display=True)
         except (HomeAssistantError, DashboardCompileError, OdlRenderError) as err:
             self._note_failure(without_addresses(err))
         except Exception as err:  # noqa: BLE001 - nobody else would hear of it
@@ -502,13 +537,17 @@ class DisplayRefresher:
         )
         outcome = sent.outcomes[self._device_id]
         if isinstance(outcome, HomeAssistantError):
-            raise outcome
+            raise _NotSentError(outcome)
         if not self._is_shown(outcome):
             # Somebody else was faster, or it has to wait now. It stays due.
             self._state.note_change(dt_util.utcnow(), cause)
 
-    def _note_failure(self, reason: str) -> None:
-        """Try again later, and log only the first failure of a row."""
+    def _note_failure(self, reason: str, *, is_of_display: bool = False) -> None:
+        """
+        Try again later, and log only the first failure of a row.
+
+        If it is of the display, the next dashboard of a list would fail too.
+        """
         log = LOGGER.debug if self._state.failures else LOGGER.warning
         log(
             'The display "%s" could not be kept up to date with dashboard %s. Studio '
@@ -517,4 +556,4 @@ class DisplayRefresher:
             self._dashboard_id,
             reason,
         )
-        self._state.note_failure(dt_util.utcnow())
+        self._state.note_failure(dt_util.utcnow(), is_of_display=is_of_display)

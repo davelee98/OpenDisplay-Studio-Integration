@@ -437,8 +437,15 @@ that the normal dashboard is another one.
   that tells nothing accepted it, or when the same picture was there already. Until then it counts
   from when its turn was due. So the list also goes on while nothing arrives, because the display
   sleeps or cannot be reached, in a pause, or while a rule is shown. Turns that nobody saw are never
-  made up for. If a person or an automation sent something else shortly before, the time begins only
-  when the shortest interval lets the dashboard go out, or it would be left out.
+  made up for. If another picture arrives first, the time begins only when the shortest interval lets
+  the dashboard go out.
+- **A turn is held** while its first picture has not arrived and the display gets any picture from
+  Studio, or waits only for other displays. Otherwise uploads that take longer than a turn would leave
+  out dashboards, always the same ones if their times fit. The time begins at the end of the hold,
+  also if the upload failed. If it was the picture of this turn that failed, only its end is moved
+  there. An upload that is stuck, a display that sleeps and one that failed before hold nothing. So a
+  dashboard is only left out if the display cannot be updated for a whole turn, or if others send
+  their pictures more often than the shortest interval.
 - An entry whose dashboard is deleted, a Draft, broken or of another size is passed over, and has no
   time of its own. If only one can be shown it stays. If none can, the place stays, and the display
   says what is wrong as for a single dashboard.
@@ -452,11 +459,18 @@ that the normal dashboard is another one.
 **A turn** is a `paced` change of `due_changes.py` with `is_turn`. It is there as long as the entry
 of now has not arrived. Other than for a change of a rule, a newer picture of a person or an
 automation does not void it: that stays for the shortest interval, and then the turn follows. Only
-a picture that somebody sent past Studio stays for the rest of the turn. The turn goes out with the
+a picture that somebody sent past Studio stays for the rest of the turn. This also holds for the
+dashboard that returns after a rule: if another picture takes its place, it has its turn afterwards.
+The turn goes out with the
 origin `turn` and the cause `turn`, or `chosen` if the user made the list or chose the dashboard. It
 does not wait for the five seconds of a refresh. The content of a dashboard is not refreshed if the
 next one would have to wait because of that picture. This holds for each cause, but not for the
 first picture of an entry and not after a failure.
+
+A turn is nobody's choice, so a display that cannot be reached is not tried more often because of it,
+and only the first failure is a warning in the log. `DisplayRefresher.take_over_failures` hands the
+failures on. Those of drawing stay with their dashboard. A picture that arrives, a choice, a press, a
+pause and the return after a rule forget them.
 
 The place is written 1 second after the user moved it. What follows from the clock is written at
 most every 15 minutes, and at a normal stop. The timer that looks at the next end of a rule also

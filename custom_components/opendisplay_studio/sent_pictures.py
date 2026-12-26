@@ -265,6 +265,13 @@ class SentPictures:
         display = self._displays.get(device_id)
         return bool(display and display.open_uploads)
 
+    def is_busy(self, device_id: str) -> bool:
+        """Return whether a picture for this display is drawn or uploaded now."""
+        display = self._displays.get(device_id)
+        now = dt_util.utcnow()
+        senders = display.senders if display else []
+        return any(not is_stuck(now, begun_at) for _, begun_at in senders)
+
     @contextmanager
     def sending(self, device_id: str, origin: Origin) -> Iterator[None]:
         """Note that somebody sends to a display, from the request to its end."""

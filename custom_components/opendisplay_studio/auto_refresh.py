@@ -84,6 +84,11 @@ class AutoRefresh:
         target = self._studio.running_rules.target(device_id)
         return target and Waiting("starting", target.dashboard_id, self._begins_at)
 
+    def waits_for_others(self, device_id: str) -> bool:
+        """Return whether a display would get its picture now but for other displays."""
+        refresher = self._refreshers.get(device_id)
+        return refresher is not None and refresher.waits_for_others
+
     def _is_wanted(self, device_id: str) -> bool:
         """Return whether Studio sends to a display by itself."""
         is_automatic = device_id in self._studio.schedules.automatic()
@@ -241,6 +246,7 @@ class AutoRefresh:
         refresher = self._refreshers.get(device_id)
         rules = self._studio.running_rules
         resting = self._resting[device_id]
+        before = refresher
         is_automatic = device_id in self._studio.schedules.automatic()
         if refresher is not None and refresher.dashboard_id != dashboard_id:
             self._drawn_at[device_id] = refresher.drawn_at
@@ -260,8 +266,21 @@ class AutoRefresh:
             refresher.is_automatic = is_automatic
             refresher.drawn_at = self._drawn_at.pop(device_id, None)
         self._refreshers[device_id] = refresher
+        if before not in (None, refresher) and self._is_failing_at_turn(device_id):
+            refresher.take_over_failures(before)
         for one in self._refreshers_of(device_id):
             one.note_automatic(is_automatic=is_automatic)
+
+    def _is_failing_at_turn(self, device_id: str) -> bool:
+        """
+        Return whether the next dashboard of a list comes while a display fails.
+
+        That is no choice of anybody, so it is no reason to try more often.
+        """
+        change = self._studio.running_rules.change(device_id)
+        latest = self._studio.sent_pictures.latest(device_id)
+        has_arrived = latest is None or latest.counts_from is not None
+        return change is not None and change.is_next_turn and not has_arrived
 
     def _stop_one(self, device_id: str) -> None:
         refresher = self._refreshers.pop(device_id)

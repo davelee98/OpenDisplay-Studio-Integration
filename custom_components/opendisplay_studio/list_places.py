@@ -8,7 +8,8 @@ looks again when the next turn is due, and keeps the places in its file.
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, NamedTuple, cast
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
 
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
@@ -35,6 +36,11 @@ if TYPE_CHECKING:
 
     from . import OpenDisplayStudioData
     from .schedules import Schedule
+
+
+# How soon to look again at a turn that is over but held. The end of an upload is mostly
+# told before.
+HELD_TIME: Final = timedelta(seconds=10)
 
 
 class _Known(NamedTuple):
@@ -66,16 +72,20 @@ class ListPlaces:
         hass: HomeAssistant,
         save: Callable[[], None],
         save_sometimes: Callable[[], None],
+        is_held: Callable[[str], bool],
     ) -> None:
         """
         Know of no place.
 
         `save` is called when the user moved a list, and `save_sometimes` when it went
-        on by itself. That also follows from an older place.
+        on by itself. That also follows from an older place. `is_held` says whether a
+        display is about to get a picture. No turn that waits for its first one passes
+        meanwhile.
         """
         self._hass = hass
         self._save = save
         self._save_sometimes = save_sometimes
+        self._is_held = is_held
         self._places: dict[str, Place] = {}
         self._known: dict[str, _Known] = {}
         # Those for which another dashboard may be shown than at the last look.
@@ -153,10 +163,13 @@ class ListPlaces:
         return known, replace(now, is_chosen=True) if is_new else now
 
     def _moved(self, owner: str, known: _Known, place: Place | None) -> Place:
+        now = dt_util.utcnow()
+        if place is not None and not place.has_arrived and self._is_held(owner):
+            now = min(now, place.since)
         return place_at(
             known.entries,
             place,
-            dt_util.utcnow(),
+            now,
             known.can_show.__contains__,
             longest_wait=self._studio.schedules.minimum_interval(owner),
         )
@@ -240,6 +253,25 @@ class ListPlaces:
         if place is not None and not place.has_arrived and until > place.since:
             self._places[owner] = replace(place, since=until)
 
+    @callback
+    def note_answer(self, owner: str, dashboard_id: str) -> None:
+        """
+        Note that an upload ended without an arrival while a turn waits.
+
+        No turn passed during it. The one of now begins if the upload was not for it.
+        Else it is over at the earliest now, so that the next one has all its time.
+        """
+        place, known = self._places.get(owner), self._known.get(owner)
+        if place is None or known is None:
+            return
+        entry = next((one for one in known.entries if one.id == place.entry_id), None)
+        if entry is None:
+            return
+        since = dt_util.utcnow()
+        if entry.dashboard_id == dashboard_id:
+            since -= timedelta(minutes=entry.minutes or 0)
+        self.note_wait(owner, since)
+
     def outstanding(self, owner: str) -> Place | None:
         """Return the place if the display has to get the dashboard whose turn it is."""
         place, known = self._places.get(owner), self._known.get(owner)
@@ -266,9 +298,14 @@ class ListPlaces:
         return turn_ends_at(known.entries, place, known.can_show.__contains__)
 
     def next_turns(self) -> list[datetime]:
-        """Return when the turns of now end, as far as that is known."""
-        ends = (self.next_turn_at(owner) for owner in self._places)
-        return [end for end in ends if end is not None]
+        """Return when to look at the turns of now again, as far as that is known."""
+        ends = []
+        for owner in self._places:
+            end = self.next_turn_at(owner)
+            if end is not None:
+                is_held = end <= dt_util.utcnow() and self._is_held(owner)
+                ends.append(dt_util.utcnow() + HELD_TIME if is_held else end)
+        return ends
 
     def describe(self, owner: str) -> dict[str, Any]:
         """Return what the panel is told about the list of a display, if it has one."""
@@ -277,7 +314,9 @@ class ListPlaces:
             return {}
         known, place = found
         end = turn_ends_at(known.entries, place, known.can_show.__contains__)
-        ends_at = {"endsAt": end.isoformat()} if end else {}
+        # A turn that is held goes on, and nobody knows until when.
+        is_known = end is not None and end > dt_util.utcnow()
+        ends_at = {"endsAt": end.isoformat()} if end and is_known else {}
         return {"turn": {"entryId": place.entry_id, **ends_at}}
 
 

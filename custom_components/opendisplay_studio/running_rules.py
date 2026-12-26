@@ -31,6 +31,7 @@ from .due_changes import (
     is_overtaken,
     new_change,
     showing,
+    was_replaced,
 )
 from .list_places import ListPlaces
 from .listeners import Listeners
@@ -74,6 +75,10 @@ AGAIN_TIME: Final = timedelta(hours=1)
 PRESS_TIME: Final = timedelta(seconds=10)
 # A timer may be late, so a fixed time counts as missed until this has passed.
 LATENESS: Final = timedelta(seconds=2)
+
+
+# What OpenDisplay says at the end of an upload that brought nothing so far.
+ANSWERS: Final = frozenset({"queued", "unconfirmed", "failed"})
 
 
 class _IgnoredStart(NamedTuple):
@@ -126,7 +131,9 @@ class RunningRules:
         # What ran when Studio was loaded, with the rules of then. It is needed until
         # all missed times are made up for.
         self._ran: dict[str, list[tuple[Running, Rule]]] = {}
-        self.places = ListPlaces(hass, self._plan_save, self._plan_save_of_turn)
+        self.places = ListPlaces(
+            hass, self._plan_save, self._plan_save_of_turn, self._is_turn_held
+        )
         # Whether a turn has passed that is not in the file.
         self._has_unsaved_turn = False
         self.limit = RuleLimit(hass)
@@ -662,10 +669,10 @@ class RunningRules:
         change = self._changes.get(device_id)
         if change is not None:
             latest = self._latest(device_id)
-            left = after_news(change, delivery, latest)
-            self._set_change(device_id, left)
-            if change.is_turn:
-                self._note_news_of_turn(delivery, is_done=left is None)
+            self._set_change(device_id, after_news(change, delivery, latest))
+            if latest is not None and was_replaced(change, latest):
+                self._note_replaced(device_id)
+        self._go_on_with_turn(delivery)
         if (
             delivery.counts_from is not None
             and delivery.dashboard_id != self._arrived.get(device_id)
@@ -682,15 +689,55 @@ class RunningRules:
         self.places.note_shown(device_id, dashboard_id, moment)
         self._plan_look()
 
-    def _note_news_of_turn(self, delivery: Delivery, *, is_done: bool) -> None:
-        """Take in what became of a picture while a dashboard waits for its turn."""
-        device_id = delivery.device_id
-        target = self._targets.get(device_id)
-        if is_done and target is not None:
-            # Somebody has replaced it past Studio, and that stays until the next one.
+    def _note_replaced(self, device_id: str) -> None:
+        """Let a picture stay for the rest of a turn that somebody sent past Studio."""
+        target = self._target_from_list(device_id)
+        if target is not None:
             self._note_arrival(device_id, target.dashboard_id)
-        elif delivery.counts_from is not None and delivery.origin in OTHERS:
+
+    def _target_from_list(self, device_id: str) -> Target | None:
+        """Return what a display should show if the next turn changes it."""
+        target = self._targets.get(device_id)
+        return target if target is not None and _is_from_list(target) else None
+
+    def _go_on_with_turn(self, delivery: Delivery) -> None:
+        """
+        Take in what became of a picture while a dashboard waits for its turn.
+
+        That may also be the last one of the dashboard before, or one that took the
+        place of the return after a rule. The dashboard still has its turn after it.
+        """
+        device_id = delivery.device_id
+        target = self._target_from_list(device_id)
+        if target is None or self.places.outstanding(device_id) is None:
+            return
+        if delivery.counts_from is not None:
             self._let_turn_wait(device_id)
+        elif delivery.status in ANSWERS:
+            self.places.note_answer(device_id, delivery.dashboard_id)
+            self._plan_look()
+        if device_id not in self._changes:
+            self._set_change(device_id, self._change_by_turn(device_id, target, None))
+            self._listeners.tell(device_id)
+
+    def _is_turn_held(self, device_id: str) -> bool:
+        """
+        Return whether a display gets a picture now, or waits for another display.
+
+        Else an upload that takes longer than a turn would leave out dashboards, and
+        with bad luck the same ones each time.
+        """
+        return self._target_from_list(device_id) is not None and (
+            self._studio.sent_pictures.is_busy(device_id)
+            or self._studio.auto_refresh.waits_for_others(device_id)
+        )
+
+    @callback
+    def note_wait_for_others(self, device_id: str) -> None:
+        """Let a turn begin only now, because other displays were on their way."""
+        if self._target_from_list(device_id) is not None:
+            self.places.note_wait(device_id, dt_util.utcnow())
+            self._plan_look()
 
     def _let_turn_wait(self, device_id: str) -> None:
         """Let the time of the next dashboard not pass during the shortest interval."""
@@ -811,7 +858,11 @@ class RunningRules:
             return None
         if change is not None:
             return change
-        if self._showing(device_id).dashboards == {target.dashboard_id}:
+        latest = self._latest(device_id)
+        # After a failure anything may be there.
+        has_failed = latest is not None and latest.has_failed
+        is_there = self._showing(device_id).dashboards == {target.dashboard_id}
+        if is_there and not has_failed:
             self.places.note_shown(device_id, target.dashboard_id)
             return None
         self._let_turn_wait(device_id)
