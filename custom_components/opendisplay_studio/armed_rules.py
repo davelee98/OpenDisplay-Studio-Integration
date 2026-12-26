@@ -28,6 +28,7 @@ from .listeners import Listeners
 from .rule_clock import LOOK_BACK, FixedTime, fixed_times, last_time
 from .rule_triggers import (
     CAN_ARM_BEFORE_THE_START,
+    async_before_the_start,
     async_listen_to,
     async_validated,
     press_in,
@@ -120,8 +121,7 @@ class ArmedRules:
             self._begin()
         elif CAN_ARM_BEFORE_THE_START:
             # Before the event of the start, so that a trigger can hear that.
-            job = HassJob(self._async_begin)
-            self._stops.append(self._hass.async_add_startup_job(job))
+            self._stops.append(async_before_the_start(self._hass, self._async_begin))
         else:
             # Before 2026.8 the trigger is told of the start when it is armed.
             self._stops.append(async_at_started(self._hass, self._begin_after_start))
