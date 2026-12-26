@@ -20,6 +20,7 @@ import {
   row,
   text,
 } from "./layout-helpers";
+import { fingersOn, moveFingers } from "./touch-helpers";
 import type { Dashboard, StudioItem, WidgetItem } from "../src/types";
 
 /** An Inklet becomes a group of the elements that it draws now, once the user agrees. */
@@ -386,6 +387,76 @@ test.describe("an answer that comes late", () => {
     await expect(changed(page)).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     expect((await items(page))[0]).toMatchObject({ kind: "widget" });
+  });
+
+  for (const { fingers, does } of [
+    { fingers: 1, does: "rests on it" },
+    { fingers: 1, does: "moves the view" },
+    { fingers: 2, does: "zoom" },
+  ]) {
+    test(`waits until no finger is left that ${does}`, async ({ page }) => {
+      const box = await outline(
+        page,
+        does === "moves the view" ? "row" : "living"
+      ).boundingBox();
+      if (!box) throw new Error("It is not visible");
+      const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const places = [middle, { x: middle.x + 90, y: middle.y }];
+      const touch = await fingersOn(page);
+      await touch("touchStart", middle);
+      if (does === "moves the view") {
+        await moveFingers(touch, [middle], [{ x: middle.x, y: middle.y + 40 }]);
+      }
+      if (fingers === 2) {
+        await touch("touchStart", ...places);
+        await moveFingers(touch, places, [
+          middle,
+          { x: middle.x + 180, y: middle.y },
+        ]);
+      }
+      await finishCommands(page, CONVERT);
+      await expect.poll(() => callCount(page, CONVERT)).toBe(1);
+      await page.waitForTimeout(200);
+      await expect(dialog(page)).toHaveCount(0);
+
+      await touch("touchEnd");
+      await expect(dialog(page)).toBeVisible();
+    });
+  }
+
+  test("tells of a drag that another finger took back once all are lifted", async ({
+    page,
+  }) => {
+    const box = await outline(page, "living").boundingBox();
+    if (!box) throw new Error("It is not visible");
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const to = { x: from.x + 40, y: from.y + 30 };
+    const touch = await fingersOn(page);
+    await touch("touchStart", from);
+    await moveFingers(touch, [from], [to]);
+    await finishCommands(page, CONVERT);
+    await expect.poll(() => callCount(page, CONVERT)).toBe(1);
+    await touch("touchStart", to, { x: to.x + 90, y: to.y });
+    await page.waitForTimeout(200);
+    await expect(dialog(page)).toHaveCount(0);
+
+    await touch("touchEnd");
+    await expect(changed(page)).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test("ends when the user leaves Design with a finger down", async ({
+    page,
+  }) => {
+    const box = await outline(page, "living").boundingBox();
+    if (!box) throw new Error("It is not visible");
+    const touch = await fingersOn(page);
+    await touch("touchStart", { x: box.x + 30, y: box.y + 30 });
+    await finishCommands(page, CONVERT);
+    await page.keyboard.press("Control+e");
+    await expect(stopped(page)).toBeVisible();
+    await touch("touchEnd");
+    await expect(dialog(page)).toHaveCount(0);
   });
 
   test("also waits for a drag in the tree", async ({ page }) => {

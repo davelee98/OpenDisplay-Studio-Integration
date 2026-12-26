@@ -1,7 +1,7 @@
-/** The file a dashboard is exported to and imported from: the parts the panel handles. */
+/** The files of dashboards and groups: the parts of them that the panel handles. */
 
 import { readYaml, writeYaml } from "./dashboard-yaml";
-import { isNameTooLong } from "./stored-limits";
+import { isNameTooLong, MAX_DEPTH, MAX_ITEMS } from "./stored-limits";
 import { codeFrom, messageFrom } from "./error-message";
 import { fileSizeLabel } from "./font-file";
 import { strings } from "./strings";
@@ -9,7 +9,7 @@ import { isRecord } from "./widget-fields";
 
 const FALLBACK_FILE_NAME = "dashboard";
 
-/** The ways to write a dashboard file; both hold the same document. */
+/** The ways to write a file; both hold the same document. */
 export type DashboardFileFormat = "json" | "yaml";
 
 const YAML_EXTENSION = /\.ya?ml$/i;
@@ -46,12 +46,13 @@ export const MAX_WEB_ADDRESSES = 100;
 /** An escaped half of a character in JSON, but not a backslash the text itself has. */
 const HALF_CHARACTER = /(?<!\\)(?:\\\\)*\\ud[89a-f]/;
 
-/** The name of the file for a dashboard: its name as a slug, so it is safe on any system. */
+/** The name of an exported file: what it is called as a slug, so it is safe on any system. */
 export const exportFileName = (
-  dashboardName: string,
-  format: DashboardFileFormat
+  name: string,
+  format: DashboardFileFormat,
+  fallback = FALLBACK_FILE_NAME
 ): string => {
-  const slug = dashboardName
+  const slug = name
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -59,7 +60,7 @@ export const exportFileName = (
     .replace(/ł/g, "l")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `${slug || FALLBACK_FILE_NAME}.${format}`;
+  return `${slug || fallback}.${format}`;
 };
 
 /** What a dashboard file has in it, and the type of file it is, for the browser. */
@@ -169,7 +170,8 @@ const readJson = (text: string): unknown => {
 type ChosenFile = Blob & { name?: string };
 
 /**
- * The content of a dashboard file the user chose; a file that is no use raises a message.
+ * The content of the file of a dashboard or a group that the user chose; a file that is no use
+ * raises a message.
  * Home Assistant closes the connection on a message it cannot read, so what would make one is
  * refused here. The content is measured as it is sent, not as the file spells it, so the
  * format of the file makes no difference after it is parsed.
@@ -185,8 +187,10 @@ export const readDashboardFile = async (file: ChosenFile): Promise<unknown> => {
   if (hasInfiniteNumber(content)) {
     throw new Error(strings.app.numberNotFinite);
   }
-  if (isRecord(content) && isRecord(content.dashboard)) {
-    checkFallbackSizes(content.dashboard.items, "items");
+  if (isRecord(content)) {
+    const { dashboard, group } = content;
+    if (isRecord(dashboard)) checkFallbackSizes(dashboard.items, "items");
+    if (isRecord(group)) checkFallbackSizes([group], "items");
   }
   const sent = JSON.stringify(content);
   if (new TextEncoder().encode(sent).length > MAX_DASHBOARD_BYTES) {
@@ -204,7 +208,25 @@ export const readDashboardFile = async (file: ChosenFile): Promise<unknown> => {
 
 /** What to tell the user when the backend refuses a file, or it cannot be read at all. */
 export const importFailure = (error: unknown): string => {
+  const group = strings.groupFile;
   switch (codeFrom(error)) {
+    // What a file of the right format lacks is told in the words of the backend, below.
+    case "not_a_dashboard_file":
+      return strings.app.notADashboardFile;
+    case "file_too_new":
+      return strings.app.fileTooNew;
+    case "file_is_group":
+      return group.isGroup;
+    case "file_is_dashboard":
+      return group.isDashboard;
+    case "not_a_group_file":
+      return group.notAGroupFile;
+    case "too_many_elements":
+      return group.tooManyElements(MAX_ITEMS);
+    case "nested_too_deep":
+      return group.tooDeep(MAX_DEPTH);
+    case "invalid_group":
+      return group.invalid(messageFrom(error, ""));
     case "file_is_basic":
       return strings.app.fileIsBasic;
     case "file_is_advanced":

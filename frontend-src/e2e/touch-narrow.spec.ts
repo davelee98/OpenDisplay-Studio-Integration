@@ -1,0 +1,278 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  libraryItem,
+  openDashboard,
+  openKitchen,
+  openWithDashboards,
+  openWithWidgets,
+  storedDashboard,
+} from "./helpers";
+import {
+  dragWithFinger,
+  fingersOn,
+  moveFingers,
+  tap,
+  type Point,
+} from "./touch-helpers";
+import type { ItemBounds } from "../src/types";
+
+/** Fingers on a phone, where the panels are in a sheet that takes its room from the canvas. */
+
+test.use({ hasTouch: true });
+
+const PHONE = { width: 360, height: 740 };
+const TURNED = { width: 740, height: 460 };
+
+const tab = (page: Page, name: string) =>
+  page.locator("ods-panel-sheet").getByRole("tab", { name, exact: true });
+const anySheet = (page: Page) => page.locator("ods-panel-sheet .sheet");
+const undo = (page: Page) =>
+  page.getByRole("button", { name: "Undo", exact: true });
+const rows = (page: Page) => page.locator("ods-structure [role=treeitem]");
+const element = (page: Page, id: string) =>
+  page.locator(`ods-canvas [data-item-id="${id}"]`).first();
+
+const boxOf = async (part: Locator): Promise<ItemBounds> => {
+  const box = await part.boundingBox();
+  if (!box) throw new Error("It is not visible");
+  return box;
+};
+const middleOf = ({ x, y, width, height }: ItemBounds): Point => ({
+  x: x + width / 2,
+  y: y + height / 2,
+});
+const canvasBox = (page: Page) => boxOf(page.locator("ods-canvas .canvas"));
+const stageBox = (page: Page) =>
+  boxOf(page.locator("ods-canvas .canvas-stage"));
+
+/** The view follows a new size of the stage a moment later. */
+const settle = (page: Page) => page.waitForTimeout(200);
+
+/** Whether the display is whole in the middle of the stage, and fills it one way. */
+const expectFitted = async (page: Page) => {
+  await settle(page);
+  const shown = await canvasBox(page);
+  const room = await stageBox(page);
+  const share = Math.max(shown.width / room.width, shown.height / room.height);
+  expect(share).toBeGreaterThan(0.8);
+  expect(share).toBeLessThan(0.96);
+  expect(middleOf(shown).x).toBeCloseTo(middleOf(room).x, -0.5);
+  expect(middleOf(shown).y).toBeCloseTo(middleOf(room).y, -0.5);
+};
+
+/** A place on the stage beside the display. */
+const besideDisplay = async (page: Page): Promise<Point> => {
+  const { x, y, width } = await stageBox(page);
+  return { x: x + width / 2, y: y + 12 };
+};
+
+test.describe("the stage changes while a finger is down", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await openKitchen(page);
+    await expectFitted(page);
+  });
+
+  test("turning the phone fits the view again once the finger is lifted", async ({
+    page,
+  }) => {
+    const before = await canvasBox(page);
+    const touch = await fingersOn(page);
+    await touch("touchStart", await besideDisplay(page));
+    await page.setViewportSize(TURNED);
+    await settle(page);
+    // Not under the finger.
+    expect((await canvasBox(page)).width).toBeCloseTo(before.width, 0);
+
+    await touch("touchEnd");
+    await expectFitted(page);
+    expect((await canvasBox(page)).width).not.toBeCloseTo(before.width, 0);
+  });
+
+  test("so does the sheet, and closing it", async ({ page }) => {
+    const large = await canvasBox(page);
+    const touch = await fingersOn(page);
+    for (const isOpen of [true, false]) {
+      const before = await canvasBox(page);
+      await touch("touchStart", await besideDisplay(page));
+      await tab(page, "Elements").click();
+      await expect(anySheet(page)).toBeVisible({ visible: isOpen });
+      await settle(page);
+      expect((await canvasBox(page)).width).toBeCloseTo(before.width, 0);
+      await touch("touchEnd");
+      await expectFitted(page);
+    }
+    expect((await canvasBox(page)).width).toBeCloseTo(large.width, 0);
+  });
+
+  test("a view that the finger has moved stays as it is", async ({ page }) => {
+    const before = await canvasBox(page);
+    const from = await besideDisplay(page);
+    const touch = await fingersOn(page);
+    await touch("touchStart", from);
+    await moveFingers(touch, [from], [{ x: from.x + 60, y: from.y + 10 }]);
+    await page.setViewportSize(TURNED);
+    await settle(page);
+    await touch("touchEnd");
+    await settle(page);
+    const after = await canvasBox(page);
+    expect(after.width).toBeCloseTo(before.width, 0);
+    expect(middleOf(after).x).toBeCloseTo(
+      middleOf(await stageBox(page)).x + 60,
+      -0.5
+    );
+  });
+
+  test("a press on a tab takes the drag back and opens the sheet", async ({
+    page,
+  }) => {
+    await tap(page, middleOf(await boxOf(element(page, "temperature"))));
+    await expect(page.locator("ods-canvas .selection.selected")).toHaveCount(1);
+    const shown = await canvasBox(page);
+    const before = await boxOf(element(page, "temperature"));
+    const from = middleOf(before);
+    const touch = await fingersOn(page);
+    await touch("touchStart", from);
+    await moveFingers(touch, [from], [{ x: from.x + 40, y: from.y + 40 }]);
+    await expect
+      .poll(async () => (await boxOf(element(page, "temperature"))).x)
+      .toBeGreaterThan(before.x + 10);
+
+    await tab(page, "Elements").click();
+    await expect(anySheet(page)).toBeVisible();
+    await touch("touchEnd");
+    await expect(undo(page)).toBeDisabled();
+    await expectFitted(page);
+
+    await tab(page, "Elements").click();
+    await expectFitted(page);
+    expect((await canvasBox(page)).width).toBeCloseTo(shown.width, 0);
+    expect((await boxOf(element(page, "temperature"))).x).toBeCloseTo(
+      before.x,
+      0
+    );
+  });
+
+  test("a second finger on a tab takes the drag back too", async ({ page }) => {
+    await tap(page, middleOf(await boxOf(element(page, "temperature"))));
+    const before = await boxOf(element(page, "temperature"));
+    const from = middleOf(before);
+    const to = { x: from.x + 40, y: from.y + 40 };
+    const touch = await fingersOn(page);
+    await touch("touchStart", from);
+    await moveFingers(touch, [from], [to]);
+    await touch("touchStart", to, middleOf(await boxOf(tab(page, "Add"))));
+    await touch("touchEnd");
+    await expect(undo(page)).toBeDisabled();
+  });
+});
+
+test.describe("a finger on the sheet", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await openKitchen(page);
+    await tap(page, middleOf(await boxOf(element(page, "temperature"))));
+  });
+
+  test("scrolls it and leaves the canvas where it is", async ({ page }) => {
+    await tap(page, middleOf(await boxOf(tab(page, "Properties"))));
+    await expect(anySheet(page)).toBeVisible();
+    await settle(page);
+    const before = await canvasBox(page);
+    const panel = page.locator("ods-inspector .properties");
+    const { x, y, height } = await boxOf(panel);
+    await dragWithFinger(page, { x: x + 6, y: y + height - 20 }, 0, -120);
+    await expect
+      .poll(() => panel.evaluate((list) => list.scrollTop))
+      .toBeGreaterThan(40);
+    expect(await canvasBox(page)).toEqual(before);
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("adds a tile where it lets go of it", async ({ page }) => {
+    await tap(page, middleOf(await boxOf(tab(page, "Add"))));
+    await settle(page);
+    const count = await rows(page).count();
+    const tile = middleOf(await boxOf(libraryItem(page, "Text")));
+    const display = await canvasBox(page);
+    const place = middleOf(display);
+    await dragWithFinger(page, tile, place.x - tile.x, place.y - tile.y);
+    await expect(rows(page)).toHaveCount(count + 1);
+    expect(await canvasBox(page)).toEqual(display);
+    await undo(page).click();
+    await expect(rows(page)).toHaveCount(count);
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("lets go of a tile when another finger comes", async ({ page }) => {
+    await tap(page, middleOf(await boxOf(tab(page, "Add"))));
+    await settle(page);
+    const count = await rows(page).count();
+    const tile = middleOf(await boxOf(libraryItem(page, "Text")));
+    const place = middleOf(await canvasBox(page));
+    const touch = await fingersOn(page);
+    await touch("touchStart", tile);
+    await moveFingers(touch, [tile], [place]);
+    const ghost = page.locator("ods-library .catalog-drag-ghost");
+    await expect(ghost).toBeVisible();
+    await touch("touchStart", place, await besideDisplay(page));
+    await expect(ghost).toHaveCount(0);
+    await touch("touchEnd");
+    await settle(page);
+    await expect(rows(page)).toHaveCount(count);
+    await expect(undo(page)).toBeDisabled();
+  });
+});
+
+test("tapping Properties leaves the Layout step, so two taps join nothing", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "AB");
+  await page.setViewportSize(PHONE);
+  await tap(page, middleOf(await boxOf(tab(page, "Layout"))));
+  await expect(page.locator("ods-region-layer .cell").first()).toBeVisible();
+  await tap(page, middleOf(await boxOf(tab(page, "Properties"))));
+  const slots = page.locator("ods-region-layer .slot");
+  await expect(slots).toHaveCount(4);
+  await settle(page);
+
+  await tap(page, middleOf(await boxOf(slots.nth(0))));
+  await tap(page, middleOf(await boxOf(slots.nth(1))));
+  await expect(
+    page.locator("ods-inspector").getByRole("heading", { level: 2 }).first()
+  ).toHaveText("sensor-card_2");
+  await expect(slots).toHaveCount(4);
+});
+
+test("two fingers zoom from a fit below 25 % without a jump", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const hall = storedDashboard("hall", "Hall");
+  await openWithDashboards(page, [
+    { ...hall, display: { ...hall.display, width: 800, height: 480 } },
+  ]);
+  await openDashboard(page, "Hall");
+  await tab(page, "Add").click();
+  await expectFitted(page);
+  const fitted = await canvasBox(page);
+  expect(fitted.width).toBeLessThan(800 * 0.25);
+
+  const { x, y } = middleOf(fitted);
+  const pair = (half: number): Point[] => [
+    { x: x - half, y },
+    { x: x + half, y },
+  ];
+  const touch = await fingersOn(page);
+  await touch("touchStart", ...pair(50));
+  await moveFingers(touch, pair(50), pair(55));
+  await expect
+    .poll(async () => (await canvasBox(page)).width / fitted.width)
+    .toBeCloseTo(1.1, 1);
+  // Not further out than the fit.
+  await moveFingers(touch, pair(55), pair(30));
+  await expect
+    .poll(async () => (await canvasBox(page)).width)
+    .toBeCloseTo(fitted.width, 0);
+  await touch("touchEnd");
+});

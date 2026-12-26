@@ -11,6 +11,7 @@ import {
   SCHEDULE,
   storedDashboard,
 } from "./helpers";
+import { fingersOn } from "./touch-helpers";
 
 /** What the frame of a display hides: the fields in its details, and the edges on the canvas. */
 
@@ -18,6 +19,7 @@ const SET = "opendisplay_studio/set_display_margins";
 const COMPOSE = "opendisplay_studio/compose_preview";
 const NAME = "Hallway display";
 const MARGINS = { top: 40, right: 0, bottom: 0, left: 80 };
+const NO_MARGINS = { top: 0, right: 0, bottom: 0, left: 0 };
 const PORTRAIT = { width: 480, height: 800, rotation: 90 };
 
 const DAY = storedDashboard("day", "My day");
@@ -459,6 +461,29 @@ test.describe("the canvas of a display whose frame hides its edges", () => {
       stage.y + stage.height / 2,
       0
     );
+  });
+
+  test("fits the view again only when the finger is lifted", async ({
+    page,
+  }) => {
+    await openFramed(page);
+    const view = page.locator(".canvas-viewport");
+    // The dashboard is not in the middle, because the frame hides more at one side.
+    await expect(view).not.toHaveAttribute("style", /translate\(0px, 0px\)/);
+    const framed = await view.getAttribute("style");
+    // The next picture is that of a display without a frame. It comes while a finger is down.
+    await changeDisplay(page, "hallway", { margins: NO_MARGINS });
+    await onCommand(page, COMPOSE, "wait");
+    await libraryItem(page, "Rectangle").click();
+    const stage = await boxOf(page.locator(".canvas-stage"));
+    const touch = await fingersOn(page);
+    await touch("touchStart", { x: stage.x + 20, y: stage.y + 20 });
+    await page.waitForTimeout(500);
+    await finishCommands(page, COMPOSE);
+    await expect(cover(page)).toHaveCount(0);
+    expect(await view.getAttribute("style")).toBe(framed);
+    await touch("touchEnd");
+    await expect(view).not.toHaveAttribute("style", framed ?? "");
   });
 
   for (const zoom of ["fitted", "at 100 %"]) {

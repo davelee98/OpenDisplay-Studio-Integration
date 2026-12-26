@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { hasSomethingToTell, importNotes } from "./import-notes";
+import {
+  hasGroupReport,
+  hasSomethingToTell,
+  importNotes,
+  scaleNotes,
+} from "./import-notes";
 import { strings } from "./strings";
 
 const NOTHING = {
@@ -52,5 +57,38 @@ describe("hasSomethingToTell", () => {
         webAddresses: [address],
       })
     ).toBe(true);
+  });
+});
+
+describe("hasGroupReport", () => {
+  const plain = {
+    report: NOTHING,
+    colorsToMap: [],
+    adjusted: false,
+    templated: [],
+    minimum: [],
+  };
+
+  it("is about the report, the colors and the size", () => {
+    const missing = { ...NOTHING, missingFonts: ["Own.ttf"] };
+    const color = { source: "red", suggestion: "black" };
+
+    expect(hasGroupReport(plain)).toBe(false);
+    expect(hasGroupReport({ ...plain, report: missing })).toBe(true);
+    expect(hasGroupReport({ ...plain, colorsToMap: [color] })).toBe(true);
+    expect(hasGroupReport({ ...plain, adjusted: true })).toBe(true);
+  });
+
+  it("is also about elements that did not get smaller, even alone", () => {
+    const text = strings.groupFile;
+    const review = { ...plain, templated: ["Bar"], minimum: ["Label"] };
+
+    expect(hasGroupReport({ ...plain, templated: ["Bar"] })).toBe(true);
+    expect(hasGroupReport({ ...plain, minimum: ["Label"] })).toBe(true);
+    expect(scaleNotes(plain)).toEqual([]);
+    expect(scaleNotes(review)).toEqual([
+      { ...text.templated, names: ["Bar"] },
+      { ...text.minimum, names: ["Label"] },
+    ]);
   });
 });

@@ -984,11 +984,13 @@ test("supports zoom, wheel panning, reset, fit and resizable collapsible panels"
     clientX: box.x + 4,
     clientY: box.y + 100,
     pointerId: 1,
+    buttons: 1,
   });
   await page.locator("body").dispatchEvent("pointermove", {
     clientX: box.x - 70,
     clientY: box.y + 100,
     pointerId: 1,
+    buttons: 1,
   });
   await page.locator("body").dispatchEvent("pointerup", {
     clientX: box.x - 70,

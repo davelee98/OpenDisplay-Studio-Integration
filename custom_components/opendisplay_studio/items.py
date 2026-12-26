@@ -109,14 +109,23 @@ def _naming(label: str) -> Iterator[None]:
         raise
 
 
-def _count(raw_items: list[Any]) -> int:
+def count_items(raw_items: list[Any]) -> int:
     """Return the number of elements at any depth, before they are validated."""
     count = len(raw_items)
     for raw in raw_items:
         children = raw.get("children") if isinstance(raw, dict) else None
         if isinstance(children, list):
-            count += _count(children)
+            count += count_items(children)
     return count
+
+
+def container_levels(raw: object) -> int:
+    """Return how many containers are in each other, before they are validated."""
+    if not isinstance(raw, dict) or raw.get("kind") != CONTAINER_KIND:
+        return 0
+    children = raw.get("children")
+    inside = children if isinstance(children, list) else []
+    return 1 + max(map(container_levels, inside), default=0)
 
 
 def _item_state(
@@ -520,7 +529,7 @@ def validate_items(
     """Validate and normalize the whole item tree of a dashboard."""
     if not isinstance(raw_items, list):
         fail("items must be a list")
-    if _count(raw_items) > MAX_ITEMS:
+    if count_items(raw_items) > MAX_ITEMS:
         fail(f"items must contain at most {MAX_ITEMS} items")
     walk = _Walk(registry, primitives, width, height)
     items = [

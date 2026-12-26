@@ -266,7 +266,9 @@ determine position and size. There is no free placement, structure tree or arran
 
 Drag a widget to another region, or select it and press an arrow key to move it to the
 neighbouring one. If that region holds a widget, the two swap. Only the regions of the widgets
-change, and it is one undo step. Escape or a drop beside the regions changes nothing.
+change, and it is one undo step. Escape or a drop beside the regions changes nothing. A finger drags
+only the widget of the selected region. On any other region, and on the cells in Layout, it moves
+the view. It moves a line between regions at once.
 
 **Changing the layout keeps the widgets.** A widget stays where its region is still there: a
 joined region keeps the first occupied one of its parts, and a split one keeps its widget in the
@@ -334,6 +336,14 @@ outlines and drop targets on the backend image using measured item bounds. The s
 that resize leave the middle of an element free, however small it is, so that dragging it there
 moves it. The points of a small line or polygon do not.
 
+- With a finger, only a selected element that can be moved is dragged. Everywhere else one finger
+  moves the view, and a tap selects or deselects. Two fingers zoom from 25 % to 500 % around the
+  point between them. If the first one was dragging something, that is taken back without an undo
+  step. The handles reach further outside on a touch screen. There is no selection box by finger.
+  Each press counts by itself, so a laptop with a mouse and a touch screen has both. Only one drag
+  runs at a time: a press of another pointer takes it back, as leaving Design does.
+  When the phone is turned or a panel opens while a finger is down, a view that was fitted is
+  fitted again once the finger is lifted.
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
   step. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
   to 15° increments. Whole-display rotation is separate.
@@ -815,6 +825,18 @@ check it, and that part stays, even when another part is replaced. That is so fo
 - a function, filter or test for entities that gets anything but whole quoted ids, such as a variable
 - any function, filter or test for areas, devices, floors, labels or integrations
 - an id put together from parts, a template from another file, and one that is not valid
+
+**A group can be a file of its own.** `opendisplay-studio-group` holds one container, the width,
+height, padding and palette of its display, and named source slots. `export_group` writes it and
+`prepare_group` reads it, with the same review as an import. The size of the file, 256 elements and 8
+levels are checked before the review. If a side of the open display is smaller than that of the
+file, the group is scaled down as a whole (`group_scale.py`) and moved into the working area. That
+also scales the elements, the gap, the padding and the sizes in pixels inside a container that
+arranges its elements, and the outline of a background. Dragging the handles of a group does not,
+because there the user changes the room and not the scale. Templates stay as they are, and the review
+names the elements whose place or size comes from one, and those that reached their smallest size. The
+editor inserts it through the clipboard, in one undo step, and not while a drag, a menu or a dialog
+is open. Neither entry exists in Basic.
 
 **A file with too many is imported as it is.** With more than 200 different entities, or more than
 512 KB of templates, nothing is asked. The dialog says so, the entities of the file stay, and its

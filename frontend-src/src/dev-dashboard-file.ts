@@ -14,20 +14,29 @@ import {
   webAddresses,
   withoutWebAddresses,
 } from "./dev-web-addresses";
+import { workingArea } from "./geometry";
 import { clamp } from "./math";
+import { levelsOf } from "./automatic-children";
+import { scaleChildren } from "./scale";
+import { MAX_DEPTH, MAX_ITEMS } from "./stored-limits";
+import { allItems, isAutomatic } from "./tree";
 import { PALETTE_COLORS, PALETTE_IDS } from "./palettes";
 import type {
+  ContainerItem,
   Dashboard,
   DashboardDesign,
   DashboardImport,
   Display,
   DisplayChange,
   EntityQuestions,
+  GroupPlan,
   ImportChoices,
   ImportPlan,
   ItemBounds,
   ImportReport,
   PaletteId,
+  PrimitiveDefinition,
+  PrimitiveItem,
   StudioItem,
   WebAddress,
   WidgetOptions,
@@ -40,6 +49,7 @@ import { dashboardContent } from "./yaml-draft";
  */
 
 const FILE_FORMAT = "opendisplay-studio-dashboard";
+const GROUP_FORMAT = "opendisplay-studio-group";
 
 /** What is installed in the harness, by widget type and by the file name of a font. */
 export interface MockInstallation {
@@ -64,6 +74,30 @@ interface FileContent {
 export const exportedFile = (dashboard: Dashboard, exportedAt: string) => ({
   ...dashboardContent(dashboard),
   exportedAt,
+});
+
+/** What the file of a group says about the display it was made for. */
+type GroupDisplay = Pick<Display, "width" | "height" | "padding" | "palette">;
+
+interface GroupFile {
+  format?: string;
+  version?: number;
+  display?: GroupDisplay;
+  group?: ContainerItem;
+  slots?: RawSlot[];
+}
+
+/** The file of a group or a container, as the backend writes it. */
+export const exportedGroup = (
+  group: ContainerItem,
+  { width, height, padding, palette }: Display,
+  exportedAt: string
+) => ({
+  format: GROUP_FORMAT,
+  version: 1,
+  exportedAt,
+  display: { width, height, padding, palette },
+  group,
 });
 
 const COLOR_KEYS = ["fill", "outline", "color"];
@@ -215,8 +249,20 @@ const readFile = (
   raw: unknown
 ): { design: DashboardDesign; gridLost: boolean; slots: RawSlot[] } => {
   const file = raw as FileContent;
-  if (file?.format !== FILE_FORMAT || !file.dashboard) {
+  if (file?.format === GROUP_FORMAT) {
+    throw refusal("file_is_group", "The file holds a group");
+  }
+  if (file?.format !== FILE_FORMAT) {
     throw refusal("not_a_dashboard_file", "This is not a dashboard file");
+  }
+  if (!file.dashboard?.items) {
+    throw refusal("incomplete_file", "The file has no elements");
+  }
+  if (!file.dashboard.display) {
+    throw refusal("incomplete_file", "The file has no display");
+  }
+  if (file.version !== 1 && !file.dashboard.mode) {
+    throw refusal("incomplete_file", "The file has no mode");
   }
   if (file.version !== 1) {
     const { dashboard, slots = [] } = file;
@@ -339,6 +385,107 @@ export const preparedImport = (
     sourcePalette: design.display.palette,
     adjusted: false,
     report: reportOn(items, false, installed),
+    entities: imported.entities,
+  };
+};
+
+/** The group of a file and the display it was made for, or the refusal of the backend. */
+const readGroup = (
+  raw: unknown
+): { group: ContainerItem; madeFor: GroupDisplay; slots: RawSlot[] } => {
+  const file = raw as GroupFile;
+  if (file?.format === FILE_FORMAT) {
+    throw refusal("file_is_dashboard", "The file holds a dashboard");
+  }
+  const { format, version = 0, display, group, slots = [] } = file ?? {};
+  if (format !== GROUP_FORMAT) {
+    throw refusal("not_a_group_file", "This is not the file of a group");
+  }
+  if (group?.kind !== "container") {
+    throw refusal("incomplete_file", "The file has no group");
+  }
+  if (!display) throw refusal("incomplete_file", "The file has no display");
+  if (version > 1) throw refusal("file_too_new", "The file is too new");
+  if (allItems([group]).length > MAX_ITEMS) {
+    throw refusal("too_many_elements", "The group has too many elements");
+  }
+  if (levelsOf(group) > MAX_DEPTH) {
+    throw refusal("nested_too_deep", "The group is nested too deeply");
+  }
+  return { group: structuredClone(group), madeFor: display, slots };
+};
+
+const SMALLEST_TEXT = 6;
+
+/** The elements that the backend names, as far as the harness needs them. */
+const unscaledNames = (
+  group: ContainerItem,
+  factor: number
+): Pick<GroupPlan, "templated" | "minimum"> => {
+  const primitives = allItems([group]).filter(
+    (item) => item.kind === "primitive"
+  );
+  const isTemplated = ({ expressions = {} }: StudioItem): boolean =>
+    Object.keys(expressions).some((key) =>
+      /^([xy]|[xy]_(start|end)|size)$/.test(key)
+    );
+  const isTooLarge = ({ primitive }: PrimitiveItem): boolean =>
+    primitive.type === "text" && primitive.size * factor < SMALLEST_TEXT;
+  return {
+    templated: primitives.filter(isTemplated).map(({ name }) => name),
+    minimum: primitives.filter(isTooLarge).map(({ name }) => name),
+  };
+};
+
+/** A group on a display that is smaller than its own; it is never made larger. */
+const groupOnDisplay = (
+  group: ContainerItem,
+  madeFor: GroupDisplay,
+  display: Display,
+  primitives: PrimitiveDefinition[]
+): ContainerItem => {
+  if (display.width >= madeFor.width && display.height >= madeFor.height) {
+    return group;
+  }
+  const area = workingArea({ display });
+  const factor = Math.min(
+    1,
+    area.width / group.width,
+    area.height / group.height
+  );
+  const scaled = structuredClone(group);
+  scaled.width = Math.max(1, Math.round(group.width * factor));
+  scaled.height = Math.max(1, Math.round(group.height * factor));
+  scaled.x = clamp(group.x, area.x, area.x + area.width - scaled.width);
+  scaled.y = clamp(group.y, area.y, area.y + area.height - scaled.height);
+  if (factor < 1 && !isAutomatic(scaled)) {
+    scaleChildren(scaled, factor, factor, primitives, display);
+  }
+  return scaled;
+};
+
+/** What the backend makes of the file of a group for the open dashboard. */
+export const preparedGroup = (
+  file: unknown,
+  display: Display,
+  choices: Partial<ImportChoices>,
+  installed: MockInstallation,
+  primitives: PrimitiveDefinition[]
+): GroupPlan => {
+  const { colorMap = {} } = choices;
+  const { group, madeFor, slots } = readGroup(file);
+  const placed = groupOnDisplay(group, madeFor, display, primitives);
+  const imported = importedItems([placed], slots, choices, installed);
+  const [prepared] = recolored(imported.items, colorMap);
+  return {
+    group: prepared as ContainerItem,
+    colorsToMap: colorsToMap([group], display.palette, colorMap),
+    sourcePalette: madeFor.palette,
+    adjusted: JSON.stringify(placed) !== JSON.stringify(group),
+    ...(placed.width < group.width
+      ? unscaledNames(group, placed.width / group.width)
+      : { templated: [], minimum: [] }),
+    report: reportOn([prepared], false, installed),
     entities: imported.entities,
   };
 };

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Use a group in another dashboard, or give it to somebody else. "Export as file" in the context menu
+  of a group or a container saves it as a file, and "Insert from file…" in the Library puts it in an
+  Advanced dashboard. As in an import, Studio first tells what is missing, which web addresses it
+  uses and which entities and colors to replace. A group made for a larger display is made smaller to
+  fit. One undo removes it.
+- Use the canvas with your fingers, on a tablet or a phone. One finger moves the view and two fingers
+  zoom it. Tap an element to select it, then drag it with one finger. In Basic, tap a region and then
+  drag its widget. A second finger on the canvas takes back a drag that has begun. Mouse, pen and
+  keyboard work as before.
+- Fix a drag that was left unfinished when you opened the YAML or ODL tab. The element stayed where it
+  was dragged and could not be moved back with undo. Now it goes back to where it was.
 - Use the whole editor on a phone, on a tablet and beside an open Home Assistant sidebar. When there
   is little room, the picture has the full width, and a bar at the bottom opens Add, Elements and
   Properties, in Basic Layout, Widgets and Properties. Before, the properties could not be opened

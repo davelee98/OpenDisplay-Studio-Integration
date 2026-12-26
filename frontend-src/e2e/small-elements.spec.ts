@@ -10,6 +10,7 @@ import {
   row,
   text,
 } from "./layout-helpers";
+import { dragWithFinger, tap } from "./touch-helpers";
 import { RESIZE_HANDLES } from "../src/resize";
 import type { ItemBounds, StudioItem } from "../src/types";
 
@@ -239,45 +240,6 @@ for (const zoom of ["0.5×", "1×", "3×"]) {
     });
   }
 }
-
-const RADIUS_OF_FINGER = 12;
-/** Puts a finger down, moves it or, without a place, lifts it. */
-const fingerOn = async (page: Page) => {
-  const browser = await page.context().newCDPSession(page);
-  const finger = { radiusX: RADIUS_OF_FINGER, radiusY: RADIUS_OF_FINGER };
-  return (
-    type: "touchStart" | "touchMove" | "touchEnd",
-    at?: { x: number; y: number }
-  ) =>
-    browser.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: at ? [{ ...at, ...finger }] : [],
-    });
-};
-/** Drags with a finger, whose press a browser likes to give to a button that is close. */
-const dragWithFinger = async (
-  page: Page,
-  from: { x: number; y: number },
-  dx: number,
-  dy: number
-) => {
-  const touch = await fingerOn(page);
-  await touch("touchStart", from);
-  for (const share of [0.25, 0.5, 0.75, 1]) {
-    await touch("touchMove", {
-      x: from.x + dx * share,
-      y: from.y + dy * share,
-    });
-  }
-  await touch("touchEnd");
-};
-const tap = async (page: Page, at: { x: number; y: number }, times = 1) => {
-  const touch = await fingerOn(page);
-  for (let count = 0; count < times; count += 1) {
-    await touch("touchStart", at);
-    await touch("touchEnd");
-  }
-};
 
 for (const id of ["text", "lying-1px", "box"]) {
   test(`a finger in the middle of a small ${id} moves it, one on a handle resizes it`, async ({

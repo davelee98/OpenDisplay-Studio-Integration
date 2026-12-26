@@ -89,7 +89,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Inklet size in an automatic layout | The layout uses the package default for dimensions left open. If the package is removed, its placeholder uses the saved default, or 100 px per open dimension in older files | Keep |
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
-| Reusable compositions | Copy and paste, or duplicate a group | Save a group as a template, drop it from the library and share it as a file (R 9.13f, 9.13g) |
+| Reusable compositions | Copy and paste, or duplicate a group. In an Advanced dashboard, "Export as file" in the menu of a group or a container saves it as a JSON file, and "Insert from file…" in the Library puts it in another dashboard, after the same questions as an import. A group made for a larger display is scaled down to fit; none is made larger | Save a group as a template and drop it from the library (R 9.13g) |
 | Editing beyond the options | "Convert to elements…" in the menu of an Inklet in an Advanced dashboard turns it into a group of elements that look the same, with the values of that moment. Studio asks first, and one undo brings the Inklet back. Its package stays unchanged | Keep this for every new kind of output of the SDK ([backlog](LAYOUT_BACKLOG.md#convert-an-inklet-to-elements)) |
 | **Inklet packages** | | |
 | Installing | Copy a folder to `/config`, then reload without a restart | Manage packages in Settings (R 10.4). Upload and installation ship together with the confirmation in R 20.1. |
@@ -149,7 +149,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Building dashboards with AI | Not possible | An assistant can propose a new dashboard or edits through Home Assistant's AI tools. Optional and off by default. Studio has no AI, keys or cloud service of its own (R 22.1). |
 | Staying in control | Not possible | Review changes in Studio. Only a user can apply them. New dashboards start as Drafts. Existing dashboards keep their saved content until the user saves. Applying edits is one undo step (R 22.2). |
 | **Editor** | | |
-| Canvas | Snap, guides, align, distribute, rotate, zoom and keyboard shortcuts. In a container that arranges its elements, the arrow keys change their order | Add touch panning and zooming, and a column grid to snap to (R 2.10, 9.13e) |
+| Canvas | Snap, guides, align, distribute, rotate, zoom and keyboard shortcuts. In a container that arranges its elements, the arrow keys change their order. On a touch screen one finger moves the view or the selected element, and two fingers zoom | Add a column grid to snap to (R 9.13e) |
 | Rotating | Primitives only | Also Inklets and containers with everything in them, in Advanced. Quarter turns come first: one click turns by 90 degrees, and dragging snaps to them. Any other angle is possible too (R 19.7) |
 | Selecting and sizing | Shift or Ctrl and click, or a selection box | Also select all, and make widths or heights equal (R 19.1) |
 | Editing several elements at once | Only their position and size | Also the settings they share, such as color or font (R 19.2) |

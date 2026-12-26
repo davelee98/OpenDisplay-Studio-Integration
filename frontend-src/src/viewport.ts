@@ -73,6 +73,35 @@ export const panBy = (
   panY: viewport.panY + dy,
 });
 
+/** The places of two fingers on the stage. */
+export type FingerPair = readonly [StagePoint, StagePoint];
+
+/** Fingers closer than this count as this far apart, or a small tremble would zoom a lot. */
+const CLOSEST_FINGERS = 20;
+
+const distanceOf = ([first, second]: FingerPair): number =>
+  Math.max(CLOSEST_FINGERS, Math.hypot(second.x - first.x, second.y - first.y));
+
+const middleOf = ([first, second]: FingerPair): StagePoint => ({
+  x: (first.x + second.x) / 2,
+  y: (first.y + second.y) / 2,
+});
+
+/**
+ * Two fingers zoom by how far they go apart. The display point that was between them at the
+ * `start` stays between them, wherever they go.
+ */
+export const pinchViewport = (
+  start: Viewport,
+  before: FingerPair,
+  now: FingerPair
+): Viewport => {
+  const from = middleOf(before);
+  const to = middleOf(now);
+  const zoomed = zoomAt(start, distanceOf(now) / distanceOf(before), from);
+  return panBy(zoomed, to.x - from.x, to.y - from.y);
+};
+
 interface Size {
   width: number;
   height: number;

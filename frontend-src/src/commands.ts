@@ -28,6 +28,8 @@ export type CommandId =
   | "enter-group"
   | "exit-group"
   | "convert-widget"
+  | "export-group"
+  | "insert-group"
   | "deselect"
   | "copy"
   | "cut"
@@ -97,6 +99,10 @@ export interface CommandActions {
   exitGroup(): void;
   /** Asks whether an Inklet may become the elements that it draws now. */
   convertWidget(itemId: string): void;
+  /** Downloads a group or a container as a file. */
+  exportGroup(itemId: string): void;
+  /** Asks for the file of a group and puts the group in the dashboard. */
+  insertGroup(): void;
   deselect(): void;
   copy(itemIds: string[]): void;
   cut(itemIds: string[]): void;
@@ -194,6 +200,11 @@ const canDistribute = (context: CommandContext): boolean =>
 const isOneAdvancedWidget = (context: CommandContext): boolean =>
   !context.basic &&
   context.item?.kind === "widget" &&
+  targetsOf(context).length === 1;
+
+const isOneAdvancedContainer = (context: CommandContext): boolean =>
+  !context.basic &&
+  context.item?.kind === "container" &&
   targetsOf(context).length === 1;
 
 /** Runs `run` with the ids of the targets, unless there are none. */
@@ -526,6 +537,27 @@ const EDITOR_COMMANDS: Command[] = [
     },
   },
   {
+    id: "export-group",
+    group: "group",
+    label: () => strings.commands.exportGroup,
+    icon: () => "mdi:file-export-outline",
+    shortcuts: [],
+    isEnabled: isOneAdvancedContainer,
+    isRelevant: isOneAdvancedContainer,
+    run: ({ item }, actions) => {
+      if (item) actions.exportGroup(item.id);
+    },
+  },
+  {
+    id: "insert-group",
+    group: "group",
+    label: () => strings.commands.insertGroup,
+    icon: () => "mdi:file-import-outline",
+    shortcuts: [],
+    isEnabled: () => true,
+    run: (_context, actions) => actions.insertGroup(),
+  },
+  {
     id: "deselect",
     group: "edit",
     label: () => strings.commands.deselect,
@@ -747,11 +779,20 @@ export const commandView = (
 /** Groups of commands for a menu; a separator is drawn between groups. */
 export type MenuLayout = CommandId[][];
 
+const GROUP_MENU: CommandId[] = [
+  "group",
+  "ungroup",
+  "enter-group",
+  "exit-group",
+  "convert-widget",
+  "export-group",
+];
+
 export const CANVAS_MENU: MenuLayout = [
   ["copy", "cut", "paste", "duplicate"],
   ["delete-item"],
   ["bring-to-front", "send-to-back"],
-  ["group", "ungroup", "enter-group", "exit-group", "convert-widget"],
+  GROUP_MENU,
 ];
 
 export const TREE_MENU: MenuLayout = [
@@ -760,7 +801,7 @@ export const TREE_MENU: MenuLayout = [
   ["toggle-hidden", "toggle-locked"],
   ["delete-item"],
   ["rename"],
-  ["group", "ungroup", "enter-group", "exit-group", "convert-widget"],
+  GROUP_MENU,
 ];
 
 export const EMPTY_CANVAS_MENU: MenuLayout = [["paste", "paste-here"]];
