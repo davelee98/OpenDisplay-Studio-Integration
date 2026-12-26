@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add widgets that other people made, without copying folders by hand. Open the settings, choose
+  Widgets and Add package, or drop the ZIP file there. Studio shows what the file says about itself,
+  and what it would replace, and installs it after you confirm. If dashboards would stop working, it
+  names them and asks once more. The bin on a card removes a package again. Only install packages
+  from people you trust: they are programs, and Studio cannot check what they do.
 - Get Inklets with other integrations. An integration for Home Assistant can bring its own, and they
   are in the Library as soon as it is loaded. They go when you disable or remove it; your dashboards
   keep their settings and show a placeholder until it is back.

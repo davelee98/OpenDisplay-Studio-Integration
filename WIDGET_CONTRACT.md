@@ -110,7 +110,7 @@ the screen once with `odl-renderer`.
 ## Loading
 
 Built-in packages live in `custom_components/opendisplay_studio/widgets/`. Packages an
-administrator installs live in `/config/opendisplay_studio/widgets/<widget_id>/`; an id
+administrator adds in Settings or copies there live in `/config/opendisplay_studio/widgets/<widget_id>/`; an id
 that is already taken is rejected. Another integration can
 [bring packages](docs/inklet-spec.md#inklets-of-other-integrations) too; those of Studio and of the
 administrator win the same id. Every package loads on its own: a broken one is
@@ -124,5 +124,5 @@ Packages are Python code that runs inside Home Assistant. Only files an administ
 places in the config folder, or confirmed as an upload, and those of integrations that
 are installed, are loaded. The backend can
 [review an upload](docs/inklet-spec.md#review-of-an-upload), which reads it as data and runs nothing,
-and [install or remove a package](docs/inklet-spec.md#installing-and-removing). The panel does not
-offer this yet.
+and [install or remove a package](docs/inklet-spec.md#installing-and-removing). Settings, Widgets
+offers all of this.

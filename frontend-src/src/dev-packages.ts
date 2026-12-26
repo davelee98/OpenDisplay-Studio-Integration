@@ -1,3 +1,4 @@
+import { MockUploads, type UploadedPackages } from "./dev-package-uploads";
 import type { HomeAssistant, WidgetsNews } from "./types";
 
 type Tell = (news: WidgetsNews) => void;
@@ -6,6 +7,7 @@ export type MockPackage = "hello" | "broken" | "rooms" | "notice" | "notice-2";
 /** What a page tells the others about its reload. */
 interface Reload {
   packages: MockPackage[];
+  uploads: UploadedPackages;
   revision: string;
 }
 
@@ -14,6 +16,7 @@ interface Reload {
  * browser share the reloads, as the windows of one Home Assistant do.
  */
 export class MockPackages {
+  public readonly uploads = new MockUploads();
   private readonly listeners = new Set<Tell>();
   private readonly pages = new BroadcastChannel("dev-packages");
   private installed = new Set<MockPackage>();
@@ -24,8 +27,9 @@ export class MockPackages {
   constructor(onReload: () => void) {
     this.onReload = onReload;
     this.pages.addEventListener("message", ({ data }) => {
-      const { packages, revision } = data as Reload;
+      const { packages, uploads, revision } = data as Reload;
       this.installed = new Set(packages);
+      this.uploads.packages = uploads;
       this.take(revision);
     });
   }
@@ -56,13 +60,27 @@ export class MockPackages {
     this.installed.delete(name);
   }
 
+  /** Takes away one of the user, by its folder. The caller reloads. */
+  public remove(folder: string): void {
+    const name =
+      this.has("hello") && folder === "hello_world" ? "hello" : folder;
+    if (!this.uploads.remove(folder)) {
+      this.installed.delete(name as MockPackage);
+    }
+  }
+
   public listening(): number {
     return this.listeners.size;
   }
 
   public reload(): void {
     const revision = String(performance.timeOrigin + performance.now());
-    const reload: Reload = { packages: [...this.installed], revision };
+    this.uploads.load();
+    const reload: Reload = {
+      packages: [...this.installed],
+      uploads: this.uploads.packages,
+      revision,
+    };
     this.pages.postMessage(reload);
     this.take(revision);
   }

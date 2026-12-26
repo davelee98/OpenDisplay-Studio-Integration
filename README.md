@@ -1163,6 +1163,20 @@ Text uses the two fonts that ship with the renderer. To use your own, put
 `.ttf` or `.otf` files in `/config/opendisplay_studio/fonts/`; they appear in the
 font lists of the editor.
 
+### Widgets from other people
+
+Open Settings in the list of dashboards, choose **Widgets** and then **Add package**, or drop the ZIP
+file there. Studio shows the name, the version and the author that the file gives, and installs it
+after you confirm. No restart is needed. An update works the same way.
+
+**Only install packages from people you trust.** A package is a program. It runs inside Home
+Assistant and can read and change everything there, also passwords and devices. OpenDisplay Studio
+cannot check what it does.
+
+To take a package away, press the bin on its card. If dashboards still use it, Studio names them
+first. They keep their settings and show a placeholder. How to make a package is in the
+[guide for authors](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#give-it-to-others-as-a-zip-file).
+
 ## Installation
 
 1. Click **Open this integration in HACS**, download OpenDisplay Studio, and

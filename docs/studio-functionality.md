@@ -1125,10 +1125,20 @@ See the [rules of the settings](../frontend-src/src/display-schedules.ts) and th
 ## Administration, limits and extension points
 
 - Settings shows usage totals, font samples, affected dashboards, installed widgets and
-  package failures. Install TTF or OTF files up to 2 MiB each or confirm removal. Widget
-  installation and removal still require filesystem access.
-- Place trusted packages in `/config/opendisplay_studio/widgets/<widget_id>/`. They execute
-  Python inside HA. Reload through the panel or `opendisplay_studio.reload_widgets`.
+  package failures. Install TTF or OTF files up to 2 MiB each or confirm removal.
+- **Add package** under Widgets, or dropping a file there, takes one ZIP file up to 2 MB with one
+  package. Studio shows its name, version, author, description and picture, warns that it is a
+  program which Studio cannot check, and installs exactly this file after a confirmation. It tells
+  an update from an older version, from other files under the same version number and from files that
+  are installed already. If dashboards, templates or other widgets would stop working, it names them
+  and asks once more. A package whose installed folder is a Git checkout is not replaced.
+- An installation can take up to a minute and a half. Its dialog can be closed meanwhile. The
+  result appears under Widgets, or at the top of whatever is open by then.
+- **Remove** is on the card of each package that the user added, also of one that did not load. If
+  something uses it, Studio names it and asks once more. Dashboards keep their settings and show a
+  placeholder.
+- A trusted package can also be copied to `/config/opendisplay_studio/widgets/<widget_id>/`. Packages
+  execute Python inside HA. After copying, reload through the panel or `opendisplay_studio.reload_widgets`.
   Every open window of Studio then has the new widgets, as soon as its user has ended a drag, closed a
   dialog and finished a text that is being typed. Broken packages are skipped individually. Missing widgets preserve configuration and
   draw a placeholder. A package can convert the options and sources of older dashboards with a

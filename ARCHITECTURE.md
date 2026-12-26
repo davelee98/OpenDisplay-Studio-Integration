@@ -54,8 +54,14 @@ reloads, does the review again, and loads the package for the first time in `ins
 the installed ones, where it also looks which dashboards, templates and other Inklets could not be
 used with it. `package_folders.py` moves whole folders by renaming them, and tidies up at the start
 of Home Assistant if it stopped in the middle. Then the normal reload runs, still under the lock
-(`async_load_locked`). The panel does not ask any of this yet (R 20.1). See [Installing and
+(`async_load_locked`). See [Installing and
 removing](docs/inklet-spec.md#installing-and-removing).
+
+In the panel, `package-work.ts` goes from the chosen file to the result. It reads the file once and
+sends the same bytes for the review and the installation. It belongs to `ods-app`, so the work goes
+on when its dialog or the settings are closed, and the result is told where the user is by then.
+`package-results.ts` turns answers and errors into that result, and `belongsToUser` in
+`installed-packages.ts` alone decides which packages can be removed.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:

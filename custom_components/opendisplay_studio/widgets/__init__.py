@@ -34,6 +34,11 @@ from custom_components.opendisplay_studio.safe_values import (
     SafeError,
     describe_error,
 )
+from custom_components.opendisplay_studio.strangers_text import (
+    MAX_DESCRIPTION_SHOWN,
+    MAX_NAME_SHOWN,
+    shown_text,
+)
 
 from .manifest import (
     MANIFEST_FILE,
@@ -595,6 +600,10 @@ class WidgetRegistry:
         def label(key: str, fallback: str) -> str:
             return _translate(package.translations, language, key, fallback)
 
+        def shown(key: str, limit: int) -> str:
+            # Nobody checked whether a translation is a text.
+            return shown_text(str(label(key, manifest[key])), limit)
+
         for source in manifest["sources"]:
             prefix = f"sources.{source['key']}"
             source["label"] = label(prefix, source["label"])
@@ -613,13 +622,13 @@ class WidgetRegistry:
         return {
             "id": manifest["id"],
             "version": manifest["version"],
-            "name": label("name", manifest["name"]),
-            "description": label("description", manifest["description"]),
+            "name": shown("name", MAX_NAME_SHOWN) or manifest["id"],
+            "description": shown("description", MAX_DESCRIPTION_SHOWN),
             "icon": manifest["icon"],
             "category": label(
                 f"categories.{manifest['category']}", manifest["category"]
             ),
-            "author": manifest["author"],
+            "author": shown_text(manifest["author"], MAX_NAME_SHOWN),
             "builtin": package.builtin,
             **package.origin.as_dict(),
             "preview": package.preview,

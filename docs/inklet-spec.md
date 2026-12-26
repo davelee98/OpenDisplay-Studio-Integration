@@ -86,8 +86,7 @@ the next reload once the other one is gone. A package can use the providers of t
 **Trust.** A package is Python code that runs inside Home Assistant without a sandbox. The backend can
 [review an upload](#review-of-an-upload), which reads it as data only, and
 [install it](#installing-and-removing) after an administrator confirmed exactly that file. The
-confirmation is a warning and no protection: Studio does not check what the code does. The panel
-does not use this yet.
+confirmation is a warning and no protection: Studio does not check what the code does.
 
 ### Manifest: `widget.yml`
 
@@ -105,7 +104,7 @@ parameters under `data`.
 | `description` | string | Yes | | Not empty. Shown and searched in the Library |
 | `icon` | string | Yes | | Not empty. Used as an `ha-icon` name, such as `mdi:calendar-text`; not checked |
 | `category` | string | No | `General` | Not empty. Groups the Library |
-| `author` | string | No | `""` | Sent to the panel, which does not show it |
+| `author` | string | No | `""` | Shown in Settings and before an installation. A reader sees that only the file says it |
 | `layout.defaultSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Size of a new item |
 | `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse. A smaller Inklet gives a warning |
 | `sources` | list | No | `[]` | See [Sources](#sources) |
@@ -1290,7 +1289,7 @@ Packages load at setup and on each of these:
 | Trigger | Access | Result |
 |---|---|---|
 | **Reload widgets** in the Library, in Settings, and on an Inklet that is not installed | Admin | Calls the command below, updates the catalog, shows a notice and refreshes the preview |
-| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message", "origin", "originName"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}], "widgetsRevision"}`. The error `reload_failed` if nothing could be loaded |
+| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message", "builtin", "origin", "originName"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}], "widgetsRevision"}`. The error `reload_failed` if nothing could be loaded |
 | Action `opendisplay_studio.reload_widgets`, no fields | Whoever may call actions | Nothing. It fails with a reason if nothing could be loaded |
 
 All use `async_reload_widgets`, which builds a new registry in the executor and then swaps it in.
@@ -1419,7 +1418,7 @@ stops Home Assistant, as any other code in the event loop does.
 Sources: [`package_upload.py`][upload], [`installed_packages.py`][installed],
 [`websocket_packages.py`][review].
 
-The panel does not use this yet. The command tells what an uploaded package is and what it would
+The command tells what an uploaded package is and what it would
 replace. **Nothing of the package runs, is imported or compiled, or is written to the disk**, and
 nothing is kept after the answer. A mistake in its Python code is therefore not found. That the
 command accepts a package does not mean that it is safe.
@@ -1432,6 +1431,8 @@ command accepts a package does not mean that it is safe.
 - `name`, `author` and `description` come from the manifest, in one line, without control and
   direction characters, and with at most 100, 100 and 300 characters and four marks on a letter.
   `author` is `""` when the manifest has none that can be seen. Such a `name` becomes the `id`.
+  The list of the widgets gives these texts in the same way, also the translated ones
+  ([`strangers_text.py`][strangers]).
 - `replaces` is `null` when the folder of the package is free. Otherwise it is
   `{"version", "author", "change", "fingerprint", "isCheckout", "usedBy"}`. It is read from the disk,
   so a package that did not load is told too. `version` is `null` when its `widget.yml` does not say it.
@@ -1473,7 +1474,7 @@ Reviews run in the executor, one at a time.
 ### Installing and removing
 
 Sources: [`package_installation.py`][installation], [`package_folders.py`][folders],
-[`websocket_packages.py`][review]. The panel does not use these commands yet.
+[`websocket_packages.py`][review], [`package-work.ts`][package-work] for the panel.
 
 | Command | Access | Result |
 |---|---|---|
@@ -1545,6 +1546,22 @@ named, such as one with an option that it does not have.
 | `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
 
 The details are in `translation_placeholders` of the error. The message is English.
+
+**In the panel** (Settings, Widgets) all of this is one dialog at a time:
+
+- The file is read once, and the same bytes are sent for the review and the installation.
+- The question names the package and warns that it is a program which Studio cannot check, for every
+  package and each time. It starts on Cancel. Nothing can be confirmed for files that are installed
+  already and for a checkout.
+- After `changed_installed` the panel reviews the same bytes again and asks again. After
+  `dashboards_would_break` or `package_in_use` it names everything in the lists and asks once more.
+- While the backend works, the dialog can be closed. The result is shown under Widgets, or
+  wherever the user is by then. Without an answer, because the connection was lost, the panel says
+  that it does not know, and hears of the change by `subscribe_widgets`.
+- `not_reloaded` is told as installed or removed, with what is missing.
+- After an installation the panel names the dashboards that became broken with it and the packages
+  that stopped loading. It takes them from the answer.
+- Remove is on each package of the user, also on one that did not load, and never on a built-in.
 
 ### What the panel receives and shows
 
@@ -1999,6 +2016,7 @@ _To be written._
 [golden-tests]: ../tests/widgets
 [ha-manifest]: ../custom_components/opendisplay_studio/manifest.json
 [hello]: ../examples/widgets/hello_world
+[package-work]: ../frontend-src/src/package-work.ts
 [hello-renderer]: ../examples/widgets/hello_world/renderer.py
 [inspector]: ../frontend-src/src/ods-inspector.ts
 [display-change]: ../custom_components/opendisplay_studio/display_change.py
@@ -2086,6 +2104,7 @@ _To be written._
 [home-energy]: ../custom_components/opendisplay_studio/data_providers/home_energy.py
 [display-status]: ../custom_components/opendisplay_studio/data_providers/display_status.py
 [status-strip-yml]: ../custom_components/opendisplay_studio/widgets/status_strip/widget.yml
+[strangers]: ../custom_components/opendisplay_studio/strangers_text.py
 [upload]: ../custom_components/opendisplay_studio/package_upload.py
 [weather-forecast]: ../custom_components/opendisplay_studio/data_providers/weather_forecast.py
 [weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml

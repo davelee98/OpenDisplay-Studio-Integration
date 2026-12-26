@@ -1059,12 +1059,12 @@ fixture.
   - *(done)* **Widgets:** every installed widget with a picture of it (the first showcase of
     its `preview.yml`, written to `preview.png` in the widget's own folder by
     `scripts.widget_docs`; a package of the user's brings its own), its description,
-    size and origin, the packages that did not load, and the reload button. Turning a widget
-    on or off, removing it and adding a package are shown disabled, as coming soon.
+    size and origin, the packages that did not load, and the reload button. Adding and removing a
+    package came with 20.1.
   - *(done)* **Overview:** dashboards, elements, widgets and fonts, and which widgets the
     dashboards use.
-  - *(open)* Turning widgets on and off, removing a package, adding a widget to a dashboard
-    straight from the list and more statistics. Upload and installation belong to 20.1.
+  - *(open)* Turning widgets on and off, adding a widget to a dashboard straight from the list
+    and more statistics.
 
 Dashboard YAML files are in 19.10 and editing them in the panel is in 19.11. Several
 screens per dashboard remain out of scope.
@@ -2693,7 +2693,7 @@ Authors create packages outside the visual editor with the SDK and devkit. Anyon
 make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish 8.3.4,
 10.3 and 10.4 first.
 
-- [ ] **20.1 Upload and confirm installation.** In Settings, read the uploaded manifest as
+- [x] **20.1 Upload and confirm installation.** In Settings, read the uploaded manifest as
   data only. Show the name, version and declared author, or “Author not provided” if absent.
   Identify any package it would replace and explain that its Python code runs with
   Home Assistant's permissions.
@@ -2706,10 +2706,9 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
     a valid upload and check that it becomes available through the normal loader.
   - [x] **20.1a** One catalog: reloads wait for each other, every open panel hears of them, and the
     code of a package stays in its folder.
-  - [x] **20.1b** Read an upload as data and report on it: a command for the panel, which does not
-    use it yet. It runs, writes and installs nothing.
-  - [x] **20.1c** Install, replace and remove: commands for the panel, which does not use them yet.
-  - [ ] **20.1d** Add, confirm and remove in Settings.
+  - [x] **20.1b** Read an upload as data and report on it. It runs, writes and installs nothing.
+  - [x] **20.1c** Install, replace and remove, after a trial beside the installed packages.
+  - [x] **20.1d** Add, confirm and remove in Settings.
 - [x] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
   *Done* as `minStudioVersion`. It is checked before the rest of the manifest and before any code

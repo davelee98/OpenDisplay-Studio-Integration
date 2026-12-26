@@ -172,6 +172,14 @@ export const focusOnce = (element: HTMLElement): void => {
   element.focus({ preventScroll: true });
 };
 
+/** A button of Home Assistant cannot take the focus before it was drawn. */
+export const focusWhenDrawn = async (
+  element: HTMLElement & { updateComplete?: Promise<unknown> }
+): Promise<void> => {
+  await element.updateComplete;
+  if (element.isConnected) element.focus();
+};
+
 /** Puts the focus on a panel. A host without a box of its own cannot have it. */
 export const focusPanelOf = (host: HTMLElement): void => {
   const parts = [...(host.shadowRoot?.children ?? [])];

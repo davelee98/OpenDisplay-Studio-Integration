@@ -13,6 +13,7 @@ import type { SendTarget } from "./send-targets";
 import type { SheetHeight } from "./sheet-heights";
 import type { ContainerLayout } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
+import type { PackageReference } from "./package-work";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
   ImportChoices,
@@ -274,6 +275,13 @@ export interface OdsEventMap {
   "widget-options-change": { value: Record<string, unknown> };
   "widget-picks-change": { sourceKey: string; picks: WidgetPick[] };
   "widgets-reload": undefined;
+  // packages of widgets
+  "files-pick": { files: File[] };
+  "package-add": { files: File[] };
+  "package-remove": PackageReference;
+  "package-confirm": undefined;
+  "package-close": undefined;
+  "package-result-close": undefined;
   "primitive-change": { value: Record<string, unknown> };
   /** One rule of an automatic layout, of a container or of an element; `null` takes it out. */
   "layout-rule-change": { key: keyof LayoutRuleValues; value: unknown };

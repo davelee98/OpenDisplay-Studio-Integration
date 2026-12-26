@@ -1657,7 +1657,6 @@ export const polish: StringsOverride = {
       fonts: "Czcionki",
       widgets: "Widgety",
     },
-    soon: "Wkrótce",
     about: {
       overview: "Rzut oka na to, co już zbudowano.",
       displays:
@@ -1673,7 +1672,6 @@ export const polish: StringsOverride = {
       remove: "Usuwanie",
       reload: "Przeładowanie",
       add: "Dodawanie paczek",
-      switch: "Włączanie i wyłączanie",
     },
     overview: {
       dashboards: "Dashboardy",

@@ -2,21 +2,17 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { codeFrom, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
-import {
-  FONT_ACCEPT,
-  MAX_FONT_BYTES,
-  fileAsBase64,
-  fileSizeLabel,
-  isFontFile,
-} from "./font-file";
+import type { OdsEvent } from "./events";
+import { FONT_ACCEPT, isFontFile } from "./font-file";
+import { listedNames } from "./listed-names";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import * as api from "./studio-api";
 import type { FontInfo, HomeAssistant } from "./types";
+import { fileAsBase64, fileSizeLabel, MAX_UPLOAD_BYTES } from "./upload-file";
 import "./ods-confirm-dialog";
+import "./ods-file-drop";
 import "./ods-font-sample";
-
-const MAX_NAMES_LISTED = 6;
 
 /** What went wrong with a font, in words: the backend's reason where there is one. */
 const failureText = (error: unknown, fallback: string): string => {
@@ -38,30 +34,6 @@ export class OdsSettingsFonts extends LitElement {
     css`
       :host {
         display: block;
-      }
-      .drop {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        margin-bottom: 18px;
-        padding: 14px 16px;
-        border: 1px dashed var(--studio-border);
-        border-radius: 12px;
-        background: var(--studio-surface);
-      }
-      .drop.over {
-        border-color: var(--studio-accent);
-        background: var(--studio-accent-soft);
-      }
-      .drop .hint {
-        flex: 1;
-        color: var(--studio-muted);
-        font-size: 12px;
-      }
-      .drop .hint strong {
-        display: block;
-        color: var(--studio-text);
-        font-size: 13px;
       }
       .list {
         display: grid;
@@ -133,7 +105,6 @@ export class OdsSettingsFonts extends LitElement {
   @state() private fonts: FontInfo[] = [];
   @state() private error = "";
   @state() private busy = false;
-  @state() private dragging = false;
   @state() private removing?: FontInfo;
 
   connectedCallback(): void {
@@ -168,7 +139,7 @@ export class OdsSettingsFonts extends LitElement {
       this.error = strings.settings.fonts.notFontFile(file.name);
       return;
     }
-    if (file.size > MAX_FONT_BYTES) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       this.error = strings.settings.fonts.errors.invalid_size;
       return;
     }
@@ -180,43 +151,13 @@ export class OdsSettingsFonts extends LitElement {
     }
   }
 
-  private async installFiles(files: FileList | null): Promise<void> {
-    if (!files || this.busy) return;
+  private async installFiles(event: OdsEvent<"files-pick">): Promise<void> {
     this.error = "";
     this.busy = true;
-    for (const file of Array.from(files)) {
+    for (const file of event.detail.files) {
       await this.installFile(file);
     }
     this.busy = false;
-  }
-
-  private onFilesChosen(event: Event): void {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement)) return;
-    void this.installFiles(input.files).then(() => {
-      input.value = "";
-    });
-  }
-
-  private chooseFiles(): void {
-    this.renderRoot
-      .querySelector<HTMLInputElement>("input[type=file]")
-      ?.click();
-  }
-
-  private onDragOver(event: DragEvent): void {
-    event.preventDefault();
-    this.dragging = true;
-  }
-
-  private onDragLeave(): void {
-    this.dragging = false;
-  }
-
-  private onDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.dragging = false;
-    void this.installFiles(event.dataTransfer?.files ?? null);
   }
 
   // --- removing ---------------------------------------------------------------------------
@@ -245,52 +186,26 @@ export class OdsSettingsFonts extends LitElement {
     if (font.usedBy.length === 0) {
       return strings.settings.fonts.removeUnusedBody;
     }
-    const names = font.usedBy
-      .slice(0, MAX_NAMES_LISTED)
-      .map((use) => use.name)
-      .join(", ");
-    const more = font.usedBy.length - MAX_NAMES_LISTED;
     return strings.settings.fonts.removeUsedBody(
       font.usedBy.length,
-      more > 0 ? `${names}, +${more}` : names
+      listedNames(font.usedBy)
     );
   }
 
   // --- rendering --------------------------------------------------------------------------
 
   private renderDrop(): TemplateResult {
+    const text = strings.settings.fonts;
     return html`
-      <div
-        class="drop ${this.dragging ? "over" : ""}"
-        @dragover=${this.onDragOver}
-        @dragleave=${this.onDragLeave}
-        @drop=${this.onDrop}
-      >
-        <ha-icon icon="mdi:file-upload-outline"></ha-icon>
-        <span class="hint">
-          <strong>${strings.settings.fonts.dropHint}</strong>
-          ${strings.settings.fonts.limit(fileSizeLabel(MAX_FONT_BYTES))}
-        </span>
-        <ha-button
-          appearance="filled"
-          .disabled=${this.busy}
-          @click=${this.chooseFiles}
-        >
-          ${
-            this.busy
-              ? strings.settings.fonts.installing
-              : strings.settings.fonts.install
-          }
-        </ha-button>
-        <input
-          type="file"
-          accept=${FONT_ACCEPT}
-          multiple
-          hidden
-          aria-label=${strings.settings.fonts.install}
-          @change=${this.onFilesChosen}
-        />
-      </div>
+      <ods-file-drop
+        .hint=${text.dropHint}
+        .limit=${text.limit(fileSizeLabel(MAX_UPLOAD_BYTES))}
+        .label=${text.install}
+        .busyLabel=${this.busy ? text.installing : ""}
+        .accept=${FONT_ACCEPT}
+        multiple
+        @files-pick=${this.installFiles}
+      ></ods-file-drop>
     `;
   }
 
