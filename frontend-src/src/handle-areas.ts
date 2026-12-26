@@ -16,6 +16,13 @@ const FREE_MIDDLE = 8;
 const FURTHEST_OFF = 1;
 /** The outline of a selected element, which is drawn inside its box. */
 const OUTLINE = 2;
+/** The outline of a selected element that is hidden. */
+export const HIDDEN_OUTLINE = 1;
+/** The frame of a selected element cannot be smaller than its own lines. */
+export const SMALLEST_FRAME = 2 * OUTLINE;
+/** How far the size badge is from the inner edge of the outline, and from a square above it. */
+const BADGE_GAP = 9;
+const BADGE_CLEARANCE = 2;
 
 export interface Frame {
   width: number;
@@ -24,12 +31,22 @@ export interface Frame {
   outline: number;
 }
 
-/** The frame of a selected element. It cannot be smaller than its own lines. */
-export const outlinedFrame = (width: number, height: number): Frame => ({
-  width: Math.max(width, 2 * OUTLINE),
-  height: Math.max(height, 2 * OUTLINE),
-  outline: OUTLINE,
+const frameOf = (width: number, height: number, outline: number): Frame => ({
+  width: Math.max(width, SMALLEST_FRAME),
+  height: Math.max(height, SMALLEST_FRAME),
+  outline,
 });
+
+/** The frame whose handles are in the element, in the middle of the inner edge of its lines. */
+export const outlinedFrame = (
+  width: number,
+  height: number,
+  outline = OUTLINE
+): Frame => frameOf(width, height, outline);
+
+/** The same place for the handles of an element in a layout, which have no lines around them. */
+export const placedFrame = (width: number, height: number): Frame =>
+  frameOf(width, height, 0);
 
 interface Span {
   from: number;
@@ -123,4 +140,11 @@ export const handleStyle = (
     "--area-bottom": String(area.y.to - y.to),
     "--area-left": String(x.from - area.x.from),
   };
+};
+
+/** How far below the outline the size of an element stands, clear of the lower squares. */
+export const sizeBadgeGap = ({ height, outline }: Frame): number => {
+  const { square } = handleReach(height, outline);
+  const squareBelow = HANDLE_SIZE - square + outline;
+  return Math.max(BADGE_GAP, squareBelow + BADGE_CLEARANCE);
 };

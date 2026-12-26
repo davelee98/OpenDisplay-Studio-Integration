@@ -1,4 +1,17 @@
-import { css } from "lit";
+import { css, unsafeCSS, type CSSResult } from "lit";
+
+/**
+ * Black or white, whichever stands out from a color that only the theme knows. It is white up
+ * to a luminance of `lightest`, and black above it. Never translucent, as colors of a theme
+ * can be. Browsers that cannot work it out drop the declaration, so put it in `@supports`.
+ */
+export const blackOrWhiteOn = (color: string, lightest: number): CSSResult => {
+  const luminance = "0.2126 * r + 0.7152 * g + 0.0722 * b";
+  const channel = `clamp(0, (${lightest} - (${luminance})) * 10000, 1)`;
+  return unsafeCSS(
+    `color(from ${color} srgb-linear ${channel} ${channel} ${channel} / 1)`
+  );
+};
 
 /** Reset and controls every element needs: each element has its own shadow root. */
 export const baseStyles = css`

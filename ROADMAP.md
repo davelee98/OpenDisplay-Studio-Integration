@@ -212,13 +212,16 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
     element, live during gestures.
   - Only the eight squares resize. Strips along the edges are left out for good, because small
     elements must stay movable (see Deviations).
-  - A selected element of any size moves when it is dragged in its middle. A handle has an area of
+  - A selected element with squares moves when it is dragged in its middle, whatever its size, also
+    in a layout. The points of a line and a polygon keep their whole areas, because there is nothing
+    else to press; a small one moves by mouse only where no point is. A handle has an area of
     20 px to press. On a side under 44 px on the screen it reaches less far inside, so that at least
     8 px of the middle stay free. On a side under 20 px the squares move outward, and at 8 px and
     less they stand outside the frame (`handle-areas.ts`). A browser gives the press of a finger to
     a button that is close. On an element it still means the element.
-  - The colors are those of the theme: lines in the primary color with a line of the card
-    background beside them, so that they show on every color a display has. The guides are pink.
+  - The colors come from the theme: frames in the primary color, with a line beside them that is
+    black or white, whichever stands out from it. One of the two shows on every color a display has
+    (`e2e/overlay-colors.spec.ts`). The guides are pink.
 > **Priority.** 2.8–2.10 are important but not first: do them after the
 > element split (1.1) and the shell/properties work (2.1–2.7) are green and
 > tested. They only plug into seams the split creates (`snapping.ts`,
@@ -234,7 +237,7 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   in this order: grid rounding to the dashboard snap size; edge magnet 8 px with
   sticky release after 12 px; per-axis candidates — siblings 5 px (edges and
   centres), canvas centre lines 8 px (wins ties by 2 px), equal spacing 8 px —
-  smallest distance wins; clamp to the working area. Magenta dashed guides for
+  smallest distance wins; clamp to the working area. Pink dashed guides for
   every candidate matching the winner; spacing badges when both gaps are equal
   within 3 px. `Ctrl`/`⌘` held, or the `Snap` toggle off, disables all of it.
   Library drops place the element's **top-left** at the drop point.

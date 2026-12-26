@@ -4,6 +4,8 @@ import {
   handleReach,
   handleStyle,
   outlinedFrame,
+  placedFrame,
+  sizeBadgeGap,
   HANDLE_SIZE,
   type Frame,
 } from "./handle-areas";
@@ -14,7 +16,8 @@ const FRAMES: Frame[] = SIDES.flatMap((side) => [
   outlinedFrame(side, 200),
   outlinedFrame(200, side),
   outlinedFrame(side, side),
-  { width: side, height: side, outline: 0 },
+  placedFrame(side, side),
+  outlinedFrame(side, side, 1),
 ]);
 const sizeOf = ({ width, height, outline }: Frame) =>
   `${width} x ${height}, outline ${outline}`;
@@ -115,5 +118,28 @@ describe("handleStyle", () => {
       "--shift-x": "6",
       "--shift-y": "0",
     });
+  });
+});
+
+describe("the frame", () => {
+  it("is never thinner than its own lines, also in a layout", () => {
+    expect(outlinedFrame(60, 1)).toEqual({ width: 60, height: 4, outline: 2 });
+    expect(placedFrame(60, 1)).toEqual({ width: 60, height: 4, outline: 0 });
+  });
+
+  it("has squares in the middle of a thinner line", () => {
+    const frame = outlinedFrame(8, 8, 1);
+    expect(handleStyle("e", frame)).toMatchObject({ "--shift-x": "5" });
+  });
+});
+
+describe("sizeBadgeGap", () => {
+  it.each([
+    [200, 9],
+    [16, 9],
+    [8, 12],
+    [1, 13],
+  ])("for a height of %d px", (height, gap) => {
+    expect(sizeBadgeGap(outlinedFrame(60, height))).toBe(gap);
   });
 });

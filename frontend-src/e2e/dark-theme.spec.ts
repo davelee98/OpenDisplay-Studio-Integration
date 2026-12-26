@@ -61,17 +61,3 @@ test("no area of the workspace stays light", async ({ page }) => {
     expect(await lightnessOf(page, area), area).toBeLessThan(0.3);
   }
 });
-
-test("the frame and its handles have the colors of the theme", async ({
-  page,
-}) => {
-  await openInTheDark(page);
-  await page.locator('.selection[data-item-id="temperature"]').click();
-  const frame = page.locator(".selection.selected");
-  const handle = frame.locator('[data-resize-handle="nw"]');
-
-  await expect(frame).toHaveCSS("border-color", "rgb(0, 154, 199)");
-  await expect(frame).toHaveCSS("box-shadow", /rgb\(28, 28, 28\)/);
-  await expect(handle).toHaveCSS("border-color", "rgb(0, 154, 199)");
-  await expect(handle).toHaveCSS("background-color", "rgb(28, 28, 28)");
-});

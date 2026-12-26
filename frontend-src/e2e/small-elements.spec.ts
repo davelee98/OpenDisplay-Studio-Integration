@@ -59,8 +59,13 @@ const FREE = [
     y_end: 83,
     progress: 50,
   }),
-  rectangle("line", "Line", { x: 90, y: 110, width: 100, height: 1 }),
-  rectangle("post", "Post", { x: 230, y: 100, width: 1, height: 60 }),
+  rectangle("lying-1px", "Lying", { x: 90, y: 110, width: 100, height: 1 }),
+  rectangle("standing-1px", "Standing", {
+    x: 230,
+    y: 100,
+    width: 1,
+    height: 60,
+  }),
   rectangle("box", "Box", { x: 160, y: 156, width: 12, height: 8 }),
   rectangle("large", "Large", { x: 210, y: 180, width: 100, height: 70 }),
 ];
@@ -81,9 +86,56 @@ const HOLDERS = [
     rectangle("second", "Second", dot(0, 0)),
   ]),
 ];
+const DIVIDERS = [
+  container(
+    "column",
+    "Column",
+    20,
+    { display: "flex", direction: "column", align: "start", gap: 10 },
+    [
+      rectangle("lying", "Lying", { x: 0, y: 0, width: 60, height: 1 }),
+      rectangle("below", "Below", { x: 0, y: 0, width: 30, height: 20 }),
+    ],
+    { height: 120 }
+  ),
+  container(
+    "row",
+    "Row",
+    180,
+    { display: "flex", align: "start", gap: 10 },
+    [
+      rectangle("standing", "Standing", { x: 0, y: 0, width: 1, height: 40 }),
+      rectangle("beside", "Beside", { x: 0, y: 0, width: 30, height: 20 }),
+    ],
+    { height: 100 }
+  ),
+];
+const POINTS = [
+  primitive("polygon", "Polygon", {
+    type: "polygon",
+    points: [
+      [150, 100],
+      [190, 100],
+      [190, 140],
+      [150, 140],
+    ],
+    fill: "black",
+  }),
+  primitive("stroke", "Stroke", {
+    type: "line",
+    x_start: 250,
+    y_start: 100,
+    x_end: 290,
+    y_end: 100,
+    width: 2,
+    fill: "black",
+  }),
+];
 const DASHBOARDS = [
   board("Free", FREE, { snapSize: 1 }),
   board("Holders", HOLDERS, { snapSize: 1 }),
+  board("Dividers", DIVIDERS, { snapSize: 1 }),
+  board("Points", POINTS, { snapSize: 1 }),
   board("Turned", [text("turned", "Turned", 30)], { snapSize: 1 }),
 ];
 
@@ -132,7 +184,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const zoom of ["0.5×", "1×", "3×"]) {
-  for (const id of ["text", "icon", "bar", "line", "post", "box", "large"]) {
+  for (const id of [
+    "text",
+    "icon",
+    "bar",
+    "lying-1px",
+    "standing-1px",
+    "box",
+    "large",
+  ]) {
     test(`a selected ${id} is moved by its middle at ${zoom}`, async ({
       page,
     }) => {
@@ -153,7 +213,7 @@ for (const zoom of ["0.5×", "1×", "3×"]) {
     });
   }
 
-  for (const id of ["box", "line", "bar", "large"]) {
+  for (const id of ["box", "lying-1px", "bar", "large"]) {
     test(`every handle of a ${id} resizes it at ${zoom}`, async ({ page }) => {
       await openDashboard(page, "Free");
       await zoomTo(page, zoom);
@@ -180,6 +240,20 @@ for (const zoom of ["0.5×", "1×", "3×"]) {
   }
 }
 
+const RADIUS_OF_FINGER = 12;
+/** Puts a finger down, moves it or, without a place, lifts it. */
+const fingerOn = async (page: Page) => {
+  const browser = await page.context().newCDPSession(page);
+  const finger = { radiusX: RADIUS_OF_FINGER, radiusY: RADIUS_OF_FINGER };
+  return (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    at?: { x: number; y: number }
+  ) =>
+    browser.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: at ? [{ ...at, ...finger }] : [],
+    });
+};
 /** Drags with a finger, whose press a browser likes to give to a button that is close. */
 const dragWithFinger = async (
   page: Page,
@@ -187,28 +261,25 @@ const dragWithFinger = async (
   dx: number,
   dy: number
 ) => {
-  const browser = await page.context().newCDPSession(page);
-  const touch = (type: "touchStart" | "touchMove", share = 0) =>
-    browser.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: [
-        {
-          x: from.x + dx * share,
-          y: from.y + dy * share,
-          radiusX: 12,
-          radiusY: 12,
-        },
-      ],
+  const touch = await fingerOn(page);
+  await touch("touchStart", from);
+  for (const share of [0.25, 0.5, 0.75, 1]) {
+    await touch("touchMove", {
+      x: from.x + dx * share,
+      y: from.y + dy * share,
     });
-  await touch("touchStart");
-  for (const share of [0.25, 0.5, 0.75, 1]) await touch("touchMove", share);
-  await browser.send("Input.dispatchTouchEvent", {
-    type: "touchEnd",
-    touchPoints: [],
-  });
+  }
+  await touch("touchEnd");
+};
+const tap = async (page: Page, at: { x: number; y: number }, times = 1) => {
+  const touch = await fingerOn(page);
+  for (let count = 0; count < times; count += 1) {
+    await touch("touchStart", at);
+    await touch("touchEnd");
+  }
 };
 
-for (const id of ["text", "line", "box"]) {
+for (const id of ["text", "lying-1px", "box"]) {
   test(`a finger in the middle of a small ${id} moves it, one on a handle resizes it`, async ({
     page,
   }) => {
@@ -308,6 +379,111 @@ test("the handle of a small element of a row resizes it", async ({ page }) => {
     .poll(async () => (await frameOf(page, "first")).width - first.width)
     .toBeGreaterThan(8);
   await undoOnlyStep(page);
+});
+
+for (const { id, parent, order, by } of [
+  { id: "lying", parent: "column", order: ["below", "lying"], by: [5, 50] },
+  { id: "standing", parent: "row", order: ["beside", "standing"], by: [60, 5] },
+]) {
+  test(`a divider of 1 px is dragged to another place in a ${parent}`, async ({
+    page,
+  }) => {
+    await openDashboard(page, "Dividers");
+    await zoomTo(page, "1×");
+    await select(page, id);
+
+    await drag(page, middleOf(await frameOf(page, id)), by[0], by[1]);
+
+    await expect
+      .poll(async () => (await childrenOf(page, parent)).map((one) => one.id))
+      .toEqual(order);
+    await undoOnlyStep(page);
+  });
+}
+
+for (const id of ["polygon", "stroke"]) {
+  test(`a finger in the middle of a small ${id} moves it and changes no point`, async ({
+    page,
+  }) => {
+    await openDashboard(page, "Points");
+    await zoomTo(page, "1×");
+    await select(page, id);
+    const before = await frameOf(page, id);
+
+    await dragWithFinger(page, middleOf(before), 40, 0);
+
+    await expect
+      .poll(async () => (await frameOf(page, id)).x - before.x)
+      .toBeGreaterThan(25);
+    expectSameSize(await frameOf(page, id), before);
+    await undoOnlyStep(page);
+  });
+}
+
+test("a finger that taps a small polygon twice adds and removes no point", async ({
+  page,
+}) => {
+  await openDashboard(page, "Points");
+  await zoomTo(page, "1×");
+  await select(page, "polygon");
+  const { x, y } = middleOf(await frameOf(page, "polygon"));
+  for (const at of [
+    { x, y },
+    { x: x - 6, y: y - 6 },
+    { x, y: y - 6 },
+  ]) {
+    await tap(page, at, 2);
+    await expect(page.locator("[data-point-handle]")).toHaveCount(4);
+    await expect(button(page, "Undo")).toBeDisabled();
+  }
+});
+
+test("a finger on the plus of a polygon still adds a point", async ({
+  page,
+}) => {
+  await openDashboard(page, "Points");
+  await zoomTo(page, "3×");
+  await select(page, "polygon");
+  const plus = await page.locator("[data-edge-add='0']").boundingBox();
+  if (!plus) throw new Error("The plus is not visible");
+
+  await tap(page, middleOf(plus));
+
+  await expect(page.locator("[data-point-handle]")).toHaveCount(5);
+});
+
+test("the squares of a hidden element are in the middle of its thinner line", async ({
+  page,
+}) => {
+  await openDashboard(page, "Free");
+  await zoomTo(page, "1×");
+  await row(page, "box").hover();
+  await button(page, "Hide Box").click();
+  await select(page, "box");
+  const frame = await frameOf(page, "box");
+  const square = await outline(page, "box")
+    .locator('[data-resize-handle="s"]')
+    .boundingBox();
+
+  expect((square?.y ?? 0) - frame.y - frame.height).toBeCloseTo(0, 1);
+});
+
+test("the size stands clear of the squares of a small element", async ({
+  page,
+}) => {
+  await openDashboard(page, "Free");
+  await zoomTo(page, "1×");
+  for (const id of ["box", "lying-1px", "icon"]) {
+    await select(page, id);
+    const square = await outline(page, id)
+      .locator('[data-resize-handle="s"]')
+      .boundingBox();
+    const size = await outline(page, id)
+      .locator(".selection-size")
+      .boundingBox();
+    if (!square || !size) throw new Error("They are not visible");
+    expect(size.y, id).toBeGreaterThan(square.y + square.height);
+  }
 });
 
 test("a turned element has no handles and is moved", async ({ page }) => {
