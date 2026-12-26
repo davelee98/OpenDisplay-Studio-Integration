@@ -151,10 +151,11 @@ class RefreshState:
         (self.display if is_of_display else self.drawing).note(now)
         self.has_failed = True
 
-    def forget_failures(self) -> None:
-        """Do not wait for the next attempt any longer."""
+    def forget_failures(self, *, is_of_display: bool = True) -> None:
+        """Forget those of this dashboard, and those of the display if that is meant."""
         self.drawing.forget()
-        self.display.forget()
+        if is_of_display:
+            self.display.forget()
         self.has_failed = False
 
     def note_begun(self, now: datetime) -> None:

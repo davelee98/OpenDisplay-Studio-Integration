@@ -210,11 +210,19 @@ class DisplayRefresher:
     @callback
     def draw_anew(self, cause: Cause) -> None:
         """Be due, because the user changed what the picture is made of."""
-        self._state.forget_failures()
+        self._forget_failures()
         self._state.note_change(dt_util.utcnow(), cause)
         # What is being drawn is out of date already.
         self._stop_drawing()
         self.look_again()
+
+    def _forget_failures(self) -> None:
+        """
+        Do not wait for the next attempt any longer.
+
+        While another dashboard is shown, that one decides about the display.
+        """
+        self._state.forget_failures(is_of_display=not self._is_resting)
 
     def _note_change(self, entity_id: str) -> None:
         """Note that an entity changed that the picture shows."""
@@ -239,7 +247,7 @@ class DisplayRefresher:
             self._queued = picture.generation
         else:
             self._queued = None
-            self._state.forget_failures()
+            self._forget_failures()
         self.look_again()
 
     def _is_shown(self, outcome: Outcome) -> bool:
@@ -275,7 +283,7 @@ class DisplayRefresher:
         # The picture of another sender that replaced it is no failure.
         was_lost = picture.status == "dropped" and picture.reason != "replaced"
         if picture.status == "delivered":
-            self._state.forget_failures()
+            self._forget_failures()
         elif was_lost and self._is_latest(picture):
             self._state.note_failure(dt_util.utcnow())
 
@@ -306,7 +314,7 @@ class DisplayRefresher:
             self._note_failure("The last attempt did not end in time")
         if self._studio.pauses.current(self._device_id) is not None:
             # Nothing is tried in a pause, and after it nothing waits for that.
-            self._state.forget_failures()
+            self._forget_failures()
         change = self._rules.change(self._device_id)
         if change is None and not self.is_automatic:
             self._wait(None)

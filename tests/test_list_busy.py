@@ -25,6 +25,8 @@ from .test_send_dashboard import HacsUploadError, add_display, entry_of
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
+    from custom_components.opendisplay_studio.send_rules import Origin
+
     from .test_delivery_status import SleepingDisplays
 
 home = lists.home
@@ -84,9 +86,9 @@ class Busy:
     async def until(self, minute: float) -> None:
         await self.uploads.until(self.turns, minute)
 
-    def send(self, *device_ids: str) -> None:
+    def send(self, *device_ids: str, origin: Origin = "person") -> None:
         """Send X as a person does, to one display after the other."""
-        request = SendRequest("person", force=False, context=None)
+        request = SendRequest(origin, force=False, context=None)
         dashboard = self.turns.wall.dashboards["X"]
         self.sends.append(
             self.hass.async_create_background_task(
@@ -150,6 +152,21 @@ async def test_a_send_to_several_displays(busy: Busy, minutes: float) -> None:
 
     assert len(busy.shown) > 12
     assert not busy.left_out()
+
+
+async def test_a_display_that_gets_its_picture_later_is_free(busy: Busy) -> None:
+    """In a send to several displays, one for which it is too early waits for nobody."""
+    await busy.begin(5, 5)
+    await busy.turns.change(minimumMinutes=5)
+    await busy.until(3)
+    busy.uploads.minutes = 6
+    busy.send(busy.turns.hall, *busy.others, origin="automation")
+    await busy.until(3.5)
+    is_busy = busy.turns.studio.sent_pictures.is_busy
+    now = [is_busy(one) for one in (busy.turns.hall, *busy.others)]
+    await busy.end()
+
+    assert now == [False, True, True]
 
 
 async def test_a_long_drawing_that_fails(busy: Busy) -> None:

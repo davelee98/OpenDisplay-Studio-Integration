@@ -485,6 +485,8 @@ async def _async_send(
             outcome, (HomeAssistantError, Paused)
         ):
             log_refused(hass, device_id, outcome, dashboard)
+        if request.note_end is not None:
+            request.note_end(device_id)
     due = [device_id for device_id in device_ids if device_id not in outcomes]
     if not due:
         return SentDashboard(None, outcomes)

@@ -485,8 +485,11 @@ A turn is nobody's choice, so a display that cannot be reached is not tried more
 it, and only the first failure is a warning in the log. The failures of a display are therefore in
 one place, `DisplayRetries`, which `AutoRefresh` keeps for all its refreshers. Those of drawing
 stay with the dashboard. A picture that arrives, a choice, a press, a pause, the return after a
-rule and that the display was away forget them. For a list any picture that arrives does, whoever
-sent it. A single dashboard is still tried again at its time after the picture of somebody else.
+rule, that the display was away, and saving the dashboard that is shown forget them. So does a
+change of the settings of the display or of the Inklets. Saving another dashboard, such as the
+normal one while a rule shows its own, does not. For a list any picture that arrives forgets them,
+whoever sent it. A single dashboard is still tried again at its time after the picture of somebody
+else.
 
 The place is written 1 second after the user moved it. What follows from the clock is written at
 most every 15 minutes, and at a normal stop. The timer that looks at the next end of a rule also
