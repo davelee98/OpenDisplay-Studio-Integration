@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
+  now follows that note for every picture, wherever it comes from, also in your existing dashboards.
+  If you turned such a photo by hand in Studio, set "Rotate" back once.
 - Add widgets that other people made, without copying folders by hand. Open the settings, choose
   Widgets and Add package, or drop the ZIP file there. Studio shows what the file says about itself,
   and what it would replace, and installs it after you confirm. If dashboards would stop working, it
