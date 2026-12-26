@@ -2703,6 +2703,12 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
     Cancel, dismiss or submit an invalid manifest and
     verify that the installed catalog stays unchanged and no uploaded code runs. Confirm
     a valid upload and check that it becomes available through the normal loader.
+  - [ ] **20.1a** One catalog: reloads wait for each other, every open panel hears of them, and the
+    code of a package stays in its folder.
+  - [x] **20.1b** Read an upload as data and report on it: a command for the panel, which does not
+    use it yet. It runs, writes and installs nothing.
+  - [ ] **20.1c** Install, replace and remove.
+  - [ ] **20.1d** Add, confirm and remove in Settings.
 - [x] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
   *Done* as `minStudioVersion`. It is checked before the rest of the manifest and before any code

@@ -39,6 +39,7 @@ from custom_components.opendisplay_studio.sdk.layout_overflow import (
 from custom_components.opendisplay_studio.sdk.typeface import render_in_font
 from custom_components.opendisplay_studio.widget_fit import fit_warnings
 from custom_components.opendisplay_studio.widgets import WidgetRegistry, WidgetRenderer
+from custom_components.opendisplay_studio.widgets.manifest import package_folder
 from custom_components.opendisplay_studio.widgets.options import option_defaults
 from custom_components.opendisplay_studio.widgets.states import (
     field_data_of,
@@ -93,7 +94,7 @@ def load_registry(widgets_root: Path) -> WidgetRegistry:
 
 def widget_folder(widgets_root: Path, widget_id: str) -> Path:
     """Return the folder that holds the package of `widget_id`."""
-    return widgets_root / widget_id.replace("-", "_")
+    return widgets_root / package_folder(widget_id)
 
 
 def catalog_sizes(

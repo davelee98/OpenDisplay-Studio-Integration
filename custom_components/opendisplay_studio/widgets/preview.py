@@ -7,7 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Final
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 from custom_components.opendisplay_studio.const import LOGGER
 
@@ -17,20 +17,29 @@ MAX_PREVIEW_SIZE: Final = (400, 240)
 MAX_PREVIEW_BYTES: Final = 200 * 1024
 
 
-def _problem_with(data: bytes) -> str | None:
-    """Return why `data` cannot be a preview, or None when it can."""
+class PreviewError(ValueError):
+    """A picture cannot be shown in a list; the message says why."""
+
+
+def picture_url(data: bytes) -> str:
+    """Return the content of a picture as a data URL, or raise `PreviewError`."""
     if len(data) > MAX_PREVIEW_BYTES:
-        return f"it is larger than {MAX_PREVIEW_BYTES // 1024} KB"
+        message = f"it is larger than {MAX_PREVIEW_BYTES // 1024} KB"
+        raise PreviewError(message)
     try:
-        with Image.open(BytesIO(data)) as image:
-            picture_format, size = image.format, image.size
-    except UnidentifiedImageError, OSError:
-        return "it is not a picture"
-    if picture_format != "PNG":
-        return "it is not a PNG"
+        # The file may be from a stranger, so no other reader of Pillow gets it.
+        with Image.open(BytesIO(data), formats=["PNG"]) as image:
+            size = image.size
+    # Pillow has no common error for a damaged picture.
+    except Exception as err:
+        message = "it is not a PNG picture"
+        raise PreviewError(message) from err
     if size[0] > MAX_PREVIEW_SIZE[0] or size[1] > MAX_PREVIEW_SIZE[1]:
-        return f"it is larger than {MAX_PREVIEW_SIZE[0]} x {MAX_PREVIEW_SIZE[1]} pixels"
-    return None
+        message = (
+            f"it is larger than {MAX_PREVIEW_SIZE[0]} x {MAX_PREVIEW_SIZE[1]} pixels"
+        )
+        raise PreviewError(message)
+    return "data:image/png;base64," + b64encode(data).decode("ascii")
 
 
 def read_picture(path: Path) -> str | None:
@@ -42,12 +51,11 @@ def read_picture(path: Path) -> str | None:
     """
     if not path.is_file():
         return None
-    data = path.read_bytes()
-    problem = _problem_with(data)
-    if problem:
-        LOGGER.warning("%s/%s is not used: %s", path.parent.name, path.name, problem)
+    try:
+        return picture_url(path.read_bytes())
+    except PreviewError as err:
+        LOGGER.warning("%s/%s is not used: %s", path.parent.name, path.name, err)
         return None
-    return "data:image/png;base64," + b64encode(data).decode("ascii")
 
 
 def read_preview(directory: Path) -> str | None:

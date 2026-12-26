@@ -35,9 +35,11 @@ from custom_components.opendisplay_studio.safe_values import (
 )
 
 from .manifest import (
+    MANIFEST_FILE,
     MANIFEST_KEYS,
     ManifestError,
     fields_with_data,
+    package_folder,
     package_version,
     parse_manifest,
 )
@@ -210,10 +212,10 @@ def check_studio_version(raw: object) -> None:
 
 
 def _read_manifest(directory: Path) -> dict[str, Any]:
-    raw = yaml.safe_load((directory / "widget.yml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load((directory / MANIFEST_FILE).read_text(encoding="utf-8"))
     check_studio_version(raw)
     manifest = parse_manifest(raw, directory.name)
-    if manifest["id"].replace("-", "_") != directory.name:
+    if package_folder(manifest["id"]) != directory.name:
         message = f"{directory.name}/widget.yml: id: must match the folder name"
         raise ManifestError(message, "id")
     return manifest
@@ -309,7 +311,7 @@ class WidgetRegistry:
         if not root.is_dir():
             return
         for directory in sorted(root.iterdir()):
-            if directory.is_dir() and (directory / "widget.yml").is_file():
+            if directory.is_dir() and (directory / MANIFEST_FILE).is_file():
                 self._add(directory, builtin=builtin)
 
     def _add(self, directory: Path, *, builtin: bool) -> None:
