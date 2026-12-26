@@ -15,7 +15,7 @@ from .const import DOMAIN, LOGGER, LONGEST_TIMER
 from .delivery_record import Delivery
 from .devices import display_name
 from .refresh_entities import ShownEntities
-from .refresh_rules import BEGINNINGS, RefreshState
+from .refresh_rules import BEGINNINGS, Due, RefreshState
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
 from .send_history import Cause
@@ -38,9 +38,10 @@ if TYPE_CHECKING:
 
     from . import OpenDisplayStudioData
     from .compiler import CompiledDashboard
-    from .schedules import Schedule
-    from .send_rules import WaitReason
+    from .running_rules import RunningRules
+    from .send_rules import Origin, WaitReason
     from .sending import Outcome
+    from .what_runs import Change
 
     type HoldReason = Literal[
         "dashboard_broken",
@@ -74,6 +75,17 @@ class Waiting(NamedTuple):
     send_at: datetime | None = None
 
 
+def _is_hurried(change: Change | None) -> bool:
+    return change is not None and change.pace == "at_once"
+
+
+def _origin_of(change: Change | None) -> Origin:
+    """Return how the dashboard goes out: as a change of it, or only its content."""
+    if change is None:
+        return "refresh"
+    return "switch" if _is_hurried(change) else "rule"
+
+
 class DisplayRefresher:
     """
     Sends the dashboard of a display again when it may look different.
@@ -86,7 +98,7 @@ class DisplayRefresher:
         self,
         hass: HomeAssistant,
         device_id: str,
-        schedule: Schedule,
+        dashboard_id: str,
         cause: Cause,
         tell: Callable[[], None],
     ) -> None:
@@ -94,7 +106,7 @@ class DisplayRefresher:
         self._hass = hass
         self._studio = cast("OpenDisplayStudioData", hass.data[DOMAIN])
         self._device_id = device_id
-        self._dashboard_id = schedule.dashboard_id or ""
+        self._dashboard_id = dashboard_id
         self._tell = tell
         self.waiting: Waiting | None = None
         self._state = RefreshState()
@@ -108,6 +120,13 @@ class DisplayRefresher:
         # The picture that OpenDisplay keeps for the display, see `Delivery.generation`.
         self._queued: int | None = None
         self._away_since: datetime | None = None
+        self._is_resting = False
+        # The last change of the dashboard that was taken in, see `Change.asked`, and
+        # whether it was still to do at the last look.
+        self._asked: int | None = None
+        self._had_change = False
+        # Whether the content is refreshed too, and not only a change of the dashboard.
+        self.is_automatic = True
 
     @property
     def dashboard_id(self) -> str:
@@ -122,6 +141,30 @@ class DisplayRefresher:
     @drawn_at.setter
     def drawn_at(self, moment: datetime | None) -> None:
         self._state.drawn_at = moment
+
+    @callback
+    def note_automatic(self, *, is_automatic: bool) -> None:
+        """Take in whether the user wants the content to be refreshed."""
+        was_automatic, self.is_automatic = self.is_automatic, is_automatic
+        if is_automatic and not was_automatic:
+            self._state.begin_again(dt_util.utcnow(), Cause("chosen"))
+
+    @callback
+    def rest(self) -> None:
+        """Send nothing while a rule shows another dashboard. Only note what changes."""
+        self._is_resting = True
+        self._stop_timer()
+        self._stop_drawing()
+        self._wait(None)
+
+    @callback
+    def wake(self) -> None:
+        """
+        Show this dashboard again.
+
+        Unless `RunningRules` asks for it, it goes out only if something changed.
+        """
+        self._is_resting = False
 
     @callback
     def stop(self) -> None:
@@ -175,7 +218,10 @@ class DisplayRefresher:
             return
         self._state.note_sent(begun_at, compiled.next_change_at)
         self._entities.show(compiled.dependencies, begun_at)
-        if isinstance(outcome, Delivery) and outcome.status == "queued":
+        is_queued = isinstance(outcome, Delivery) and outcome.status == "queued"
+        if not self._is_resting:
+            self._rules.note_shown(self._device_id, is_queued=is_queued)
+        if isinstance(outcome, Delivery) and is_queued:
             self._queued = outcome.generation
         else:
             self._queued = None
@@ -205,11 +251,16 @@ class DisplayRefresher:
         if delivery.generation != self._queued:
             return
         self._queued = None
+        # The picture of another sender that replaced it is no failure.
+        was_lost = delivery.status == "dropped" and delivery.reason != "replaced"
+        if not self._is_resting:
+            if was_lost:
+                self._rules.note_lost(self._device_id)
+            elif self._is_latest(delivery):
+                self._rules.note_shown(self._device_id, is_queued=False)
         if delivery.status == "delivered":
             self._state.forget_failures()
             return
-        # The picture of another sender that replaced it is no failure.
-        was_lost = delivery.status == "dropped" and delivery.reason != "replaced"
         if was_lost and self._is_latest(delivery):
             self._state.note_failure(dt_util.utcnow())
             self.look_again()
@@ -218,7 +269,15 @@ class DisplayRefresher:
     def look_again(self) -> None:
         """Draw and send the dashboard if it is due and may go now, else wait."""
         self._stop_timer()
+        if self._is_resting:
+            return
         now = dt_util.utcnow()
+        if not self._is_wanted():
+            # `AutoRefresh` hears of it. A clock that was set ahead ends a rule before
+            # the timer does.
+            self._look_at(now + LONGEST_TIMER)
+            self._rules.end_what_is_over(self._device_id)
+            return
         if self._begun_at is not None:
             if not is_stuck(now, self._begun_at):
                 self._look_at(self._begun_at + SENDING_LIMIT)
@@ -232,40 +291,88 @@ class DisplayRefresher:
         if self._studio.pauses.current(self._device_id) is not None:
             # Nothing is tried in a pause, and after it nothing waits for that.
             self._state.forget_failures()
+        change = self._rules.change(self._device_id)
+        if change is None and not self.is_automatic:
+            self._wait(None)
+            return
+        self._take_in(now, change)
         reason = self._hold_reason(now)
         if reason is not None:
             self._wait(reason)
-            self._note_held(now, reason)
+            self._note_held(now, reason, change)
             return
         if away := self._entities.take_away(now):
             self._state.note_change(now, Cause("entity", away[0]))
-        longest = self._studio.schedules.longest_interval(self._device_id)
-        due = self._state.due(now, longest)
+        due = self._due(now, change)
         if due.at > now:
             self._wait(due.reason, due.at)
             self._look_at(min(due.at, self._entities.next_away_at() or due.at))
             return
-        decision = decision_for(self._hass, self._device_id, "refresh")
+        decision = self._decision(change)
         if isinstance(decision, Paused):
             # `Pauses` tells when that changes.
             self._wait("paused", decision.until)
         elif isinstance(decision, Wait):
             self._wait(decision.reason, decision.until)
             self._look_at(decision.until)
-        elif (turn := self._studio.pending_sends.turns.taken_until()) is not None:
+        elif (turn := self._turn_taken_until(change)) is not None:
             self._wait("other_display")
             self._look_at(turn)
         else:
-            self._begin(now)
+            self._begin(now, change)
 
-    def _note_held(self, now: datetime, reason: HoldReason) -> None:
-        """Note a picture that would go out now if nothing kept it back."""
+    @property
+    def _rules(self) -> RunningRules:
+        return self._studio.running_rules
+
+    def _is_wanted(self) -> bool:
+        """Return whether the display should show this dashboard at this moment."""
+        target = self._rules.target(self._device_id)
+        return target is not None and target.dashboard_id == self._dashboard_id
+
+    def _take_in(self, now: datetime, change: Change | None) -> None:
+        """
+        Be due because of a change of the dashboard.
+
+        Failures from before a new one do not delay it. But a rule may start again each
+        second, and a display that fails must not be tried as often.
+        """
+        had_change, self._had_change = self._had_change, change is not None
+        if change is None:
+            return
+        is_new, self._asked = change.asked != self._asked, change.asked
+        if is_new and (change.is_press or not had_change):
+            self._state.begin_again(now, change.cause)
+        elif self._state.changed_at is None:
+            self._state.note_change(now, change.cause)
+
+    def _due(self, now: datetime, change: Change | None) -> Due:
+        if _is_hurried(change):
+            return self._state.due_at_once(now)
         longest = self._studio.schedules.longest_interval(self._device_id)
-        due_at = self._state.due(now, longest).at
+        return self._state.due(now, longest)
+
+    def _decision(self, change: Change | None) -> Send | Wait | Paused:
+        is_press = change is not None and change.is_press
+        return decision_for(
+            self._hass, self._device_id, _origin_of(change), is_press=is_press
+        )
+
+    def _turn_taken_until(self, change: Change | None) -> datetime | None:
+        turns = self._studio.pending_sends.turns
+        if _is_hurried(change):
+            return turns.taken_from_hurried_until()
+        return turns.taken_until()
+
+    def _note_held(
+        self, now: datetime, reason: HoldReason, change: Change | None
+    ) -> None:
+        """Note a picture that would go out now if nothing kept it back."""
+        due_at = self._due(now, change).at
         if due_at > now:
             self._look_at(due_at)
             return
-        if isinstance(decision_for(self._hass, self._device_id, "refresh"), Send):
+        if isinstance(self._decision(change), Send):
             self._studio.update_problems.note_failure(self._device_id, now, reason)
         # Nobody else would notice how long this goes on.
         self._look_at(now + LONGEST_TIMER)
@@ -311,16 +418,18 @@ class DisplayRefresher:
         wait = min(moment - dt_util.utcnow(), LONGEST_TIMER)
         self._cancel_timer = async_call_later(self._hass, wait, is_due)
 
-    def _begin(self, now: datetime) -> None:
+    def _begin(self, now: datetime, change: Change | None) -> None:
         # One that never ended may still draw.
         self._stop_drawing()
         self._wait(None)
         cause = self._cause()
-        self._begun_at = self._state.drawn_at = now
+        self._begun_at = now
+        self._state.note_begun(now)
         self._look_at(now + SENDING_LIMIT)
         self._task = self._studio.pending_sends.turns.begin(
-            self._async_refresh(now, cause),
+            self._async_refresh(now, cause, change),
             f"Refresh the OpenDisplay display {self._device_id}",
+            is_hurried=_is_hurried(change),
         )
 
     def _cause(self) -> Cause:
@@ -337,10 +446,12 @@ class DisplayRefresher:
         )
         return Cause("returned") if was_other_shown else cause
 
-    async def _async_refresh(self, begun_at: datetime, cause: Cause) -> None:
+    async def _async_refresh(
+        self, begun_at: datetime, cause: Cause, change: Change | None
+    ) -> None:
         """Send the dashboard. The end of the turn makes this look again."""
         try:
-            await self._async_send(cause)
+            await self._async_send(cause, change)
         except (HomeAssistantError, DashboardCompileError, OdlRenderError) as err:
             self._note_failure(without_addresses(err))
         except Exception as err:  # noqa: BLE001 - nobody else would hear of it
@@ -349,9 +460,15 @@ class DisplayRefresher:
             if self._begun_at is begun_at:
                 self._begun_at = None
 
-    async def _async_send(self, cause: Cause) -> None:
+    async def _async_send(self, cause: Cause, change: Change | None) -> None:
         dashboard = ready_dashboard(self._studio.dashboards, self._dashboard_id)
-        request = SendRequest("refresh", force=False, context=None, cause=cause)
+        request = SendRequest(
+            _origin_of(change),
+            force=False,
+            context=None,
+            cause=cause,
+            is_press=change is not None and change.is_press,
+        )
         sent = await async_send_dashboard(
             self._hass, dashboard, [self._device_id], request
         )

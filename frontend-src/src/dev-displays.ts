@@ -176,6 +176,7 @@ export class MockDisplays {
         },
         margins: { top: 0, right: 0, bottom: 0, left: 0 },
         pending: null,
+        running: null,
         pause: null,
         ...known,
         dashboard: this.usual(known, device),

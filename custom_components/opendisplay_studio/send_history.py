@@ -36,6 +36,10 @@ type CauseKind = Literal[
     "chosen",
     # The display showed another picture of Studio before.
     "returned",
+    # A rule of the display started, or what it shows is over. Its name of then is the
+    # detail.
+    "rule",
+    "rule_ended",
     # The last attempt failed.
     "retry",
     # A person sent the picture of an earlier send again. When that was made is the
@@ -116,7 +120,8 @@ class Cause(NamedTuple):
     """Why something was sent."""
 
     kind: CauseKind
-    # The ID of the entity that changed, or the time of a picture that is sent again.
+    # The ID of the entity that changed, the time of a picture that is sent again, or
+    # the name of a rule.
     detail: str | None = None
 
 

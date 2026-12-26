@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final, cast
 
@@ -39,22 +40,29 @@ LONG_AGO: Final = datetime.min.replace(tzinfo=UTC)
 
 class AutoRefresh:
     """
-    Has one `DisplayRefresher` for each display that is kept up to date.
+    Has a `DisplayRefresher` for each display that is kept up to date, or has a rule.
 
-    Nothing of this is stored but the schedules. After a restart every display is due
-    once, because nobody saw what changed meanwhile.
+    It sends the dashboard that `RunningRules` says. While a rule takes the place of
+    another dashboard, the refresher of that one rests and only notes what changes.
+
+    Nothing of this is stored but the schedules and what runs. After a restart every
+    display is due once, because nobody saw what changed meanwhile.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Refresh nothing yet."""
         self._hass = hass
         self._refreshers: dict[str, DisplayRefresher] = {}
+        # Those of the dashboards that come back when a rule ends, by dashboard ID.
+        self._resting: defaultdict[str, dict[str, DisplayRefresher]] = defaultdict(dict)
         # When displays were drawn whose refresher ended. The next one goes on from it.
         self._drawn_at: dict[str, datetime | None] = {}
         self._stops: list[CALLBACK_TYPE] = []
         self._is_ready = False
         # When the refreshing begins, once Home Assistant has started.
         self._begins_at: datetime | None = None
+        # The displays that did not wait for that, because a trigger fired.
+        self._begun_early: set[str] = set()
         self._listeners = Listeners[()]("Could not tell why a display waits")
 
     @property
@@ -70,16 +78,23 @@ class AutoRefresh:
         refresher = self._refreshers.get(device_id)
         if refresher is not None:
             return refresher.waiting
-        schedule = self._studio.schedules.automatic().get(device_id)
-        if schedule is None or self._is_ready or not self._stops:
+        if self._is_ready or not self._stops or not self._is_wanted(device_id):
             return None
-        return Waiting("starting", schedule.dashboard_id or "", self._begins_at)
+        target = self._studio.running_rules.target(device_id)
+        return target and Waiting("starting", target.dashboard_id, self._begins_at)
+
+    def _is_wanted(self, device_id: str) -> bool:
+        """Return whether Studio sends to a display by itself."""
+        is_automatic = device_id in self._studio.schedules.automatic()
+        return is_automatic or self._studio.running_rules.is_running(device_id)
 
     @callback
     def start(self) -> None:
         """Begin once Home Assistant has started and its entities had time to come."""
         studio = self._studio
+        studio.running_rules.open()
         self._stops = [
+            studio.running_rules.async_listen(self._note_rules),
             studio.schedules.async_listen(self._note_choice),
             studio.display_settings.async_listen(self._note_margins),
             studio.dashboards.notify_on_change(self._note_dashboards),
@@ -105,10 +120,12 @@ class AutoRefresh:
         for stop in self._stops:
             stop()
         self._stops = []
+        self._studio.running_rules.close()
         for device_id in list(self._refreshers):
             self._stop_one(device_id)
         self._is_ready = False
         self._begins_at = None
+        self._begun_early.clear()
         self._listeners.tell()
 
     @callback
@@ -119,6 +136,7 @@ class AutoRefresh:
 
         self._begins_at = dt_util.utcnow() + START_TIME
         self._stops.append(async_call_later(self._hass, START_TIME, begin))
+        self._note_schedules()
         self._listeners.tell()
 
     @callback
@@ -143,16 +161,29 @@ class AutoRefresh:
         If that is the saved dashboard of the display, it is up to date now, whoever
         sent it. Edits that are not saved do not count.
         """
+        for refresher in self._refreshers_of(device_id):
+            if refresher.dashboard_id != dashboard.get("id"):
+                continue
+            if self._studio.dashboards.get(refresher.dashboard_id) == dashboard:
+                refresher.note_sent(compiled, begun_at, outcome)
+
+    def _refreshers_of(self, device_id: str) -> list[DisplayRefresher]:
+        """Return the refresher of a display, and those that rest."""
         refresher = self._refreshers.get(device_id)
-        if refresher is None or refresher.dashboard_id != dashboard.get("id"):
-            return
-        if self._studio.dashboards.get(refresher.dashboard_id) == dashboard:
-            refresher.note_sent(compiled, begun_at, outcome)
+        resting = self._resting.get(device_id, {}).values()
+        return [*([refresher] if refresher else []), *resting]
 
     @callback
-    def _note_choice(self, _device_id: str) -> None:
+    def _note_choice(self, device_id: str) -> None:
         """Take in what the user changed for a display."""
+        self._studio.running_rules.look_again(device_id)
         self._note_schedules("chosen")
+
+    @callback
+    def _note_rules(self, device_id: str) -> None:
+        """Show what a rule wants, or what comes after it."""
+        if device_id in self._studio.schedules.all():
+            self._note_schedules("returned")
 
     @callback
     def _note_schedules(self, cause: CauseKind = "start") -> None:
@@ -161,52 +192,104 @@ class AutoRefresh:
 
         `cause` is why a new one draws at first.
         """
-        if not self._is_ready:
-            return
-        wanted = {
-            device_id: schedule
-            for device_id, schedule in self._studio.schedules.automatic().items()
-            if display_name(self._hass, device_id) is not None
-        }
-        for device_id, refresher in list(self._refreshers.items()):
-            schedule = wanted.get(device_id)
-            if schedule is None or schedule.dashboard_id != refresher.dashboard_id:
-                self._stop_one(device_id)
-        for device_id, schedule in wanted.items():
-            if device_id not in self._refreshers:
-                refresher = DisplayRefresher(
-                    self._hass, device_id, schedule, Cause(cause), self._listeners.tell
-                )
-                refresher.drawn_at = self._drawn_at.pop(device_id, None)
-                self._refreshers[device_id] = refresher
+        self._update_refreshers(cause)
         self._look_at_all()
+
+    def _update_refreshers(self, cause: CauseKind) -> None:
+        rules = self._studio.running_rules
+        wanted = {
+            device_id: target
+            for device_id in self._studio.schedules.all()
+            if self._may_begin(device_id)
+            and self._is_wanted(device_id)
+            and display_name(self._hass, device_id) is not None
+            and (target := rules.target(device_id)) is not None
+        }
+        for device_id in list(self._refreshers):
+            if device_id not in wanted:
+                self._stop_one(device_id)
+        for device_id, target in wanted.items():
+            self._follow(device_id, target.dashboard_id, Cause(cause))
+
+    def _may_begin(self, device_id: str) -> bool:
+        """
+        Return whether something may go out to a display already.
+
+        After the start of Home Assistant only what a trigger wants at once does not
+        wait. What comes after that does not either.
+        """
+        if self._is_ready or device_id in self._begun_early:
+            return True
+        change = self._studio.running_rules.change(device_id)
+        if (
+            self._begins_at is None
+            or change is None
+            or not change.has_fired
+            or change.pace != "at_once"
+        ):
+            return False
+        self._begun_early.add(device_id)
+        return True
+
+    def _follow(self, device_id: str, dashboard_id: str, cause: Cause) -> None:
+        """Have the refresher of the dashboard that a display should show now."""
+        refresher = self._refreshers.get(device_id)
+        rules = self._studio.running_rules
+        resting = self._resting[device_id]
+        is_automatic = device_id in self._studio.schedules.automatic()
+        if refresher is not None and refresher.dashboard_id != dashboard_id:
+            self._drawn_at[device_id] = refresher.drawn_at
+            refresher.rest()
+            resting[refresher.dashboard_id] = self._refreshers.pop(device_id)
+            refresher = None
+        if refresher is None:
+            refresher = resting.pop(dashboard_id, None)
+            if refresher is not None:
+                refresher.wake()
+        for lost_id in resting.keys() - rules.may_return(device_id):
+            resting.pop(lost_id).stop()
+        if refresher is None:
+            refresher = DisplayRefresher(
+                self._hass, device_id, dashboard_id, cause, self._listeners.tell
+            )
+            refresher.is_automatic = is_automatic
+            refresher.drawn_at = self._drawn_at.pop(device_id, None)
+        self._refreshers[device_id] = refresher
+        for one in self._refreshers_of(device_id):
+            one.note_automatic(is_automatic=is_automatic)
 
     def _stop_one(self, device_id: str) -> None:
         refresher = self._refreshers.pop(device_id)
-        refresher.stop()
         self._drawn_at[device_id] = refresher.drawn_at
+        for one in (refresher, *self._resting.pop(device_id, {}).values()):
+            one.stop()
 
     @callback
     def _note_margins(self, device_id: str) -> None:
-        refresher = self._refreshers.get(device_id)
-        if refresher is not None:
+        for refresher in self._refreshers_of(device_id):
             refresher.draw_anew(Cause("margins"))
 
     @callback
     def _note_dashboards(self) -> None:
-        for refresher in list(self._refreshers.values()):
-            refresher.note_dashboards()
+        # A rule may have lost its dashboard, or got it back.
+        self._studio.running_rules.look_at_all()
+        self._update_refreshers("returned")
+        for device_id in list(self._refreshers):
+            for refresher in self._refreshers_of(device_id):
+                refresher.note_dashboards()
 
     @callback
     def _note_delivery(self, delivery: Delivery, has_ended_waiting: bool) -> None:  # noqa: FBT001
-        refresher = self._refreshers.get(delivery.device_id)
-        if refresher is not None and has_ended_waiting:
-            refresher.note_delivery(delivery)
+        if has_ended_waiting:
+            for refresher in self._refreshers_of(delivery.device_id):
+                refresher.note_delivery(delivery)
 
     @callback
     def _note_entry(self, _change: ConfigEntryChange, entry: ConfigEntry) -> None:
         """Look again when a display was loaded, or can no longer be reached."""
         if entry.domain == OPENDISPLAY_DOMAIN:
+            # It may have another size now.
+            self._studio.running_rules.look_at_all()
             self._note_schedules()
 
     @callback

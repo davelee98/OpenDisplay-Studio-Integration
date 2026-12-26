@@ -405,6 +405,8 @@ export const german: StringsOverride = {
         `${often}, zuletzt, weil ${why}`,
       entityChanged: (name: string): string => `sich ${name} geändert hat`,
       anEntityChanged: "sich eine Entität geändert hat",
+      ruleStarted: (name: string): string => `die Regel „${name}“ begonnen hat`,
+      ruleEnded: (name: string): string => `die Regel „${name}“ zu Ende war`,
       resent: (time: string): string =>
         time
           ? `jemand das Bild von ${time} erneut gesendet hat`
@@ -423,6 +425,8 @@ export const german: StringsOverride = {
         returned: "das Display vorher ein anderes Bild gezeigt hat",
         retry: "der letzte Versuch fehlgeschlagen ist",
         margins: "die Ränder des Displays geändert wurden",
+        rule: "eine Regel begonnen hat",
+        rule_ended: "zu Ende war, was es vorübergehend gezeigt hat",
       },
       failures: {
         dashboard_broken: "Das Dashboard ist defekt",

@@ -6,9 +6,11 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 
+from .const import DOMAIN
 from .rule_changes import async_delete_rule, async_set_rule
+from .send_checks import known_name
 from .websocket_displays import answered_errors
 
 
@@ -53,7 +55,29 @@ async def websocket_delete_display_rule(
         connection.send_result(msg["id"])
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/end_display_rules",
+        vol.Required("device_id"): str,
+    }
+)
+@websocket_api.require_admin
+@callback
+def websocket_end_display_rules(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Let a display go back to its normal dashboard, whatever rules run."""
+    device_id = msg["device_id"]
+    with answered_errors(connection, msg, "invalid_rule"):
+        known_name(hass, device_id)
+        hass.data[DOMAIN].running_rules.end_all(device_id)
+        connection.send_result(msg["id"])
+
+
 def async_register_rule_commands(hass: HomeAssistant) -> None:
     """Register the commands about rules."""
     websocket_api.async_register_command(hass, websocket_set_display_rule)
     websocket_api.async_register_command(hass, websocket_delete_display_rule)
+    websocket_api.async_register_command(hass, websocket_end_display_rules)

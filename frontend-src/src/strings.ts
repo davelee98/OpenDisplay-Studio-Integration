@@ -408,6 +408,8 @@ export const strings = {
         `${often}, last because ${why}`,
       entityChanged: (name: string): string => `${name} changed`,
       anEntityChanged: "an entity changed",
+      ruleStarted: (name: string): string => `the rule “${name}” started`,
+      ruleEnded: (name: string): string => `the rule “${name}” was over`,
       /** `time` is empty if nobody knows it. */
       resent: (time: string): string =>
         time
@@ -427,6 +429,8 @@ export const strings = {
         returned: "the display showed another picture before",
         retry: "the last try did not work",
         margins: "the margins of the display were changed",
+        rule: "a rule started",
+        rule_ended: "what it showed for a while was over",
       } satisfies Record<Exclude<SendCause, "entity" | "resent">, string>,
       failures: {
         dashboard_broken: "the dashboard is broken",

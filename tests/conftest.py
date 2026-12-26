@@ -39,6 +39,7 @@ from custom_components.opendisplay_studio.pending_sends import (
     async_pace_sends,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.running_rules import RunningRules
 from custom_components.opendisplay_studio.schedule_store import ScheduleStore
 from custom_components.opendisplay_studio.send_action import (
     async_register_send_action,
@@ -93,6 +94,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         schedules=ScheduleStore(hass),
         display_settings=DisplaySettingsStore(hass),
         pauses=Pauses(hass),
+        running_rules=RunningRules(hass),
         display_batteries=DisplayBatteries(hass),
         bluetooth_contacts=BluetoothContacts(hass),
         auto_refresh=AutoRefresh(hass),

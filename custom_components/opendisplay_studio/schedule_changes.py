@@ -28,3 +28,6 @@ async def async_change_schedule(
     if isinstance(dashboard_id, str):
         check_choice(hass, ready_dashboard(studio.dashboards, dashboard_id), device_id)
     await studio.schedules.async_change(device_id, name, changes)
+    if isinstance(dashboard_id, str):
+        # What the user has just chosen is shown.
+        studio.running_rules.end_all(device_id, "chosen")

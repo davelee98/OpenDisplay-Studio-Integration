@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import CoreState
+from homeassistant.core import CoreState, callback
+from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import datetime, timedelta
+
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.storage import Store
 
@@ -36,3 +40,46 @@ async def async_save_confirmed(
     if stored != data:
         message = f"the {name} file differs from the save"
         raise SaveUnconfirmedError(message)
+
+
+class SparingSave:
+    """
+    Writes a file soon after a change, and then only after a while again.
+
+    What may change often is saved so, because the file may be on an SD card. Home
+    Assistant writes what is left when it stops, so only a crash loses something.
+    """
+
+    def __init__(
+        self,
+        store: Store[dict[str, Any]],
+        get_data: Callable[[], dict[str, Any]],
+        delay: timedelta,
+        interval: timedelta,
+    ) -> None:
+        """Wait `delay` after a change, and `interval` between two saves."""
+        self._store = store
+        self._get_data = get_data
+        self._delay = delay
+        self._interval = interval
+        self._is_planned = False
+        self._saved_at: datetime | None = None
+
+    @callback
+    def plan(self) -> None:
+        """Write the file soon, or later if that was done a short time ago."""
+        if self._is_planned:
+            return
+        self._is_planned = True
+        delay = self._delay
+        if self._saved_at is not None:
+            # The clock may have gone back meanwhile.
+            passed = abs(dt_util.utcnow() - self._saved_at)
+            delay = max(delay, self._interval - passed)
+        self._store.async_delay_save(self._data, delay.total_seconds())
+
+    def _data(self) -> dict[str, Any]:
+        """Return what is written now."""
+        self._is_planned = False
+        self._saved_at = dt_util.utcnow()
+        return self._get_data()

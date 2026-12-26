@@ -58,6 +58,8 @@ const CAUSES: Record<SendCause, string> = {
   retry: "the last try did not work",
   margins: "the margins of the display were changed",
   resent: "somebody sent an earlier picture again",
+  rule: "the rule “sensor.outside” started",
+  rule_ended: "the rule “sensor.outside” was over",
 };
 
 const FAILURES: Record<SendFailure, string> = {
@@ -108,6 +110,40 @@ describe("why a display was updated", () => {
       const detail = "2026-12-24T14:05:00+00:00";
 
       expect(row({ cause: "resent", detail }).sentence).toBe(text);
+    }
+  );
+});
+
+describe("a rule", () => {
+  it.each([
+    [
+      "en",
+      "the rule “Laundry” started",
+      "the rule “Laundry” was over",
+      "what it showed for a while was over",
+    ],
+    [
+      "de",
+      "die Regel „Laundry“ begonnen hat",
+      "die Regel „Laundry“ zu Ende war",
+      "zu Ende war, was es vorübergehend gezeigt hat",
+    ],
+    [
+      "pl",
+      "rozpoczęła się reguła „Laundry”",
+      "zakończyła się reguła „Laundry”",
+      "zakończyło się to, co pokazywał tymczasowo",
+    ],
+  ])(
+    "is named in %s, and its end is told without a name too",
+    (language, started, ended, unnamed) => {
+      applyLanguage(language);
+      const sentence = (cause: SendCause, detail: string | null): string =>
+        row({ cause, detail }).sentence;
+
+      expect(sentence("rule", "Laundry")).toContain(started);
+      expect(sentence("rule_ended", "Laundry")).toContain(ended);
+      expect(sentence("rule_ended", null)).toContain(unnamed);
     }
   );
 });

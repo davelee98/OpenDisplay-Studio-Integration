@@ -1160,6 +1160,14 @@ export interface Margins {
   left: number;
 }
 
+/** The rule whose dashboard a display shows. Without `endsAt` it stays. */
+export interface RunningRule {
+  kind: "rule";
+  ruleId: string;
+  dashboardId: string;
+  endsAt?: string;
+}
+
 /** What the backend tells about a display and about keeping it up to date. */
 export interface ScheduledDisplay {
   deviceId: string;
@@ -1192,6 +1200,8 @@ export interface ScheduledDisplay {
     dashboardId: string;
     sendAt?: string;
   } | null;
+  /** What takes the place of the usual dashboard now. */
+  running: RunningRule | null;
   /** While it is set, only a person can send. It has no end if it is to be resumed. */
   pause: { until: string | null } | null;
   /** When a picture of Studio last got there. */
@@ -1224,7 +1234,9 @@ export type SendCause =
   | "returned"
   | "retry"
   | "margins"
-  | "resent";
+  | "resent"
+  | "rule"
+  | "rule_ended";
 
 /** What became of it. The first two are not final. */
 export type SendResult =
@@ -1273,7 +1285,10 @@ export interface LastSend {
   /** The name as it was then. Empty for the card, and for one that was deleted meanwhile. */
   dashboardName: string;
   cause: SendCause;
-  /** The ID of the entity that changed, or the time of a picture that was sent again. */
+  /**
+   * The ID of the entity that changed, the time of a picture that was sent again, or the
+   * name of a rule as it was then.
+   */
   detail: string | null;
   result: SendResult;
   reason: SendFailure | DropReason | SendUnchangedReason | null;

@@ -24,7 +24,7 @@ RETRY_TIMES: Final = tuple(timedelta(minutes=minutes) for minutes in (1, 5, 15, 
 START: Final = Cause("start")
 RETRY: Final = Cause("retry")
 # With these the first drawing begins, whatever else is due by then.
-BEGINNINGS: Final = frozenset({"start", "chosen"})
+BEGINNINGS: Final = frozenset({"start", "chosen", "rule", "rule_ended"})
 # How many changes during one drawing are told apart. Of more, the last ones count.
 MAX_CHANGES: Final = 100
 
@@ -71,6 +71,12 @@ class RefreshState:
         if cause != RETRY:
             self.changes.append((now, cause))
 
+    def begin_again(self, now: datetime, cause: Cause) -> None:
+        """Note that the display gets this dashboard anew, whatever was before."""
+        self.forget_failures()
+        self.changed_at = None
+        self.note_change(now, cause)
+
     def note_failure(self, now: datetime) -> None:
         """Note that the display did not get the picture."""
         self.note_change(now, RETRY)
@@ -81,6 +87,18 @@ class RefreshState:
         """Do not wait for the next attempt any longer."""
         self.failures = 0
         self.failed_at = None
+
+    def note_begun(self, now: datetime) -> None:
+        """
+        Note that Studio begins to draw.
+
+        What has changed by then will be in the picture, even if the clock has not moved
+        since.
+        """
+        self.drawn_at = now
+        if self.last_change_at is not None:
+            just_before = now - timedelta.resolution
+            self.last_change_at = min(self.last_change_at, just_before)
 
     def note_sent(self, begun_at: datetime, next_change_at: datetime | None) -> None:
         """
@@ -106,11 +124,29 @@ class RefreshState:
         if self.drawn_at is not None:
             due_at = max(due_at, self.drawn_at + DRAWING_INTERVAL)
         if self.failed_at is not None:
-            wait = RETRY_TIMES[min(self.failures, len(RETRY_TIMES)) - 1]
-            retry_at = self.failed_at + wait
+            retry_at = self.failed_at + self._retry_time()
             if retry_at > now and retry_at >= due_at:
                 return Due(retry_at, "retry")
         return Due(due_at)
+
+    def due_at_once(self, now: datetime) -> Due:
+        """
+        Return when the display is drawn that gets another dashboard at once.
+
+        Only a failure delays that, and the send that often follows a choice of the
+        user.
+        """
+        self._pull_back(now)
+        if self.failed_at is not None:
+            retry_at = self.failed_at + self._retry_time()
+            if retry_at > now:
+                return Due(retry_at, "retry")
+        if self.cause.kind == "chosen" and self.changed_at is not None:
+            return Due(max(self.changed_at + SETTLE_TIME, now))
+        return Due(now)
+
+    def _retry_time(self) -> timedelta:
+        return RETRY_TIMES[min(self.failures, len(RETRY_TIMES)) - 1]
 
     def why(self, longest: timedelta) -> Cause:
         """Return what makes the display due first."""

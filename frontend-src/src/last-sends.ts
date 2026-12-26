@@ -30,9 +30,11 @@ const causeText = (
   states: HomeAssistant["states"],
   clock: Clock
 ): string | undefined => {
-  const { causes, entityChanged, anEntityChanged, resent } =
-    strings.displays.sends;
-  if (cause === "resent") return resent(momentText(detail ?? "", clock));
+  const text = strings.displays.sends;
+  const { causes, entityChanged, anEntityChanged } = text;
+  if (cause === "resent") return text.resent(momentText(detail ?? "", clock));
+  if (cause === "rule" && detail) return text.ruleStarted(detail);
+  if (cause === "rule_ended" && detail) return text.ruleEnded(detail);
   if (cause !== "entity") return textFor(causes, cause);
   if (!detail) return anEntityChanged;
   const name = states?.[detail]?.attributes?.friendly_name;

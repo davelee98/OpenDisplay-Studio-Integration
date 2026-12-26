@@ -6,9 +6,9 @@ the grid of regions. The order of the items is the order in which they are drawn
 may overlap and carry persistent visibility and position-lock flags.
 
 Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
-[schedule](#automatic-refreshing), the [settings](#margins), a [pause](#pause) and its end, the time
-of the last update, the [last sends](#the-last-sends) and since when
-[its updates fail](#a-display-that-cannot-be-updated).
+[schedule](#automatic-refreshing), [the rules that run now](#rules), the [settings](#margins), a
+[pause](#pause) and its end, the time of the last update, the [last sends](#the-last-sends) and
+since when [its updates fail](#a-display-that-cannot-be-updated).
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
@@ -67,7 +67,8 @@ senders have no number.
 `send_rules.py` has the one decision whether a send may go now. It is a pure function of the time,
 the origin and what is known of the display. `sending.py` asks it before drawing and again right
 before an upload. The origin is an argument of every send: `person` for the editor and the card,
-`automation` for the action, and `refresh` for Studio itself. `GOES_AFTER` in that module says whose
+`automation` for the action, and for Studio itself `refresh`, or `rule` and `switch` for
+[another dashboard](#rules). `GOES_AFTER` in that module says whose
 sends each origin lets go first. `pending_sends.py` keeps the latest request of an automation for
 each display that may not be updated yet, with one timer. It decides again when a delivery changes
 or a send by a person ends. What is due goes out one after the other, because a Bluetooth adapter
@@ -164,8 +165,8 @@ file cannot be read, no display counts as paused, and `subscribe_displays` has t
 
 ### Rules
 
-A rule says: when one of its triggers fires, show this dashboard on this display. So far rules are
-only stored and checked, and nothing starts them.
+A rule says: when one of its triggers fires, show this dashboard on this display. So far nothing
+listens to the triggers. `RunningRules.start` starts a rule, and only the tests call it.
 
 `rules.py` is pure and says what a rule may hold. The rules of a display are the key `rules` of its
 schedule in `opendisplay_studio.schedules`, in the order in which they were made. Each has `id`,
@@ -207,13 +208,64 @@ entry is loaded, or an entity comes, goes or gets another ID. A check that takes
 seconds is an `invalid_trigger`. That a helper in a `time` trigger is missing is noticed from Home
 Assistant 2026.8 on.
 
+**What runs** is only `{kind: "rule", ruleId, startedAt}`. The dashboard and the end always follow
+from the rule as it is now, so nothing has to be done when it is edited, or when the time zone
+changes. `what_runs.py` is pure. `what_should_show` returns the dashboard of the newest rule that is
+not over and whose dashboard can be shown (it is there, Ready, valid and has the right size), else
+that of an older one, else the normal dashboard. A start puts a rule on top and counts anew. One
+without an end removes the earlier ones without an end. `until` is the next time that the clock says
+so after the start.
+
+`running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`:
+`{"displays": {<owner>: {"running": [...], "change": "at_once" | "paced" | null}}}`. The owner is
+the device ID so far. What it does not know in that file stays there: other keys, and what runs with
+another `kind`. The file is written 1 second after a change, then at most once a minute, and at a
+normal stop. If it is damaged, nothing runs. A timer looks at the next end, and at least every 15
+minutes while anything runs.
+
+A **change** is another dashboard that the display has not got yet. It is in a hurry (`at_once`)
+when a rule starts that has an end or is urgent, when somebody pressed a button, and at every end.
+Else it is `paced`. It is over once the display has the picture. It stays while OpenDisplay keeps
+the picture for a sleeping display, so if that one gets lost, the next one is in a hurry as well.
+`AutoRefresh` has a `DisplayRefresher` for the dashboard that should be shown. That of a dashboard
+which can come back rests, sends nothing and notes what changes. So nothing that is over can go out:
+no request is stored, and `is_overridden` asks once more right before the upload.
+
+| Origin | Used for | Shortest interval | Quiet hours | Waits for |
+|---|---|---|---|---|
+| `switch` | a change in a hurry | no | no | a person who sends now, and the picture of a person that waits for the sleeping display |
+| `rule` | a `paced` change | yes | no | the same, and an automation that asked later |
+| `refresh` | the content | yes | yes | people and automations |
+
+- A `switch` replaces the upload of an automation or of Studio. If somebody pressed a button, it
+  replaces the waiting picture of a person too, but not the upload that goes on.
+- It does not wait until more changes, nor for a refresh of another display (`turns.py`). Several
+  go one after the other, and none waits longer than a minute for another.
+- What an automation asked for before the start is dropped. If a person or an automation sent
+  something after it and that got there, the change is off, and the dashboard comes back with the
+  next refresh.
+- In a pause nothing starts and nothing returns on the display, but the rules run on. After it a
+  change is `paced`.
+- Another normal dashboard ends what runs, and so does a person who chooses the same one in Home
+  Assistant. With `automatic` off the changes still go out, but not the content.
+- After the start of Home Assistant what a trigger wants in a hurry goes out at once. Everything
+  else waits the two minutes. A rule with an end that still runs then is sent once more.
+- What runs on a display that is removed is forgotten. Its rules stay in the schedule.
+
+`opendisplay_studio/end_display_rules` takes `device_id`, is for administrators only and ends all
+that runs. The error is `display_unknown`. `subscribe_displays` has `running` for each display, null
+or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` there is still the
+normal one.
+
 ### Automatic refreshing
 
 `schedules.py` has what the user decides for each display: its normal dashboard, whether Studio
 keeps it up to date, the shortest and the longest interval, quiet hours, and its rules.
 `schedule_store.py` stores that in `opendisplay_studio.schedules`, and nothing else of the
-refreshing is stored.
-`auto_refresh.py` has one `DisplayRefresher` for each display with the switch on. It begins two
+refreshing is stored. Its `normal_dashboard_id` is the one place that says what a display shows
+without a rule.
+`auto_refresh.py` has one `DisplayRefresher` for each display with the switch on or with
+[a rule that runs](#rules). It begins two
 minutes after the start of Home Assistant, because many entities come late, and ends with the config
 entry.
 
@@ -225,7 +277,7 @@ again after 1, 5, 15, 30 and then every 60 minutes. Whether a picture may go out
 is drawn with the data of the moment in which it may go. Nothing waits longer than 15 minutes
 without a look at the clock.
 
-Every send reports to `auto_refresh.py`. If it was the saved normal dashboard, whoever sent it, the
+Every send reports to `auto_refresh.py`. If it was the saved dashboard of the display, whoever sent it, the
 display is up to date and what waits for it is done. Another dashboard changes nothing: the normal
 one comes back when something changed, or after the longest interval.
 
@@ -379,7 +431,9 @@ the list is empty. Each has:
 - `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
   `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
   (after another picture of Studio) or `retry`. `resent` is a person who sent an earlier picture
-  again. `detail` is the entity ID for `entity`, the time of the picture for `resent`, else null.
+  again. `rule` and `rule_ended` are the start of a rule and the return after it. `detail` is the
+  entity ID for `entity`, the time of the picture for `resent`, the name of the rule as it was then
+  for the last two, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,

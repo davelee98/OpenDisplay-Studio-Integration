@@ -39,7 +39,6 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from . import OpenDisplayStudioData
-    from .schedules import Schedule
 
 # What a user can change of a schedule. Its values are checked where they are stored.
 SCHEDULE_KEYS: Final = (
@@ -100,13 +99,11 @@ def _describe(
     return {**told, "sendAt": send_at.isoformat()}
 
 
-def _usual_dashboard(
-    hass: HomeAssistant, device_id: str, schedule: Schedule | None
-) -> dict[str, Any] | None:
+def _usual_dashboard(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
     """Return the dashboard that a display shows by itself, and its state."""
-    if schedule is None or schedule.dashboard_id is None:
+    dashboard_id = _studio(hass).schedules.normal_dashboard_id(device_id)
+    if dashboard_id is None:
         return None
-    dashboard_id = schedule.dashboard_id
     store = _studio(hass).dashboards
     dashboard = store.broken_entry(dashboard_id) or store.get(dashboard_id)
     state = "ready"
@@ -143,13 +140,14 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
         "power": power_source(hass, device_id),
         "schedule": schedule and schedule.as_dict(),
         **({"error": error} if error else {}),
-        "dashboard": _usual_dashboard(hass, device_id, schedule),
+        "dashboard": _usual_dashboard(hass, device_id),
         "defaults": {
             "minimumMinutes": _minutes(default_minimum(hass, device_id)),
             "longestMinutes": _minutes(LONGEST_INTERVAL),
         },
         "limits": LIMITS,
         "pending": _pending(hass, device_id),
+        "running": studio.running_rules.describe(device_id),
         **studio.pauses.describe(device_id),
         **studio.display_settings.describe(device_id),
         **_last_sent(hass, device_id),
@@ -233,6 +231,7 @@ def websocket_subscribe_displays(
         studio.display_settings.async_listen(tell),
         studio.dashboards.notify_on_change(tell),
         studio.auto_refresh.async_listen(tell),
+        studio.running_rules.async_listen(tell),
         studio.pending_sends.async_listen(tell),
         # Studio itself listens since its start, so the new time is known by now.
         studio.sent_pictures.async_listen(tell),

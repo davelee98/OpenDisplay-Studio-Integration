@@ -411,6 +411,8 @@ export const polish: StringsOverride = {
         `${often}, ostatnio dlatego, że ${why}`,
       entityChanged: (name: string): string => `zmieniła się encja ${name}`,
       anEntityChanged: "zmieniła się encja",
+      ruleStarted: (name: string): string => `rozpoczęła się reguła „${name}”`,
+      ruleEnded: (name: string): string => `zakończyła się reguła „${name}”`,
       resent: (time: string): string =>
         time
           ? `ktoś ponownie wysłał obraz z ${time}`
@@ -428,6 +430,8 @@ export const polish: StringsOverride = {
         returned: "wyświetlacz pokazywał wcześniej inny obraz",
         retry: "ostatnia próba się nie powiodła",
         margins: "zmieniono marginesy wyświetlacza",
+        rule: "rozpoczęła się reguła",
+        rule_ended: "zakończyło się to, co pokazywał tymczasowo",
       },
       failures: {
         dashboard_broken: "dashboard jest uszkodzony",

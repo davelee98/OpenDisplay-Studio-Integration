@@ -41,8 +41,7 @@ class SendNowButton(DisplayEntity[str | None], ButtonEntity):
 
     @override
     def _read(self) -> str | None:
-        schedule = self._studio.schedules.get(self._device_id)
-        dashboard_id = schedule.dashboard_id if schedule else None
+        dashboard_id = self._studio.schedules.normal_dashboard_id(self._device_id)
         is_there = loaded_display(self.hass, self._device_id) is not None
         if dashboard_id is None or not is_there:
             return None

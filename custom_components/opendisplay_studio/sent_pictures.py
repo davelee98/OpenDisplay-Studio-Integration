@@ -27,7 +27,7 @@ from .const import DOMAIN
 from .delivery_record import Delivery, as_moment
 from .devices import OPENDISPLAY_DOMAIN
 from .listeners import Listeners
-from .send_rules import GOES_AFTER, LATE_NEWS_TIME, is_stuck
+from .send_rules import GOES_AFTER, LATE_NEWS_TIME, OWN, is_stuck
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -255,12 +255,17 @@ class SentPictures:
         """
         Return when the newest send began that `origin` has to wait for, or None.
 
-        Those are all uploads, and the drawings of those who go first.
+        Those are all uploads, and the drawings of those who go first. A switch replaces
+        the upload of anybody else, as a person does.
         """
         display = self._displays.get(device_id)
         if display is None:
             return None
-        uploads = (upload.delivery.started_at for upload in display.open_uploads)
+        uploads = (
+            upload.delivery.started_at
+            for upload in display.open_uploads
+            if origin != "switch" or upload.delivery.origin in GOES_AFTER[origin]
+        )
         drawings = (
             begun_at
             for sender, begun_at in display.senders
@@ -283,11 +288,11 @@ class SentPictures:
         return max(ends, default=None)
 
     def refresh_queued_at(self, device_id: str) -> datetime | None:
-        """Return when OpenDisplay got the picture of a refresh that still waits."""
+        """Return when OpenDisplay got a picture of Studio itself that still waits."""
         moments = (
             delivery.answered_at
             for delivery in self.waiting(device_id)
-            if delivery.origin == "refresh" and delivery.answered_at is not None
+            if delivery.origin in OWN and delivery.answered_at is not None
         )
         return max(moments, default=None)
 
