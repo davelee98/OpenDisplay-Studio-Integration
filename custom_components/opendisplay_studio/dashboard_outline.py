@@ -17,6 +17,7 @@ from typing import Any, Final
 from homeassistant.generated.languages import LANGUAGES
 
 from .basic_layout import CUTS, MAX_LINES, MAX_SPLITS, SIZES
+from .column_grid import COLUMN_GRID, GRID_LIMITS
 from .const import OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
 from .display_fill import FULL_SIDES
@@ -47,7 +48,7 @@ DASHBOARD_KEYS: Final = frozenset(
 DISPLAY_KEYS: Final = frozenset(
     {
         *("profileId", "width", "height", "palette", "background", "padding"),
-        *("snapSize", "rotation", "deviceId", "mediaAsDesigned"),
+        *("snapSize", "rotation", "deviceId", "mediaAsDesigned", COLUMN_GRID),
         *OPTIONAL_DISPLAY_CHOICES,
     }
 )
@@ -96,6 +97,14 @@ def _numbers(value: Mapping[str, Any], keys: tuple[str, ...]) -> Outline:
 
 def _switches(value: Mapping[str, Any], keys: tuple[str, ...]) -> Outline:
     return _present(value, keys, switch)
+
+
+def _column_grid(value: object) -> Outline:
+    grid = _object(value)
+    return {
+        **_numbers(grid, tuple(GRID_LIMITS)),
+        **_unknown_keys(grid, frozenset(GRID_LIMITS)),
+    }
 
 
 def _unknown_keys(value: Mapping[str, Any], known: frozenset[str]) -> Outline:
@@ -189,6 +198,7 @@ class DashboardOutliner:
                 display, ("palette",), lambda value: choice(value, PALETTE_COLORS)
             ),
             **_switches(display, ("mediaAsDesigned",)),
+            **_present(display, (COLUMN_GRID,), _column_grid),
             **{
                 key: choice(display[key], choices)
                 for key, choices in OPTIONAL_DISPLAY_CHOICES.items()

@@ -42,7 +42,8 @@ import {
   type PastePlacement,
   type PasteTarget,
 } from "./clipboard";
-import { nudgeItems } from "./nudge";
+import { nudgeItems, snappedStep } from "./nudge";
+import { pullToColumns } from "./selection-gesture";
 import { itemLocks } from "./locks";
 import { bringToFront, sendToBack, stepItems } from "./tree";
 import { zoomStep } from "./viewport";
@@ -103,6 +104,7 @@ import {
   createWidgetItem,
   removeItem,
   setDisplayBackground,
+  setColumnGrid,
   setDisplayNumber,
   setFullSide,
   setItemExpression,
@@ -2768,7 +2770,7 @@ export class OdsApp extends LitElement {
       this.step(itemIds, isEarlier ? "up" : "down");
       return;
     }
-    const step = snapped ? dashboard.display.snapSize : 1;
+    const step = snapped ? this.snappedStep(dashboard, itemIds, direction) : 1;
     const { dx, dy } = nudgeVector(direction, step);
     this.mutateInBurst(`nudge ${itemIds}`, (next) => {
       nudgeItems(
@@ -2781,6 +2783,21 @@ export class OdsApp extends LitElement {
         this.primitives
       );
     });
+  }
+
+  /** Shift and an arrow go to the next column, unless snapping is off. */
+  private snappedStep(
+    dashboard: Dashboard,
+    itemIds: string[],
+    direction: Direction
+  ): number {
+    if (!this.snapEnabled) return dashboard.display.snapSize;
+    return snappedStep(
+      dashboard,
+      itemIds,
+      direction,
+      ({ id }) => this.preview?.itemBounds[id]
+    );
   }
 
   private zoom(how: "in" | "out" | "reset"): void {
@@ -3277,6 +3294,7 @@ export class OdsApp extends LitElement {
     if (!dashboard) return;
     const added = this.createFromCatalog(value, x, y, dashboard);
     if (!added) return;
+    if (!parentId && this.snapEnabled) pullToColumns(added, dashboard);
     const { itemBounds: pictured = {} } = this.preview ?? {};
     const bounds = canvasFrames(dashboard.items, pictured);
     this.mutate((next) =>
@@ -4484,6 +4502,10 @@ export class OdsApp extends LitElement {
     this.mutate((next) => setDisplayNumber(next, key, value, this.primitives));
   }
 
+  private onColumnGridChange(event: OdsEvent<"column-grid-change">): void {
+    this.mutate((next) => setColumnGrid(next, event.detail.grid));
+  }
+
   private onDisplayBackgroundChange(
     event: OdsEvent<"display-background-change">
   ): void {
@@ -5041,6 +5063,7 @@ export class OdsApp extends LitElement {
         @layout-rule-change=${this.onLayoutRuleChange}
         @layout-choose=${this.onLayoutChoose}
         @display-number-change=${this.onDisplayNumberChange}
+        @column-grid-change=${this.onColumnGridChange}
         @display-background-change=${this.onDisplayBackgroundChange}
         @widget-options-change=${this.onWidgetOptionsChange}
         @widget-picks-change=${this.onWidgetPicksChange}
@@ -5118,6 +5141,7 @@ export class OdsApp extends LitElement {
                   @ready-made-pick=${this.onReadyMadePick}
                   @grid-change=${this.onGridChange}
                   @display-number-change=${this.onDisplayNumberChange}
+                  @column-grid-change=${this.onColumnGridChange}
                 ></ods-layout-panel>
               `
             : this.renderLibrary(true)

@@ -188,7 +188,7 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
 - [x] **2.5 Properties shell.** Header with type icon, name and type. Sections with a 38 px header
   and an arrow, `Layout` first for every element, with the visibility as its last field. `reset`
   and a dot on the sections of appearance and of widget options that differ from the defaults (one
-  undo step). With nothing selected: background, padding and snap; display and colors are in
+  undo step). With nothing selected: background, padding, snap and columns; display and colors are in
   Dashboard settings (16.7). Left out for good: icons on the sections, `reset` for the background
   of a container, and a `Hidden` switch, because the tree, the context menu and the keyboard hide
   elements.
@@ -949,7 +949,10 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
     total.
   - [x] **9.13c** Sensor card: a second line and colors by state.
   - [x] **9.13d** Bars: a style of Gauge and an option of Sensor list.
-  - [ ] **9.13e** Column grid with margin and gap that snapping can use.
+  - [x] **9.13e** Column grid with margin and gap that snapping can use
+    (`column-grid.ts`). It is kept with the dashboard as `display.columnGrid`, and no
+    picture has it. Fields differ by one pixel at most, so that all margins and gaps are
+    the same.
   - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the
     review of an import.
   - [ ] **9.13g** Save a group as a template and drop it from the Library.
@@ -2775,6 +2778,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Shift+arrow nudges 10 px | Nudges by the dashboard snap size | Consistent with snap setting |
 | Drop from the library centres the element on the pointer | Top-left at the drop point, grid-rounded | Matches the reference designer (measured) |
 | Fixed 5 px grid | Grid step is the dashboard `snapSize`; all other thresholds as measured | Displays differ in resolution; user already sets snap size |
+| No columns to snap to | Edges go to the columns and rows of a dashboard from 8 px away. `Shift` + arrow goes to the next one (9.13e) | Things line up without calculating, as in the mockups of the community |
 | — (not an LVGL matter) | Document `schemaVersion` stays 1 and shape changes ship without migrations until the first public release of the dashboard model | Pre-release; the model changes shape every phase (flat list → tree → containers) |
 | One field holds either a literal or an expression | Item `expressions` map beside the literals | Literals keep their shape (typed TS/Python, `ha-form`), switching the `{}` toggle off restores the value without loss |
 | — (not an LVGL matter) | A dashboard has a `mode`; a basic one is a grid of regions with a widget in each, edited in its own editor | A simpler way to make a screen for those who do not need free placement; a basic dashboard can only be copied as an advanced one |

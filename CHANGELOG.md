@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Line up your elements on columns. With nothing selected, choose "Columns" under "Snap to" in the
+  properties. The canvas then shows 12 columns and 8 rows, and what you move or resize is pulled to
+  their edges, also with a finger. Change the number of columns and rows, the margin and the gap as
+  you like. Shift and an arrow key go to the next column. The columns are kept with the dashboard,
+  and no display shows them. Only in Advanced dashboards.
 - Use the canvas with your fingers, on a tablet or a phone. One finger moves the view and two fingers
   zoom it. Tap an element to select it, then drag it with one finger. In Basic, tap a region and then
   drag its widget. A second finger on the canvas takes back a drag that has begun. Mouse, pen and

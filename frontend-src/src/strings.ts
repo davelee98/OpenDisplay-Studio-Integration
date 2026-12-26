@@ -1336,6 +1336,26 @@ export const strings = {
     derivedFields: "Edit position and size",
   },
 
+  /** The columns and rows that elements can snap to instead of the snap size. */
+  columnGrid: {
+    snapTo: "Snap to",
+    toPixels: "Pixels",
+    toColumns: "Columns",
+    columns: "Columns",
+    rows: "Rows",
+    margin: "Margin",
+    gap: "Gap",
+    size: (width: string, height: string): string =>
+      `A column is ${width} wide and a row ${height} high.`,
+    noRoom:
+      "There is no room for these columns and rows. Until there is, elements snap to pixels. Choose fewer, or a smaller margin or gap.",
+    help: "The columns lie inside the outer padding. They only help you to place elements; no picture has them. Elements in a container still snap to pixels.",
+    snap: (columns: number, rows: number): string =>
+      `Snap ${columns} × ${rows}`,
+    shownTitle:
+      "Always show the columns. Without this they show while you move or resize something.",
+  },
+
   canvas: {
     fillsDisplay:
       "Fills the display. To move or resize it, turn off Full width or Full height.",

@@ -1,3 +1,4 @@
+import { columnLines } from "./column-grid";
 import { boundingBox } from "./container-ops";
 import { freeStep, hasFullSide, isFull } from "./display-fill";
 import {
@@ -33,11 +34,14 @@ import {
 } from "./tree";
 import {
   alignmentGuides,
+  columnAdjustment,
   draggedEdge,
+  pointOnColumns,
   resizeSnapAdjustment,
   snapAdjustment,
   spacingMarks,
   type Axis,
+  type ColumnLines,
   type Guide,
   type SnapTargets,
   type SpacingMark,
@@ -116,25 +120,32 @@ export const moveTargets = (
 
 /**
  * One point of a polygon or a line dragged by `by` display pixels, as far as it can be stored;
- * the others stay where they are. Nothing where the two ends of a line would meet.
+ * the others stay where they are. Nothing where the two ends of a line would meet. With
+ * `columns` it snaps to them instead of the snap size.
  */
 export const dragPoint = (
   item: PrimitiveItem,
   index: number,
   by: Offset,
   dashboard: Dashboard,
-  options: ResizeItemOptions
+  options: ResizeItemOptions,
+  columns?: ColumnLines
 ): PrimitiveItem | undefined => {
   const { offset = { x: 0, y: 0 }, snapEnabled, definitions = [] } = options;
   const { display } = dashboard;
   const points = editablePoints(item.primitive);
   if (!points) return undefined;
   const [x, y] = points[index];
-  const placed = (value: number, shift: number): number =>
-    snapToGrid(value + shift, dashboard, snapEnabled) - shift;
+  const placed = (axis: Axis, value: number): number => {
+    const shift = offset[axis];
+    const onDisplay = value + shift;
+    return snapEnabled && columns
+      ? pointOnColumns(onDisplay, columns[axis]) - shift
+      : snapToGrid(onDisplay, dashboard, snapEnabled) - shift;
+  };
   const target: Point = [
-    clamp(placed(x + by.x, offset.x), ...positionRange(display.width)),
-    clamp(placed(y + by.y, offset.y), ...positionRange(display.height)),
+    clamp(placed("x", x + by.x), ...positionRange(display.width)),
+    clamp(placed("y", y + by.y), ...positionRange(display.height)),
   ];
   const primitive = withEditablePoints(
     item.primitive,
@@ -225,7 +236,8 @@ export const resizeWithSnapping = (
           ({ axis }) => !isFull(original, axis)
         )
       : [];
-  const first = run(delta.dx, delta.dy, options.snapEnabled);
+  const isRounded = options.snapEnabled && !targets?.columns;
+  const first = run(delta.dx, delta.dy, isRounded);
   if (!targets || !options.snapEnabled) return { item: first, guides: [] };
   const firstBox = boxOf(first);
   const pull = resizeSnapAdjustment(firstBox, handle, targets);
@@ -244,7 +256,8 @@ export const resizeWithSnapping = (
 
 /**
  * What the moved items snap to: the visible siblings of the main item and the box they
- * live in, a container or the working area, all on the display.
+ * live in, a container or the working area, all on the display. Directly on the display that
+ * includes the column grid.
  */
 export const snapTargetsFor = (
   dashboard: Dashboard,
@@ -265,7 +278,8 @@ export const snapTargetsFor = (
   const parent = primary.parent
     ? parentBox(dashboard, primary.parent.id)
     : workingArea(dashboard);
-  return parent ? { siblings, parent } : undefined;
+  const columns = primary.parent ? undefined : columnLines(dashboard.display);
+  return parent ? { siblings, parent, columns } : undefined;
 };
 
 const parentBox = (
@@ -278,12 +292,21 @@ const parentBox = (
     : undefined;
 };
 
+/** Moves a new element, directly on the display, to a column and a row that are close. */
+export const pullToColumns = (item: StudioItem, dashboard: Dashboard): void => {
+  const columns = columnLines(dashboard.display);
+  if (!columns) return;
+  const { dx, dy } = columnAdjustment(itemBounds(item), columns);
+  translateItem(item, dx, dy);
+};
+
 /**
  * The selection `dx`/`dy` display pixels into a drag. The main item snaps to the grid
  * and stays in the working area; every other item moves by exactly as much as it did,
  * so a selection keeps its shape. Only a full side of a container stays where it is. With
  * `snap`, the selection is pulled to the lines of its siblings and parent that come within
- * reach, which takes the place of the grid there. A selection stops where a place in it could
+ * reach, which takes the place of the grid there. With columns nothing is rounded to the snap
+ * size. A selection stops where a place in it could
  * not be stored. An element alone can still leave its container, whose limits are not those of
  * the next one, so `settleDrop` limits it at the end.
  */
@@ -305,7 +328,11 @@ export const moveSelection = (
     dx,
     dy,
     dashboard,
-    { snapEnabled, offset: primary.offset, measured: primary.measured }
+    {
+      snapEnabled: snapEnabled && !snap?.columns,
+      offset: primary.offset,
+      measured: primary.measured,
+    }
   );
   const before = itemBounds(primary.original, primary.measured);
   const after = itemBounds(moved, primary.measured);

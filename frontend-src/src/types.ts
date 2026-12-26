@@ -440,6 +440,8 @@ export interface Dashboard {
     background: string;
     padding: number;
     snapSize: number;
+    /** What elements snap to instead of the snap size, if the user chose columns. */
+    columnGrid?: ColumnGrid;
     rotation: Rotation;
     /** The OpenDisplay device the dashboard is made for, which it can be sent to. */
     deviceId: string | null;
@@ -456,6 +458,16 @@ export interface Dashboard {
   items: StudioItem[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** Columns and rows that divide the working area for the editor. No picture shows them. */
+export interface ColumnGrid {
+  columns: number;
+  rows: number;
+  /** The pixels around all fields. */
+  margin: number;
+  /** The pixels between two fields. */
+  gap: number;
 }
 
 /** What a dashboard is drawn for: a device, a predefined display or a size of its own. */

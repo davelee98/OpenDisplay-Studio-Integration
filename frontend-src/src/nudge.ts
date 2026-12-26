@@ -1,9 +1,12 @@
 import { freeStep, isFull } from "./display-fill";
+import { columnLines, stepToColumn } from "./column-grid";
 import { boundingBox } from "./container-ops";
 import { itemBounds, outwardRange, translateItem } from "./geometry";
+import type { Direction } from "./region-splits";
+import { selectionBox } from "./selection-gesture";
 import type { Axis } from "./snapping";
 import { roomFor, stepWithin } from "./stored-limits";
-import { absoluteBox, locate } from "./tree";
+import { absoluteBox, locate, type MeasuredBounds } from "./tree";
 import type {
   Dashboard,
   ItemBounds,
@@ -13,6 +16,24 @@ import type {
 
 const extentOf = (box: ItemBounds, axis: Axis): [number, number] =>
   axis === "x" ? [box.x, box.width] : [box.y, box.height];
+
+/**
+ * How far an arrow key moves a selection with Shift: to the next column or row when it is
+ * directly on the display and there is one, or by the snap size.
+ */
+export const snappedStep = (
+  dashboard: Dashboard,
+  ids: string[],
+  direction: Direction,
+  measure: MeasuredBounds
+): number => {
+  const { display, items } = dashboard;
+  const columns = columnLines(display);
+  const isOnDisplay = ids.every((id) => items.some((item) => item.id === id));
+  const box = columns && isOnDisplay && selectionBox(dashboard, ids, measure);
+  const step = box ? stepToColumn(box, direction, columns) : undefined;
+  return step ?? display.snapSize;
+};
 
 /** Whether an item may be moved: not locked, not pinned by an expression. */
 export type Movable = (item: StudioItem) => boolean;

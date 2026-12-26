@@ -8,6 +8,7 @@
   "button.py",
   "cache.py",
   "color_mapping.py",
+  "column_grid.py",
   "compat.py",
   "compiler.py",
   "config_flow.py",
