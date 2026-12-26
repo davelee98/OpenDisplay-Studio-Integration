@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.helpers.template import Template, TemplateEnvironment
 from jinja2 import TemplateSyntaxError, nodes
 
+from .bindings import BINDINGS
 from .items import every_item
-from .outside_access import UncheckedTemplate
+from .outside_access import UncheckedField
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .validation import DashboardValidationError
@@ -33,8 +34,8 @@ class Resolution:
     domains: set[str] = field(default_factory=set)
     all_states: bool = False
     uses_time: bool = False
-    # The templates that were not evaluated.
-    unchecked: tuple[UncheckedTemplate, ...] = ()
+    # The fields whose template or entity was left out.
+    unchecked: tuple[UncheckedField, ...] = ()
 
 
 class _Failed(Exception):  # noqa: N818
@@ -190,19 +191,22 @@ def _template_error(environment: TemplateEnvironment, template: str) -> str | No
 
 
 def _literal(item: dict[str, Any]) -> dict[str, Any]:
-    literal = {key: value for key, value in item.items() if key != "expressions"}
+    left_out = {"expressions", BINDINGS}
+    literal = {key: value for key, value in item.items() if key not in left_out}
     if "children" in item:
         literal["children"] = [_literal(child) for child in item["children"]]
     return literal
 
 
-def without_templates(hass: HomeAssistant, items: list[dict[str, Any]]) -> Resolution:
+def without_values_of_home(
+    hass: HomeAssistant, items: list[dict[str, Any]]
+) -> Resolution:
     """
-    Return the tree with the values that are stored beside its templates.
+    Return the tree with the values stored beside its templates and bindings.
 
-    Templates are only parsed, so nothing here depends on a state. This is the only
-    place that decides it: what else follows the home by itself has to be left out here
-    too.
+    Templates are only parsed, and nobody looks whether the entity of a binding exists,
+    so nothing here depends on a state. This is the only place that decides it: what
+    else follows the home by itself has to be left out here too.
     """
     # An own one, so nothing gets into the templates that Home Assistant keeps.
     environment = TemplateEnvironment(hass)
@@ -210,9 +214,10 @@ def without_templates(hass: HomeAssistant, items: list[dict[str, Any]]) -> Resol
     warnings = []
     for item in every_item(items):
         for key, template in item.get("expressions", {}).items():
-            unchecked.append(UncheckedTemplate(item["id"], key))
+            unchecked.append(UncheckedField(item["id"], key))
             if message := _template_error(environment, template):
                 warnings.append(_expression_warning(item, key, message))
+        unchecked += [UncheckedField(item["id"], key) for key in item.get(BINDINGS, {})]
     return Resolution(
         items=[_literal(item) for item in items],
         warnings=warnings,

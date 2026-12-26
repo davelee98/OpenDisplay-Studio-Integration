@@ -30,8 +30,8 @@ class Access(Enum):
 
 
 @dataclass(frozen=True, slots=True)
-class UncheckedTemplate:
-    """A field whose value beside its template was used."""
+class UncheckedField:
+    """A field drawn with the value beside its template or its entity."""
 
     item_id: str
     field: str
@@ -54,5 +54,5 @@ class UnloadedPicture:
 class Unchecked:
     """What a picture was drawn without, in the order of the elements."""
 
-    templates: tuple[UncheckedTemplate, ...] = ()
+    fields: tuple[UncheckedField, ...] = ()
     pictures: tuple[UnloadedPicture, ...] = ()

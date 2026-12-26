@@ -38,7 +38,7 @@ from .expressions import (
     Resolution,
     async_resolve_expressions,
     has_expressions,
-    without_templates,
+    without_values_of_home,
 )
 from .flatten import (
     Placed,
@@ -634,10 +634,28 @@ class _Inputs:
 
     # What is drawn.
     items: list[dict[str, Any]]
-    # With the values of entities, and with the templates and fonts as the user chose.
+    # As the user wrote them, but with the values of entities if they may be read.
     written: list[dict[str, Any]]
     resolution: Resolution
     installed: InstalledFonts
+
+
+async def _async_with_values_of_home(
+    hass: HomeAssistant, dashboard: dict[str, Any]
+) -> tuple[list[dict[str, Any]], Resolution]:
+    """Return the items with the values of entities, and also with those of templates."""
+    display_value = dashboard["display"]
+    bound = bound_values(hass, dashboard["items"], dashboard["language"])
+    resolution = Resolution(items=bound.items)
+    if has_expressions(bound.items):
+        resolution = await async_resolve_expressions(
+            hass,
+            bound.items,
+            display_value["width"],
+            display_value["height"],
+        )
+    note_bound_values(resolution, bound)
+    return bound.items, resolution
 
 
 async def _async_inputs(
@@ -647,23 +665,15 @@ async def _async_inputs(
     access: Access = Access.FULL,
 ) -> _Inputs:
     """Resolve bindings, templates and fonts before collecting requests for data."""
-    display_value = dashboard["display"]
-    bound = bound_values(hass, dashboard["items"], dashboard["language"])
-    resolution = Resolution(items=bound.items)
-    if not access.reads_home:
-        resolution = without_templates(hass, bound.items)
-    elif has_expressions(bound.items):
-        resolution = await async_resolve_expressions(
-            hass,
-            bound.items,
-            display_value["width"],
-            display_value["height"],
-        )
-    note_bound_values(resolution, bound)
+    if access.reads_home:
+        written, resolution = await _async_with_values_of_home(hass, dashboard)
+    else:
+        written = dashboard["items"]
+        resolution = without_values_of_home(hass, written)
     warnings.extend(resolution.warnings)
     installed = await InstalledFonts.for_items(hass, resolution.items)
     items = with_installed_fonts(resolution.items, installed, warnings)
-    return _Inputs(items, bound.items, resolution, installed)
+    return _Inputs(items, written, resolution, installed)
 
 
 async def async_free_container(

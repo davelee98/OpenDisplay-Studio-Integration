@@ -30,7 +30,7 @@ from custom_components.opendisplay_studio.delivery import (
 )
 from custom_components.opendisplay_studio.outside_access import (
     Access,
-    UncheckedTemplate,
+    UncheckedField,
     UnloadedPicture,
 )
 from custom_components.opendisplay_studio.picture_gate import PictureGate
@@ -284,6 +284,7 @@ def home_untouched() -> Iterator[None]:
     places = [
         (StateMachine, "get"),
         (StateMachine, "async_all"),
+        (StateMachine, "async_entity_ids"),
         (AllStates, "__call__"),
         (StateTranslated, "__call__"),
         (StateAttrTranslated, "__call__"),
@@ -332,7 +333,7 @@ class TestTemplates:
         assert "disarmed" not in caplog.text
         assert checked.compiled.item_bounds == without.compiled.item_bounds
         assert checked.compiled.warnings == without.compiled.warnings
-        fields = {one.field for one in checked.compiled.unchecked.templates}
+        fields = {one.field for one in checked.compiled.unchecked.fields}
         assert fields == {*templates}
         if primitive_type != "plot":
             assert checked.picture.png == without.picture.png
@@ -347,8 +348,8 @@ class TestTemplates:
 
         assert checked.compiled.item_bounds["t"]["x"] == 10
         assert review.compiled.item_bounds["t"]["x"] == int(CODE) // 100
-        assert checked.compiled.unchecked.templates == (UncheckedTemplate("t", "x"),)
-        assert review.compiled.unchecked.templates == ()
+        assert checked.compiled.unchecked.fields == (UncheckedField("t", "x"),)
+        assert review.compiled.unchecked.fields == ()
 
     @pytest.mark.parametrize("state", ["disarmed", "armed_away"])
     @pytest.mark.parametrize("hidden", [False, True])
@@ -377,9 +378,8 @@ class TestTemplates:
         shown = set() if hidden else {"t", "inner", "w"}
         assert set(checked.compiled.element_items) == shown
         assert set(checked.compiled.item_bounds) == {"t", "c", "inner", "w"}
-        assert checked.compiled.unchecked.templates == tuple(
-            UncheckedTemplate(item_id, "visible")
-            for item_id in ("t", "c", "inner", "w")
+        assert checked.compiled.unchecked.fields == tuple(
+            UncheckedField(item_id, "visible") for item_id in ("t", "c", "inner", "w")
         )
 
     async def test_a_template_in_an_automatic_container_moves_no_neighbour(
@@ -512,6 +512,90 @@ class TestTemplates:
         checked = await draw(hass, studio, templated(template))
 
         assert checked.compiled.warnings == []
+
+
+def bound(item_id: str = "t", **fields: Any) -> Item:
+    """Return a text that shows the state of the alarm with its unit."""
+    binding = {"kind": "entity", "entity": ALARM, "before": "Now ", "after": "!"}
+    return {**text(item_id, value="Stored", **fields), "bindings": {"value": binding}}
+
+
+class TestBindings:
+    async def test_the_answer_is_the_same_for_every_state(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    ) -> None:
+        # The neighbour in the row would move with the length of the value.
+        items = automatic("row", FLEX, [bound(), text("next")])
+        answers = []
+
+        for state in ("disarmed", "a much longer state", "unavailable", "", None):
+            hass.states.async_remove(ALARM)
+            if state is not None:
+                hass.states.async_set(ALARM, state, {"unit_of_measurement": CODE})
+            checked = await draw(hass, studio, items)
+            told = checked.compiled
+            assert not told.dependencies.entities
+            answers.append(
+                (
+                    told.warnings,
+                    told.item_bounds,
+                    told.unchecked,
+                    told.element_items,
+                    told.elements,
+                    told.yaml,
+                    checked.picture.png,
+                )
+            )
+
+        assert all(one == answers[0] for one in answers)
+        assert answers[0][0] == []
+
+    @pytest.mark.usefixtures("home_untouched")
+    async def test_no_state_is_read_and_the_field_is_named(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    ) -> None:
+        both = {**bound("both"), "expressions": {"x": "{{ 1 }}"}}
+
+        checked = await draw(
+            hass,
+            studio,
+            both,
+            container("c", [bound("inner")]),
+            {**bound("hidden"), "hidden": True},
+        )
+
+        assert checked.compiled.warnings == []
+        assert checked.compiled.unchecked.fields == (
+            UncheckedField("both", "x"),
+            UncheckedField("both", "value"),
+            UncheckedField("inner", "value"),
+            UncheckedField("hidden", "value"),
+        )
+
+    @pytest.mark.usefixtures("home_untouched")
+    async def test_the_stored_text_is_drawn(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    ) -> None:
+        checked = await draw(hass, studio, bound())
+        plain = await draw(hass, studio, text(value="Stored"))
+
+        assert checked.picture.png == plain.picture.png
+        assert checked.compiled.yaml == plain.compiled.yaml
+
+    async def test_the_review_shows_the_entity(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    ) -> None:
+        review = await draw(hass, studio, bound(), access=Access.WITHOUT_WEB)
+        hass.states.async_remove(ALARM)
+        missing = await draw(hass, studio, bound(), access=Access.WITHOUT_WEB)
+
+        [element] = review.compiled.elements
+        assert element["value"] == "Now disarmed!"
+        assert review.compiled.unchecked.fields == ()
+        assert review.compiled.dependencies.entities == {ALARM}
+        assert [warning.code for warning in missing.compiled.warnings] == [
+            "entity_missing"
+        ]
 
 
 @pytest.mark.parametrize(
