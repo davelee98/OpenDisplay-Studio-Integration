@@ -323,17 +323,17 @@ battery and signal. A dashboard with one is compiled and drawn for each display 
 (`_async_render_for_each` in `delivery.py`). Any other dashboard still has one compile for all.
 
 `SharedReadings` keeps the time and all other readings of the first compile for the next ones. So
-the displays differ only in the data about themselves, and no source is asked twice. Each compile
-gets copies, because a renderer may change what it is given. Images, templates and the history of
-plots are read for each display.
+no source of an Inklet is asked twice. Each compile gets copies, because a renderer may change what
+it is given. Images, templates and the history of plots are read for each display, so they can
+differ when something changes in between.
 
-`SourceResolver.request_display` asks the provider with the ID of the device, or with `NO_DISPLAY`
+`DataResolver.request_display` asks the provider with the ID of the device, or with `NO_DISPLAY`
 for a dashboard without one. This ID is never a dependency and is in no warning. Old data does not
 stand in for a failed reading, because an old battery or time would look like a new one.
 `display_status` takes its values from `DisplayBatteries` and `BluetoothContacts`, so a strip and
-the mark of a low battery use the same rule. Previews, the list, versions and the Media Source take
-the linked display. Only the preview follows the battery sensor. An update by itself does not,
-because the sensor belongs to the display that the picture goes to.
+the mark of a low battery use the same rule, though not at the same moment. Previews, the list,
+versions and the Media Source take the linked display. Only the preview follows the battery sensor.
+An update by itself does not, because the sensor belongs to the display that the picture goes to.
 
 ### Condition of a display
 

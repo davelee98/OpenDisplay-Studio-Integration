@@ -6,7 +6,7 @@ import asyncio
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.util import dt as dt_util
 
@@ -32,14 +32,23 @@ if TYPE_CHECKING:
     from .last_data import DataKey, LastData, OldData
     from .shared_readings import SharedReadings
 
-type RequestKey = tuple[str, str, ParamsKey]
-
 OPTION_REFERENCE_PREFIX = "@options."
 PICK_REFERENCE_PREFIX = "@pick."
 # The source id of data about the home itself, which is not an entity.
 HOME = ""
 # The same for data about the display of a dashboard that is linked to none.
 NO_DISPLAY = ""
+
+
+class RequestKey(NamedTuple):
+    """What one request reads."""
+
+    provider_name: str
+    source_id: str
+    params: ParamsKey
+    # Whether it is about the display that the picture is for. `HOME` and `NO_DISPLAY`
+    # are the same text, so the source does not tell.
+    is_about_display: bool = False
 
 
 def provider_params(
@@ -103,6 +112,11 @@ def _part_of(old: OldData | None, keys: tuple[str, ...]) -> dict[str, Any]:
     return {key: old.value[key] for key in keys}
 
 
+def _data_key(key: RequestKey, language: str) -> DataKey:
+    """Return under what the last data of a source is kept."""
+    return key.provider_name, key.source_id, key.params, language
+
+
 class DataResolver:
     """Deduplicates the requests of all widget instances in one render."""
 
@@ -123,8 +137,6 @@ class DataResolver:
         self._log = log
         self._shared = shared
         self._keys: set[RequestKey] = set()
-        # The requests about the display that the picture is for.
-        self._about_display: set[RequestKey] = set()
         self._readings: dict[RequestKey, _Reading] = {}
         # When the reading of the sources began.
         self.started_at = dt_util.utcnow()
@@ -134,7 +146,7 @@ class DataResolver:
         self, provider_name: str, source_id: str, params: dict[str, Any]
     ) -> RequestKey:
         """Register a need; the returned key reads the value after `async_resolve`."""
-        key = (provider_name, source_id, params_key(params))
+        key = RequestKey(provider_name, source_id, params_key(params))
         self._keys.add(key)
         return key
 
@@ -142,8 +154,10 @@ class DataResolver:
         self, provider_name: str, device_id: str, params: dict[str, Any]
     ) -> RequestKey:
         """Register a need for data about the display that the picture is for."""
-        key = self.request(provider_name, device_id, params)
-        self._about_display.add(key)
+        key = RequestKey(
+            provider_name, device_id, params_key(params), is_about_display=True
+        )
+        self._keys.add(key)
         return key
 
     async def async_resolve(self, hass: HomeAssistant, language: str) -> None:
@@ -160,7 +174,7 @@ class DataResolver:
 
     def _ask_next_change(self, key: RequestKey) -> datetime | None:
         """Ask the provider when the value of a request goes out of date."""
-        provider_name, source_id, _ = key
+        provider_name, source_id = key.provider_name, key.source_id
         reading = self._readings[key]
 
         def ask() -> Any:
@@ -185,7 +199,7 @@ class DataResolver:
         self, hass: HomeAssistant, key: RequestKey, language: str
     ) -> _Reading:
         """Read one source, unless that was done for the picture of another display."""
-        if self._shared is None or key in self._about_display:
+        if self._shared is None or key.is_about_display:
             return await self._read(hass, key, language)
         known: _Reading | None = self._shared.get(key)
         if known is None:
@@ -200,7 +214,7 @@ class DataResolver:
         try:
             return await async_read(lambda: self._fetch(hass, key, language))
         except ReadError as err:
-            old = self._old_data(hass, (*key, language))
+            old = self._old_data(hass, key, language)
             if old is None:
                 return self._failed(key, err)
             return self._with_warning(key, err, old.value, old)
@@ -209,48 +223,56 @@ class DataResolver:
         self, hass: HomeAssistant, key: RequestKey, language: str
     ) -> _Reading:
         """Ask the provider; what it returned is only looked at in here."""
-        provider_name, source_id, params = key
-        provider = self._providers[provider_name]
-        value = await provider.async_fetch(hass, source_id, dict(params), language)
+        provider = self._providers[key.provider_name]
+        source_id, params = key.source_id, dict(key.params)
+        if key.is_about_display:
+            now = dt_util.now() if self._shared is None else self._shared.now
+            value = await provider.async_fetch_for_display(
+                hass, source_id, params, language, now
+            )
+        else:
+            value = await provider.async_fetch(hass, source_id, params, language)
         if isinstance(value, IncompleteData):
-            old = self._old_data(hass, (*key, language))
+            old = self._old_data(hass, key, language)
             part = _part_of(old, value.missing_keys)
             error = read_error(value.error)
             if value.is_required and not part:
                 return self._failed(key, error)
             shown = {**value.value, **part}
             return self._with_warning(key, error, shown, old if part else None)
-        if not _is_missing(value) and key not in self._about_display:
+        if not _is_missing(value) and not key.is_about_display:
             is_entity = hass.states.get(source_id) is not None
-            self._last_data.keep((*key, language), value, is_entity=is_entity)
+            self._last_data.keep(_data_key(key, language), value, is_entity=is_entity)
         return _Reading(value)
 
-    def _old_data(self, hass: HomeAssistant, key: DataKey) -> OldData | None:
+    def _old_data(
+        self, hass: HomeAssistant, key: RequestKey, language: str
+    ) -> OldData | None:
         """
         Return the last data of a source; an entity that is gone has none.
 
         Nor has a display. It would say when an earlier picture was drawn.
         """
-        if key[:3] in self._about_display:
+        if key.is_about_display:
             return None
-        old = self._last_data.read(key)
-        if old is not None and old.is_entity and hass.states.get(key[1]) is None:
+        old = self._last_data.read(_data_key(key, language))
+        if old is not None and old.is_entity and hass.states.get(key.source_id) is None:
             return None
         return old
 
     def _failed(self, key: RequestKey, error: ReadError) -> _Reading:
         """Return the placeholder of a source without last data, with a warning."""
-        shown = _placeholder(self._providers[key[0]], key[1])
+        shown = _placeholder(self._providers[key.provider_name], key.source_id)
         return replace(self._with_warning(key, error, shown), is_placeholder=True)
 
     def _with_warning(
         self, key: RequestKey, error: ReadError, value: Any, old: OldData | None = None
     ) -> _Reading:
         """Return `value` with a warning that says how old it is."""
-        provider_name, source_id, _ = key
+        provider_name, source_id = key.provider_name, key.source_id
         error.log_source(self._log, provider_name, source_id)
         # The ID of a device says nothing to the user.
-        name = provider_name if key in self._about_display else source_id
+        name = provider_name if key.is_about_display else source_id
         source = {"source": name or provider_name, "message": str(error)}
         age = {} if old is None else {"age": round(old.age)}
         old_since = None if old is None else dt_util.now() - timedelta(seconds=old.age)
@@ -285,17 +307,17 @@ class DataResolver:
         """Return every source read, so the preview can refresh when one changes."""
         entities: set[str] = set()
         for key, reading in self._readings.items():
-            provider, source_id, _ = key
+            provider_name, source_id = key.provider_name, key.source_id
             if source_id == HOME:
                 continue
-            # A display is no entity, but there can be some about it.
-            is_display = key in self._about_display
             # A package with a broken hook still refreshes on its own source.
             with suppress(BaseException):
-                ids = self._providers[provider].entities_read(source_id, reading.value)
+                provider = self._providers[provider_name]
+                ids = provider.entities_read(source_id, reading.value)
                 if isinstance(ids, set) and all(isinstance(item, str) for item in ids):
-                    entities.update(ids - {source_id} if is_display else ids)
+                    # A display is no entity, but there can be some about it.
+                    entities.update(ids - {source_id} if key.is_about_display else ids)
                     continue
-            if not is_display:
+            if not key.is_about_display:
                 entities.add(source_id)
         return entities

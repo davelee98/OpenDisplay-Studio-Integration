@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -127,6 +127,38 @@ def shown(compiled: CompiledDashboard, item_id: str = "w") -> list[str]:
     # A bar that is missing is a dot.
     bars = sum(height > 3 for height in heights)
     return [*words, f"{bars} bars"]
+
+
+def use_reader(
+    studio: OpenDisplayStudioData,
+    folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    body: str,
+    more: str = "",
+) -> WidgetRegistry:
+    """Install an Inklet whose provider has this body, and that has `more` to read."""
+    manifest = HELLO_MANIFEST.format(widget_id="reader") + READER_MANIFEST + more
+    reader = package(folder, "reader", manifest, READER)
+    (reader / "provider.py").write_text(PROVIDER.format(body=body))
+    registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, folder)
+    assert registry.errors == []
+    # As without a reload, so that earlier data would still be there.
+    registry.last_data = studio.widgets.last_data
+    monkeypatch.setattr(studio, "widgets", registry)
+    return registry
+
+
+def take_until(
+    moment: datetime, freezer: FrozenDateTimeFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Let the drawing of each picture take until this moment."""
+    draw = delivery._async_draw
+
+    async def draw_slowly(*arguments: Any, **options: Any) -> Any:
+        freezer.move_to(moment)
+        return await draw(*arguments, **options)
+
+    monkeypatch.setattr(delivery, "_async_draw", draw_slowly)
 
 
 async def linked(hass: HomeAssistant, dashboard: dict[str, Any]) -> list[str]:
@@ -326,6 +358,55 @@ class TestSeveralDisplays:
         assert compiles == [hall, kitchen]
 
     @pytest.mark.usefixtures("studio")
+    async def test_all_strips_of_a_send_have_the_same_time(
+        self,
+        hass: HomeAssistant,
+        monkeypatch: pytest.MonkeyPatch,
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        """Also when the drawing for the first display takes until the next minute."""
+        displays = [add_display(hass, "Hall"), add_display(hass, "Kitchen")]
+        valid = validate_dashboard(with_strip(), hass.data[DOMAIN].widgets)
+        take_until(AFTERNOON + timedelta(minutes=1), freezer, monkeypatch)
+
+        rendered = await async_render_for_displays(hass, valid, device_ids=displays)
+
+        times = [shown(one.compiled)[1] for one in rendered.values()]
+        assert times == ["Updated Dec 25, 14:05"] * 2
+
+    async def test_the_action_tells_the_first_change_of_all_displays(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        uploads: Uploads,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
+        body = f"""from datetime import datetime
+        hour = 15 if source_id == "{kitchen}" else 19
+        return datetime.fromisoformat(f"2026-12-25T{{hour}}:00:00+00:00")
+
+    def next_change(self, source_id, value):
+        return value"""
+        use_reader(studio, tmp_path, monkeypatch, body)
+        value = with_strip(deviceId=hall)
+        value["items"] = [widget_item("reader")]
+        dashboard = await studio.dashboards.async_create(value)
+
+        answers = [
+            await send(hass, dashboard["id"], *displays)
+            for displays in ([hall, kitchen], [kitchen, hall], [hall])
+        ]
+
+        assert len(uploads.pictures) == 2
+        assert [answer["next_change_at"] for answer in answers] == [
+            "2026-12-25T15:00:00+00:00",
+            "2026-12-25T15:00:00+00:00",
+            "2026-12-25T19:00:00+00:00",
+        ]
+
+    @pytest.mark.usefixtures("studio")
     async def test_without_such_an_inklet_nothing_is_done_twice(
         self, hass: HomeAssistant, compiles: list[str | None]
     ) -> None:
@@ -370,13 +451,7 @@ class TestSeveralDisplays:
         value = with_strip()
         sources = {"things": [{"id": "sensor.one"}]}
         value["items"] = [widget_item("reader", sources=sources)]
-        draw = delivery._async_draw
-
-        async def draw_slowly(*arguments: Any, **options: Any) -> Any:
-            freezer.move_to(LATER)
-            return await draw(*arguments, **options)
-
-        monkeypatch.setattr(delivery, "_async_draw", draw_slowly)
+        take_until(LATER, freezer, monkeypatch)
 
         rendered = await async_render_for_displays(
             hass, validate_dashboard(value, registry), device_ids=displays
@@ -401,17 +476,10 @@ class TestAUserPackage:
     ) -> Callable[..., Coroutine[Any, Any, CompiledDashboard]]:
         """Draw an Inklet whose provider has this body."""
 
-        async def draw(body: str, device_id: str | None) -> CompiledDashboard:
-            manifest = HELLO_MANIFEST.format(widget_id="reader") + READER_MANIFEST
-            folder = package(tmp_path, "reader", manifest, READER)
-            (folder / "provider.py").write_text(PROVIDER.format(body=body))
-            registry = WidgetRegistry.from_directories(
-                BUILTIN_WIDGET_DIRECTORY, tmp_path
-            )
-            assert registry.errors == []
-            # As without a reload, so that earlier data would still be there.
-            registry.last_data = studio.widgets.last_data
-            monkeypatch.setattr(studio, "widgets", registry)
+        async def draw(
+            body: str, device_id: str | None, more: str = ""
+        ) -> CompiledDashboard:
+            registry = use_reader(studio, tmp_path, monkeypatch, body, more)
             value = with_strip(deviceId=device_id)
             value["items"] = [widget_item("reader")]
             valid = validate_dashboard(value, registry)
@@ -447,6 +515,21 @@ class TestAUserPackage:
         # The ID of the device would say nothing to the user.
         [warning] = [one.as_dict() for one in compiled.warnings]
         assert warning["source"] == "reader:name"
+
+    @pytest.mark.parametrize("is_linked", [True, False])
+    async def test_data_about_the_home_keeps_its_last_data(
+        self, hass: HomeAssistant, draw: Any, *, is_linked: bool
+    ) -> None:
+        """Also when the same provider tells something about no display at all."""
+        device_id = add_display(hass, "Hall") if is_linked else None
+        home = "homeData:\n  things: reader:name\n"
+        await draw("return 'noon'", device_id, home)
+
+        compiled = await draw("raise OSError('no answer')", device_id, home)
+
+        about_display, about_home = compiled.elements[0]["value"].rsplit(" ", 2)[:2]
+        assert about_display.startswith("{'id': ")
+        assert about_home == "noon"
 
     async def test_a_broken_hook_does_not_make_the_display_an_entity(
         self, hass: HomeAssistant, draw: Any

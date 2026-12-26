@@ -207,10 +207,10 @@ battery and signal of the display this way:
 ```yaml
 minStudioVersion: 0.4.0       # the first Studio that knows displayData
 displayData:
-  status: display_status
+  display: display_status
 ```
 
-`context.data["status"]` is again a list with one entry. Any value in it can be `None`, because a
+`context.data["display"]` is again a list with one entry. Any value in it can be `None`, because a
 dashboard need not have a display and a display need not report everything. When a dashboard goes to
 several displays, your widget is drawn for each of them. Think twice before you show the time
 `drawn_at`: it is always new, so the display gets a new picture at every check.

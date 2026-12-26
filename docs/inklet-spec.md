@@ -470,6 +470,7 @@ class DataProvider(ABC):
     name: str
 
     async def async_fetch(self, hass, source_id, params, language) -> Any: ...
+    async def async_fetch_for_display(self, hass, device_id, params, language, now) -> Any: ...
     def entities_read(self, source_id, value) -> set[str]: ...
     def next_change(self, source_id, value) -> datetime | None: ...
     def placeholder(self, source_id) -> Any: ...
@@ -542,14 +543,18 @@ with `displayData`, in the same form as `homeData`. From [Status strip][status-s
 
 ```yaml
 displayData:
-  status: display_status
+  display: display_status
 ```
 
 - The provider gets the device ID of the display as `source_id`. It is empty when the dashboard has
   no display, and the provider must be able to answer then.
-- `context.data["status"]` is a list with one value, and `context.sources` has no such key.
+- Studio calls `async_fetch_for_display`, which passes on to `async_fetch`. Override it only if you
+  need `now`, the time of the picture. It is the same for all displays of one send.
+- `context.data["display"]` is a list with one value, and `context.sources` has no such key.
 - A dashboard with such an Inklet is drawn for each display it is sent to. The time and the data of
-  all other sources are the same in all these pictures. Each display then costs a drawing of its own.
+  the `sources` and `homeData` of all Inklets are the same in these pictures. Templates, images and
+  the history of a `plot` are read again for each display, so they can differ when something changes
+  in between.
 - A preview, the Media Source and the list of dashboards use the linked display.
 - The device ID is no dependency of the preview. What `entities_read` returns is one. A warning
   starts with the name of the provider.
@@ -769,7 +774,7 @@ pick. It never returns the names or ids of the meters:
 
 | Key | Value |
 |---|---|
-| `drawn_at` | When the picture is drawn, as a local `datetime`. It is always new, so a picture that shows it is never the same as the one before |
+| `drawn_at` | When the picture is drawn, as a local `datetime`, the same for all displays of one send. It is always new, so a picture that shows it is never the same as the one before |
 | `battery` | Charge in percent, or `None` when it is not known or the display has no battery |
 | `battery_low` | `True` from 15 % down until the battery has 20 % or more, as for the mark in the corner. It can be `True` while `battery` is `None`, for a display that sleeps |
 | `battery_entity` | The battery sensor, or `None`. Do not show it |

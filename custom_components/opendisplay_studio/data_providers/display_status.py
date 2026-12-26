@@ -11,6 +11,8 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from . import DataProvider
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from homeassistant.core import HomeAssistant
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
@@ -43,15 +45,28 @@ class DisplayStatusProvider(DataProvider):
         params: dict[str, Any],
         language: str,
     ) -> dict[str, Any]:
+        return await self.async_fetch_for_display(
+            hass, source_id, params, language, dt_util.now()
+        )
+
+    @override
+    async def async_fetch_for_display(
+        self,
+        hass: HomeAssistant,
+        device_id: str,
+        params: dict[str, Any],
+        language: str,
+        now: datetime,
+    ) -> dict[str, Any]:
         del params, language
-        nothing_known = self._status()
-        if not source_id:
+        nothing_known = self._status(now)
+        if not device_id:
             return nothing_known
         studio: OpenDisplayStudioData = hass.data[DOMAIN]
-        battery = studio.display_batteries.get(source_id)
-        signal = studio.bluetooth_contacts.signal(source_id)
+        battery = studio.display_batteries.get(device_id)
+        signal = studio.bluetooth_contacts.signal(device_id)
         status = nothing_known | {
-            "battery_entity": studio.display_batteries.sensor(source_id),
+            "battery_entity": studio.display_batteries.sensor(device_id),
             "signal": signal_bars(signal),
         }
         if battery is not None:
@@ -59,10 +74,10 @@ class DisplayStatusProvider(DataProvider):
         return status
 
     @staticmethod
-    def _status() -> dict[str, Any]:
+    def _status(drawn_at: datetime) -> dict[str, Any]:
         """Return the status of a display of which nothing is known."""
         return {
-            "drawn_at": dt_util.now(),
+            "drawn_at": drawn_at,
             "battery": None,
             "battery_low": False,
             "battery_entity": None,
@@ -81,4 +96,4 @@ class DisplayStatusProvider(DataProvider):
 
     @override
     def placeholder(self, source_id: str) -> dict[str, Any]:
-        return {"id": source_id, "missing": True, **self._status()}
+        return {"id": source_id, "missing": True, **self._status(dt_util.now())}

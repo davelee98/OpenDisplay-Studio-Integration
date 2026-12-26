@@ -137,13 +137,15 @@ async def _async_render_for_each(
     """
     Compile and draw a dashboard for each display, because each shows its own data.
 
-    The time and all other data are the same in all of these pictures.
+    The time and the data of all other sources are the same in these pictures.
+    Templates, images and the history of plots are read for each one.
     """
     shared = SharedReadings()
     rendered = {}
     for device_id in device_ids:
         started = monotonic()
-        # Read now, so that the mark and an Inklet tell the same about the battery.
+        # Read just before the data of an Inklet, which follows the same rule. They only
+        # differ if the battery changes in between.
         traits = picture_traits(hass, dashboard, device_id)
         compiled = await _async_compile(
             hass, dashboard, device_id=device_id, shared=shared

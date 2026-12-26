@@ -515,8 +515,9 @@ call it.
 
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
   frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
-  has its own picture, with its own battery and signal, and the rest is the same. It goes to one
-  display after the other, as **Send to device** would send it.
+  has its own picture, with its own battery and signal. The time and the data of all other Inklets
+  are the same. Templates, images and the history of plots are read again for each display. The
+  picture goes to one display after the other, as **Send to device** would send it.
 - The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
   that are not saved.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is

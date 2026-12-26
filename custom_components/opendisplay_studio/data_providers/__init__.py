@@ -89,6 +89,23 @@ class DataProvider(ABC):
     ) -> Any:
         """Return the normalized data of one source, or `IncompleteData`."""
 
+    async def async_fetch_for_display(
+        self,
+        hass: HomeAssistant,
+        device_id: str,
+        params: dict[str, Any],
+        language: str,
+        now: datetime,
+    ) -> Any:
+        """
+        Return the data about the display that a picture is for.
+
+        `device_id` is empty when there is none. `now` is the time of the picture, which
+        is the same for all displays of one send.
+        """
+        del now
+        return await self.async_fetch(hass, device_id, params, language)
+
     def entities_read(self, source_id: str, value: Any) -> set[str]:
         """Return the states whose changes should refresh this preview."""
         del value
