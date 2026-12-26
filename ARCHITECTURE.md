@@ -280,7 +280,8 @@ button. Else it is `paced`. It is a **return** if the display may still show the
 that is over, or if the user ends what runs. That is in a hurry too, and so is whatever comes next
 until the display has got something else. A rule that ends before its dashboard went out leaves
 nothing to return from, and a rule without an end that gets another dashboard keeps the shortest
-interval.
+interval. A rule that shows the normal dashboard for a while ends like any other. Failures from
+before a return do not delay it.
 
 What a display shows now is worked out in one place, `showing` in `due_changes.py`, from the newest
 picture and the last send in the log. A picture of Studio that failed or still waits may be there,
@@ -324,9 +325,9 @@ no request is stored, and `is_overridden` asks once more right before the upload
   replaces the waiting picture of a person too, but not the upload that goes on.
 - It does not wait until more changes, nor for a refresh of another display (`turns.py`). Several
   go one after the other, and none waits longer than a minute for another.
-- What an automation asked for before the start is dropped. If a person or an automation sent
-  something after it and that got there, the change is off, and the dashboard comes back with the
-  next refresh.
+- What an automation asked for before the start is dropped, once the rule can show its dashboard. If
+  a person or an automation sent something after it and that got there, the change is off, and the
+  dashboard comes back with the next refresh.
 - In a pause nothing starts and nothing returns on the display, but the rules run on. After it a
   change is `paced`.
 - Another normal dashboard ends what runs, and so does a person who chooses the same one in Home
@@ -360,9 +361,9 @@ again after 1, 5, 15, 30 and then every 60 minutes. Whether a picture may go out
 is drawn with the data of the moment in which it may go. Nothing waits longer than 15 minutes
 without a look at the clock.
 
-Every send reports to `auto_refresh.py`. If it was the saved dashboard of the display, whoever sent it, the
-display is up to date and what waits for it is done. Another dashboard changes nothing: the normal
-one comes back when something changed, or after the longest interval.
+Every send reports to `auto_refresh.py`. If it was the saved dashboard of the display, whoever sent
+it, the display is up to date and what waits for it is done. Another dashboard changes nothing: the
+normal one comes back when something changed, or after the longest interval.
 
 `refresh_entities.py` listens to the entities of the last picture. **No entity of OpenDisplay or
 Studio that a send itself changes may make a display due**, or it would refresh for ever and empty
