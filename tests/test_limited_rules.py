@@ -32,6 +32,13 @@ class Start:
     rule: str
     minute: float
     number: int
+    # The same for the last time that it fired, if it only lasts longer since.
+    last_number: int = 0
+
+    @property
+    def order(self) -> tuple[float, int]:
+        """After the clock went back, several have the same minute."""
+        return self.minute, max(self.number, self.last_number)
 
 
 class Story:
@@ -72,7 +79,7 @@ class Story:
 
     def newest(self) -> Start | None:
         running = [one for one in (self.stays, self.ends) if one is not None]
-        return max(running, key=lambda one: (one.minute, one.number), default=None)
+        return max(running, key=lambda one: one.order, default=None)
 
     def follow(self) -> None:
         """Note what the display gets because another rule is the newest one."""
@@ -140,7 +147,7 @@ class Story:
         await self.wall.fire(name)
         newest = self.newest()
         if newest and newest.rule == name and self.minute - newest.minute < HOUR:
-            newest.minute = self.minute
+            newest.minute, newest.last_number = self.minute, self.number
             self.ignored = None if name != "L" else self.ignored
         elif not is_limited:
             self.note_start(name)
@@ -216,6 +223,9 @@ class Story:
         """Let a rule fire right after the clock went back. All else began by then."""
         self._set_clock(round(max(1, self.minute - self.dice.choice([5, 30])), 1))
         self.wall.studio.running_rules.look_again(self.wall.hall)
+        if self.ends and self.ignored and self.ignored.minute > self.minute:
+            # Studio does not know any more that L fired again after that start.
+            self.ends.last_number = 0
         for one in (self.stays, self.ends, self.ignored):
             if one is not None:
                 one.minute = min(one.minute, self.minute)
