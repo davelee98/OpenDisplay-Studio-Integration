@@ -6,6 +6,8 @@
   zoom it. Tap an element to select it, then drag it with one finger. In Basic, tap a region and then
   drag its widget. A second finger on the canvas takes back a drag that has begun. Mouse, pen and
   keyboard work as before.
+- Fix a drag that was left unfinished when you opened the YAML or ODL tab. The element stayed where it
+  was dragged and could not be moved back with undo. Now it goes back to where it was.
 - Change what an Inklet draws, piece by piece. "Convert to elements…" in its context menu turns it
   into a group of texts, icons and shapes that look the same, with the values of that moment. They
   no longer get new values. Studio asks first, and one undo brings the Inklet back. If it cannot be

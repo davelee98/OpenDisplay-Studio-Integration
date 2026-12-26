@@ -15,9 +15,15 @@ class FakeTarget implements GestureTarget {
   removeEventListener(type: string, listener: (event: never) => void): void {
     this.listeners.get(type)?.delete(listener);
   }
-  emit(type: string, clientX = 0, clientY = 0, pointerId = 1): void {
+  emit(
+    type: string,
+    clientX = 0,
+    clientY = 0,
+    pointerId = 1,
+    buttons = 1
+  ): void {
     for (const listener of [...(this.listeners.get(type) ?? [])]) {
-      listener({ clientX, clientY, pointerId } as never);
+      listener({ clientX, clientY, pointerId, buttons } as never);
     }
   }
   get listenerCount(): number {
@@ -55,6 +61,23 @@ describe("gesturesEnded", () => {
     target.emit("pointerup");
     await ended;
     expect(hasEnded).toBe(true);
+  });
+
+  it("does not settle between a gesture and the one that takes it back", async () => {
+    const target = new FakeTarget();
+    let hasEnded = false;
+    trackPointerGesture({ origin: pointer(0, 0), target });
+    const ended = gesturesEnded().then(() => {
+      hasEnded = true;
+    });
+    target.emit("pointerdown", 9, 9, 2);
+    await Promise.resolve();
+    trackPointerGesture({ origin: { ...pointer(9, 9), pointerId: 2 }, target });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(hasEnded).toBe(false);
+    target.emit("pointerup", 9, 9, 2);
+    await ended;
+    expect(target.listenerCount).toBe(0);
   });
 });
 
@@ -180,5 +203,42 @@ describe("trackPointerGesture", () => {
     expect(moves).toBe(0);
     target.emit("pointermove", 6, 6);
     expect(moves).toBe(1);
+  });
+
+  for (const [name, pointerId] of [
+    ["another pointer", 2],
+    ["its own pointer, whose release was never seen,", 1],
+  ] as const) {
+    it(`is taken back when ${name} is pressed`, () => {
+      const target = new FakeTarget();
+      const log: string[] = [];
+      trackPointerGesture({
+        origin: pointer(0, 0),
+        target,
+        onMove: () => log.push("move"),
+        onEnd: () => log.push("end"),
+        onCancel: () => log.push("cancel"),
+      });
+      target.emit("pointermove", 5, 0);
+      target.emit("pointerdown", 50, 0, pointerId);
+      target.emit("pointermove", 9, 0);
+      target.emit("pointerup", 9, 0);
+      expect(log).toEqual(["move", "cancel"]);
+      expect(target.listenerCount).toBe(0);
+    });
+  }
+
+  it("is taken back when its pointer comes back without a button", () => {
+    const target = new FakeTarget();
+    const log: string[] = [];
+    trackPointerGesture({
+      origin: pointer(0, 0),
+      target,
+      onMove: () => log.push("move"),
+      onCancel: () => log.push("cancel"),
+    });
+    target.emit("pointermove", 5, 0, 1, 0);
+    expect(log).toEqual(["cancel"]);
+    expect(target.listenerCount).toBe(0);
   });
 });

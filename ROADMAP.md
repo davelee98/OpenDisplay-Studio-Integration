@@ -262,6 +262,8 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   - Two fingers zoom around the point between them and move the view. They take back what the
     first finger dragged, as `Esc` does. A finger left over does nothing until it is lifted.
   - In Basic the same holds for a region with an Inklet. The lines between regions move at once.
+  - Only one drag runs at a time. A press of another finger, a pen or the mouse takes it back, as
+    `Esc` does, and so does leaving the `Design` tab.
   - Mouse, pen and keyboard stay as they are. A selection box needs a mouse or a pen.
 
 **Accepted when:** Playwright visual snapshots of the workspace at 1440×900

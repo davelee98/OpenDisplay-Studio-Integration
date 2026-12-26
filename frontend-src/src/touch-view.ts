@@ -1,5 +1,5 @@
 import type { LitElement, ReactiveController } from "lit";
-import { isFinger, isTapOfFinger } from "./pointer-gesture";
+import { beginGesture, isFinger, isTapOfFinger } from "./pointer-gesture";
 import {
   pinchViewport,
   type FingerPair,
@@ -16,8 +16,6 @@ interface TouchViewOptions {
   pointAt: (place: Place) => StagePoint;
   viewport: () => Viewport;
   setViewport: (viewport: Viewport) => void;
-  /** Ends what the first finger began and puts back what it changed, as Escape does. */
-  endGesture: () => void;
   /** The last finger was lifted. */
   onLifted: () => void;
 }
@@ -33,15 +31,17 @@ interface Pinch {
 }
 
 /**
- * Counts the fingers on the canvas. The first one is left to whatever it was put on. With the
- * second one that ends, and the two zoom and move the view. A finger that is left over
- * afterwards does nothing until it is lifted.
+ * Counts the fingers on the canvas. The first one is left to whatever it was put on. The press
+ * of the second one ends that (`trackPointerGesture`), and the two zoom and move the view. A
+ * finger that is left over afterwards does nothing until it is lifted.
  */
 export class TouchView implements ReactiveController {
   private readonly host: LitElement;
   private readonly options: TouchViewOptions;
   private readonly fingers = new Map<number, Finger>();
   private pinch?: Pinch;
+  /** Tells those who wait for the end of all gestures that no finger is left. */
+  private endTouch?: () => void;
   /** Whether the last press on the canvas can still become a click. */
   private canClick = true;
 
@@ -79,6 +79,8 @@ export class TouchView implements ReactiveController {
   private forget(): void {
     this.fingers.clear();
     this.pinch = undefined;
+    this.endTouch?.();
+    this.endTouch = undefined;
   }
 
   private onPress = (event: PointerEvent): void => {
@@ -88,10 +90,10 @@ export class TouchView implements ReactiveController {
     if (event.isPrimary) this.forget();
     if (!this.options.isOnView(event)) return;
     this.fingers.set(event.pointerId, { pressed: event, now: event });
+    this.endTouch ??= beginGesture();
     if (this.fingers.size < 2) return;
     event.stopPropagation();
     this.canClick = false;
-    this.options.endGesture();
     this.beginPinch();
   };
 
@@ -109,7 +111,9 @@ export class TouchView implements ReactiveController {
   private onLift = (event: PointerEvent): void => {
     if (!this.fingers.delete(event.pointerId)) return;
     this.beginPinch();
-    if (!this.isTouched) this.options.onLifted();
+    if (this.isTouched) return;
+    this.forget();
+    this.options.onLifted();
   };
 
   /** Starts from where the fingers are now, or ends with fewer than two of them. */

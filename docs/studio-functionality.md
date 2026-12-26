@@ -330,7 +330,8 @@ moves it. The points of a small line or polygon do not.
   moves the view, and a tap selects or deselects. Two fingers zoom from 25 % to 500 % around the
   point between them. If the first one was dragging something, that is taken back without an undo
   step. The handles reach further outside on a touch screen. There is no selection box by finger.
-  Each press counts by itself, so a laptop with a mouse and a touch screen has both.
+  Each press counts by itself, so a laptop with a mouse and a touch screen has both. Only one drag
+  runs at a time: a press of another pointer takes it back, as leaving Design does.
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
   step. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
   to 15° increments. Whole-display rotation is separate.

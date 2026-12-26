@@ -935,11 +935,8 @@ export class OdsCanvas extends LitElement {
     pointAt: ({ clientX, clientY }) => this.stagePoint(clientX, clientY),
     viewport: () => this.viewport,
     setViewport: (viewport) => this.setViewport(viewport),
-    endGesture: () => this.endGesture(),
     onLifted: () => this.keepFitted(),
   });
-  /** Settles when the pointer no longer changes items; at once when it changes none. */
-  public changeEnded: Promise<void> = Promise.resolve();
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1567,14 +1564,9 @@ export class OdsCanvas extends LitElement {
       event.preventDefault();
       cancel();
     };
-    let end = (): void => undefined;
-    this.changeEnded = new Promise((resolve) => {
-      end = resolve;
-    });
     this.cancelChange = cancel;
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      end();
       this.cancelChange = undefined;
       window.removeEventListener("keydown", onKeyDown, true);
     };
