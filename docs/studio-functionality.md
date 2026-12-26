@@ -385,6 +385,7 @@ only when it matters. A hidden one keeps its value, and
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
+| Table | Show a row for each room or thing with a name, up to four entities, column titles and a total |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |
@@ -939,6 +940,15 @@ dashboard shows through. Positions and sizes stay those of the
 dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
 gets a new picture. It does not become unsaved, and there is nothing to undo.
 
+When the battery of a display is low, its pictures have a small mark in the top right corner of the
+upright dashboard: from 15 % down, until it is 20 % or more. A display that sleeps since keeps it.
+The mark lies above everything and covers what is there. A small display has a mark of 20 x 12 px,
+one of 800 x 480 px has 40 x 24 px. The editor, the list, the Media Source and earlier versions show
+it for the display of the dashboard, and a send shows the battery of each display. The mark is not
+in the YAML, the ODL or an exported file, and it cannot be selected. The card with the numbers in
+the corners never has it. A battery that gets low or is charged sends nothing by itself. The command
+`set_display_battery_mark` turns the mark off for a display. The panel has no switch for it yet.
+
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
 display is kept up to date with another dashboard, the editor says that this one returns at the next
@@ -976,8 +986,10 @@ A template sensor or another integration that follows them can still cause updat
 shortest interval.
 
 Studio also reads the condition of each display from Home Assistant: its battery, whether it can be
-reached, signal and last contact, firmware and what the display has. The panel does not show this yet.
-See [Condition of a display](../ARCHITECTURE.md#condition-of-a-display).
+reached, signal and last contact, firmware and what the display has. It also knows the last picture
+that arrived for sure, one that was handed over since, what waits for the display and what did not
+arrive. The panel does not show this yet. See [Condition of a display](../ARCHITECTURE.md#condition-
+of-a-display).
 
 See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
 [way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).

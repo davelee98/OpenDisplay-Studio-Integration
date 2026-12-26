@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from math import inf
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +13,11 @@ from homeassistant.helpers.translation import async_load_integrations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import mock_config_flow
 
-from custom_components.opendisplay_studio import OpenDisplayStudioData, sending
+from custom_components.opendisplay_studio import (
+    OpenDisplayStudioData,
+    compiler,
+    sending,
+)
 from custom_components.opendisplay_studio.auto_refresh import AutoRefresh
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -67,6 +72,16 @@ def remove_installed_fonts(library: FontLibrary) -> None:
 def without_last_data(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the data that sources returned out of the next test."""
     monkeypatch.setattr(DEFAULT_REGISTRY, "last_data", LastData())
+
+
+@pytest.fixture(autouse=True)
+def without_slow_inklets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Never warn that an Inklet is slow, however busy the computer is.
+
+    A test of that warning sets its own budget.
+    """
+    monkeypatch.setattr(compiler, "RENDER_BUDGET_SECONDS", inf)
 
 
 @pytest.fixture

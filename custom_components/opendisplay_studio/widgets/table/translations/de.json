@@ -1,0 +1,18 @@
+{
+  "name": "Tabelle",
+  "description": "Eine Zeile für jeden Raum oder jedes Ding, mit bis zu vier Werten nebeneinander.",
+  "sources.rows": "Erste Spalte, eine Entität pro Zeile",
+  "sources.rows.label": "Name",
+  "sources.rows.icon": "Symbol",
+  "sources.rows.value2": "Zweite Spalte",
+  "sources.rows.value3": "Dritte Spalte",
+  "sources.rows.value4": "Vierte Spalte",
+  "sections.titles": "Spaltentitel",
+  "options.nameTitle": "Namen",
+  "options.title1": "Erste Spalte",
+  "options.title2": "Zweite Spalte",
+  "options.title3": "Dritte Spalte",
+  "options.title4": "Vierte Spalte",
+  "options.showTotal": "Summe anzeigen",
+  "runtime.total": "Summe"
+}

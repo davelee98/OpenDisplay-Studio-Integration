@@ -42,15 +42,24 @@ steps:
 7. check the size of the picture and publish the PNG under a short-lived token URL.
 
 Sending uses the same steps. `sending.py` draws a validated dashboard once, or once for each
-different frame of the displays ([Margins](#margins)), and uploads the picture to one display after
-the other through `opendisplay.upload_image`. The
-editor calls it with its working copy, and the action `opendisplay_studio.send_dashboard`
-(`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
-because OpenDisplay cancels the task of an older upload when a newer one arrives.
-`orientation_card.py` draws the card that tells which way up a display hangs, with the same
-renderer. It goes through the same upload, but with the size of the display and no settings.
-`upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of
-that action, and leaves out what the installed OpenDisplay does not offer.
+different frame and [mark of a low battery](#mark-of-a-low-battery), and uploads the picture to one
+display after the other through `opendisplay.upload_image`. The editor calls it with its working
+copy, and the action `opendisplay_studio.send_dashboard` (`send_action.py`) with a saved Ready
+dashboard. Each upload has a task of its own, because OpenDisplay cancels the task of an older
+upload when a newer one arrives. `orientation_card.py` draws the card that tells which way up a
+display hangs, with the same renderer. It goes through the same upload, but with the size of the
+display and no settings. `upload_settings.py` alone turns the dithering and refresh mode of the
+dashboard into data of that action, and leaves out what the installed OpenDisplay does not offer.
+
+`message_picture.py` draws the picture of a short message (R 15.12) with the same renderer, black on
+white. No action uses it yet. `message_text` trims the text and removes control characters.
+`message_element` finds the largest size at which all words are whole. If the text does not even fit
+at 12 px, a word that is too long goes on in the next line, and what has no room is cut off with
+"...". The room for it is what the [margins](#margins) leave free, without a twentieth of the
+shorter side at each edge. The text is made for that room and not made smaller afterwards.
+`hanging_rotation.py` says which way up the picture is, because a message has no dashboard. The
+normal dashboard of the display counts first, then the last one that a send showed there, then those
+that are linked to it, if they agree. `hangingRotation` in the panel does not know the second one.
 
 `sent_pictures.py` remembers, in memory only, a digest of the last picture each display
 accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to
@@ -136,6 +145,34 @@ In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores 
 stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
 it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
 composes the open dashboard again.
+
+### Mark of a low battery
+
+`battery_mark.py` is pure and returns the elements of the mark: a white plate with a black battery
+and a little of the accent color in it. `needs_battery_mark` asks `DisplayBatteries` (see
+[Condition of a display](#condition-of-a-display)) and the settings of the display. `picture_traits`
+in `delivery.py` joins that with the `Fit`: it has all that a display changes about a picture. For
+a preview, the list, a version and the Media Source it is that of the linked display. For a send,
+each display has its own. The dashboard is compiled once and drawn once for each different
+`PictureTraits`.
+
+`ContainedDrawing` puts the elements after those of the dashboard. So they lie on top, are made
+smaller with a `Fit` and are turned with the picture. They belong to no item. If the renderer ever
+refuses one, the picture is drawn without the mark and the log says so once. The mark is not in the
+YAML, `itemBounds`, a version, an export or `dependencies`, so it never makes a display due. The
+next update draws it, and because the pixels differ it is sent.
+
+`lowBatteryMark: false` in the entry of a display turns the mark off. Nothing is stored while it is
+on. `opendisplay_studio/set_display_battery_mark` takes `device_id` and `shown`, for administrators
+only and also while the display is not loaded, and answers `{shown}`. The errors are
+`display_unknown` and `save_unconfirmed`. A wrong value makes the whole entry damaged, so its
+margins do not count either. When the user then changes the mark, the margins stay and count again
+if nothing is wrong with them, and the other way round. A change makes a display due that Studio
+keeps up to date, but only if its battery is low.
+
+`compose_preview` answers `batteryMark: true` if the picture has the mark. In this answer alone the
+battery sensor of the linked display is among the `dependencies`, unless the mark is turned off, so
+that an open editor follows it.
 
 ### Pause
 
@@ -320,9 +357,10 @@ The panel gets all of this with two commands, both for administrators only:
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
   `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
-  that the margins may take), `margins`, `rules`, and `pending` or null. `error` says why a stored
-  schedule cannot be used, `marginsError` why stored margins do not count, and `lastDeliveredAt`
-  when a picture last arrived.
+  that the margins may take), `margins`, `rules`, `battery`, and `pending` or null. `battery` has
+  `level`, `isLow` and `isMarkShown`, or is null without a sensor. It is told when it gets low or is
+  charged, and not each percent. `error` says why a stored schedule cannot be used, `marginsError`
+  why stored margins do not count, and `lastDeliveredAt` when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
   `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
   The panel relies on it, because another browser may have made or renamed the dashboard. `pending`
@@ -372,7 +410,12 @@ before, as if heard at that moment but with a signal of -127. That is no contact
 `display_readings.py` has the rest. What nobody knows is None. `is_reachable` is the sensor
 "Connectivity" of OpenDisplay, and a display that is not loaded is not reachable. `capabilities` is
 what the configuration of a loaded display says. `guarded_readings.py` keeps a display that cannot
-be read from harming the others: its reading is None, and the reason is logged once.
+be read from harming the others: its reading is None, and the reason is logged once. In all lists of
+displays and for a send, one with a damaged configuration, for example without a panel or with a
+size of 0, counts as not loaded: `isLoaded` is false in `subscribe_displays`, although the health can
+still have `capabilities`. `_read_safely` in `devices.py` is the one place that decides so. It only
+guards the reading, so that a mistake in Studio does not look like a damaged display, and logs the
+kind of error once.
 
 `followed_entities.py` finds an entity of OpenDisplay by its platform and the end of its unique ID,
 also after it was renamed or turned off, and follows it.
@@ -389,6 +432,28 @@ displays that are set up but have no device yet. Each of the others has:
 | `signal`, `lastContactAt` | dBm and a time, or null. A display that is silent keeps its last contact, without a signal |
 | `firmware`, `model` | From the device of OpenDisplay, or null. They stay while it is not loaded |
 | `capabilities` | Null while it is not loaded. Else `width`, `height`, `colors` (null if Studio does not know them), `power` as in `subscribe_displays`, `buttons` (their number), `hasTouch`, `hasLight`, `hasBuzzer`, `hasNfc`, `hasWifi` and `hasClimateSensor` (temperature or humidity). Null for what the version of the OpenDisplay library does not know. Width and height are null for a configuration without a panel |
+| `lastConfirmed` | The last send that is known to have arrived, or null: `{sendId, at, dashboardId, dashboardName, picture, changedByOthersAt?}` |
+| `lastHandedOver` | In the same form, a send that OpenDisplay took since without a word about its arrival, or null |
+| `lastProblem` | The last send that failed or was dropped, or null. As in `subscribe_sends` |
+| `waiting` | The send that OpenDisplay keeps for the sleeping display, or null. As in `subscribe_sends` |
+
+`last_deliveries.py` makes the last four from the log of the sends. Each has a trap:
+
+- `lastConfirmed` is never a picture that was only handed over (`unconfirmed`), so Home Assistant's
+  own OpenDisplay never adds a new one. `at` is when it arrived. It does not say what the display
+  shows: an upload that failed halfway may have left anything there. `changedByOthersAt` is there if
+  a call of another sender named this display after the last picture of Studio got there. Nobody
+  hears of a picture from the app on a phone, a call for a whole room does not say which displays it
+  means, and a restart forgets it. `picture` is as in `subscribe_sends`, and `sent_picture` has the
+  picture itself.
+- `lastHandedOver` is there only while it is newer than `lastConfirmed`. The result `unconfirmed` is
+  not enough for it: an upload that another one took the place of has it too, and so has a picture
+  that waited until nobody knew any more. `Delivery.counts_from` tells them apart. That is not
+  stored, so after a restart it is null until the next send.
+- `lastProblem` ends with the next picture that arrives or is handed over, and when the display
+  shows what is wanted already. A picture that waited and was given up after a newer one arrived is
+  none, and neither is `replaced`, `cancelled` or `paused`.
+- `waiting` can be older than the 20 sends of the log.
 
 It is a command of its own, because `subscribe_displays` has many users and none of them needs this.
 Signal and last contact are read once a minute, by a timer that ends with the subscription, and the
@@ -448,11 +513,11 @@ the list is empty. Each has:
   four numbers, the ID for a dashboard that was never saved, the name for one that was deleted
   while it waited.
 - `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
-  `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
-  (after another picture of Studio) or `retry`. `resent` is a person who sent an earlier picture
-  again. `rule` and `rule_ended` are the start of a rule and the return after it. `detail` is the
-  entity ID for `entity`, the time of the picture for `resent`, the name of the rule as it was then
-  for the last two, else null.
+  `longest_interval`, `saved`, `margins`, `battery_mark` (the mark of a low battery was turned on or
+  off), `reloaded` (the Inklets), `start`, `chosen`, `returned` (after another picture of Studio) or
+  `retry`. `resent` is a person who sent an earlier picture again. `rule` and `rule_ended` are the
+  start of a rule and the return after it. `detail` is the entity ID for `entity`, the time of the
+  picture for `resent`, the name of the rule as it was then for the last two, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
@@ -463,8 +528,10 @@ the list is empty. Each has:
   characters.
 - `picture`: `kept`, `no_room`, `restarted` or null, see below. It is not in the file.
 
-The last send that is known to have arrived is always one of the 20, however many failed since. So
-it is known after a restart too.
+Up to three sends are always among the 20, however many follow (`SendHistory`): the last one that is
+known to have arrived, one that was handed over since, and the last one that failed or was dropped
+if the display got nothing since. What ends a problem is decided by the order in which things
+happen, because a clock can go back. After a restart the stored order and times tell.
 
 In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
 `last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
@@ -480,10 +547,11 @@ only their number and size. If the user turns on the debug log of Home Assistant
 has all answers, also the pictures.
 
 All displays together have 16 MiB (`MAX_BYTES`). Equal pictures count once. Without room the oldest
-go first, then those that wait for a sleeping display, and last the newest confirmed picture of each
-display (`last_confirmed`). A picture that is being uploaded is in memory anyway. It counts from the
-end of the upload, so it can take the place of the one confirmed before it. One entry stands for
-several sends in a row that had no effect, and has the picture of the last of them.
+go first, then those that wait for a sleeping display, and last what each display got last: the
+newest confirmed picture, and one that was handed over since. A picture that is being uploaded is in
+memory anyway. It counts from the end of the upload, so it can take the place of the one confirmed
+before it. One entry stands for several sends in a row that had no effect, and has the picture of
+the last of them.
 
 `picture` in `subscribe_sends` says whether it can be sent again: `kept`, `no_room` if it gave way to
 newer ones, `restarted` if Home Assistant was restarted since, and null if nothing was drawn. Two
@@ -491,7 +559,9 @@ commands for administrators take `device_id` and `send_id`:
 
 - `opendisplay_studio/sent_picture` answers `{picture, rotation, digest, at}`: the PNG as a `data:`
   address, how far the dashboard turned it, its digest, and when it was sent first. That can be later
-  than `at` of an entry that stands for several sends.
+  than `at` of an entry that stands for several sends. With `small` the PNG is a copy of at most
+  480 x 276, and the rest is the same. It is made of the kept one and not drawn anew, one at a time
+  together with the pictures in the list of dashboards, so a render place stays free.
 - `opendisplay_studio/resend_picture` also takes that `digest` and answers `{delivery, isReplaced}`
   like `send_to_device`.
 
@@ -578,12 +648,12 @@ The command `opendisplay_studio/dashboard_picture` gives a card of the list its 
 `dashboard_id` and answers `picture`, a small PNG as a `data:` address or null, `display` with the
 `width`, `height` and `rotation` it was drawn for, and `isCurrent`. The panel ignores a picture for
 another display than the one it knows. With `draw` it first draws the saved dashboard through
-`async_render_dashboard`, unless the picture is current: of the saved version, drawn with the
-loaded widgets and the margins of now, less than five minutes ago. `thumbnails.py` keeps the
-pictures in memory only, at most 8 MB, and apart from the `RenderCache`, where a long list would
-drop the pictures that displays are about to fetch. It draws one at a time, so at least one of the
-two render places stays free for editors and displays. In the panel, `dashboard-pictures.ts` asks
-for the cards on the screen and stops when the list is left.
+`async_render_dashboard`, unless the picture is current: of the saved version, drawn with the loaded
+widgets, the margins and the mark of a low battery of now, less than five minutes ago.
+`thumbnails.py` keeps the pictures in memory only, at most 8 MB, and apart from the `RenderCache`,
+where a long list would drop the pictures that displays are about to fetch. It draws one at a time,
+so at least one of the two render places stays free for editors and displays. In the panel,
+`dashboard-pictures.ts` asks for the cards on the screen and stops when the list is left.
 
 Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
 slots instead of entities. `starters/index.json` has their order, icons and descriptions

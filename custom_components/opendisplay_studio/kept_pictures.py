@@ -108,10 +108,14 @@ class KeptPictures:
         """
         Return what decides which picture goes first: the lowest one.
 
-        The last confirmed one of each display goes last. One that waits for its display
-        may become that. Otherwise the oldest goes first.
+        What each display got last goes last: the last confirmed one, and one that was
+        handed over since. One that waits for its display may become that. Otherwise the
+        oldest goes first.
         """
-        if send is self.last_confirmed(send.device_id):
+        if send in (
+            self.last_confirmed(send.device_id),
+            self._log.last_handed_over(send.device_id),
+        ):
             rank = 2
         else:
             rank = 1 if send.is_open else 0

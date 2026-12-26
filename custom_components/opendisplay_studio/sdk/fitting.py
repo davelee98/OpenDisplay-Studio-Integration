@@ -112,18 +112,18 @@ def fit_text(
     return largest_size(maximum, fits, minimum)
 
 
-def truncate(value: str, width: int, size: int) -> str:
-    """Cut `value` with an ellipsis so it is at most `width` pixels wide at `size`."""
+def truncate(value: str, width: int, size: int, mark: str = ELLIPSIS) -> str:
+    """Cut `value`, with `mark` behind it, to at most `width` pixels at `size`."""
     if text_width(value, size) <= width:
         return value
     low, high = 0, len(value)
     while low < high:
         middle = (low + high + 1) // 2
-        if text_width(value[:middle].rstrip() + ELLIPSIS, size) <= width:
+        if text_width(value[:middle].rstrip() + mark, size) <= width:
             low = middle
         else:
             high = middle - 1
-    return value[:low].rstrip() + ELLIPSIS if low else ELLIPSIS
+    return value[:low].rstrip() + mark if low else mark
 
 
 def without_line_breaks(value: str) -> str:

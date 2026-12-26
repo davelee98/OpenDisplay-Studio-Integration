@@ -394,6 +394,23 @@ async def test_only_what_is_gone_is_named(call: Call, hass: HomeAssistant) -> No
     assert error["translation_placeholders"]["sources"] == "sensor.gone"
 
 
+async def test_an_entity_in_a_field_that_is_gone_is_named(
+    call: Call, hass: HomeAssistant
+) -> None:
+    hass.states.async_set("sensor.bath", "21.4")
+    hass.states.async_set("sensor.bath_humidity", "unavailable")
+    row = {"id": "sensor.bath", "value2": "sensor.bath_humidity"}
+    gone = {**row, "value3": "sensor.gone"}
+
+    await converted(call, [widget_item("table", sources={"rows": [row]}, frame=FRAME)])
+    error = await refused(
+        call, [widget_item("table", sources={"rows": [gone]}, frame=FRAME)]
+    )
+
+    assert error["code"] == "sources_missing"
+    assert error["translation_placeholders"]["sources"] == "sensor.gone"
+
+
 async def test_a_source_that_cannot_be_read_now_is_not_gone(
     call: Call, monkeypatch: pytest.MonkeyPatch
 ) -> None:

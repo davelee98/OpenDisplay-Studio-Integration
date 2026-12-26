@@ -419,6 +419,8 @@ export const german: StringsOverride = {
         longest_interval: "der längste Abstand um war",
         saved: "das Dashboard gespeichert wurde",
         reloaded: "die Widgets neu geladen wurden",
+        battery_mark:
+          "das Zeichen für eine schwache Batterie ein- oder ausgeschaltet wurde",
         start:
           "Studio gerade gestartet war oder das Display gerade gefunden hatte",
         chosen: `dieses Dashboard gewählt oder „${keepUpToDate}“ eingeschaltet wurde`,

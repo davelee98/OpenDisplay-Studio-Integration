@@ -13,14 +13,13 @@ from weakref import ReferenceType, ref
 from PIL import Image
 
 from .const import DOMAIN
-from .delivery import async_render_dashboard
-from .display_settings import fit_on
+from .delivery import async_render_dashboard, picture_traits
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .dashboards import Dashboard
-    from .margins import Fit
+    from .delivery import PictureTraits
     from .widgets import WidgetRegistry
 
 # A card draws a display in 240 x 92. This is sharp on fine screens, a tall one too.
@@ -55,15 +54,16 @@ class Thumbnail:
     # Weak, because a reload replaces the registry and its packages can go.
     registry: ReferenceType[WidgetRegistry]
     drawn_at: float
-    # What the frame of the display hid.
-    fit: Fit | None
+    # What the display changed about it then.
+    traits: PictureTraits
 
     def is_current(self, hass: HomeAssistant, dashboard: Dashboard) -> bool:
         """Return whether drawing the dashboard again would be a waste."""
         registry = hass.data[DOMAIN].widgets
+        device_id = dashboard["display"]["deviceId"]
         return (
             self.updated_at == dashboard.get("updatedAt")
-            and self.fit == fit_on(hass, dashboard, dashboard["display"]["deviceId"])
+            and self.traits == picture_traits(hass, dashboard, device_id)
             and self.registry() is registry
             and monotonic() - self.drawn_at < MAX_AGE_SECONDS
         )
@@ -126,9 +126,16 @@ class Thumbnails:
                     _shape(dashboard),
                     ref(registry),
                     started,
-                    rendered.fit,
+                    rendered.traits,
                 ),
             )
+
+    async def async_shrink(self, hass: HomeAssistant, png: bytes) -> bytes:
+        """Return a small copy of a picture that somebody else keeps."""
+        async with self._drawing:
+            renderer = hass.data[DOMAIN].renderer
+            small: bytes = await renderer.async_run_job(thumbnail_png, png)
+            return small
 
     def _keep(self, dashboard_id: str, thumbnail: Thumbnail) -> None:
         self._kept[dashboard_id] = thumbnail

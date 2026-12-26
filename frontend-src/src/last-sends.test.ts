@@ -52,6 +52,7 @@ const CAUSES: Record<SendCause, string> = {
   longest_interval: "the longest interval was over",
   saved: "the dashboard was saved",
   reloaded: "the widgets were loaded again",
+  battery_mark: "the mark for a low battery was turned on or off",
   start: "Studio had just started or found the display",
   chosen: "this dashboard was chosen or “Keep up to date” was turned on",
   returned: "the display showed another picture before",

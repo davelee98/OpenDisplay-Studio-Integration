@@ -710,7 +710,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 
 | Feature | Steps | Fit | Compatibility check |
 |---|---|---|---|
-| Sensors | R9.7, 9.9–9.11, 9.13 | Shared | Fit rows, tables and charts. |
+| Sensors | R9.7, 9.9–9.11, 9.13 | Shared | Fit rows, tables and charts. Table is done: it cuts names first and then leaves out columns from the right. |
 | Calendar and tasks | R9.8, 9.13 | Shared | Merge sources and reserve room for omitted counts. |
 | Day and week against the hours | R18.5 | Shared | Place overlapping events side by side. |
 | Room or person status | R18.4 | Other | Done: free or busy from the events of a calendar. Titles are hidden by default. |

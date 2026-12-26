@@ -425,6 +425,7 @@ export const polish: StringsOverride = {
         longest_interval: "minął najdłuższy odstęp",
         saved: "zapisano dashboard",
         reloaded: "ponownie wczytano widżety",
+        battery_mark: "włączono lub wyłączono znacznik słabej baterii",
         start: "Studio właśnie się uruchomiło lub znalazło wyświetlacz",
         chosen: `wybrano ten dashboard lub włączono „${keepUpToDate}”`,
         returned: "wyświetlacz pokazywał wcześniej inny obraz",

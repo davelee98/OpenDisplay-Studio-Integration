@@ -121,7 +121,7 @@ class DeliveryTimes:
             readable = [send for send in sends if send is not None]
             damaged += len(sends) - len(readable)
             if readable:
-                self.send_log.restore(device_id, readable)
+                self.send_log.restore(device_id, readable, self._times.get(device_id))
             if any(send.as_dict() not in stored for send in readable):
                 # The restart ended it, and that has a time now.
                 self.plan_save()
