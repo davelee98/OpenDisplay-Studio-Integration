@@ -128,8 +128,8 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
 Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
 [`docs/widget-sdk.md`](docs/widget-sdk.md).
 
-- Built-in and user packages use the same format and loader. The core never treats a widget id
-  specially.
+- Built-in packages, those of the user and those of other integrations use the same format and
+  loader. The core never treats a widget id specially.
 - **Providers fetch, renderers draw.** A renderer is a pure function: no HA, I/O or network. It
   stays inside `ctx.box`, adapts to its size, and draws a message when a source is missing.
 - Describe the layout and let `sdk.compose` place it. Use the `sdk` helpers, and `sdk.Look` for the
