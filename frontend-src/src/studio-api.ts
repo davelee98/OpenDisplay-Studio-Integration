@@ -335,6 +335,19 @@ export const setDisplayMargins = async (
   });
 };
 
+/** Chooses whether the pictures for a display show that its battery is low. */
+export const setDisplayBatteryMark = async (
+  hass: HomeAssistant,
+  deviceId: string,
+  shown: boolean
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/set_display_battery_mark",
+    device_id: deviceId,
+    shown,
+  });
+};
+
 /** Pauses a display or ends its pause. The backend counts the minutes with its own clock. */
 export const changeDisplayPause = async (
   hass: HomeAssistant,

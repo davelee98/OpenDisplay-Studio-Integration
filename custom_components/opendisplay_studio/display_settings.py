@@ -116,11 +116,35 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
         The margins belong to the glass. So they move to other edges of the picture when
         OpenDisplay was told to turn it in another way since they were saved.
         """
-        settings = self.get(device_id)
-        if settings is None:
-            return NO_MARGINS
+        return self._margins_now(device_id, self.get(device_id) or DisplaySettings())
+
+    def _margins_now(self, device_id: str, settings: DisplaySettings) -> Margins:
         rotation = configured_rotation(self._hass, device_id)
         return settings.margins if rotation is None else settings.margins_at(rotation)
+
+    def shown(self, device_id: str) -> DisplaySettings:
+        """
+        Return what the panel shows of the settings of a display.
+
+        Of a damaged entry that is what can be used by itself, although no picture uses
+        it before the user saves. So nobody loses it who saves what the panel shows.
+        """
+        if self.error(device_id) is None:
+            return self.get(device_id) or DisplaySettings()
+        usable = [self._usable(device_id, keys) for keys in (MARGIN_KEYS, MARK_KEYS)]
+        return parse_settings(device_id, {**usable[0], **usable[1]})
+
+    def _usable(self, device_id: str, keys: Collection[str]) -> dict[str, Any]:
+        """Return what `keys` say in a damaged entry, if that can be used by itself."""
+        damaged = self._data["displays"].get(device_id)
+        if not isinstance(damaged, dict):
+            return {}
+        part = {key: value for key, value in damaged.items() if key in keys}
+        try:
+            parse_settings(device_id, part)
+        except DashboardValidationError:
+            return {}
+        return part
 
     def margins_error(
         self, device_id: str, size: tuple[int, int] | None = None
@@ -147,7 +171,7 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
         """Return what the panel is told about the margins of a display."""
         error = self.margins_error(device_id)
         return {
-            "margins": self.margins(device_id)._asdict(),
+            "margins": self._margins_now(device_id, self.shown(device_id))._asdict(),
             **({"marginsError": error} if error else {}),
         }
 
@@ -162,16 +186,7 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
         """
         if isinstance(stored, dict):
             return {key: value for key, value in stored.items() if key not in keys}
-        damaged = self._data["displays"].get(device_id)
-        if not isinstance(damaged, dict):
-            return {}
-        kept = (MARGIN_KEYS | MARK_KEYS).difference(keys)
-        others = {key: value for key, value in damaged.items() if key in kept}
-        try:
-            parse_settings(device_id, others)
-        except DashboardValidationError:
-            return {}
-        return others
+        return self._usable(device_id, (MARGIN_KEYS | MARK_KEYS).difference(keys))
 
     async def async_set_margins(
         self,
