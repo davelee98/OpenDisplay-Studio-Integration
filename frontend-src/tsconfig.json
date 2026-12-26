@@ -54,6 +54,7 @@
     "src/framed-picture.ts",
     "src/display-pause.ts",
     "src/display-saves.ts",
+    "src/battery-mark-saves.ts",
     "src/margin-saves.ts",
     "src/ods-display-pause.ts",
     "src/pause-saves.ts",

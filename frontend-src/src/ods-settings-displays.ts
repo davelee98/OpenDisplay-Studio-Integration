@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { BatteryMarkSaves } from "./battery-mark-saves";
 import { DisplayWatch } from "./display-watch";
 import type { OdsEvent } from "./events";
 import type { GuideNews } from "./guide-session";
@@ -53,20 +54,22 @@ export class OdsSettingsDisplays extends LitElement {
   /** Says in the page what became of a change after the tab was left. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
-  /** The frame of a display hides something else now, so its pictures are old. */
-  @property({ attribute: false }) public marginsSaved?: (
+  /** Something that a display changes about its pictures is another now, so they are old. */
+  @property({ attribute: false }) public picturesOutdated?: (
     deviceId: string
   ) => void;
 
   private readonly watch = new DisplayWatch(this);
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
   private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
+  private readonly markSaves = new BatteryMarkSaves(() => this.requestUpdate());
   private readonly pauseSaves = new PauseSaves(() => this.requestUpdate());
 
   protected willUpdate(): void {
     const displays = this.watch.news?.displays ?? [];
     this.changes.noteDisplays(displays);
     this.marginSaves.noteDisplays(displays);
+    this.markSaves.noteDisplays(displays);
     this.pauseSaves.noteDisplays(displays);
   }
 
@@ -90,7 +93,19 @@ export class OdsSettingsDisplays extends LitElement {
     const { margins } = event.detail;
     const failure = await marginSaves.send(hass, deviceId, margins);
     // Without an answer they may be stored, so the pictures may be old as well.
-    this.marginsSaved?.(deviceId);
+    this.picturesOutdated?.(deviceId);
+    this.tellIfLeft(display, failure);
+  }
+
+  private async onBatteryMarkChange(
+    display: ScheduledDisplay,
+    event: OdsEvent<"battery-mark-change">
+  ): Promise<void> {
+    const { hass, markSaves } = this;
+    if (!hass) return;
+    const { deviceId } = display;
+    const failure = await markSaves.send(hass, deviceId, event.detail.shown);
+    this.picturesOutdated?.(deviceId);
     this.tellIfLeft(display, failure);
   }
 
@@ -136,13 +151,16 @@ export class OdsSettingsDisplays extends LitElement {
         <ods-display-card
           data-display=${display.deviceId}
           .hass=${this.hass}
-          .display=${this.changes.applyTo(display)}
+          .display=${this.markSaves.applyTo(this.changes.applyTo(display))}
           .dashboards=${this.dashboards}
           .failure=${this.changes.failureOf(display.deviceId)}
           .marginSave=${this.marginSaves.of(display.deviceId)}
+          .markFailure=${this.markSaves.of(display.deviceId).failure}
           .pauseSave=${arePausesLost ? undefined : pauseSave}
           @pause-change=${(event: OdsEvent<"pause-change">) =>
             this.onPauseChange(display, event)}
+          @battery-mark-change=${(event: OdsEvent<"battery-mark-change">) =>
+            this.onBatteryMarkChange(display, event)}
           @margins-save=${(event: OdsEvent<"margins-save">) =>
             this.onMarginsSave(display, event)}
           @schedule-change=${(event: OdsEvent<"schedule-change">) =>

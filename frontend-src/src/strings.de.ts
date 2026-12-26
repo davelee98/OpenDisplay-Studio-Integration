@@ -312,13 +312,23 @@ export const german: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant weiß nicht, woher dieses Display seinen Strom hat. " +
       `Ein kürzester Abstand unter ${sparing} leert eine Batterie schneller.`,
-    marginsUnusable: (isLoaded: boolean): string => {
+    battery: {
+      low: (level: number | null): string =>
+        level === null ? "Batterie schwach" : `Batterie schwach (${level} %)`,
+      markLabel: "Schwache Batterie anzeigen",
+      markHelp:
+        "Eine kleine Batterie oben rechts im Bild, ab 15 % und bis sie wieder 20 % hat.",
+    },
+    pictureSettingsDamaged: ({ isLoaded, battery }): string => {
       const problem =
-        "Studio kann die gespeicherten Pixel nicht verwenden, die der Rahmen dieses Displays verdeckt. Deshalb hält es keine frei.";
-      const remedy = isLoaded
-        ? "Öffne „Mehr“, gib sie neu ein und speichere."
-        : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, gib sie neu ein und speichere.";
-      return `${problem} ${remedy}`;
+        "Studio kann nicht alle gespeicherten Einstellungen für die Bilder dieses Displays verwenden. Bis du sie neu speicherst, hält es für den Rahmen nichts frei.";
+      const pixels = isLoaded
+        ? "Öffne „Mehr“, prüfe die Pixel, die der Rahmen verdeckt,"
+        : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, prüfe die Pixel, die der Rahmen verdeckt,";
+      const mark = battery
+        ? " und ob eine schwache Batterie angezeigt wird,"
+        : "";
+      return `${problem} ${pixels}${mark} und speichere.`;
     },
     margins: {
       title: "Vom Rahmen verdeckt",
@@ -960,6 +970,9 @@ export const german: StringsOverride = {
   },
 
   inspector: {
+    batteryMark: (display: string): string =>
+      `Die Batterie von ${display || "diesem Display"} ist schwach. Studio setzt das Zeichen oben rechts ins Bild. ` +
+      "Ausschalten kannst du es in den Einstellungen unter Displays: Öffne „Mehr“ auf der Karte des Displays.",
     background: "Hintergrund",
     backgroundEnabled: "Hintergrund",
     backgroundFill: "Füllung",
