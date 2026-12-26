@@ -4,6 +4,7 @@
   "auto_refresh.py",
   "automatic_layout.py",
   "basic_layout.py",
+  "battery_mark.py",
   "button.py",
   "cache.py",
   "color_mapping.py",

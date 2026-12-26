@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -18,20 +18,8 @@ from .display_readings import REACHABLE_ENTITY, capabilities, is_reachable
 from .followed_entities import async_follow_entities
 from .guarded_readings import GuardedReadings
 
-if TYPE_CHECKING:
-    from .display_battery import DisplayBatteries
-
 # A display can send several advertisements a second, and each is a new contact.
 CONTACT_INTERVAL: Final = timedelta(minutes=1)
-
-
-def _describe_battery(
-    batteries: DisplayBatteries, device_id: str
-) -> dict[str, Any] | None:
-    battery = batteries.get(device_id)
-    if battery is None:
-        return None
-    return {"level": battery.level, "isLow": battery.is_low}
 
 
 def _describe_health(
@@ -43,9 +31,10 @@ def _describe_health(
     """Return what is known about the condition of a display. None is unknown."""
     device = dr.async_get(hass).async_get(device_id)
     contact = contacts.get(device_id)
+    battery = hass.data[DOMAIN].display_batteries.get(device_id)
     return {
         "deviceId": device_id,
-        "battery": _describe_battery(hass.data[DOMAIN].display_batteries, device_id),
+        "battery": battery and battery.as_dict(),
         "isReachable": guarded.read(is_reachable, device_id),
         "signal": contact and contact.signal,
         "lastContactAt": contact and contact.at.isoformat(),

@@ -2377,8 +2377,12 @@ the same display.
   - [ ] **15.9b** Pause and resume in the panel, on the card of the display and in the editor.
   - [ ] The tests with rules and lists come with 15.2, 15.3 and 15.7.
 - [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
-  15 % or less. It can be turned off for each display. It is ODL like everything else, and the
-  editor and the Media Source show it for the linked display, so all pictures stay the same.
+  15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
+  everything else, and the editor and the Media Source show it for the linked display, so all
+  pictures stay the same. A send to other displays shows the battery of each.
+  - [x] **15.11a** The mark in every picture, and a command for the panel that turns it off for a
+    display. Crossing 15 % or 20 % sends nothing by itself. The next update brings it.
+  - [ ] **15.11b** The switch on the card of the display, and a note in the editor.
 - [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
   displays for a set time, as large as it fits. It works like an urgent rule, so the display then
   goes back to what it should show.

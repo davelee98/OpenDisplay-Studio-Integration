@@ -28,6 +28,8 @@ type CauseKind = Literal[
     "reloaded",
     # The user changed what the frame of the display hides.
     "margins",
+    # The user turned the mark of a low battery on or off, and the battery is low.
+    "battery_mark",
     # Studio began to refresh, or the user chose this dashboard for the display.
     "start",
     "chosen",

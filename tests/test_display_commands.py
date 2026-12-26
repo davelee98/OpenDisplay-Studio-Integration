@@ -95,6 +95,7 @@ async def test_every_display_and_each_change(
         "width": 800,
         "height": 480,
         "power": "unknown",
+        "battery": None,
         "schedule": None,
         "dashboard": None,
         "defaults": {"minimumMinutes": 15, "longestMinutes": 60},

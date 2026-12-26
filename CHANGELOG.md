@@ -17,6 +17,10 @@
 - Studio can tell the condition of each display: battery, signal, last contact, whether it can be
   reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
   as a warning. The page that shows it follows in the panel.
+- See on the display itself that its battery is low. From 15 % on, a small battery appears in the top
+  right corner of the picture, until the battery has 20 % again. It comes with the next update, so it
+  costs one more picture when the battery gets low and one after charging. A switch for each display
+  follows in the panel.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
   and Import are icons now, and on a phone the buttons no longer run off the screen. There Export is
   not offered.

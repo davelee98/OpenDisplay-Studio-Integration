@@ -9,6 +9,7 @@ const DISPLAY: ScheduledDisplay = {
   width: 800,
   height: 480,
   power: "battery",
+  battery: null,
   schedule: null,
   dashboard: null,
   defaults: { minimumMinutes: 15, longestMinutes: 60 },

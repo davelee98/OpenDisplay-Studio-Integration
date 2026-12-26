@@ -166,6 +166,7 @@ export class MockDisplays {
         width: device.width,
         height: device.height,
         power: "battery",
+        battery: null,
         schedule: null,
         defaults: { minimumMinutes: 15, longestMinutes: 60 },
         limits: {

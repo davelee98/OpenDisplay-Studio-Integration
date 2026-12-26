@@ -665,6 +665,10 @@ Good to know:
   from the battery or "Last seen" of the display can still cause an update after each update, as often
   as the shortest interval allows. Leave such entities out of the usual dashboard, or choose a longer
   shortest interval.
+- **A low battery shows in the picture.** When the battery of a display has 15 % or less, a small
+  battery appears in the top right corner, over the dashboard. It goes away once the battery has 20 %
+  again. Both come with the next update, at the latest after the longest interval. The editor shows
+  the mark for the display of the dashboard. It is not in your dashboard or in exported files.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
 
 ### Keep dashboards clear of the frame

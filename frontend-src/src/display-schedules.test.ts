@@ -47,6 +47,7 @@ const displayWith = (
   width: 800,
   height: 480,
   power: "battery",
+  battery: null,
   schedule: schedule && { ...SCHEDULE, ...schedule },
   dashboard: schedule && usual(),
   defaults: { minimumMinutes: 15, longestMinutes: 60 },
