@@ -340,7 +340,8 @@ no request is stored, and `is_overridden` asks once more right before the upload
 `opendisplay_studio/end_display_rules` takes `device_id`, is for administrators only and ends all
 that runs. The error is `display_unknown`. `subscribe_displays` has `running` for each display, null
 or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` there is still the
-normal one.
+normal one. The panel does not promise after a send that this one returns while a rule shows another
+(`returningDashboard`).
 
 ### Automatic refreshing
 

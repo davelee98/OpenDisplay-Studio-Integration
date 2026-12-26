@@ -426,6 +426,18 @@ describe("the dashboard that comes back", () => {
     expect(returningDashboard(displayWith(null), "day")).toBeUndefined();
   });
 
+  it("is not told while a rule shows another one", () => {
+    const rule = { kind: "rule", ruleId: "r" } as const;
+    const isLaundry = { running: { ...rule, dashboardId: "laundry" } };
+    expect(
+      returningDashboard(displayWith({}, isLaundry), "day")
+    ).toBeUndefined();
+    const isUsual = { running: { ...rule, dashboardId: "weather" } };
+    expect(returningDashboard(displayWith({}, isUsual), "day")).toBe(
+      "The weather"
+    );
+  });
+
   it.each(["draft", "broken", "other_size", "deleted"] as const)(
     "is not promised when it is %s",
     (state) => {

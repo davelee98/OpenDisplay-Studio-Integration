@@ -13901,8 +13901,10 @@ var $p = {
 		tS(r.reason, Ux(o, n.language))
 	].join(" ");
 }, iS = (e, t) => {
-	let { dashboard: n, lastDashboardId: r } = e, i = n?.id === r;
-	if (!(n?.state !== "ready" || i)) return Lx(e).automatic ? Yx(e, t) : void 0;
+	let { dashboard: n, lastDashboardId: r, running: i } = e;
+	if (i && i.dashboardId !== n?.id) return;
+	let a = n?.id === r;
+	if (!(n?.state !== "ready" || a)) return Lx(e).automatic ? Yx(e, t) : void 0;
 }, aS = (e, t) => {
 	let n = Lx(e);
 	return n.automatic && n.dashboardId === t;

@@ -23,6 +23,7 @@ from .test_battery_mark import measure
 from .test_display_data import with_strip
 from .test_display_entities import AUTOMATION
 from .test_paced_sends import at
+from .test_resend_picture import History
 from .test_running_rules import HOUR, QUIET, be_off, load_what_runs, store_what_runs
 from .test_send_dashboard import (
     HacsUploadError,
@@ -33,8 +34,11 @@ from .test_send_dashboard import (
 from .test_unchanged_pictures import HacsLatestWins, media, outside
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from .test_delivery_status import SleepingDisplays
     from .test_display_entities import Controls
+    from .test_paced_sends import Call
     from .test_running_rules import Wall
     from .test_send_dashboard import Uploads
     from .test_send_log import Log
@@ -620,6 +624,67 @@ class TestAPersonSendsAtTheEnd:
         await wall.home.settle()
 
         assert wall.times[-1] == (25, "N")
+
+
+class TestAPersonSendsAnEarlierPictureAgain:
+    """It counts as what somebody sends from the editor, whatever the picture shows."""
+
+    @pytest.fixture(autouse=True)
+    async def _rules(self, wall: Wall, uploads: Uploads) -> None:
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("M", 600)
+        await wall.add("L", 10)
+        await wall.until(20)
+        await wall.send("X")
+        self.picture = uploads.pictures[wall.hall]
+        await wall.until(22)
+        await wall.start("M")
+
+    @pytest.fixture(params=["again", "from the editor"])
+    async def send(
+        self, wall: Wall, log: Log, call: Call, request: pytest.FixtureRequest
+    ) -> Callable[[], Awaitable[object]]:
+        [entry] = [one for one in await log.sends() if one["dashboardName"] == "X"]
+        history = History(wall.home, log, call)
+
+        async def send() -> None:
+            if request.param == "again":
+                await history.resend(entry["id"])
+                await wall.home.settle()
+            else:
+                await wall.send("X")
+
+        return send
+
+    async def test_while_a_rule_runs(
+        self, wall: Wall, uploads: Uploads, send: Callable[[], Awaitable[object]]
+    ) -> None:
+        """It stays at the end, because the one below is older."""
+        await wall.until(30)
+        await wall.start("L")
+        await wall.until(33)
+        await send()
+        await wall.until(HOUR)
+
+        assert uploads.pictures[wall.hall] == self.picture
+
+    async def test_before_a_rule_starts(
+        self, wall: Wall, uploads: Uploads, send: Callable[[], Awaitable[object]]
+    ) -> None:
+        """The rule replaces it, and then the user gets the normal one at once."""
+        await wall.until(25)
+        await send()
+        assert uploads.pictures[wall.hall] == self.picture
+        await wall.until(30)
+        await wall.start("L")
+        await expect_picture(wall, uploads, "L")
+        await wall.until(35)
+        await send()
+        wall.studio.running_rules.end_all(wall.hall)
+        await wall.home.settle()
+
+        await expect_picture(wall, uploads, "N")
 
 
 class TestTheNewsComeEarly:

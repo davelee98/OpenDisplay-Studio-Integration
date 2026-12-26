@@ -54,6 +54,12 @@ describe("what the display shows after the picture", () => {
     expect(
       nextDashboard(displayWith({ pause: { until: null } }))
     ).toBeUndefined();
+    const running = {
+      kind: "rule",
+      ruleId: "r",
+      dashboardId: "laundry",
+    } as const;
+    expect(nextDashboard(displayWith({ running }))).toBeUndefined();
   });
 });
 

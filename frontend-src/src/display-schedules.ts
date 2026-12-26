@@ -288,12 +288,17 @@ export const nextUpdateText = (
   ].join(" ");
 };
 
-/** The dashboard that comes back by itself after another one was sent, until it is back. */
+/**
+ * The usual dashboard, if the next update brings it back after another one was sent. Not once
+ * it is back, and not while a rule shows another one.
+ */
 export const returningDashboard = (
   display: ScheduledDisplay,
   sentId: string
 ): string | undefined => {
-  const { dashboard, lastDashboardId } = display;
+  const { dashboard, lastDashboardId, running } = display;
+  // The next update brings the dashboard of a rule while that runs.
+  if (running && running.dashboardId !== dashboard?.id) return undefined;
   const isBack = dashboard?.id === lastDashboardId;
   if (dashboard?.state !== "ready" || isBack) return undefined;
   return scheduleOf(display).automatic
