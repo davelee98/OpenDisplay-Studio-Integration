@@ -126,6 +126,8 @@ class _Display:
     # The picture it accepted last, and what its image entities said then.
     accepted: tuple[str, tuple[str, ...]] | None = None
     called_by_others_at: float = -inf
+    # The same on the clock on the wall, only for a call that named this display.
+    changed_by_others_at: datetime | None = None
     # The newest picture, and those that OpenDisplay keeps until the display wakes up.
     latest: Delivery | None = None
     # The number of the latest request that sent the newest picture, or relies on it.
@@ -160,6 +162,9 @@ class SentPictures:
         self._listeners: Listeners[Delivery, bool] = Listeners(
             "Could not tell of a sent picture"
         )
+        self._other_listeners: Listeners[()] = Listeners(
+            "Could not tell of another sender"
+        )
         self._request_count = 0
 
     @callback
@@ -171,6 +176,21 @@ class SentPictures:
         ended. Returns what stops this.
         """
         return self._listeners.add(listener)
+
+    @callback
+    def async_listen_to_others(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call `listener` when something else sends to a display."""
+        return self._other_listeners.add(listener)
+
+    def changed_by_others_at(self, device_id: str) -> datetime | None:
+        """
+        Return when something else last sent to a display, as far as anybody told.
+
+        A picture from the app on a phone is never heard of, and a call for a whole room
+        does not say which displays it means.
+        """
+        display = self._displays.get(device_id)
+        return display.changed_by_others_at if display else None
 
     def number_request(self) -> int:
         """
@@ -498,6 +518,9 @@ class SentPictures:
             self._all_called_by_others_at = now
         for device_id in list(self._displays) if device_ids is None else device_ids:
             self._change(device_id).called_by_others_at = now
+        for device_id in device_ids or ():
+            self._displays[device_id].changed_by_others_at = dt_util.utcnow()
+        self._other_listeners.tell()
 
     def _change(self, device_id: str) -> _Display:
         """Stop relying on what a display showed."""

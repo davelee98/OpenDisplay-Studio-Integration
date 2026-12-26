@@ -255,7 +255,9 @@ before, as if heard at that moment but with a signal of -127. That is no contact
 `display_readings.py` has the rest. What nobody knows is None. `is_reachable` is the sensor
 "Connectivity" of OpenDisplay, and a display that is not loaded is not reachable. `capabilities` is
 what the configuration of a loaded display says. `guarded_readings.py` keeps a display that cannot
-be read from harming the others: its reading is None, and the reason is logged once.
+be read from harming the others: its reading is None, and the reason is logged once. In all lists of
+displays and for a send, one with a damaged configuration, for example without a panel, counts as
+not loaded (`_usable_display` in `devices.py`).
 
 `followed_entities.py` finds an entity of OpenDisplay by its platform and the end of its unique ID,
 also after it was renamed or turned off, and follows it.
@@ -272,6 +274,22 @@ displays that are set up but have no device yet. Each of the others has:
 | `signal`, `lastContactAt` | dBm and a time, or null. A display that is silent keeps its last contact, without a signal |
 | `firmware`, `model` | From the device of OpenDisplay, or null. They stay while it is not loaded |
 | `capabilities` | Null while it is not loaded. Else `width`, `height`, `colors` (null if Studio does not know them), `power` as in `subscribe_displays`, `buttons` (their number), `hasTouch`, `hasLight`, `hasBuzzer`, `hasNfc`, `hasWifi` and `hasClimateSensor` (temperature or humidity). Null for what the version of the OpenDisplay library does not know. Width and height are null for a configuration without a panel |
+| `lastConfirmed` | The last send that is known to have arrived, or null: `{sendId, at, dashboardId, dashboardName, picture, changedByOthersAt?}` |
+| `lastProblem` | The newest send that failed or was dropped, or null. As in `subscribe_sends` |
+| `waiting` | The send that OpenDisplay keeps for the sleeping display, or null. As in `subscribe_sends` |
+
+`last_deliveries.py` makes the last three from the log of the sends. Each has a trap:
+
+- `lastConfirmed` is never a picture that was only handed over (`unconfirmed`), so with Home
+  Assistant's own OpenDisplay it is always null. `at` is when it arrived. It does not say what the
+  display shows: an upload that failed halfway may have left anything there. `changedByOthersAt` is
+  there if a call of another sender named this display since. Nobody hears of a picture from the app
+  on a phone, a call for a whole room does not say which displays it means, and a restart forgets it.
+  `picture` is as in `subscribe_sends`, and `sent_picture` has the picture itself.
+- `lastProblem` ends with the next picture that arrives or is handed over, and when the display
+  shows what is wanted already. A picture that waited and was given up after a newer one arrived is
+  none, and neither is `replaced`, `cancelled` or `paused`.
+- `waiting` can be older than the 20 sends of the log.
 
 It is a command of its own, because `subscribe_displays` has many users and none of them needs this.
 Signal and last contact are read once a minute, by a timer that ends with the subscription, and the
@@ -372,7 +390,9 @@ commands for administrators take `device_id` and `send_id`:
 
 - `opendisplay_studio/sent_picture` answers `{picture, rotation, digest, at}`: the PNG as a `data:`
   address, how far the dashboard turned it, its digest, and when it was sent first. That can be later
-  than `at` of an entry that stands for several sends.
+  than `at` of an entry that stands for several sends. With `small` the PNG is a copy of at most
+  480 x 276, and the rest is the same. It is made of the kept one and not drawn anew, one at a time
+  together with the pictures in the list of dashboards, so a render place stays free.
 - `opendisplay_studio/resend_picture` also takes that `digest` and answers `{delivery, isReplaced}`
   like `send_to_device`.
 

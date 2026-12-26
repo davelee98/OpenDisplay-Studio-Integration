@@ -1247,6 +1247,70 @@ export interface SendsNews {
   sends: LastSend[];
 }
 
+/** The last picture that a display is known to have got. It may show another one since. */
+export interface LastConfirmed {
+  /** The picture itself is the answer of `sent_picture`. */
+  sendId: string;
+  /** When it arrived. That can be long after it was sent. */
+  at: string;
+  /** Empty as in `LastSend`. The name is that of then. */
+  dashboardId: string;
+  dashboardName: string;
+  /** `null` if Studio failed to keep it. */
+  picture: SentPictureState | null;
+  /** When something else than Studio sent to this display since, if that is known. */
+  changedByOthersAt?: string;
+}
+
+/** The battery of a display. Low also with an unknown level, if it sleeps since. */
+export interface DisplayBattery {
+  /** In percent. */
+  level: number | null;
+  isLow: boolean;
+}
+
+/** What a display has. `null` is unknown. */
+export interface DisplayCapabilities {
+  width: number | null;
+  height: number | null;
+  colors: string[] | null;
+  power: ScheduledDisplay["power"];
+  buttons: number | null;
+  hasTouch: boolean | null;
+  hasLight: boolean | null;
+  hasBuzzer: boolean | null;
+  hasNfc: boolean | null;
+  hasWifi: boolean | null;
+  hasClimateSensor: boolean | null;
+}
+
+/** The condition of a display. `null` is unknown, or that there is none. */
+export interface DisplayHealth {
+  deviceId: string;
+  battery: DisplayBattery | null;
+  /** By Bluetooth only, like the signal in dBm and the last contact. */
+  isReachable: boolean | null;
+  signal: number | null;
+  lastContactAt: string | null;
+  firmware: string | null;
+  model: string | null;
+  /** `null` while Home Assistant has not loaded the display. */
+  capabilities: DisplayCapabilities | null;
+  /** Always `null` with Home Assistant's own OpenDisplay, which never says that one arrived. */
+  lastConfirmed: LastConfirmed | null;
+  /** The newest send that failed or was dropped, unless the display got a picture since. */
+  lastProblem: LastSend | null;
+  /** What OpenDisplay keeps until the display wakes up. */
+  waiting: LastSend | null;
+}
+
+/** The answers of `subscribe_display_health`, at first and at each change. */
+export interface DisplayHealthNews {
+  displays: DisplayHealth[];
+  /** The names of displays that are set up, but that Home Assistant never reached. */
+  neverReached: string[];
+}
+
 export interface HomeAssistant {
   callWS<T>(message: Record<string, unknown>): Promise<T>;
   connection: {

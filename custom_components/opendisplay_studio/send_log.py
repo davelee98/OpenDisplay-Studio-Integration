@@ -21,6 +21,7 @@ from .send_history import LoggedSend, SendHistory
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import datetime
 
     from homeassistant.core import CALLBACK_TYPE
 
@@ -76,9 +77,31 @@ class SendLog:
         return history.last()[::-1] if history else []
 
     def find(self, device_id: str, send_id: str) -> LoggedSend | None:
-        """Return one of the last sends to a display by its ID."""
-        sends = self.sends(device_id)
-        return next((send for send in sends if send.id == send_id), None)
+        """Return one of the last sends to a display, or the one that waits."""
+        sends = [*self.sends(device_id), self.waiting(device_id)]
+        return next((send for send in sends if send and send.id == send_id), None)
+
+    def waiting(self, device_id: str) -> LoggedSend | None:
+        """
+        Return the send that waits for a display, also if it has left the last ones.
+
+        OpenDisplay keeps one picture for each display.
+        """
+        queued = self._queued.values()
+        return next((send for send in queued if send.device_id == device_id), None)
+
+    def last_problem(
+        self, device_id: str, arrived_at: datetime | None
+    ) -> LoggedSend | None:
+        """Return the send that failed since `arrived_at`, see `SendHistory`."""
+        history = self._histories.get(device_id)
+        if history is None:
+            return None
+        confirmed = history.last_confirmed
+        # It is known here a moment before the others hear of it.
+        confirmed_at = confirmed.ended_at if confirmed else None
+        moments = [moment for moment in (arrived_at, confirmed_at) if moment]
+        return history.last_problem(max(moments, default=None))
 
     def last_confirmed(self, device_id: str) -> LoggedSend | None:
         """Return the last send to a display that is known to have arrived."""

@@ -139,11 +139,26 @@ def display_device(
     }
 
 
+def _usable_display(
+    entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dict[str, Any] | None:
+    """
+    Describe a display like `display_device`, None also for a damaged configuration.
+
+    That comes from the display and a library that Studio does not choose. Nothing can
+    be sent then, as if it was not loaded, and the other displays go on.
+    """
+    try:
+        return display_device(entry, registry)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def list_display_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Return every OpenDisplay device that is set up, with its size and colours."""
     registry = dr.async_get(hass)
     described = (
-        display_device(entry, registry)
+        _usable_display(entry, registry)
         for entry in hass.config_entries.async_entries(OPENDISPLAY_DOMAIN)
     )
     return sorted(
@@ -179,7 +194,7 @@ def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
     names = (
         _entry_name(entry, device)
         for entry, device in _set_up_displays(hass)
-        if display_device(entry, registry) is None
+        if _usable_display(entry, registry) is None
     )
     return sorted(names, key=str.casefold)
 
@@ -207,7 +222,7 @@ def list_known_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     for entry, device in _set_up_displays(hass):
         if device is None:
             continue
-        loaded = display_device(entry, registry)
+        loaded = _usable_display(entry, registry)
         known.append(
             {
                 "deviceId": device.id,
@@ -265,9 +280,16 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
 
 
 def _own_display(hass: HomeAssistant, device_id: str) -> Any:
-    """Return the configuration of a display's panel, None while it is not loaded."""
+    """Return the configuration of a display's panel, None if there is none to use."""
     runtime = cast("Any", loaded_display(hass, device_id))
-    return None if runtime is None else runtime.device_config.displays[0]
+    try:
+        panel = runtime.device_config.displays[0]
+        # Whoever asks for it needs these two.
+        _size(panel)
+        _palette(panel.color_scheme_enum)
+    except Exception:  # noqa: BLE001 - see `_usable_display`
+        return None
+    return panel
 
 
 def display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
@@ -288,6 +310,14 @@ def configured_rotation(hass: HomeAssistant, device_id: str) -> int | None:
 
 def power_source(hass: HomeAssistant, device_id: str) -> Power:
     """Return what feeds a display, as far as its configuration tells."""
+    try:
+        return read_power_source(hass, device_id)
+    except Exception:  # noqa: BLE001 - see `_usable_display`
+        return "unknown"
+
+
+def read_power_source(hass: HomeAssistant, device_id: str) -> Power:
+    """Return the same, or raise what is wrong with a damaged configuration."""
     runtime = loaded_display(hass, device_id)
     power = getattr(getattr(runtime, "device_config", None), "power", None)
     name = getattr(getattr(power, "power_mode_enum", None), "name", None)

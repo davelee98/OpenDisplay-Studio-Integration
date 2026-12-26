@@ -171,6 +171,10 @@ class LoggedSend:
         self.words = words[:MAX_WORDS] if words else None
         self.ended_at = at
 
+    def for_panel(self) -> dict[str, Any]:
+        """Return what the panel is told."""
+        return {**self.as_dict(), "picture": self.picture}
+
     def as_dict(self) -> dict[str, Any]:
         """Return what is stored, and most of what the panel is told."""
         return {
@@ -236,6 +240,23 @@ class SendHistory:
         """Return the last sends, the oldest first."""
         return self._newest(self._sends)
 
+    def last_problem(self, arrived_at: datetime | None) -> LoggedSend | None:
+        """
+        Return the newest send that failed or was dropped, unless that is over.
+
+        `arrived_at` is when a picture last got to the display, or was handed over
+        without a word about its arrival. A picture that waited can be given up after a
+        newer one arrived. That is no problem, so the order of their beginnings counts
+        too.
+        """
+        for send in reversed(self.last()):
+            if _shows_what_was_wanted(send):
+                return None
+            if _is_problem(send):
+                is_over = arrived_at and send.ended_at and send.ended_at < arrived_at
+                return None if is_over else send
+        return None
+
     def _newest(self, sends: list[LoggedSend]) -> list[LoggedSend]:
         """Return the last ones. The last confirmed one is always among them."""
         newest = sends[-MAX_SENDS:]
@@ -243,6 +264,18 @@ class SendHistory:
         if confirmed is None or confirmed in newest:
             return newest
         return [confirmed, *newest[1:]]
+
+
+def _shows_what_was_wanted(send: LoggedSend) -> bool:
+    """Return whether the display is known to have got this picture, or had it."""
+    return send.result == "delivered" or (
+        send.result == "unchanged" and send.reason is None
+    )
+
+
+def _is_problem(send: LoggedSend) -> bool:
+    """Return whether a picture that is still wanted did not get there."""
+    return send.result in ("failed", "dropped") and send.reason != "replaced"
 
 
 def _are_alike(one: LoggedSend, other: LoggedSend) -> bool:
