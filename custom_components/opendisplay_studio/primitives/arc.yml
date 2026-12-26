@@ -32,6 +32,7 @@ fields:
     shape: number
     min: -360
     max: 720
+    decimal: true
     default: 0
     unit: "°"
     section: layout
@@ -40,6 +41,7 @@ fields:
     shape: number
     min: -360
     max: 720
+    decimal: true
     default: 270
     unit: "°"
     section: layout

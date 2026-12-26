@@ -1,11 +1,13 @@
 # OpenDisplay Studio UI Design Specs
 
-Status: approved direction candidate  
+Status: describes the design that is built  
 Scope: information architecture and UI/UX direction only  
 References: September 27, 2026 mockups in [`references/`](./references/)
 
-This document is the source of truth for the next UI implementation pass. The
-reference screens define intent and density; they are not layouts to copy
+This document gives the reasons and rules of the design. It ranks below
+[`ROADMAP.md`](../../ROADMAP.md), which decides what is built. The
+[functionality inventory](../studio-functionality.md) has the details of each
+feature. The reference screens define intent and density; they are not layouts to copy
 pixel-for-pixel. Home Assistant conventions and tokens take precedence where a
 reference conflicts with the host application.
 
@@ -16,18 +18,18 @@ reference conflicts with the host application.
 - **Dashboards** is the navigation label for the dashboard collection. In the
   editor, `Dashboards / <dashboard name>` is the breadcrumb back to that
   collection.
-- **Display configuration** is the dashboard's resolution and color palette.
+- **Display configuration** is the dashboard's resolution, rotation and color palette.
 - **OpenDisplay device** is an existing device supplied by the Home Assistant
-  OpenDisplay integration. It may prefill display configuration; selecting it
-  does not implicitly assign or deploy the dashboard to that physical device.
+  OpenDisplay integration. Selecting it prefills the display configuration and links the
+  dashboard to it for sending. It sends nothing.
 - One **Dashboard** contains one renderable canvas and one output. There is no
   separate Screen entity or nested list of screens inside a dashboard.
 
 ## 2. Visual direction
 
-The application uses a light, Home Assistant-native shell with compact editor
-controls and a visually dominant canvas. The interface should feel precise and
-tool-like without becoming visually dense or dark. The dashboard surface may
+The application uses a Home Assistant-native shell that follows the user's light or dark
+theme, with compact editor controls and a visually dominant canvas. The interface should
+feel precise and tool-like without becoming visually dense. The dashboard surface may
 itself be dark or use an e-paper palette; that does not change the surrounding
 application theme.
 
@@ -49,11 +51,14 @@ tooltips for icon-only actions.
 
 ## 3. Application model
 
-The interface has three primary states:
+The interface has five primary states:
 
 1. **Dashboards** — startup dashboard gallery.
-2. **New Dashboard** — one modal with two mutually exclusive setup sources.
-3. **Editor** — one workspace with `Design` and `Code` views.
+2. **New Dashboard** — one modal with three mutually exclusive setup sources.
+3. **Guide** — three steps to the first dashboard on a display.
+4. **Editor** — one workspace with the tabs `Design`, `YAML` and `ODL`, for an Advanced
+   or a Basic dashboard.
+5. **Settings** — what belongs to the whole of Studio and not to one dashboard.
 
 There is no separate top-level Preview or Data page in this specification.
 Preview is part of the design workspace, and data-source configuration is
@@ -65,35 +70,50 @@ contextual to a selected widget.
 
 This is the first screen shown when OpenDisplay Studio opens.
 
-- Header: `Dashboards`, item count, and the primary `New Dashboard` action.
+- Header: `Dashboards`, item count, `Settings`, `Import`, and the primary
+  `New Dashboard` action.
 - Utility row: dashboard search and a compact sort selector, defaulting to
   `Last updated`.
 - Content: a responsive card grid with an add card as the first item.
-- Dashboard card: picture of the saved dashboard, name, resolution, palette, status
-  (`Draft`/`Ready`), and last-updated metadata.
+- Dashboard card: picture of the saved dashboard, name, mode, resolution, palette, status
+  (`Draft`/`Ready`), last-updated metadata, and a menu with the actions for this dashboard.
 - Selecting a dashboard opens it in the editor. Selecting either add affordance
   opens the same New Dashboard modal.
 - Search and empty states must preserve the page structure rather than replace
   it with a different layout. With no dashboard at all, the place beside the add card
   has a large `Set up your display` button that opens the guided start.
 
-The cards should communicate the saved design at a glance. Secondary card
-menus, bulk actions, folders, and sharing are not introduced by these mockups.
+The cards should communicate the saved design at a glance. Bulk actions, folders, and
+sharing are not part of the gallery.
+
+### 4.1 Settings and displays
+
+Settings opens from the gallery and has one tab for each subject: an overview, the displays,
+the fonts and the widgets. Each tab begins with what it is for.
+
+`Displays` has a card for each display. It names the usual dashboard of the display, says when
+the display was updated last and what comes next, and has the settings for the updates. Rarely
+needed ones stay folded under `More`. A change is stored at once, without a save button. Only the
+pixels that the frame hides have one, because the four numbers belong together. They stand around a
+drawing of the display, which can be turned until it hangs like the real one. See
+[Keeping displays up to date](../studio-functionality.md#keeping-displays-up-to-date).
 
 ## 5. New Dashboard
 
-The modal keeps the name field and source choice in a stable header section.
-Switching source changes only the configuration body. `Create Dashboard` stays
-disabled until the visible source has valid required values.
+The modal asks first for the display and the name, and then for the content: a starter, or
+an empty dashboard in Advanced or Basic. The source of the display is a device, a
+predefined display or a custom size. Switching source changes only the fields of the
+display. `Create Dashboard` stays disabled until the visible source has valid required
+values.
 
 ### 5.1 Custom display configuration
 
 ![Custom dashboard setup](./references/02-new-dashboard-custom.png)
 
-- Required dashboard name.
+- Dashboard name, required unless a starter gives one.
 - `Custom size` selected as the setup source.
-- Width and height entered directly by the user. Preset resolution cards may be
-  offered as shortcuts, but must not replace manual dimensions.
+- Width and height entered directly by the user. The predefined displays are a source of
+  their own.
 - Palette selected from the palettes supported by OpenDisplay Studio, including
   the six-color Spectra option.
 - Existing canvas defaults such as outer padding and snap size belong in the
@@ -107,13 +127,14 @@ not as a new hardware taxonomy.
 
 ![OpenDisplay device setup](./references/03-new-dashboard-device.png)
 
-- `From OpenDisplay device` selected as the setup source.
+- `From device` selected as the setup source.
 - List only devices currently exposed by the Home Assistant OpenDisplay
   integration.
-- Each row/card shows the device-friendly name, resolution, and palette/color
+- Show the device-friendly name, resolution, and palette/color
   capability available from Home Assistant. Additional device metadata is
   shown only when it helps distinguish otherwise similar devices.
-- Selecting a device prefills the dashboard's resolution and palette.
+- Selecting a device prefills the dashboard's resolution and palette, and links the
+  dashboard to it.
 - A clear empty state explains when no compatible OpenDisplay device exists. The guided
   start also links to the integrations of Home Assistant, names displays that cannot be
   reached and can look again.
@@ -123,6 +144,14 @@ imagery in the visual reference are not part of OpenDisplay Studio. They are
 replaced by the user's real Home Assistant devices. No hostname, port, or
 renderer configuration is requested here.
 
+### 5.3 The guide
+
+Three steps for a beginner: pick the display, pick what it shows, send it. The guide opens
+by itself while there is no dashboard, until it was closed once. After that it opens from
+the empty gallery and from the New Dashboard modal. It uses the same display and starter
+choices as the modal, asks one thing at a time, and stores no dashboard before the last step
+is confirmed. See [the guide](../studio-functionality.md#the-guide).
+
 ## 6. Editor workspace
 
 ![Designer workspace](./references/04-designer-workspace.png)
@@ -130,13 +159,19 @@ renderer configuration is requested here.
 ### 6.1 Global header
 
 - Left: OpenDisplay Studio identity followed by
-  `Dashboards / <dashboard name>`. `Dashboards` returns to the gallery.
-- Center: a two-state `Design` / `Code` view switch.
-- Right: the existing dashboard status and save actions only.
+  `Dashboards / <dashboard name>`. `Dashboards` returns to the gallery, and the name is
+  editable in place. Beside it, a button shows the display and opens Dashboard settings.
+- Center: the tabs `Design`, `YAML` and `ODL`.
+- Right: the file, send, status, shortcut and save actions. `Export` and `Import` are icons.
+  `Save` is the primary action.
+- `Send to device` sends to the display of the dashboard. When others have the same size, a small
+  arrow beside it opens a list of them. A dashboard without a display has `Send to…` instead,
+  which opens the same list. If no display fits it, there is no button.
+- The header goes by its own width, not by that of the window. It drops texts first, then the
+  tabs get a row of their own, and on a phone the actions too. `Export` is not offered there.
 
-The reference application's `Import`, `Export`, and `Components` commands are
-not adopted by this specification. The header aligns with the Home Assistant
-sidebar/header height and respects the top safe area.
+The reference application's `Components` command is not adopted. The header aligns with the
+Home Assistant sidebar/header height and respects the top safe area.
 
 ### 6.2 Three-column design layout
 
@@ -153,17 +188,19 @@ editing an element never moves the canvas viewport.
 ### 6.3 Library
 
 - Compact search at the top.
-- Distinct `Widgets` and `Primitives` sections.
-- Catalog entries use a small icon, short name, and optional concise helper
-  text; the catalog metadata determines any further grouping.
-- Dragging an entry creates the matching element at the pointer position on the
-  canvas. The library stays compact enough to preserve canvas width.
+- Sections that fold: containers first, then the primitives by category (`Text`, `Shapes`,
+  `Icons & media`, `Data`, `Tools`), and the widgets last.
+- Catalog entries use a small icon and a short name.
+- Clicking an entry adds the element. Dragging an entry creates it at the pointer position
+  on the canvas. The library stays compact enough to preserve canvas width.
 
 ### 6.4 Canvas and preview
 
 - Neutral workspace surrounds a fixed-size dashboard surface.
 - The dashboard surface uses the selected resolution, palette, background, and
   outer padding.
+- If the frame of the linked display hides some pixels, those edges are hatched around the
+  dashboard. The hatch belongs to the overlay and cannot be selected.
 - Design preview is generated from the same dashboard model used for output.
   Selection handles and editor guides are an interaction overlay and never
   become part of rendered media.
@@ -200,16 +237,18 @@ The right column has two vertically arranged, independently scrollable areas.
 
 **Properties**
 
-- With no element selected: dashboard display, background, outer padding, and
-  snap settings.
+- With no element selected: background, outer padding, and snap settings. Display and
+  colors are in Dashboard settings, which opens from the header.
 - Selecting an element on the canvas or in Structure opens the same contextual
   inspector directly below Structure. Both selections remain synchronized.
 - A compact selected-element summary identifies the element with its type icon,
-  name, kind, and visibility state before the property sections.
+  name, and kind before the property sections. The tree, the context menu and the keyboard
+  hide elements. A template for the visibility is the last field of `Layout`.
 - Properties are grouped into compact accordions. `Layout` is always first,
   followed only by sections supported by the selected primitive or widget, for
   example `Text`, `Scale`, `Ticks`, `Indicators`, `Appearance`, `Data source`,
-  and `Presentation`. Irrelevant empty sections are not rendered.
+  and `Presentation`. A widget option that changes nothing at the moment is hidden and keeps
+  its value. Irrelevant empty sections are not rendered.
 - Primitive and widget schemas define their fields, grouping, defaults, and
   control types. The inspector shell must not hard-code a separate layout for
   every element type.
@@ -219,13 +258,13 @@ The right column has two vertically arranged, independently scrollable areas.
 - Matrix-like settings use short column headings and aligned rows instead of
   repeating long labels. Numeric controls show their unit suffix inside the
   field.
-- Each section may expose a right-aligned `Reset` action. It resets only that
-  section to its schema defaults, participates in undo/redo, and has a specific
-  accessible label such as `Reset Text properties`.
+- The sections of appearance and of widget options show a dot and a right-aligned `reset`
+  action while something in them differs from the defaults. It resets only that section, in
+  one undo step, and its tooltip names the section.
 - Color is never presented as a permanently expanded list, radio list, or
-  button grid. A fixed dashboard palette uses a compact dropdown containing a
-  swatch and color name. Arbitrary color support uses a compact color-picker
-  field. The six Spectra colors therefore occupy one closed dropdown row.
+  button grid. A color field is one compact row with a swatch and the color name, and opens
+  a popover with the colors of the dashboard palette. The six Spectra colors therefore
+  occupy one closed row.
 - Where applicable, color choices are limited to the active dashboard palette.
   A text name or value accompanies every swatch so color is never the only cue.
 - Dropdowns are preferred for enumerations that would consume significant
@@ -243,6 +282,17 @@ The right column has two vertically arranged, independently scrollable areas.
 The font, overflow, scale, tick, and indicator controls in the references
 demonstrate organization and density. They do not add those capabilities to an
 element that does not already support them.
+
+### 6.6 Basic
+
+A Basic dashboard uses the same header, canvas and properties, with less to decide:
+
+- The left panel has two tabs. `Layout` divides the display into regions, and `Widgets`
+  fills them, with one widget in each.
+- The region decides the place and the size of a widget. So there is no structure tree, no
+  arrange bar and no `Layout` section in the properties.
+
+See [Basic](../studio-functionality.md#basic).
 
 ## 7. Data management
 
@@ -263,7 +313,8 @@ exposing the entire Home Assistant state machine as an editor-wide data model.
 `ODL` is an alternate view of the currently open dashboard, not a separate
 dashboard or storage model.
 
-- Show the generated ODL YAML for the saved design and current stacking order.
+- Show the generated ODL YAML for the design as it is now, saved or not, in its stacking
+  order.
 - Provide a clearly visible `Copy` action.
 - Keep generated ODL read-only. `YAML` edits the dashboard itself and applies the text
   explicitly; see [the tab behaviour](../../LAYOUT.md#dashboard-yaml-and-rendered-odl).
@@ -273,9 +324,9 @@ dashboard or storage model.
 
 | Area | Shared direction | Required adaptation |
 | --- | --- | --- |
-| Surfaces | Light, low-contrast shell with one blue primary accent | Use Home Assistant theme tokens instead of fixed reference colors |
+| Surfaces | Low-contrast shell with one blue primary accent | Use Home Assistant theme tokens, light or dark, instead of fixed reference colors |
 | Density | Compact controls, short labels, clear selected state | Preserve accessibility and touch targets where HA components require them |
-| Creation | One modal, stable name/source header, persistent actions | Replace product catalog content with configured OpenDisplay devices |
+| Creation | One modal with the display and name first, persistent actions | Replace product catalog content with configured OpenDisplay devices |
 | Navigation | Collection first, then a named editor context | Replace the reference brand with OpenDisplay Studio and `Dashboards / name` |
 | Editor | Library, dominant canvas, structure plus properties | Retain only current OpenDisplay Studio actions and supported primitives/widgets |
 | Preview | Immediate visual representation of the design | Keep editor overlays separate from generated Media Source output |
@@ -289,16 +340,16 @@ They should not be merged into one overloaded screen.
 
 - The Dashboards card grid reduces columns as space narrows.
 - The creation modal keeps its actions visible while its body scrolls.
-- The editor is desktop-first. At constrained widths, collapse side panels
-  before shrinking the dashboard surface or inspector fields into unusable
-  widths.
+- The editor is desktop-first. The user can fold the side panels of Advanced to rails. In a
+  small window the canvas matters more than the panels. Below 900 px the properties are hidden,
+  and in Advanced the library and the tree too. A bar at the bottom that opens them is planned
+  ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
 - Define consistent loading, empty, validation, disabled, and error states using
   Home Assistant patterns. Avoid layout shifts when those states change.
 
 ## 11. Scope guardrails
 
-This direction does not add a marketplace, product catalog, dashboard sharing,
-multiple screens per dashboard, direct deployment to a physical device,
-editable code, a global data manager, a separate Preview page, or the reference
-editor's Import/Export/Components features. Any of these requires a separate
-product decision and an update to this specification.
+This design has no marketplace, product catalog, dashboard sharing, multiple screens per
+dashboard, editable ODL, global data manager or separate Preview page, and not the
+`Components` feature of the reference editor. Any of these requires a step in the
+[roadmap](../../ROADMAP.md) and an update to this specification.

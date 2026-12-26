@@ -64,6 +64,9 @@
     "display_size": {
       "message": "Wyświetlacz „{display}” wymaga obrazu {display_size} pikseli, a dashboard „{dashboard}” daje obraz {picture_size}."
     },
+    "display_changed": {
+      "message": "Wyświetlacz „{display}” wymaga teraz obrazu o innym rozmiarze, dlatego tego nie można wysłać ponownie."
+    },
     "upload_failed": {
       "message": "Nie udało się wysłać obrazu na wyświetlacz „{display}”. Przyczynę podaje dziennik Home Assistant."
     },

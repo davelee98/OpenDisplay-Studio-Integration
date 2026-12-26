@@ -39,6 +39,18 @@ describe("withZoom", () => {
   });
 });
 
+describe("a display whose frame hides its edges", () => {
+  const stage = { width: 832, height: 832 };
+  const area = { width: 800, height: 400, offsetX: 30, offsetY: -10 };
+
+  it("is fitted with its own middle in the middle of the stage", () => {
+    const viewport = fitViewport(stage, area);
+    expect(viewport.zoom).toBeCloseTo(0.95);
+    expect(onScreen(viewport, { x: 30, y: -10 })).toEqual(centre);
+    expect(toggleFit(viewport, stage, area)).toEqual(DEFAULT_VIEWPORT);
+  });
+});
+
 describe("zoomAt", () => {
   it("keeps the point under the cursor where it is on screen", () => {
     const viewport = { zoom: 1, panX: 30, panY: -20 };

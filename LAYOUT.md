@@ -129,7 +129,10 @@ package removal and return in all three modes, JSON and YAML round trips, and
 the pixels of `sdk.fit_exact_text` in two fonts.
 
 Converting an Inklet to elements (R 8.5.4) makes a static dashboard snapshot. It leaves the
-package untouched.
+package untouched. The group takes the place of the Inklet in its layout. A layout asks an Inklet
+for the default size of its package and a group for its stored size, and only an Inklet shrinks
+below that without a rule. So the group stores the size or the rules with which the layout gives
+every element the same frame as before. If there are none, the Inklet is not converted.
 
 ## Steps
 

@@ -11,18 +11,24 @@ import {
   displayShape,
   fitScale,
   inkView,
+  turnedBounds,
   type DisplayShape,
   type Size,
 } from "./display-shape";
-import { shortestTurn, TURN_DURATION_MS, turnAngleAt } from "./rotation-motion";
+import {
+  hangingAngle,
+  shortestTurn,
+  TURN_DURATION_MS,
+  turnAngleAt,
+} from "./rotation-motion";
 import { strings } from "./strings";
-import type { Rotation } from "./types";
+import type { Margins, Rotation } from "./types";
 
 /** The field a display is drawn in when the owner does not say. */
 const DEFAULT_BOX: Size = { width: 240, height: 92 };
 
 /**
- * A drawing of a display in the proportions of its resolution and turned as it is set up: the
+ * A drawing of a display in the proportions of its resolution and turned as it hangs: the
  * light and the button sit where they are on the housing, so a turned display shows. With
  * `turns` a change of `rotation` turns it: a lean back, a swing past, and a settle.
  */
@@ -49,6 +55,12 @@ export class OdsDisplayPreview extends LitElement {
     }
     .button {
       fill: #8a9096;
+    }
+    .hatch-gap {
+      fill: var(--studio-surface, #fff);
+    }
+    .hatch-line {
+      fill: color-mix(in srgb, var(--studio-muted, #68727a) 55%, transparent);
     }
     .skeleton-title {
       fill: color-mix(in srgb, var(--studio-muted, #68727a) 50%, transparent);
@@ -77,10 +89,12 @@ export class OdsDisplayPreview extends LitElement {
   @property({ attribute: false }) public box: Size = DEFAULT_BOX;
   /** The address of what the display shows; without one, a drawing stands in for it. */
   @property() public picture = "";
+  /** What the frame hides, at the edges of the display itself. */
+  @property({ attribute: false }) public covered?: Margins;
   /** Whether a change of `rotation` is shown as a turn instead of a jump. */
   @property({ type: Boolean }) public turns = false;
 
-  /** Where the display is turned to now, which is not `rotation` while it is moving. */
+  /** How far to the right the display is turned now, also while it is moving. */
   @state() private angle = 0;
   /** Where the turn ends; it is not wrapped, so the display never turns the long way. */
   private target = 0;
@@ -88,8 +102,8 @@ export class OdsDisplayPreview extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    this.angle = this.rotation;
-    this.target = this.rotation;
+    this.angle = hangingAngle(this.rotation);
+    this.target = this.angle;
   }
 
   disconnectedCallback(): void {
@@ -106,7 +120,7 @@ export class OdsDisplayPreview extends LitElement {
   private turnTo(rotation: Rotation): void {
     cancelAnimationFrame(this.frame);
     const from = this.angle;
-    this.target += shortestTurn(this.target, rotation);
+    this.target += shortestTurn(this.target, hangingAngle(rotation));
     if (!this.turns || prefersReducedMotion()) {
       this.angle = this.target;
       return;
@@ -176,6 +190,62 @@ export class OdsDisplayPreview extends LitElement {
     `;
   }
 
+  /**
+   * The hidden edges, and the dashboard as small as it is beside them. The edges are those of
+   * the display and turn with it, while the dashboard stays upright in the middle between them.
+   */
+  private renderCovered(
+    { screen, pixel }: DisplayShape,
+    view: Size,
+    covered: Margins,
+    content: SVGTemplateResult
+  ): SVGTemplateResult {
+    const { top, right, bottom, left } = covered;
+    const seen = {
+      x: left * pixel - screen.width / 2,
+      y: top * pixel - screen.height / 2,
+      width: Math.max(0, screen.width - (left + right) * pixel),
+      height: Math.max(0, screen.height - (top + bottom) * pixel),
+    };
+    const taken = turnedBounds(view, this.angle);
+    const factor = Math.min(
+      seen.width / taken.width,
+      seen.height / taken.height
+    );
+    const middle = `${seen.x + seen.width / 2} ${seen.y + seen.height / 2}`;
+    const placement = `translate(${middle}) rotate(${-this.angle}) scale(${factor})`;
+    return svg`
+      <defs>
+        <pattern
+          id="hatch"
+          width="4"
+          height="4"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect class="hatch-gap" width="4" height="4"></rect>
+          <rect class="hatch-line" width="1.5" height="4"></rect>
+        </pattern>
+      </defs>
+      <rect
+        x=${-screen.width / 2}
+        y=${-screen.height / 2}
+        width=${screen.width}
+        height=${screen.height}
+        fill="url(#hatch)"
+      ></rect>
+      <rect
+        class="visible"
+        x=${seen.x}
+        y=${seen.y}
+        width=${seen.width}
+        height=${seen.height}
+        fill=${this.background}
+      ></rect>
+      <g transform=${placement}>${content}</g>
+    `;
+  }
+
   private renderHousing(shape: DisplayShape): SVGTemplateResult {
     const { housing, screen, bezel } = shape;
     return svg`
@@ -224,9 +294,12 @@ export class OdsDisplayPreview extends LitElement {
     const size = strings.common.sizeInPixels(this.width, this.height);
     const label = `${size} · ${this.rotation}°`;
     const middle = `${box.width / 2} ${box.height / 2}`;
-    const content = this.picture
+    const picture = this.picture
       ? this.renderPicture(view)
       : this.renderSkeleton(view);
+    const content = this.covered
+      ? this.renderCovered(shape, view, this.covered, picture)
+      : svg`<g transform="rotate(${-this.angle})">${picture}</g>`;
     const placement = `translate(${middle}) rotate(${this.angle}) scale(${scale})`;
     return html`
       <svg
@@ -235,10 +308,7 @@ export class OdsDisplayPreview extends LitElement {
         role="img"
         aria-label=${label}
       >
-        <g transform=${placement}>
-          ${this.renderHousing(shape)}
-          <g transform="rotate(${-this.angle})">${content}</g>
-        </g>
+        <g transform=${placement}>${this.renderHousing(shape)} ${content}</g>
       </svg>
     `;
   }

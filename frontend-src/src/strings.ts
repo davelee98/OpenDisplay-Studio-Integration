@@ -295,6 +295,35 @@ export const strings = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant does not know how this display gets its power. " +
       `A shortest interval below ${sparing} empties a battery sooner.`,
+    marginsUnusable: (isLoaded: boolean): string => {
+      const problem =
+        "Studio cannot use the stored pixels that the frame of this display hides, so it keeps none free.";
+      const remedy = isLoaded
+        ? "Open More, enter them again and save."
+        : "Once Home Assistant reaches the display, open More, enter them again and save.";
+      return `${problem} ${remedy}`;
+    },
+    margins: {
+      title: "Hidden by the frame",
+      how: "Enter how many pixels the frame covers at each edge. Turn the drawing with the arrows until it hangs like your display.",
+      effect:
+        "Dashboards on this display become a little smaller, so that nothing is hidden.",
+      noAnswer:
+        "No answer came, so Studio does not know whether this was saved. If it was, this message disappears once Home Assistant is back. If it stays, save again.",
+      unreachable:
+        "Home Assistant has to reach the display before you can change this.",
+      top: "Top",
+      right: "Right",
+      bottom: "Bottom",
+      left: "Left",
+      tooWide: (most: number): string =>
+        `Left and right can be at most ${most} pixels together.`,
+      tooHigh: (most: number): string =>
+        `Top and bottom can be at most ${most} pixels together.`,
+      refused: "These pixels do not fit the display. Nothing changed.",
+      save: "Save",
+      saving: "Saving…",
+    },
     quietHours: "Quiet hours",
     quietFrom: "From",
     quietTo: "To",
@@ -379,6 +408,11 @@ export const strings = {
         `${often}, last because ${why}`,
       entityChanged: (name: string): string => `${name} changed`,
       anEntityChanged: "an entity changed",
+      /** `time` is empty if nobody knows it. */
+      resent: (time: string): string =>
+        time
+          ? `somebody sent the picture of ${time} again`
+          : "somebody sent an earlier picture again",
       causes: {
         person: "somebody asked for it",
         orientation_card:
@@ -393,11 +427,12 @@ export const strings = {
         returned: "the display showed another picture before",
         retry: "the last try did not work",
         margins: "the margins of the display were changed",
-      } satisfies Record<Exclude<SendCause, "entity">, string>,
+      } satisfies Record<Exclude<SendCause, "entity" | "resent">, string>,
       failures: {
         dashboard_broken: "the dashboard is broken",
         dashboard_draft: "the dashboard is a draft",
         dashboard_unknown: "the dashboard was deleted",
+        display_changed: "the display needs a picture of another size now",
         display_failed: "OpenDisplay could not send the picture",
         display_size: "the dashboard has another size than the display",
         display_unavailable: "Home Assistant could not reach the display",
@@ -1116,6 +1151,8 @@ export const strings = {
   canvas: {
     rendering: "Rendering…",
     menuLabel: "Canvas actions",
+    hiddenBy: (display: string): string =>
+      display ? `Hidden by the frame of ${display}` : "Hidden by the frame",
     enterGroupHint: "Enter / double-click to edit",
     previewAlt: "Authoritative rendered display preview",
     hidden: "Hidden",

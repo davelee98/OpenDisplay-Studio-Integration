@@ -865,10 +865,23 @@ export type RenderWarning =
   | { code: "history_empty"; entities: string }
   | { code: "history_failed"; message: string };
 
+/** The place of a dashboard that was made smaller, in pixels of the display. */
+export interface PictureFit {
+  scale: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ComposePreviewResponse {
   imageUrl: string;
   /** Pixels the picture shows beyond each edge of the display, where elements hang out. */
   margin?: number;
+  /** Where the dashboard is on the display, if its frame hides something. */
+  fit?: PictureFit;
+  /** What the frame hides, at the edges of the dashboard. It comes with `fit`. */
+  hidden?: Margins;
   yaml: string;
   exampleItems: string[];
   itemBounds: Record<string, ItemBounds>;
@@ -1098,6 +1111,14 @@ export interface UsualDashboard {
 /** The first and the last number of minutes that can be chosen. */
 export type MinuteRange = [first: number, last: number];
 
+/** How many pixels are hidden at each edge of a picture. */
+export interface Margins {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 /** What the backend tells about a display and about keeping it up to date. */
 export interface ScheduledDisplay {
   deviceId: string;
@@ -1117,7 +1138,13 @@ export interface ScheduledDisplay {
     longestMinutes: MinuteRange;
     /** More updates than this are many for a battery. */
     batteryMinutes: number;
+    /** The share of a side that the frame can hide, both its edges together. */
+    hiddenShare: number;
   };
+  /** What the frame hides of a picture that is sent now, at the edges of that picture. */
+  margins: Margins;
+  /** Why the stored margins do not count, for the log and not for the user. */
+  marginsError?: string;
   pending: {
     reason: WaitingReason;
     dashboardId: string;
@@ -1154,7 +1181,8 @@ export type SendCause =
   | "chosen"
   | "returned"
   | "retry"
-  | "margins";
+  | "margins"
+  | "resent";
 
 /** What became of it. The first two are not final. */
 export type SendResult =
@@ -1174,6 +1202,7 @@ export type SendFailure =
   | "dashboard_broken"
   | "dashboard_draft"
   | "dashboard_unknown"
+  | "display_changed"
   | "display_failed"
   | "display_size"
   | "display_unavailable"
@@ -1187,6 +1216,9 @@ export type SendFailure =
 /** Why the same picture was not sent, if the display does not show it yet. */
 export type SendUnchangedReason = "already_waiting";
 
+/** Whether the picture can be sent again. If not: it gave way to newer ones, or a restart. */
+export type SentPictureState = "kept" | "no_room" | "restarted";
+
 /** One send to a display, or several in a row that did not change it for the same reason. */
 export interface LastSend {
   id: string;
@@ -1199,13 +1231,15 @@ export interface LastSend {
   /** The name as it was then. Empty for the card, and for one that was deleted meanwhile. */
   dashboardName: string;
   cause: SendCause;
-  /** The ID of the entity that changed. */
+  /** The ID of the entity that changed, or the time of a picture that was sent again. */
   detail: string | null;
   result: SendResult;
   reason: SendFailure | DropReason | SendUnchangedReason | null;
   /** What OpenDisplay said about a failure, in its own language. */
   words: string | null;
   count: number;
+  /** `null` if nothing was drawn, or not yet. */
+  picture: SentPictureState | null;
 }
 
 /** The last sends to one display, the newest first, told at first and at each change. */

@@ -294,6 +294,36 @@ export const polish: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
       `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
+    marginsUnusable: (isLoaded: boolean): string => {
+      const problem =
+        "Studio nie może użyć zapisanej liczby pikseli, które zakrywa ramka tego wyświetlacza, więc nie zostawia żadnych wolnych.";
+      const remedy = isLoaded
+        ? "Otwórz „Więcej”, wpisz je ponownie i zapisz."
+        : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, wpisz je ponownie i zapisz.";
+      return `${problem} ${remedy}`;
+    },
+    margins: {
+      title: "Zakryte przez ramkę",
+      how: "Wpisz, ile pikseli zakrywa ramka przy każdej krawędzi. Obracaj rysunek strzałkami, aż będzie wisiał tak jak Twój wyświetlacz.",
+      effect:
+        "Dashboardy na tym wyświetlaczu będą trochę mniejsze, aby nic nie było zakryte.",
+      noAnswer:
+        "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Jeśli tak, ten komunikat zniknie, gdy Home Assistant znów będzie dostępny. Jeśli zostanie, zapisz ponownie.",
+      unreachable:
+        "Home Assistant musi najpierw połączyć się z wyświetlaczem, zanim to zmienisz.",
+      top: "Góra",
+      right: "Prawo",
+      bottom: "Dół",
+      left: "Lewo",
+      tooWide: (most: number): string =>
+        `Lewo i prawo mogą mieć razem najwyżej ${most} pikseli.`,
+      tooHigh: (most: number): string =>
+        `Góra i dół mogą mieć razem najwyżej ${most} pikseli.`,
+      refused:
+        "Te piksele nie pasują do wyświetlacza. Nic nie zostało zmienione.",
+      save: "Zapisz",
+      saving: "Zapisywanie…",
+    },
     quietHours: "Cicha pora",
     quietFrom: "Od",
     quietTo: "Do",
@@ -381,6 +411,10 @@ export const polish: StringsOverride = {
         `${often}, ostatnio dlatego, że ${why}`,
       entityChanged: (name: string): string => `zmieniła się encja ${name}`,
       anEntityChanged: "zmieniła się encja",
+      resent: (time: string): string =>
+        time
+          ? `ktoś ponownie wysłał obraz z ${time}`
+          : "ktoś ponownie wysłał wcześniejszy obraz",
       causes: {
         person: "ktoś o to poprosił",
         orientation_card: "ktoś chciał wiedzieć, gdzie wyświetlacz ma górę",
@@ -399,6 +433,7 @@ export const polish: StringsOverride = {
         dashboard_broken: "dashboard jest uszkodzony",
         dashboard_draft: "dashboard jest szkicem",
         dashboard_unknown: "dashboard został usunięty",
+        display_changed: "wyświetlacz wymaga teraz obrazu o innym rozmiarze",
         display_failed: "OpenDisplay nie mogło wysłać obrazu",
         display_size: "dashboard ma inny rozmiar niż wyświetlacz",
         display_unavailable:
@@ -1083,6 +1118,8 @@ export const polish: StringsOverride = {
 
   canvas: {
     menuLabel: "Akcje płótna",
+    hiddenBy: (display: string): string =>
+      display ? `Zakryte przez ramkę: ${display}` : "Zakryte przez ramkę",
     enterGroupHint: "Enter / dwuklik, aby edytować",
     rendering: "Renderowanie…",
     previewAlt: "Podgląd wyświetlacza wyrenderowany przez backend",

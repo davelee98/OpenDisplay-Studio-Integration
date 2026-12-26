@@ -656,6 +656,7 @@ changed" or "Not sent: the picture is the same". Under **More** you find:
 | Shortest interval | 15 minutes, or 1 minute with a cable | Studio waits at least this long between two updates. Less than 15 minutes empties a battery sooner |
 | Longest interval | 1 hour | Studio checks the dashboard after this time, even if nothing seems to have changed. Choose from 5 minutes to 7 days |
 | Quiet hours | Off | Studio does not update the display by itself then. What you or an automation send still goes out |
+| Hidden by the frame | 0 at each edge | How many pixels the frame around the display covers. See [below](#keep-dashboards-clear-of-the-frame) |
 
 You can still send any other dashboard to the display. The usual one comes back at the next update:
 when something in it changes, or at the latest after the longest interval. The editor tells you so.
@@ -673,6 +674,22 @@ Good to know:
   as the shortest interval allows. Leave such entities out of the usual dashboard, or choose a longer
   shortest interval.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
+
+### Keep dashboards clear of the frame
+
+Many frames cover a few pixels at the edges of a display. In Studio's settings, under **Displays**,
+open **More** on the card of the display and enter the pixels at the edge where they are hidden. The
+drawing shows what stays visible. If the display hangs in another direction than the drawing, turn the
+drawing with the arrows first. Then select **Save**.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/display-margins.webp" alt="The fields for the pixels that the frame hides, around a drawing of the display with the hidden edges hatched" width="360">
+</p>
+
+All dashboards on that display then get a little smaller and keep their proportions, so that nothing
+is hidden. You need not change any of them, and exported files do not contain these pixels. The editor
+shows the hidden edges hatched around the dashboard. The frame can hide at most half of the width and
+half of the height. While Home Assistant cannot reach the display, the fields cannot be changed.
 
 ## Send a dashboard from an automation
 
@@ -916,6 +933,7 @@ Home Assistant ends that wait, and the time goes on with the next picture.
 | Mouse wheel | Pan |
 | <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + wheel | Zoom toward the pointer |
 | Middle button, or <kbd>Space</kbd> + drag | Move the view |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + drag on the empty canvas | Move the view |
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
@@ -1071,7 +1089,8 @@ It contains, under `data`:
 - each widget (Inklet) with its version. For one that could not be loaded, also the kind of
   error and its line, or the wrong key of `widget.yml`.
 - the size and colors of each display
-- how many of the last sends ended in which way, for all displays together
+- how many of the last sends ended in which way, for all displays together, and how much memory
+  their pictures take. The pictures themselves are not in it.
 - the structure of each dashboard: its size, language, time format and Draft or Ready status,
   the kinds of
   elements, where they are, their layout rules, and which fields have a template. For a widget,

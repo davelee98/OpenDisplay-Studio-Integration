@@ -3,9 +3,9 @@
 Studio turns one dashboard into one e-paper image at a chosen resolution. An administrator
 designs the dashboard in Home Assistant (HA). The backend reads live data, compiles OpenDisplay
 Language (ODL) elements and draws a PNG with `odl-renderer`. The same design can be previewed,
-sent once to a device or published as a dynamic HA Media Source.
+sent to a display, kept up to date there or published as a dynamic HA Media Source.
 
-This inventory covers the implementation at `6b03815` (Studio 0.3.0). It follows the source and
+This inventory covers the `studio_v2` branch after Studio 0.3.0. It follows the source and
 existing behavior tests. It does not measure hardware performance or verify a live installation.
 The [roadmap](../ROADMAP.md) describes intended behavior and future work. The
 [layout plan](../LAYOUT.md) coordinates Studio with the layout and rendering libraries.
@@ -44,7 +44,9 @@ A physical display is optional for design and Media Source use.
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
-  orientation in the display preview.
+  orientation in the display preview. It is drawn as the display hangs. The rotation says how far the
+  picture is turned clockwise, so a display that hangs turned to the right has 270°, and one that
+  hangs turned to the left 90°.
 - **Find out which way up**, below that preview in both dialogs, sends a card to the linked display
   and asks which number is at its top left. The numbers 1 to 4 go clockwise, so they stand for 0°,
   90°, 180° and 270°. The answer replaces the rotation in the dialog and is applied with the rest of
@@ -65,7 +67,7 @@ A physical display is optional for design and Media Source use.
 - `list_devices` also answers the `margins` of each device: how many pixels its frame hides at the
   top, right, bottom and left. They belong to the display and not to a dashboard. Every dashboard
   gets smaller there, without stretching, so that all of it can be seen. The previews, the pictures
-  of the list, the Media Source and sending all do this. There is no field for them in the panel yet.
+  of the list, the Media Source and sending all do this.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
@@ -360,7 +362,9 @@ immediately and names the widgets whose source prompts appear in the sent pictur
 
 The [widget catalog](widgets/README.md) gives sizes, options and pictured examples for the
 built-in widgets. Widgets combine source selections with presentation options. Shared controls
-include frame visibility, corner radius, foreground, background and font.
+include frame visibility, corner radius, foreground, background and font. The panel shows an option
+only when it matters. A hidden one keeps its value, and
+[`showWhen`](inklet-spec.md#options) says when it shows.
 
 | Widget | Input and result |
 |---|---|
@@ -901,8 +905,9 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 ### Keeping displays up to date
 
 The tab **Displays** of the settings has a card for each display that Home Assistant has reached at
-least once. A change is stored at once. If that fails, the card shows the stored value again and says
-why. The cards follow every change, whoever makes it.
+least once. A change is stored at once, except the pixels under **Hidden by the frame**. If that
+fails, the card shows the stored value again and says why. The cards follow every change, whoever
+makes it.
 
 | On the card | What it says or does |
 |---|---|
@@ -914,6 +919,21 @@ why. The cards follow every change, whoever makes it.
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
+| **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
+
+The four fields of **Hidden by the frame** are around a drawing of the display as it hangs. It is
+turned like the usual dashboard, or like the dashboards made for the display if they agree. The arrows
+turn the drawing with its hidden edges and the numbers in the fields, not the display or a dashboard.
+Turned to the right, the left edge of the display is at the top. Whichever way it is turned, Studio
+stores the edges of the display itself. The frame can hide at most half of each side. The fields are
+disabled while the display is not loaded. If what is stored does not count, because it is damaged or
+does not fit a smaller display, the card says so. If no answer comes to a save, the card says that too,
+until the display has the numbers.
+
+On the canvas the hidden edges are hatched around the dashboard. What hangs out of the
+dashboard shows through. Positions and sizes stay those of the
+dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
+gets a new picture. It does not become unsaved, and there is nothing to undo.
 
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
@@ -934,6 +954,10 @@ are in the order of these times:
 - Such sends in a row are one row, with their number and since when.
 - A picture for a sleeping display keeps its row until it arrives. The row then says since when it
   waited.
+- The last picture that is known to have arrived keeps its row, however many sends failed since.
+
+Studio keeps the pictures of these sends in memory, at most 16 MiB for all displays, until Home
+Assistant restarts. It never writes them to a file. The panel does not show them yet.
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.
@@ -946,6 +970,10 @@ A change of an entity in the dashboard, a time that a widget knows, and the long
 update due. Entities of OpenDisplay that follow a send, such as the battery or "Last seen", do not.
 A template sensor or another integration that follows them can still cause updates, at the pace of the
 shortest interval.
+
+Studio also reads the condition of each display from Home Assistant: its battery, whether it can be
+reached, signal and last contact, firmware and what the display has. The panel does not show this yet.
+See [Condition of a display](../ARCHITECTURE.md#condition-of-a-display).
 
 See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
 [way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).
@@ -975,8 +1003,7 @@ See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
   and the number of items.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Multiple screens per dashboard and resizing elements of automatic layouts on the canvas remain
-  outside this implementation.
+  Multiple screens per dashboard remain outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run

@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .kept_pictures import KeptPictures
     from .send_log import SendLog
 
 PACKAGES: Final = ("odl-renderer", "odl-layout", "Pillow")
@@ -73,6 +74,7 @@ async def async_get_config_entry_diagnostics(
     usable = _contained(partial(_usable_dashboards, studio.dashboards))
     broken = _contained(partial(_broken_dashboards, studio.dashboards))
     sends = _contained(partial(_sends, studio.send_log))
+    pictures = _contained(partial(_kept_pictures, studio.kept_pictures))
     registry = studio.widgets
 
     def report() -> dict[str, Any]:
@@ -86,6 +88,7 @@ async def async_get_config_entry_diagnostics(
             "inklets": _contained(partial(_inklets, registry, inklets)),
             "displays": display_part,
             "sends": sends,
+            "keptPictures": pictures,
             "dashboards": _contained(partial(_usable_part, usable, outliner)),
             "brokenDashboards": _contained(
                 partial(_broken_part, broken, outliner, registry)
@@ -263,6 +266,12 @@ def _sends(log: SendLog) -> list[dict[str, Any]]:
         {"result": result, "reason": reason, "count": count}
         for (result, reason), count in counts.most_common()
     ]
+
+
+def _kept_pictures(pictures: KeptPictures) -> dict[str, int]:
+    """Tell how much memory the pictures of the last sends take, and nothing else."""
+    count, size = pictures.usage()
+    return {"count": count, "bytes": size}
 
 
 def _usable_dashboards(store: DashboardStore) -> list[dict[str, Any]]:

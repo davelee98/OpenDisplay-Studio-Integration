@@ -1,10 +1,14 @@
 # OpenDisplay Studio architecture
 
-The dashboard document is the only persisted source of truth. It contains display
-settings, a pixel-based working area, semantic widgets, and raw ODL primitives.
-The ordered item array is also the rendering layer order. Items may overlap and
-carry persistent visibility and position-lock flags. Beside the dashboards only the
-time of the last update of each display is stored.
+The dashboard document is the only source of truth for what is drawn. It contains the
+display settings and a tree of containers, widgets and ODL primitives, and in Basic also
+the grid of regions. The order of the items is the order in which they are drawn. Items
+may overlap and carry persistent visibility and position-lock flags.
+
+Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
+[schedule](#automatic-refreshing), the [settings](#margins), a [pause](#pause) and its end, the time
+of the last update, the [last sends](#the-last-sends) and since when
+[its updates fail](#a-display-that-cannot-be-updated).
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
@@ -26,13 +30,16 @@ something that was edited meanwhile.
 For both preview and Media Source resolution, the backend performs the same
 steps:
 
-1. validate the dashboard;
-2. collect and deduplicate widget data requirements;
-3. resolve normalized Home Assistant data;
-4. use the persisted absolute pixel frames and primitive coordinates;
-5. compile widgets and primitives into one ordered ODL element list;
-6. render the list with the pinned `odl-renderer` package;
-7. validate exact PNG dimensions and publish a short-lived token URL.
+1. validate the dashboard, which also turns the regions of Basic into frames;
+2. evaluate the expressions and find the fonts;
+3. collect what data the widgets need, each source once, and read it from Home Assistant;
+4. calculate the automatic layouts, and turn the tree with its relative coordinates into a flat
+   list with absolute ones;
+5. compile widgets and primitives into one ordered ODL element list, and load its pictures and
+   recorded history;
+6. render the list with the pinned `odl-renderer` package, with a margin around the display that
+   only the preview keeps;
+7. check the size of the picture and publish the PNG under a short-lived token URL.
 
 Sending uses the same steps. `sending.py` draws a validated dashboard once, or once for each
 different frame of the displays ([Margins](#margins)), and uploads the picture to one display after
@@ -123,6 +130,12 @@ the `margins` of each display, and `marginsError` if they do not count. `compose
 `height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
 date.
 
+In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores them.
+`display-margins.ts` is pure and turns the edges to a display as it hangs. On the canvas everything
+stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
+it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
+composes the open dashboard again.
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
@@ -189,7 +202,8 @@ The panel gets all of this with two commands, both for administrators only:
 - `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
-  `longestMinutes`, `limits` with what can be chosen, `margins`, and `pending` or null. `error` says
+  `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
+  that the margins may take), `margins`, and `pending` or null. `error` says
   why a stored schedule cannot be used, `marginsError` why stored margins do not count, and
   `lastDeliveredAt` when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
@@ -217,6 +231,51 @@ gone, the page says so. The elements are `ods-settings-displays` with
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`,
 `display_size`, `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
+
+### Condition of a display
+
+`display_battery.py` (`DisplayBatteries`) is the only place that says whether a battery is low: from
+15 % down, until it is 20 % or more, because the number goes down during a send and up again after
+it. It follows the battery sensor of each display since the start of Home Assistant, whoever asks.
+`get` returns the `level` and `is_low`, or None for a display without that sensor. It is None for
+one on a cable too, whose old sensor may still be registered. The level is None while it is not
+known, also for a display that sends 0 mV because it cannot measure its battery. The sensor of
+OpenDisplay shows that as 0 %. `is_low` then stays as it was, for a display that sleeps. What was
+never known since the start is not low. `async_listen` tells of each change. Nothing of this is
+stored.
+
+`display_contacts.py` says when a display was last heard, and its signal, from Home Assistant's
+Bluetooth. The sensors of OpenDisplay for them are turned off by default or missing. `bluetooth` is
+only imported when it is loaded, because Studio also starts without it. Bluetooth forgets a display
+that is silent for some minutes. Its signal is None then, and the last contact is the one that
+OpenDisplay remembers. Right after a start Bluetooth has displays that the adapter only knows from
+before, as if heard at that moment but with a signal of -127. That is no contact, and
+`BluetoothContacts` notes it at the start of Studio, because OpenDisplay takes it for one later.
+
+`display_readings.py` has the rest. What nobody knows is None. `is_reachable` is the sensor
+"Connectivity" of OpenDisplay, and a display that is not loaded is not reachable. `capabilities` is
+what the configuration of a loaded display says. `guarded_readings.py` keeps a display that cannot
+be read from harming the others: its reading is None, and the reason is logged once.
+
+`followed_entities.py` finds an entity of OpenDisplay by its platform and the end of its unique ID,
+also after it was renamed or turned off, and follows it.
+
+`opendisplay_studio/subscribe_display_health`, for administrators only, sends
+`{displays: [...], neverReached: [...]}` now and at each change. `neverReached` has the names of the
+displays that are set up but have no device yet. Each of the others has:
+
+| Field | Value |
+|---|---|
+| `deviceId` | As in `subscribe_displays` |
+| `battery` | `{level, isLow}` with a `level` from 0 to 100 or null. Null with a cable, or without a battery sensor |
+| `isReachable` | true, false or null. By Bluetooth only |
+| `signal`, `lastContactAt` | dBm and a time, or null. A display that is silent keeps its last contact, without a signal |
+| `firmware`, `model` | From the device of OpenDisplay, or null. They stay while it is not loaded |
+| `capabilities` | Null while it is not loaded. Else `width`, `height`, `colors` (null if Studio does not know them), `power` as in `subscribe_displays`, `buttons` (their number), `hasTouch`, `hasLight`, `hasBuzzer`, `hasNfc`, `hasWifi` and `hasClimateSensor` (temperature or humidity). Null for what the version of the OpenDisplay library does not know. Width and height are null for a configuration without a panel |
+
+It is a command of its own, because `subscribe_displays` has many users and none of them needs this.
+Signal and last contact are read once a minute, by a timer that ends with the subscription, and the
+rest is told at once.
 
 ### Entities
 
@@ -273,7 +332,8 @@ the list is empty. Each has:
   while it waited.
 - `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
   `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
-  (after another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
+  (after another picture of Studio) or `retry`. `resent` is a person who sent an earlier picture
+  again. `detail` is the entity ID for `entity`, the time of the picture for `resent`, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
@@ -282,11 +342,51 @@ the list is empty. Each has:
   `render_failed` if it could not be drawn. `REASONS` in `send_history.py` has them all.
 - `words`: what OpenDisplay said, only with `display_failed`, without addresses and at most 200
   characters.
+- `picture`: `kept`, `no_room`, `restarted` or null, see below. It is not in the file.
+
+The last send that is known to have arrived is always one of the 20, however many failed since. So
+it is known after a restart too.
 
 In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
 `last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
 tells them in the order in which they began. A cause, result or reason needs a type in `types.ts`
 and a text in each `strings` file. One that the page does not know leaves a plain sentence.
+
+### The pictures of the last sends
+
+`kept_pictures.py` keeps the picture of each send in the log, so that a person can look at it and
+send it again. It is part of its `LoggedSend` and goes with it. The pictures can show private things:
+Studio has them in memory only and never writes them to a file or a log, and the problem report has
+only their number and size. If the user turns on the debug log of Home Assistant's WebSocket, that
+has all answers, also the pictures.
+
+All displays together have 16 MiB (`MAX_BYTES`). Equal pictures count once. Without room the oldest
+go first, then those that wait for a sleeping display, and last the newest confirmed picture of each
+display (`last_confirmed`). A picture that is being uploaded is in memory anyway. It counts from the
+end of the upload, so it can take the place of the one confirmed before it. One entry stands for
+several sends in a row that had no effect, and has the picture of the last of them.
+
+`picture` in `subscribe_sends` says whether it can be sent again: `kept`, `no_room` if it gave way to
+newer ones, `restarted` if Home Assistant was restarted since, and null if nothing was drawn. Two
+commands for administrators take `device_id` and `send_id`:
+
+- `opendisplay_studio/sent_picture` answers `{picture, rotation, digest, at}`: the PNG as a `data:`
+  address, how far the dashboard turned it, its digest, and when it was sent first. That can be later
+  than `at` of an entry that stands for several sends.
+- `opendisplay_studio/resend_picture` also takes that `digest` and answers `{delivery, isReplaced}`
+  like `send_to_device`.
+
+The errors are `not_found`, `picture_gone` with `no_room` or `restarted` as the message, and
+`send_failed`. `picture_changed` means that another failure came to the entry, with another picture
+than the one that the user looked at.
+
+`resending.py` draws nothing. It sends the same bytes with the settings of then, without those that
+the installed OpenDisplay no longer offers. It is a send of a person: at once, also in a pause, which
+goes on. A display that is not loaded, or needs a picture of another size (`display_changed`), is
+refused, and that is an entry too. An old picture does not make the display up to date, and it must
+not drop the request of an automation that waits with newer data for the same dashboard. So its
+`Delivery` has the name of the dashboard but no ID. A `resent` entry is never put together with
+another one.
 
 ### A display that cannot be updated
 
