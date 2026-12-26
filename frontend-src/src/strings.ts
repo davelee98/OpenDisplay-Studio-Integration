@@ -320,13 +320,25 @@ export const strings = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant does not know how this display gets its power. " +
       `A shortest interval below ${sparing} empties a battery sooner.`,
-    marginsUnusable: (isLoaded: boolean): string => {
+    battery: {
+      low: (level: number | null): string =>
+        level === null ? "Battery low" : `Battery low (${level} %)`,
+      markLabel: "Show when the battery is low",
+      markHelp:
+        "A small battery in the top right corner of the picture, from 15 % down until it has 20 % again.",
+    },
+    /** The backend counts all of them as damaged if one is. */
+    pictureSettingsDamaged: ({
+      isLoaded,
+      battery,
+    }: Pick<ScheduledDisplay, "isLoaded" | "battery">): string => {
       const problem =
-        "Studio cannot use the stored pixels that the frame of this display hides, so it keeps none free.";
-      const remedy = isLoaded
-        ? "Open More, enter them again and save."
-        : "Once Home Assistant reaches the display, open More, enter them again and save.";
-      return `${problem} ${remedy}`;
+        "Studio cannot use all of the stored settings for the pictures of this display, so it keeps nothing free for the frame until you save them again.";
+      const pixels = isLoaded
+        ? "Open More, check the pixels that the frame hides"
+        : "Once Home Assistant reaches the display, open More, check the pixels that the frame hides";
+      const mark = battery ? " and whether a low battery is shown" : "";
+      return `${problem} ${pixels}${mark}, and save.`;
     },
     margins: {
       title: "Hidden by the frame",
@@ -398,6 +410,38 @@ export const strings = {
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
+    /** The picture of one of the last sends. */
+    sentPicture: {
+      show: "Show the picture",
+      of: (time: string, display: string): string =>
+        `Picture of ${time} for ${display}`,
+      picture: "The picture as it was sent",
+      loading: "Loading the picture…",
+      loadFailed: "The picture could not be loaded.",
+      tryAgain: "Try again",
+      resend: "Send again",
+      exact: (display: string, time: string): string =>
+        `${display} gets exactly this picture, with the data of ${time}.`,
+      returns: (name: string): string =>
+        `“${name}” returns with the next update.`,
+      unreachable:
+        "Home Assistant has to reach the display before you can send to it.",
+      gone: "The picture is no longer there.",
+      noRoom:
+        "The picture is no longer there. Studio keeps only the latest ones.",
+      restarted:
+        "The picture is no longer there. Studio keeps pictures only until Home Assistant restarts.",
+      changed:
+        "This send was tried again meanwhile and has a newer picture now. Look at it before you send it.",
+      /** In the page, once the dialog is closed. */
+      notSent:
+        "Nothing was sent. This send was tried again meanwhile and has a newer picture now.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
+      showNewer: "Show the newer picture",
+      noAnswer:
+        "No answer came, so Studio does not know whether the picture was sent. The last sends show it once Home Assistant is back.",
+      failed: "The picture could not be sent.",
+    },
     /** The list of the last sends in the card. */
     sends: {
       title: "Last sends",
@@ -988,6 +1032,9 @@ export const strings = {
   },
 
   inspector: {
+    batteryMark: (display: string): string =>
+      `The battery of ${display || "the display"} is low. Studio adds the mark at the top right. ` +
+      "You can turn it off in the settings, under Displays: open More on its card.",
     advanced: "Advanced",
     reset: "reset",
     resetTitle: (section: string): string => `Reset ${section} to the defaults`,

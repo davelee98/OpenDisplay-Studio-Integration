@@ -318,13 +318,21 @@ export const polish: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
       `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
-    marginsUnusable: (isLoaded: boolean): string => {
+    battery: {
+      low: (level: number | null): string =>
+        level === null ? "Słaba bateria" : `Słaba bateria (${level}%)`,
+      markLabel: "Pokazuj słabą baterię",
+      markHelp:
+        "Mała bateria w prawym górnym rogu obrazu, od 15% w dół, aż znów będzie 20%.",
+    },
+    pictureSettingsDamaged: ({ isLoaded, battery }): string => {
       const problem =
-        "Studio nie może użyć zapisanej liczby pikseli, które zakrywa ramka tego wyświetlacza, więc nie zostawia żadnych wolnych.";
-      const remedy = isLoaded
-        ? "Otwórz „Więcej”, wpisz je ponownie i zapisz."
-        : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, wpisz je ponownie i zapisz.";
-      return `${problem} ${remedy}`;
+        "Studio nie może użyć wszystkich zapisanych ustawień obrazów tego wyświetlacza, więc dopóki nie zapiszesz ich ponownie, nie zostawia wolnego miejsca na ramkę.";
+      const pixels = isLoaded
+        ? "Otwórz „Więcej”, sprawdź piksele, które zakrywa ramka,"
+        : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, sprawdź piksele, które zakrywa ramka,";
+      const mark = battery ? " i czy słaba bateria jest pokazywana," : "";
+      return `${problem} ${pixels}${mark} i zapisz.`;
     },
     margins: {
       title: "Zakryte przez ramkę",
@@ -398,6 +406,35 @@ export const polish: StringsOverride = {
         "Te ustawienia do siebie nie pasują. Nic nie zostało zmienione.",
       save_unconfirmed:
         "Studio nie mogło sprawdzić, czy to zostało zapisane. Odśwież stronę, aby zobaczyć, co jest zapisane.",
+    },
+    sentPicture: {
+      show: "Pokaż obraz",
+      of: (time: string, display: string): string =>
+        `Obraz z ${time} dla: ${display}`,
+      picture: "Obraz w wysłanej postaci",
+      loading: "Wczytywanie obrazu…",
+      loadFailed: "Nie udało się wczytać obrazu.",
+      tryAgain: "Spróbuj ponownie",
+      resend: "Wyślij ponownie",
+      exact: (display: string, time: string): string =>
+        `${display} dostanie dokładnie ten obraz, z danymi z ${time}.`,
+      returns: (name: string): string =>
+        `„${name}” wróci przy następnej aktualizacji.`,
+      unreachable:
+        "Home Assistant musi najpierw połączyć się z wyświetlaczem, zanim coś wyślesz.",
+      gone: "Tego obrazu już nie ma.",
+      noRoom: "Tego obrazu już nie ma. Studio zachowuje tylko najnowsze.",
+      restarted:
+        "Tego obrazu już nie ma. Studio zachowuje obrazy tylko do ponownego uruchomienia Home Assistant.",
+      changed:
+        "W międzyczasie ponowiono próbę i jest nowszy obraz. Obejrzyj go, zanim go wyślesz.",
+      notSent:
+        "Nic nie wysłano. W międzyczasie ponowiono próbę i jest nowszy obraz.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
+      showNewer: "Pokaż nowszy obraz",
+      noAnswer:
+        "Nie było odpowiedzi, więc Studio nie wie, czy obraz został wysłany. Gdy Home Assistant znów będzie dostępny, zobaczysz to w części „Ostatnio wysłane”.",
+      failed: "Nie udało się wysłać obrazu.",
     },
     sends: {
       title: "Ostatnio wysłane",
@@ -956,6 +993,9 @@ export const polish: StringsOverride = {
   },
 
   inspector: {
+    batteryMark: (display: string): string =>
+      `${display ? `Bateria wyświetlacza ${display}` : "Bateria wyświetlacza"} jest słaba. Studio dodaje znacznik w prawym górnym rogu. ` +
+      "Możesz go wyłączyć w ustawieniach, w części Wyświetlacze: otwórz „Więcej” na karcie wyświetlacza.",
     background: "Tło",
     backgroundEnabled: "Tło",
     backgroundFill: "Wypełnienie",

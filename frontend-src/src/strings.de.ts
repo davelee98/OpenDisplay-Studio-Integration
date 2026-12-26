@@ -312,13 +312,23 @@ export const german: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant weiß nicht, woher dieses Display seinen Strom hat. " +
       `Ein kürzester Abstand unter ${sparing} leert eine Batterie schneller.`,
-    marginsUnusable: (isLoaded: boolean): string => {
+    battery: {
+      low: (level: number | null): string =>
+        level === null ? "Batterie schwach" : `Batterie schwach (${level} %)`,
+      markLabel: "Schwache Batterie anzeigen",
+      markHelp:
+        "Eine kleine Batterie oben rechts im Bild, ab 15 % und bis sie wieder 20 % hat.",
+    },
+    pictureSettingsDamaged: ({ isLoaded, battery }): string => {
       const problem =
-        "Studio kann die gespeicherten Pixel nicht verwenden, die der Rahmen dieses Displays verdeckt. Deshalb hält es keine frei.";
-      const remedy = isLoaded
-        ? "Öffne „Mehr“, gib sie neu ein und speichere."
-        : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, gib sie neu ein und speichere.";
-      return `${problem} ${remedy}`;
+        "Studio kann nicht alle gespeicherten Einstellungen für die Bilder dieses Displays verwenden. Bis du sie neu speicherst, hält es für den Rahmen nichts frei.";
+      const pixels = isLoaded
+        ? "Öffne „Mehr“, prüfe die Pixel, die der Rahmen verdeckt,"
+        : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, prüfe die Pixel, die der Rahmen verdeckt,";
+      const mark = battery
+        ? " und ob eine schwache Batterie angezeigt wird,"
+        : "";
+      return `${problem} ${pixels}${mark} und speichere.`;
     },
     margins: {
       title: "Vom Rahmen verdeckt",
@@ -394,6 +404,35 @@ export const german: StringsOverride = {
         "Diese Einstellungen passen nicht zusammen. Es wurde nichts geändert.",
       save_unconfirmed:
         "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist.",
+    },
+    sentPicture: {
+      show: "Bild ansehen",
+      of: (time: string, display: string): string =>
+        `Bild von ${time} für ${display}`,
+      picture: "Das Bild, wie es gesendet wurde",
+      loading: "Das Bild wird geladen…",
+      loadFailed: "Das Bild konnte nicht geladen werden.",
+      tryAgain: "Erneut versuchen",
+      resend: "Noch einmal senden",
+      exact: (display: string, time: string): string =>
+        `${display} bekommt genau dieses Bild, mit den Daten von ${time}.`,
+      returns: (name: string): string =>
+        `„${name}“ kommt mit der nächsten Aktualisierung zurück.`,
+      unreachable:
+        "Home Assistant muss das Display erst erreichen, bevor du etwas senden kannst.",
+      gone: "Das Bild ist nicht mehr da.",
+      noRoom: "Das Bild ist nicht mehr da. Studio behält nur die neuesten.",
+      restarted:
+        "Das Bild ist nicht mehr da. Studio behält Bilder nur, bis Home Assistant neu startet.",
+      changed:
+        "Das wurde inzwischen erneut versucht, und es gibt ein neueres Bild. Sieh es dir an, bevor du es sendest.",
+      notSent:
+        "Es wurde nichts gesendet. Das wurde inzwischen erneut versucht, und es gibt ein neueres Bild.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
+      showNewer: "Neueres Bild ansehen",
+      noAnswer:
+        "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das Bild gesendet wurde. Sobald Home Assistant wieder da ist, steht es unter „Zuletzt gesendet“.",
+      failed: "Das Bild konnte nicht gesendet werden.",
     },
     sends: {
       title: "Zuletzt gesendet",
@@ -964,6 +1003,9 @@ export const german: StringsOverride = {
   },
 
   inspector: {
+    batteryMark: (display: string): string =>
+      `Die Batterie von ${display || "diesem Display"} ist schwach. Studio setzt das Zeichen oben rechts ins Bild. ` +
+      "Ausschalten kannst du es in den Einstellungen unter Displays: Öffne „Mehr“ auf der Karte des Displays.",
     background: "Hintergrund",
     backgroundEnabled: "Hintergrund",
     backgroundFill: "Füllung",

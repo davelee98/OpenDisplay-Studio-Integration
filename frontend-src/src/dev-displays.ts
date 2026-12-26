@@ -147,6 +147,29 @@ export class MockDisplays {
     return { margins };
   }
 
+  /** Whether the pictures for a display have the mark of a low battery now. */
+  public needsBatteryMark(deviceId: string | null): boolean {
+    const battery = this.news().displays.find(
+      (one) => one.deviceId === deviceId
+    )?.battery;
+    return Boolean(battery?.isLow && battery.isMarkShown);
+  }
+
+  public setBatteryMark(message: Record<string, unknown>): { shown: boolean } {
+    const deviceId = String(message.device_id);
+    const display = this.news().displays.find(
+      (one) => one.deviceId === deviceId
+    );
+    if (!display) throw refusal("display_unknown", "Unknown display");
+    const shown = Boolean(message.shown);
+    const battery = display.battery && {
+      ...display.battery,
+      isMarkShown: shown,
+    };
+    this.change(deviceId, { battery, marginsError: undefined });
+    return { shown };
+  }
+
   /** A test can say itself what another browser made of the dashboard. */
   private usual(
     known: Partial<ScheduledDisplay>,

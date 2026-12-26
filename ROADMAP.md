@@ -204,19 +204,24 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   picker with search, the `Align in Parent` position editor built on the anchor grid, the
   `reset` link and non-default dot on each section, and an `Advanced` disclosure for the
   fields a definition marks `advanced`.
-- [ ] **2.7 Selection overlay.** Drawn in display pixels on a layer above the canvas. Every measure
+- [x] **2.7 Selection overlay.** Drawn in display pixels on a layer above the canvas. Every measure
   is multiplied by `--ui` (1 / zoom), so it keeps its size on screen. Reference:
   `docs/design/LVGL_CANVAS_BEHAVIOUR.md`.
-  - *(done)* 2 px outline of a selected element, eight white square handles of 8 px at the corners
-    and the middles of the edges, each with an area of 20 px to press, a dashed hover outline 2 px
-    outside, and a badge with the measured size below the element, live during gestures.
-  - *(decided)* Only the eight squares resize. Strips along the edges are left out for good, because
-    small elements must stay movable (see Deviations).
-  - *(open)* A selected element of any size moves when it is dragged in its middle. Today the areas
-    of the handles cover most of a small one, so the drag resizes it. On such an element the
-    handles reach less far inside.
-  - *(open)* The white line around frame and handles and the lock badge keep their size on screen
-    too. A test covers the workspace in a dark theme.
+  - 2 px outline of a selected element, eight square handles of 8 px at the corners and the middles
+    of the edges, a dashed hover outline 2 px outside, and a badge with the measured size below the
+    element, live during gestures.
+  - Only the eight squares resize. Strips along the edges are left out for good, because small
+    elements must stay movable (see Deviations).
+  - A selected element with squares moves when it is dragged in its middle, whatever its size, also
+    in a layout. The points of a line and a polygon keep their whole areas, because there is nothing
+    else to press; a small one moves by mouse only where no point is. A handle has an area of
+    20 px to press. On a side under 44 px on the screen it reaches less far inside, so that at least
+    8 px of the middle stay free. On a side under 20 px the squares move outward, and at 8 px and
+    less they stand outside the frame (`handle-areas.ts`). A browser gives the press of a finger to
+    a button that is close. On an element it still means the element.
+  - The colors come from the theme: frames in the primary color, with a line beside them that is
+    black or white, whichever stands out from it. One of the two shows on every color a display has
+    (`e2e/overlay-colors.spec.ts`). The guides are pink.
 > **Priority.** 2.8–2.10 are important but not first: do them after the
 > element split (1.1) and the shell/properties work (2.1–2.7) are green and
 > tested. They only plug into seams the split creates (`snapping.ts`,
@@ -224,7 +229,7 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
 
 - [x] **2.8 Snapping and guides** (`snapping.ts`, pure, Vitest). Done for moving: edges and
   centres are pulled to those of siblings (5 px) and of the parent (8 px, preferred on a tie),
-  magenta dashed guides for every shared line, `Ctrl`/`⌘` or the `Snap` toggle turn it off.
+  pink dashed guides for every shared line, `Ctrl`/`⌘` or the `Snap` toggle turn it off.
   Resizing pulls the dragged edges onto the same lines (`resizeWithSnapping`); a box pulled
   to a line of its parent keeps to it until 12 px away; the box is pulled to the middle of the
   gap between two siblings of its row or column, and both gaps get a size badge when they
@@ -232,7 +237,7 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   in this order: grid rounding to the dashboard snap size; edge magnet 8 px with
   sticky release after 12 px; per-axis candidates — siblings 5 px (edges and
   centres), canvas centre lines 8 px (wins ties by 2 px), equal spacing 8 px —
-  smallest distance wins; clamp to the working area. Magenta dashed guides for
+  smallest distance wins; clamp to the working area. Pink dashed guides for
   every candidate matching the winner; spacing badges when both gaps are equal
   within 3 px. `Ctrl`/`⌘` held, or the `Snap` toggle off, disables all of it.
   Library drops place the element's **top-left** at the drop point.
@@ -929,7 +934,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   - [x] **9.13b** Table: rows with a name and up to four entities, column titles, a
     total.
   - [x] **9.13c** Sensor card: a second line and colors by state.
-  - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.
+  - [x] **9.13d** Bars: a style of Gauge and an option of Sensor list.
   - [ ] **9.13e** Column grid with margin and gap that snapping can use.
   - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the
     review of an import.
@@ -2389,13 +2394,14 @@ the same display.
     What the card says about a running rule comes with the rules (15.2).
   - [ ] The tests with rules came with 15.3a, except those with real triggers, which come with
     15.2b. Those with lists come with 15.7.
-- [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
+- [x] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
   everything else, and the editor and the Media Source show it for the linked display, so all
   pictures stay the same. A send to other displays shows the battery of each.
   - [x] **15.11a** The mark in every picture, and a command for the panel that turns it off for a
     display. Crossing 15 % or 20 % sends nothing by itself. The next update brings it.
-  - [ ] **15.11b** The switch on the card of the display, and a note in the editor.
+  - [x] **15.11b** The switch on the card of the display, which also says that the battery is low,
+    and a note in the editor.
 - [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
   displays for a set time, as large as it fits. It works like an urgent rule, so the display then
   goes back to what it should show.
@@ -2444,7 +2450,7 @@ the same display.
   - Test cancellation, an incompatible dashboard in a rule and a successful copy. Edit the
     copy and check after a restart that only the destination follows the new times.
 
-- [ ] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
+- [x] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
   the original picture, its time and the destination. `Resend` sends the same PNG with the
   original delivery settings, even if the dashboard or its data has changed. Never draw it
   again. Keep recent pictures in memory with a total byte limit. If a picture has expired or
@@ -2456,7 +2462,8 @@ the same display.
   - [x] **15.16a** The backend: the pictures of the last 20 sends of each display, 16 MiB together.
     The last one of each display that is known to have arrived goes last. Two commands for the panel
     show a picture and send it again. A display that needs another size now is refused.
-  - [ ] **15.16b** Picture and "Send again" in the last sends of the panel.
+  - [x] **15.16b** Picture and "Send again" in the last sends of the panel. The dialog shows the
+    picture upright and says of when it is, what became of it and what the display shows after it.
 
 Steps 15.7–15.9 and 15.11–15.16 each bring their own tests with simulated time.
 
@@ -2746,7 +2753,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Header of 48 px with buttons of 25 px | The height and buttons of Home Assistant (2.1) | Studio lines up with the sidebar, and larger buttons are easier to press |
 | Tab row, floating toolbar, info button and list of undo steps at the canvas | One toolbar, and none of the others (2.3) | One dashboard is open at a time. Undo has its buttons, and earlier versions are kept (13.10) |
 | Properties have icons on the sections, a `Hidden` switch and `Visibility` as the last section | No icons and no switch. The visibility is the last field of `Layout` (2.5) | The tree, the context menu and the keyboard hide elements |
-| Strips along the edges resize too | Only the eight squares (2.7) | Small elements must stay movable. The size can also be typed |
+| Strips along the edges resize too | Only the eight squares (2.7). On a small element they reach less far inside or stand outside its frame | Small elements must stay movable. The size can also be typed |
 | One finger pans | It moves the selected element, and the view everywhere else (2.10, planned) | A finger has to do both, and a full display has no empty place to move the view from |
 | Side panels become rails in a small window | One bar with tabs at the bottom opens them (7.2, planned) | The canvas keeps the full width, and all panels open in the same way |
 | Shift+arrow nudges 10 px | Nudges by the dashboard snap size | Consistent with snap setting |

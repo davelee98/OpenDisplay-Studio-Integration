@@ -258,6 +258,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | Helper | Use |
 |---|---|
 | `compose(context, layout)` | Lay a row/column/grid/stack description out inside the box with `odl-layout`. |
+| `bar`, `colored_bar`, `bar_share` | A bar for `compose` that is filled as far as a value is on a scale, in one color or in those of its ranges. |
 | `Look.of(context)` | The ink and paper colors, the frame and its corner radius, from the appearance options. |
 | `text`, `icon`, `rectangle`, `line`, `progress_bar` | Build single ODL elements. `text` can have several lines. |
 | `fit_text(value, width, maximum)` | Largest font size at which `value` fits, measured with the renderer's own fonts. |

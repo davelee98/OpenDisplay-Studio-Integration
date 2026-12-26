@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from . import OpenDisplayStudioData
+    from .display_battery import Battery
 
 # What a user can change of a schedule. Its values are checked where they are stored.
 SCHEDULE_KEYS: Final = (
@@ -135,8 +136,8 @@ def _describe_battery(hass: HomeAssistant, device_id: str) -> dict[str, Any] | N
     battery = studio.display_batteries.get(device_id)
     if battery is None:
         return None
-    is_mark_shown = studio.display_settings.has_battery_mark(device_id)
-    return {**battery.as_dict(), "isMarkShown": is_mark_shown}
+    settings = studio.display_settings.shown(device_id)
+    return {**battery.as_dict(), "isMarkShown": settings.has_battery_mark}
 
 
 def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str, Any]:
@@ -205,12 +206,13 @@ def websocket_subscribe_displays(
     """Tell what each display shows by itself and what waits, now and at each change."""
     studio = _studio(hass)
     told: list[dict[str, Any]] | None = None
-    # Whether the battery of each display was low then, None without one.
-    were_low: dict[str, bool | None] = {}
+    # What the panel was told of the batteries, as `seen_battery` returns it.
+    told_batteries: dict[str, Battery | bool] = {}
 
-    def is_low(device_id: str) -> bool | None:
+    def seen_battery(device_id: str) -> Battery | bool:
+        """Return a low battery with its level, else whether there is one."""
         battery = studio.display_batteries.get(device_id)
-        return None if battery is None else battery.is_low
+        return battery if battery and battery.is_low else battery is not None
 
     @callback
     def tell(*_change: Any) -> None:
@@ -222,7 +224,8 @@ def websocket_subscribe_displays(
         if displays == told:
             return
         told = displays
-        were_low.update({one["deviceId"]: is_low(one["deviceId"]) for one in displays})
+        device_ids = [display["deviceId"] for display in displays]
+        told_batteries.update({one: seen_battery(one) for one in device_ids})
         event: dict[str, Any] = {"displays": displays}
         if not studio.schedules.is_readable:
             event["error"] = "schedules_unreadable"
@@ -233,8 +236,8 @@ def websocket_subscribe_displays(
 
     @callback
     def tell_of_battery(device_id: str) -> None:
-        """Tell when a battery gets low or is charged, and not each percent."""
-        if is_low(device_id) != were_low.get(device_id):
+        """Tell when a battery gets low or is charged, and each percent of a low one."""
+        if seen_battery(device_id) != told_batteries.get(device_id):
             tell()
 
     rules = RuleChecks(hass, tell)

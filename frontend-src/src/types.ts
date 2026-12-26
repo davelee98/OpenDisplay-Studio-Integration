@@ -1330,6 +1330,18 @@ export interface LastSend {
   picture: SentPictureState | null;
 }
 
+/** A picture as the display got it, with all that is needed to send it again. */
+export interface SentPicture {
+  /** A `data:` address. */
+  picture: string;
+  /** How far the dashboard turned it clockwise. Whoever shows it turns it back. */
+  rotation: number;
+  /** Names it, because an entry of several failures gets the picture of the last one. */
+  digest: string;
+  /** When it was sent first. The entry can have begun before that. */
+  at: string;
+}
+
 /** The last sends to one display, the newest first, told at first and at each change. */
 export interface SendsNews {
   sends: LastSend[];

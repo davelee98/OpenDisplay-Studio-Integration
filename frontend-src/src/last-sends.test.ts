@@ -336,3 +336,21 @@ describe("in other languages", () => {
     ).toBe(often);
   });
 });
+
+describe("the picture of a send", () => {
+  it("is missed in the note only if it was there", () => {
+    expect(row().note).toBe("");
+    expect(row({ picture: null }).note).toBe("");
+    expect(row({ picture: "no_room" }).note).toBe(
+      "The picture is no longer there. Studio keeps only the latest ones."
+    );
+    expect(row({ picture: "restarted" }).note).toContain(
+      "only until Home Assistant restarts"
+    );
+  });
+
+  it("is missed after what the note says already", () => {
+    const failed = row({ picture: "no_room", result: "failed", count: 3 });
+    expect(failed.note).toMatch(/^3 times since .+\. The picture is no longer/);
+  });
+});
