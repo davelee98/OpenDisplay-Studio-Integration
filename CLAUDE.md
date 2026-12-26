@@ -135,6 +135,8 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
 - Describe the layout and let `sdk.compose` place it. Use the `sdk` helpers, and `sdk.Look` for the
   shared `appearance` options.
 - A broken package is reported and skipped. A missing one keeps its item and draws a placeholder.
+- An uploaded package is read as data only. Nothing of it runs or is written to the disk before an
+  administrator has confirmed exactly that file.
 - Rename, remove or limit an option or source of a released widget only with a new version and a
   migration in `migrations.py`. Never reuse an old key for another meaning.
 - Every built-in has `states.yml` (with a `missing-sources` state), `preview.yml` and English
