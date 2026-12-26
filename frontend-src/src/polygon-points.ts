@@ -56,6 +56,14 @@ export const setPointCoordinate = (
 export const movePoint = (points: Point[], index: number, to: Point): Point[] =>
   points.map((point, at) => (at === index ? to : point));
 
+/** The points that are joined to one: those before and after it, or the other end of a line. */
+export const pointsBeside = (points: Point[], index: number): Point[] => {
+  const neighbours = [index - 1, index + 1].map(
+    (at) => (at + points.length) % points.length
+  );
+  return [...new Set(neighbours)].map((at) => points[at]);
+};
+
 /** A new point after `index`, at `point`. */
 export const insertPoint = (
   points: Point[],

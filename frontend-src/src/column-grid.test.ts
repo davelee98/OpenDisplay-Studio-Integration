@@ -73,6 +73,16 @@ describe("the lines of a column grid", () => {
     expect([y.starts[0], y.ends.at(-1)]).toEqual([28, 452]);
   });
 
+  it("are the same object until the display or the grid changes", () => {
+    const lines = linesOf();
+    // Every change of a dashboard begins with a copy of it.
+    expect(columnLines(structuredClone(displayWith()))).toBe(lines);
+    expect(linesOf({ width: 640 })).not.toEqual(lines);
+    expect(linesOf({ padding: 4 })).not.toEqual(lines);
+    expect(linesOf({ columnGrid: { ...GRID, gap: 4 } })).not.toEqual(lines);
+    expect(linesOf()).toEqual(lines);
+  });
+
   it("has none without a grid, or where the grid has no room", () => {
     expect(columnLines(displayWith({ columnGrid: undefined }))).toBeUndefined();
     expect(

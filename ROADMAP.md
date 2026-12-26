@@ -2778,7 +2778,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Shift+arrow nudges 10 px | Nudges by the dashboard snap size | Consistent with snap setting |
 | Drop from the library centres the element on the pointer | Top-left at the drop point, grid-rounded | Matches the reference designer (measured) |
 | Fixed 5 px grid | Grid step is the dashboard `snapSize`; all other thresholds as measured | Displays differ in resolution; user already sets snap size |
-| No columns to snap to | Edges go to the columns and rows of a dashboard from 8 px away. `Shift` + arrow goes to the next one (9.13e) | Things line up without calculating, as in the mockups of the community |
+| No columns to snap to | Edges go to the columns and rows of a dashboard from 8 px away. `Shift` + arrow goes to the next one and stops at the last (9.13e) | Things line up without calculating, as in the mockups of the community |
 | — (not an LVGL matter) | Document `schemaVersion` stays 1 and shape changes ship without migrations until the first public release of the dashboard model | Pre-release; the model changes shape every phase (flat list → tree → containers) |
 | One field holds either a literal or an expression | Item `expressions` map beside the literals | Literals keep their shape (typed TS/Python, `ha-form`), switching the `{}` toggle off restores the value without loss |
 | — (not an LVGL matter) | A dashboard has a `mode`; a basic one is a grid of regions with a widget in each, edited in its own editor | A simpler way to make a screen for those who do not need free placement; a basic dashboard can only be copied as an advanced one |

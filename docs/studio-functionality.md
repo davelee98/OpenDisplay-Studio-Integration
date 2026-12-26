@@ -351,11 +351,14 @@ moves it. The points of a small line or polygon do not.
 - Snap to pixels or to columns, chosen with nothing selected. With columns, the left and top
   edges of an element or a selection go to where a column or row starts, and the right and bottom
   edges to where one ends, from 8 px away. Between them nothing is rounded. A nearer line of
-  another element wins. Points of lines and polygons and new elements snap too. Elements in a
-  container use the snap size. `Grid` always shows the columns; without it they show during a drag.
+  another element wins. A column also wins over the edges and the center of the display when it is
+  as near. Points of lines and polygons snap too, and a level line stays level. A new element
+  goes to a close column with its left edge and to a close row with its top edge, but never off
+  the display. Elements in
+  a container use the snap size. `Grid` always shows the columns; without it they show during a drag.
   Where the columns have no room, the editor says so and snaps to pixels.
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
-  step, which goes to the next column if there are columns. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
+  step, which goes to the next column if there are columns and stops at the last one. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
   to 15° increments. Whole-display rotation is separate.
 - Drag an element within, into, out of or between containers that arrange their elements. A
   marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and

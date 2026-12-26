@@ -1326,7 +1326,7 @@ export const german: StringsOverride = {
       `Eine Spalte ist ${width} breit und eine Zeile ${height} hoch.`,
     noRoom:
       "Für diese Spalten und Zeilen ist kein Platz. Bis dahin rasten Elemente an Pixeln ein. Wähle weniger, oder einen kleineren Rand oder Abstand.",
-    help: "Die Spalten liegen innerhalb des äußeren Rands. Sie helfen nur beim Platzieren und sind in keinem Bild. Elemente in einem Container rasten weiter an Pixeln ein.",
+    help: "Die Spalten liegen innerhalb des äußeren Rands. Sie helfen nur beim Platzieren und sind in keinem Bild. Elemente in einem Container rasten weiter an Pixeln ein. Den Rasterschritt dafür findest du unter Dashboard-Einstellungen → Erweiterte Display-Optionen.",
     snap: (columns: number, rows: number): string =>
       `Einrasten ${columns} × ${rows}`,
     shownTitle:

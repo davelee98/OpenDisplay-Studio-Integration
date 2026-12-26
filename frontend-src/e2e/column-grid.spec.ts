@@ -2,6 +2,7 @@ import { parse } from "yaml";
 import { expect, test, type Page } from "@playwright/test";
 import {
   exportAs,
+  libraryItem,
   openDashboard,
   openGallery,
   withoutRandomUuid,
@@ -10,12 +11,13 @@ import {
   board,
   button,
   container,
+  items,
   outline,
   placeOf,
   row,
 } from "./layout-helpers";
 import { dragWithFinger } from "./touch-helpers";
-import type { ItemBounds, StudioItem } from "../src/types";
+import type { ItemBounds, PrimitiveItem, StudioItem } from "../src/types";
 
 /** Snapping to columns and rows, and showing them on the canvas. */
 
@@ -49,9 +51,19 @@ const ITEMS = [
 ];
 /** Columns start at 10, 75, 140 … and end at 65, 130, 195 …; rows start at 10, 82, 155, 227. */
 const COLUMN_GRID = { columns: 6, rows: 4, margin: 10, gap: 10 };
+const SMALL = { width: 296, height: 128, profileId: "custom" };
 const DASHBOARDS = [
   board("Plain", ITEMS),
   board("Columns", ITEMS, { columnGrid: COLUMN_GRID }),
+  board("Empty", [], { columnGrid: COLUMN_GRID }),
+  board("Half", [rectangle("half", { x: 40, y: 42, width: 142, height: 20 })], {
+    ...SMALL,
+    columnGrid: { columns: 12, rows: 8, margin: 4, gap: 4 },
+  }),
+  board("Small and empty", [], {
+    ...SMALL,
+    columnGrid: { columns: 12, rows: 8, margin: 4, gap: 4 },
+  }),
 ];
 
 const grid = (page: Page) => page.locator("ods-column-grid");
@@ -81,6 +93,12 @@ const drag = async (
   await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
   await page.mouse.up();
 };
+/** The left and the top of each rectangle, as stored. */
+const storedCorners = async (page: Page) =>
+  (await items(page)).map((item) => {
+    const { primitive } = item as PrimitiveItem;
+    return "x_start" in primitive ? [primitive.x_start, primitive.y_start] : [];
+  });
 const storedDisplay = async (page: Page) =>
   parse((await exportAs(page, "YAML")).text).dashboard.display;
 
@@ -223,6 +241,69 @@ test("Shift and an arrow go from column to column", async ({ page }) => {
   await pressTo("Shift+ArrowDown", [140, 82]);
   await pressTo("Shift+ArrowLeft", [75, 82]);
   await pressTo("ArrowLeft", [74, 82]);
+});
+
+test("a held key stops at the last column", async ({ page }) => {
+  await open(page, "Columns");
+  await outline(page, "one").click();
+
+  for (let press = 0; press < 9; press += 1) {
+    await page.keyboard.press("Shift+ArrowRight");
+  }
+
+  await expect
+    .poll(async () => (await placeOf(outline(page, "one")))[0])
+    .toBe(335);
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(async () => (await placeOf(outline(page, "one")))[0])
+    .toBe(336);
+});
+
+test("an element as wide as half the columns stays on them", async ({
+  page,
+}) => {
+  await open(page, "Half");
+  await select(page, "half");
+
+  // To 5, a pixel beside the first column and one beside the center of the display.
+  await drag(page, await middleOf(page, "half"), -35, 0);
+
+  expect(await storedCorners(page)).toEqual([[4, 42]]);
+});
+
+const newPlace = async (page: Page) =>
+  placeOf(page.locator(".selection.selected"));
+
+test("a new element is on the display, at a column that is close", async ({
+  page,
+}) => {
+  await open(page, "Small and empty");
+
+  await libraryItem(page, "Rectangle").click();
+
+  expect(await storedCorners(page)).toEqual([[4, 4]]);
+});
+
+test("an element of the library is not rounded to the snap size", async ({
+  page,
+}) => {
+  await open(page, "Empty");
+  const canvas = await page.locator(".canvas").boundingBox();
+  if (!canvas) throw new Error("The canvas is not visible");
+  const dropAt = async (x: number): Promise<number> => {
+    const tile = await libraryItem(page, "Rectangle").boundingBox();
+    if (!tile) throw new Error("The tile is not visible");
+    const from = { x: tile.x + 20, y: tile.y + tile.height / 2 };
+    await drag(page, from, canvas.x + x - from.x, canvas.y + 150 - from.y);
+    const [left] = await newPlace(page);
+    await button(page, "Undo").click();
+    return left;
+  };
+
+  const first = await dropAt(206);
+  expect(await dropAt(207)).toBe(first + 1);
+  expect(await dropAt(208)).toBe(first + 2);
 });
 
 test("without the Grid button the columns show while something moves", async ({

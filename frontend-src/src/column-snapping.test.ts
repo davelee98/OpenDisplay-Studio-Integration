@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { itemBounds } from "./geometry";
+import { columnLines, defaultColumnGrid } from "./column-grid";
+import { itemBounds, workingArea } from "./geometry";
 import {
   dragPoint,
   moveSelection,
@@ -9,6 +10,13 @@ import {
   snapTargetsFor,
 } from "./selection-gesture";
 import type { ResizeHandle } from "./resize";
+import {
+  resizeSnapAdjustment,
+  snapAdjustment,
+  type AxisLines,
+  type SnapTargets,
+  type StickyState,
+} from "./snapping";
 import {
   containerItem,
   dashboardWith,
@@ -170,15 +178,106 @@ describe("resizing with a column grid", () => {
   });
 });
 
+/** Every stretch from the start of a field to the end of that one or of a later one. */
+const spansOf = ({ starts, ends }: AxisLines): Array<[number, number]> =>
+  starts.flatMap((start, first) =>
+    ends.slice(first).map((end): [number, number] => [start, end])
+  );
+
+const SIZES = [
+  [296, 128],
+  [250, 122],
+  [400, 300],
+  [648, 480],
+  [960, 540],
+  [800, 480],
+];
+
+describe.each(
+  SIZES.flatMap(([width, height]) => [
+    [`${width} × ${height}`, { width, height }, {}] as const,
+    [`${width} × ${height}, gap 4`, { width, height }, { gap: 4 }] as const,
+  ])
+)("elements that fill fields: %s", (_name, size, spaces) => {
+  const { display } = dashboardWith([], size);
+  const columnGrid = { ...defaultColumnGrid(display), ...spaces };
+  const parent = workingArea({ display });
+  const columns = columnLines({ ...display, columnGrid });
+  if (!columns) throw new Error("The grid has no room");
+  const targets: SnapTargets = { siblings: [], parent, columns };
+  /** Along the other axis it is where nothing pulls it. */
+  const boxAlong = (axis: "x" | "y", start: number, end: number): ItemBounds =>
+    axis === "x"
+      ? { x: start, y: -500, width: end - start, height: 7 }
+      : { x: -500, y: start, width: 7, height: end - start };
+  const CASES = [
+    { axis: "x", pull: "dx", handles: ["w", "e"] },
+    { axis: "y", pull: "dy", handles: ["n", "s"] },
+  ] as const;
+
+  it.each(CASES)("stay where they are let go along $axis", (one) => {
+    const { axis, pull } = one;
+    const middle = parent[axis] + parent[axis === "x" ? "width" : "height"] / 2;
+    const pulledOff = spansOf(columns[axis]).filter(([start, end]) => {
+      const box = boxAlong(axis, start, end);
+      const held: StickyState[] = [0, 1, 2].map((own) => ({
+        [axis]: { own, line: middle },
+      }));
+      return [undefined, ...held].some(
+        (sticky) => snapAdjustment(box, targets, sticky)[pull] !== 0
+      );
+    });
+    expect(pulledOff).toEqual([]);
+  });
+
+  it.each(CASES)("keep each edge that is resized along $axis", (one) => {
+    const { axis, pull, handles } = one;
+    const pulledOff = spansOf(columns[axis]).filter(([start, end]) =>
+      handles.some(
+        (handle) =>
+          resizeSnapAdjustment(boxAlong(axis, start, end), handle, targets)[
+            pull
+          ] !== 0
+      )
+    );
+    expect(pulledOff).toEqual([]);
+  });
+});
+
+describe("the center of the display beside columns", () => {
+  const SMALL = { width: 296, height: 128 };
+  const small = (box: ItemBounds): Dashboard =>
+    dashboardWith([rectangle("a", box)], {
+      ...SMALL,
+      columnGrid: { columns: 12, rows: 8, margin: 4, gap: 4 },
+    });
+
+  it("does not pull an edge into the gap between two columns", () => {
+    const half = { x: 40, y: 40, width: 142, height: 20 };
+    // The sixth column ends at 146, and the display has its center at 148.
+    for (const to of [3, 4, 5, 6, 7]) {
+      expect(moved(small(half), ["a"], to - 40, 0)[0].x).toBe(4);
+    }
+    const end = resized(small(half), "a", "e", { dx: -34, dy: 0 });
+    expect(itemBounds(end).width).toBe(106);
+  });
+
+  it("still takes the middle of an element where no column is close", () => {
+    // The nearest column starts 5 pixels before it, and the nearest one ends 5 after it.
+    const between = { x: 40, y: 40, width: 34, height: 20 };
+    expect(moved(small(between), ["a"], 91, 0)[0].x).toBe(131);
+  });
+});
+
 describe("points and new elements with a column grid", () => {
-  const line = (): StudioItem => {
+  const line = (y = 100): StudioItem => {
     const item = rectangleItem("line");
     item.primitive = {
       type: "line",
       x_start: 100,
-      y_start: 100,
+      y_start: y,
       x_end: 200,
-      y_end: 100,
+      y_end: y,
       width: 1,
     };
     return item;
@@ -205,6 +304,57 @@ describe("points and new elements with a column grid", () => {
     // The last pixel of a column that ends at 264.
     expect(endAt(61)).toBe(263);
     expect(endAt(33, false)).toBe(235);
+  });
+
+  /** Where the second end of a level line is after a drag. A row starts at 126. */
+  const levelAfter = (y: number, by: { x: number; y: number }): unknown => {
+    const dashboard = boardWith([line(y)]);
+    const [item] = dashboard.items;
+    if (item.kind !== "primitive") throw new Error("It is no primitive");
+    const lines = columnLines(dashboard.display);
+    const options = { snapEnabled: true, definitions };
+    const after = dragPoint(item, 1, by, dashboard, options, lines);
+    return after && "y_end" in after.primitive && after.primitive.y_end;
+  };
+
+  it("keeps a line level while one end is dragged along it", () => {
+    expect(levelAfter(130, { x: 40, y: 0 })).toBe(130);
+    // A hand is not that steady.
+    expect(levelAfter(130, { x: 40, y: 2 })).toBe(130);
+    expect(levelAfter(130, { x: 40, y: -2 })).toBe(130);
+  });
+
+  it("lets the point beside it win over a row that is farther away", () => {
+    expect(levelAfter(122, { x: 40, y: 1 })).toBe(122);
+    expect(levelAfter(130, { x: 40, y: -3 })).toBe(126);
+    expect(levelAfter(150, { x: 40, y: -25 })).toBe(126);
+  });
+
+  it("keeps a new element on the display", () => {
+    const small = dashboardWith([], {
+      width: 296,
+      height: 128,
+      columnGrid: { columns: 12, rows: 8, margin: 4, gap: 4 },
+    });
+    const { width, height } = small.display;
+    for (let x = 0; x <= width - 148; x += 1) {
+      for (let y = 0; y <= height - 64; y += 1) {
+        const added = rectangle("new", { x, y, width: 148, height: 64 });
+        pullToColumns(added, small);
+        const { x: left, y: top } = itemBounds(added);
+        const place = `${x}, ${y} → ${left}, ${top}`;
+        expect(left >= 0 && left <= width - 148, place).toBe(true);
+        expect(top >= 0 && top <= height - 64, place).toBe(true);
+      }
+    }
+  });
+
+  it("pulls a new element by its left and top edge only", () => {
+    const dashboard = boardWith([]);
+    // The right edge is 3 pixels before the end of a column, the left one is near none.
+    const added = rectangle("new", { ...BOX, x: 220, y: 215 });
+    pullToColumns(added, dashboard);
+    expect(itemBounds(added).x).toBe(220);
   });
 
   it("pulls a new element to a column that is close", () => {

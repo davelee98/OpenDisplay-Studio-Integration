@@ -1038,7 +1038,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Move up, Move down | <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>, arrange bar, context menus | Move the element one row up or down in the tree |
 | Align | arrange bar | Put the edges or the middles of the selection on one line |
 | Space out evenly | arrange bar | Make the gaps between the elements equal |
-| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size or to the next column. In a container that arranges its elements the arrow keys change the order. In Basic the arrow keys move the widget to the next region |
+| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size or as far as the next column. In a container that arranges its elements the arrow keys change the order. In Basic the arrow keys move the widget to the next region |
 | Save | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save the dashboard |
 | Design / ODL | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated ODL |
 | Zoom in, out, reset | <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Change the view |

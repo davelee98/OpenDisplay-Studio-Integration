@@ -77,10 +77,10 @@ const axisLines = (
   };
 };
 
-/** Where the fields of the grid are on the display; nothing where they have no room. */
-export const columnLines = (display: Display): ColumnLines | undefined => {
-  const { columnGrid: grid } = display;
-  if (!grid) return undefined;
+const linesOn = (
+  display: Display,
+  grid: ColumnGrid
+): ColumnLines | undefined => {
   const area = workingArea({ display });
   const isPossible =
     hasRoom(area.width, grid.columns, grid) &&
@@ -90,6 +90,23 @@ export const columnLines = (display: Display): ColumnLines | undefined => {
     x: axisLines(area.x, area.width, grid.columns, grid),
     y: axisLines(area.y, area.height, grid.rows, grid),
   };
+};
+
+/** The last lines, with the numbers that they depend on. */
+let latest: { key: string; lines?: ColumnLines } | undefined;
+
+/**
+ * Where the fields of the grid are on the display; nothing where they have no room. While
+ * something is dragged the dashboard is a new object on every move, but its lines stay the
+ * same object, so that nothing is drawn anew for them.
+ */
+export const columnLines = (display: Display): ColumnLines | undefined => {
+  const { width, height, padding, columnGrid: grid } = display;
+  if (!grid) return undefined;
+  const numbers = GRID_KEYS.map((key) => grid[key]);
+  const key = [width, height, padding, ...numbers].join();
+  if (latest?.key !== key) latest = { key, lines: linesOn(display, grid) };
+  return latest.lines;
 };
 
 /** How long the fields along an axis are, which differs by one pixel at most. */

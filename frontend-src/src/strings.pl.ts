@@ -1309,7 +1309,7 @@ export const polish: StringsOverride = {
       `Kolumna ma ${width} szerokości, a wiersz ${height} wysokości.`,
     noRoom:
       "Nie ma miejsca na te kolumny i wiersze. Do tego czasu elementy są przyciągane do pikseli. Wybierz ich mniej albo mniejszy margines lub odstęp.",
-    help: "Kolumny leżą wewnątrz marginesu zewnętrznego. Pomagają tylko rozmieszczać elementy i nie ma ich na żadnym obrazie. Elementy w kontenerze są nadal przyciągane do pikseli.",
+    help: "Kolumny leżą wewnątrz marginesu zewnętrznego. Pomagają tylko rozmieszczać elementy i nie ma ich na żadnym obrazie. Elementy w kontenerze są nadal przyciągane do pikseli. Krok przyciągania znajdziesz w: Ustawienia dashboardu → Zaawansowane ustawienia wyświetlacza.",
     snap: (columns: number, rows: number): string =>
       `Przyciąganie ${columns} × ${rows}`,
     shownTitle:
