@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
@@ -13,6 +14,7 @@ from PIL import Image, ImageChops
 from custom_components.opendisplay_studio import (
     compiler,
     delivery,
+    display_entries,
     rendering,
 )
 from custom_components.opendisplay_studio.battery_mark import battery_mark
@@ -559,15 +561,18 @@ class TestTheSwitch:
 
         assert in_file(hass_storage) == {hall: {"later": 1, **margins}}
 
+    @pytest.mark.parametrize("is_shown", [False, True])
     @pytest.mark.parametrize("damage", ["no", 0, None])
-    async def test_a_damaged_entry_is_kept_and_does_nothing(
+    async def test_a_damaged_entry_is_kept_and_does_nothing(  # noqa: PLR0913
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
         hass_storage: dict[str, Any],
         call: Call,
+        caplog: pytest.LogCaptureFixture,
         *,
         damage: Any,
+        is_shown: bool,
     ) -> None:
         hall = add_display(hass, "Hall")
         entry = {
@@ -579,13 +584,93 @@ class TestTheSwitch:
 
         settings = studio.display_settings
         assert "lowBatteryMark must be true or false" in str(settings.error(hall))
+        assert "the mark of a low battery" in caplog.text
         assert settings.has_battery_mark(hall)
         assert settings.margins(hall)._asdict() == NOTHING
         assert in_file(hass_storage) == {hall: entry}
-        await call(SET, device_id=hall, shown=False)
+        told: list[str] = []
+        settings.async_listen_to_changes(lambda _hall, what: told.append(what))
+        await call(SET, device_id=hall, shown=is_shown)
 
         assert settings.error(hall) is None
-        assert in_file(hass_storage) == {hall: {"lowBatteryMark": False}}
+        # The margins count again, so the picture changes even with a full battery.
+        margins = {"margins": MARGINS, "configuredRotation": 0}
+        mark = {} if is_shown else {"lowBatteryMark": False}
+        assert in_file(hass_storage) == {hall: {**margins, **mark}}
+        assert settings.margins(hall)._asdict() == MARGINS
+        assert told == ["margins"]
+
+    @pytest.mark.parametrize(
+        "damage",
+        [{"margins": {"top": -1}}, {"margins": MARGINS, "configuredRotation": 45}],
+    )
+    async def test_damaged_margins_do_not_come_back_and_leave_the_mark_off(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hass_storage: dict[str, Any],
+        call: Call,
+        *,
+        damage: dict[str, Any],
+    ) -> None:
+        hall, desk = add_display(hass, "Hall"), add_display(hass, "Desk")
+        entry = {**damage, "lowBatteryMark": False}
+        await self.put(studio, hass_storage, {hall: entry, desk: entry})
+
+        await call("set_display_margins", device_id=hall, margins=MARGINS)
+        await call(SET, device_id=desk, shown=False)
+
+        margins = {"margins": MARGINS, "configuredRotation": 0}
+        off = {"lowBatteryMark": False}
+        assert in_file(hass_storage) == {hall: {**margins, **off}, desk: off}
+        assert studio.display_settings.error(hall) is None
+
+    async def test_two_changes_close_together_are_both_told(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hass_ws_client: Callable[..., Coroutine[Any, Any, Any]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        hall = add_display(hass, "Hall")
+        settings = studio.display_settings
+        told: list[bool] = []
+        settings.async_listen_to_changes(
+            lambda device_id, _what: told.append(settings.has_battery_mark(device_id))
+        )
+        saving, go_on = asyncio.Event(), asyncio.Event()
+        save_file = display_entries.async_save_confirmed
+
+        async def hold(*arguments: Any) -> None:
+            saving.set()
+            await go_on.wait()
+            await save_file(*arguments)
+
+        monkeypatch.setattr(display_entries, "async_save_confirmed", hold)
+        both_asked = asyncio.Event()
+        ask = settings.async_set_battery_mark
+        asked_for: list[bool] = []
+
+        async def note(*arguments: Any, is_shown: bool) -> None:
+            asked_for.append(is_shown)
+            if len(asked_for) == 2:
+                both_asked.set()
+            await ask(*arguments, is_shown=is_shown)
+
+        monkeypatch.setattr(settings, "async_set_battery_mark", note)
+        client = await hass_ws_client()
+        command = {"type": f"opendisplay_studio/{SET}", "device_id": hall}
+
+        await client.send_json_auto_id({**command, "shown": False})
+        await saving.wait()
+        await client.send_json_auto_id({**command, "shown": True})
+        await both_asked.wait()
+        go_on.set()
+
+        answers = [await client.receive_json() for _ in range(2)]
+        assert all(answer["success"] for answer in answers)
+        assert settings.has_battery_mark(hall)
+        assert told == [False, True]
 
     async def test_a_file_that_cannot_be_read_is_never_written_over(
         self,
@@ -593,9 +678,11 @@ class TestTheSwitch:
         studio: OpenDisplayStudioData,
         hass_storage: dict[str, Any],
         call: Call,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         hall = add_display(hass, "Hall")
         stored = await self.put(studio, hass_storage, [])
+        assert "the mark of a low battery" in caplog.text
 
         answer = await call(SET, device_id=hall, shown=False)
 

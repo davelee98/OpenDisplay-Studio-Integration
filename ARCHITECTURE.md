@@ -154,8 +154,10 @@ next update draws it, and because the pixels differ it is sent.
 `lowBatteryMark: false` in the entry of a display turns the mark off. Nothing is stored while it is
 on. `opendisplay_studio/set_display_battery_mark` takes `device_id` and `shown`, for administrators
 only and also while the display is not loaded, and answers `{shown}`. The errors are
-`display_unknown` and `save_unconfirmed`. A change makes a display due that Studio keeps up to date,
-but only if its battery is low.
+`display_unknown` and `save_unconfirmed`. A wrong value makes the whole entry damaged, so its
+margins do not count either. When the user then changes the mark, the margins stay and count again
+if nothing is wrong with them, and the other way round. A change makes a display due that Studio
+keeps up to date, but only if its battery is low.
 
 `compose_preview` answers `batteryMark: true` if the picture has the mark. In this answer alone the
 battery sensor of the linked display is among the `dependencies`, unless the mark is turned off, so

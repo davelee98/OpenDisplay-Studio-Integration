@@ -68,28 +68,24 @@ def parse_settings(display: str, value: object) -> DisplaySettings:
     )
 
 
-def _without(stored: object, keys: Collection[str]) -> dict[str, Any]:
-    """Return the rest of a stored entry, also what a newer Studio put there."""
-    known = stored if isinstance(stored, dict) else {}
-    return {key: value for key, value in known.items() if key not in keys}
-
-
 SETTINGS: Final = EntryKind(
     name="displays",
     parse=parse_settings,
     damaged_entry=(
         "The settings of a display cannot be used. They are kept unchanged, and "
-        "dashboards are drawn there as if its frame hid nothing"
+        "dashboards are drawn there as if its frame hid nothing and the mark of a low "
+        "battery was on"
     ),
     damaged_file=(
         "Could not read the settings of the displays. Dashboards are drawn as if no "
-        "frame hid anything"
+        "frame hid anything and the mark of a low battery was on everywhere"
     ),
 )
 SETTINGS_KEY: Final = f"{DOMAIN}.{SETTINGS.name}"
 MARGIN_KEYS: Final = frozenset({"margins", "configuredRotation"})
 # Only stored while the user does not want the mark.
 BATTERY_MARK_KEY: Final = "lowBatteryMark"
+MARK_KEYS: Final = frozenset({BATTERY_MARK_KEY})
 
 
 class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
@@ -155,6 +151,28 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
             **({"marginsError": error} if error else {}),
         }
 
+    def _others(
+        self, device_id: str, stored: object, keys: Collection[str]
+    ) -> dict[str, Any]:
+        """
+        Return what stays in an entry when the user changes what `keys` say.
+
+        That is also what a newer Studio put there. Of a damaged entry, for which
+        `stored` is None, what Studio knows stays, if that can be used by itself.
+        """
+        if isinstance(stored, dict):
+            return {key: value for key, value in stored.items() if key not in keys}
+        damaged = self._data["displays"].get(device_id)
+        if not isinstance(damaged, dict):
+            return {}
+        kept = (MARGIN_KEYS | MARK_KEYS).difference(keys)
+        others = {key: value for key, value in damaged.items() if key in kept}
+        try:
+            parse_settings(device_id, others)
+        except DashboardValidationError:
+            return {}
+        return others
+
     async def async_set_margins(
         self,
         device_id: str,
@@ -174,7 +192,7 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
         check_room(name, parsed, size)
 
         def change(stored: object) -> dict[str, Any] | None:
-            others = _without(stored, MARGIN_KEYS)
+            others = self._others(device_id, stored, MARGIN_KEYS)
             if parsed == NO_MARGINS:
                 return others or None
             return {
@@ -190,16 +208,23 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
         self, device_id: str, name: str, *, is_shown: bool
     ) -> None:
         """Store whether a display shows the mark. `name` is for the error."""
-        was_shown = self.has_battery_mark(device_id)
+        before = DisplaySettings()
 
         def change(stored: object) -> dict[str, Any] | None:
-            others = _without(stored, {BATTERY_MARK_KEY})
+            nonlocal before
+            # Another change may have been saved while this one waited.
+            before = self.get(device_id) or before
+            others = self._others(device_id, stored, MARK_KEYS)
             if is_shown:
                 return others or None
             return {**others, BATTERY_MARK_KEY: False}
 
         await self._async_store(device_id, name, change)
-        if is_shown != was_shown:
+        after = self.get(device_id) or DisplaySettings()
+        if after.margins != before.margins:
+            # Those of a damaged entry count again.
+            self._change_listeners.tell(device_id, "margins")
+        elif after.has_battery_mark != before.has_battery_mark:
             self._change_listeners.tell(device_id, "battery_mark")
 
 
