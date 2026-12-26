@@ -121,6 +121,54 @@ word:
     entities:
       - {id: climate.hall, missing: false, name: Flur, attribute: hvac_action, state: "heating", display_state: "Heizen", unit: "", icon: thermostat, device_class: null, available: true, last_changed: ""}
 
+bar:
+  name: A water tank as a bar, lying in a wide frame
+  language: en
+  now: "2026-10-31T11:30:00+01:00"
+  options: {"style": "bar", "min": 0, "max": 1000, "decimals": "0"}
+  sources:
+    entities:
+      - {id: sensor.water_tank, label: Water tank}
+  data:
+    entities:
+      - {id: sensor.water_tank, missing: false, name: Water tank level, state: "430", display_state: "430", unit: "L", icon: water, device_class: volume_storage, available: true, last_changed: ""}
+
+bar-ranges:
+  name: A standing bar in the red range
+  language: en
+  now: "2026-10-31T11:30:00+01:00"
+  options: {"style": "bar", "orientation": "vertical", "ranges": [{"from": null, "color": "green"}, {"from": 40, "color": "yellow"}, {"from": 80, "color": "red"}]}
+  sources:
+    entities:
+      - {id: sensor.cpu_load, label: Processor}
+  data:
+    entities:
+      - {id: sensor.cpu_load, missing: false, name: Processor load, state: "91", display_state: "91", unit: "%", icon: chip, device_class: null, available: true, last_changed: ""}
+
+bar-negative:
+  name: A bar on a scale that starts below zero, in Polish
+  language: pl
+  now: "2026-10-31T11:30:00+01:00"
+  options: {"style": "bar", "min": -20, "max": 40}
+  sources:
+    entities:
+      - {id: sensor.outside, label: Na zewnątrz}
+  data:
+    entities:
+      - {id: sensor.outside, missing: false, name: Temperatura zewnętrzna, state: "-5.25", display_state: "-5,3", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+
+bar-unavailable:
+  name: A sensor that cannot be read has no bar
+  language: en
+  now: "2026-10-31T11:30:00+01:00"
+  options: {"style": "bar"}
+  sources:
+    entities:
+      - {id: sensor.gone, label: Gone}
+  data:
+    entities:
+      - {id: sensor.gone, missing: false, name: Gone, state: "unavailable", display_state: "unavailable", unit: "", icon: gauge, device_class: null, available: false, last_changed: ""}
+
 missing-sources:
   name: No entity chosen yet
   language: en

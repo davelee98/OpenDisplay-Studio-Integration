@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show a value as a bar. The Gauge has the new style "Bar", lying or standing, with its minimum and
+  maximum and the colors of its ranges. A Sensor list can show a bar beside each value with "Show
+  bars", all on one scale, to compare the temperatures of rooms. Gauges and lists you already have do
+  not change.
 - Give a Sensor card a second line, such as "Feels like 18.2 °C" under the temperature. Pick a second
   entity, write a text, or do both. Without a text the entity shows its name.
 - Color a Sensor card by its state, such as red for "Unlocked" and green for "Locked". Choose how many
