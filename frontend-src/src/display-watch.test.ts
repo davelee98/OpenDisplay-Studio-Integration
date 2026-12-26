@@ -68,6 +68,16 @@ describe("the displays", () => {
     controller.hostDisconnected?.();
     expect(subscriptions[0].isEnded).toBe(true);
     expect(listeners.size).toBe(0);
+
+    // A late answer can still draw an element that was taken away.
+    controller.hostUpdated?.();
+    await settle();
+    expect(subscriptions).toHaveLength(1);
+    expect(listeners.size).toBe(0);
+    controller.hostConnected?.();
+    controller.hostUpdated?.();
+    await settle();
+    expect(subscriptions).toHaveLength(2);
   });
 
   it("stay while the connection is lost, and are asked for again after it", async () => {

@@ -60,6 +60,14 @@ export const nameOf = (
   return dashboard?.id === dashboardId ? labelOf(dashboard.name) : undefined;
 };
 
+/** A dashboard or a step in a list. It is neither if only a newer Studio knows it. */
+export const targetOf = ({
+  show,
+}: {
+  show: unknown;
+}): { move?: unknown; dashboardId?: string | null } =>
+  typeof show === "object" && show !== null ? show : {};
+
 /** What a rule shows, and for how long. */
 export const ruleSentence = (
   rule: UsableRule,
@@ -68,9 +76,7 @@ export const ruleSentence = (
   clock: Clock
 ): string => {
   const text = strings.displays.rules;
-  // It may also be something that only a newer Studio knows.
-  const show = rule.show as Partial<Record<string, string | null>> | null;
-  const { move, dashboardId } = show ?? {};
+  const { move, dashboardId } = targetOf(rule);
   if (move === "next" || move === "previous") return text.moves[move];
   if (dashboardId === undefined) return text.otherShow;
   const { forMinutes, until } = rule;

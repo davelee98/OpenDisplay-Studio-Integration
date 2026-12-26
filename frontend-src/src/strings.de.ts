@@ -271,6 +271,7 @@ export const german: StringsOverride = {
     /** Asked before input that is not saved goes away. */
     leave: (display: string): string =>
       `Etwas, das du für ${display} geändert hast, ist nicht gespeichert. Trotzdem verlassen?`,
+    leaveSaving: "Die Änderung wird noch gespeichert. Trotzdem verlassen?",
     gone: (display: string): string =>
       `${display} gibt es in Home Assistant nicht mehr.`,
     goneUnsaved: (display: string): string =>
@@ -1804,7 +1805,7 @@ export const german: StringsOverride = {
     about: {
       overview: "Ein Blick auf das, was Sie bisher gebaut haben.",
       displays:
-        "Deine Displays und das Dashboard, das Studio auf jedem aktuell hält. Studio sendet es erneut, wenn sich darin etwas ändert. Änderungen werden hier sofort gespeichert.",
+        "Deine Displays und das Dashboard, das Studio auf jedem aktuell hält. Studio sendet es erneut, wenn sich darin etwas ändert. Die meisten Änderungen hier werden sofort gespeichert. Wo es einen Knopf „Speichern“ gibt, drücke ihn.",
       fonts:
         "Schriftarten bestimmen, wie jeder Text gezeichnet wird. Installieren Sie eine Schriftart einmal und wählen Sie sie dann im Feld Schriftart eines Elements oder Widgets.",
       widgets:

@@ -186,7 +186,7 @@ export const replacedDashboard = (
     : undefined;
 
 /** As the backend decides: the display a dashboard is made for always fits. */
-export const fits = (
+const fits = (
   { display }: Dashboard,
   { deviceId, width, height }: ScheduledDisplay
 ): boolean => {
@@ -236,6 +236,16 @@ export const dashboardChoices = (
     .map(({ id, name }) => ({ value: id, label: name }));
   if (!usual) return choices;
   return [{ value: usual.id, label: chosenLabel(usual) }, ...choices];
+};
+
+/** Why there is no dashboard to choose, or not every one that there is. */
+export const choicesHelp = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): string => {
+  if (display.width === null) return strings.displays.sizeUnknown;
+  const isAnyThere = dashboards.some((one) => canShow(display, one));
+  return isAnyThere ? "" : strings.displays.noneFits;
 };
 
 /** Reasons that end at a time that nobody knows, or that is told elsewhere. */

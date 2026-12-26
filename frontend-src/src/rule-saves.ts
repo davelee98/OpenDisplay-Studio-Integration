@@ -102,9 +102,13 @@ export class RuleSaves {
     }
   }
 
-  /** For failures that were told elsewhere, or that the user left behind. */
-  public forgetFailure(deviceId: string): void {
-    for (const saves of this.saves.values()) saves.forgetFailure(deviceId);
+  /** For failures that were told elsewhere, or that the user left behind: all, or of one rule. */
+  public forgetFailure(deviceId: string, ruleId?: string): void {
+    for (const [subject, saves] of this.saves) {
+      if (ruleId === undefined || subject === ruleId) {
+        saves.forgetFailure(deviceId);
+      }
+    }
   }
 
   /** Stores a change. Says why that did not work, in words for any place of the panel. */
@@ -113,7 +117,6 @@ export class RuleSaves {
     deviceId: string,
     change: RuleChange
   ): Promise<string> {
-    this.forgetFailure(deviceId);
     const subject = subjectOf(change);
     const name = nameIn(change);
     this.names.set(subject, name);

@@ -500,6 +500,9 @@ test("all times are those of Home Assistant", async ({ page }) => {
   );
   await expect(rule(page, "Morning")).toContainText("until 09:00");
   await expect(section(page)).toContainText(hint);
+  await edit(page, "Morning").click();
+  await expect(editor(page)).toContainText("until 09:00");
+  await expect(editor(page)).toContainText(hint);
 });
 
 test("a time that is over goes away without any news", async ({ page }) => {
@@ -585,6 +588,9 @@ test("a failure after the tab was left is told in the page", async ({
   await expect(page.locator("ods-app .guide-news")).toContainText(
     "Settings of Hallway display: Rule “Morning”: Studio could not check that this was saved."
   );
+  expect(await page.evaluate(() => window.__ODS_E2E__.displays.listening)).toBe(
+    0
+  );
 });
 
 test("a rule is edited on a page of its own, also with the keyboard", async ({
@@ -623,6 +629,14 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
   await save(page).click();
   await expect(save(page)).toHaveText("Saving…");
   await expect(nameField(page)).toHaveAttribute("readonly");
+  let question = "";
+  page.once("dialog", (dialog) => {
+    question = dialog.message();
+    return dialog.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  await expect(save(page)).toBeFocused();
+  expect(question).toBe("The change is still being saved. Leave anyway?");
   await save(page).click();
   await finishCommands(page);
   await expect(editor(page)).toHaveCount(0);
@@ -662,8 +676,21 @@ test("a refused dashboard is told at its field, and the input stays", async ({
   );
 });
 
-test("leaving a changed rule asks first", async ({ page }) => {
+test("leaving a rule asks only with changes, and hides no other failure", async ({
+  page,
+}) => {
   await openRules(page);
+  await onCommand(page, SET, { code: "save_unconfirmed" });
+  await onCommand(page, SET, "wait");
+  await turn(page, "Washing machine").click();
+  await edit(page, "Morning").click();
+  await finishCommands(page);
+  await page.keyboard.press("Escape");
+  await expect(edit(page, "Morning")).toBeFocused();
+  await expect(section(page).getByRole("alert")).toContainText(
+    "Rule “Washing machine”: Studio could not check"
+  );
+  const before = await callCount(page, SET);
   await edit(page, "Morning").click();
   await nameField(page).fill("Good morning");
   const questions: string[] = [];
@@ -691,7 +718,7 @@ test("leaving a changed rule asks first", async ({ page }) => {
   await page.getByRole("tab", { name: "Fonts" }).click();
   await expect(section(page)).toHaveCount(0);
   expect(questions).toHaveLength(3);
-  expect(await callCount(page, SET)).toBe(0);
+  expect(await callCount(page, SET)).toBe(before);
 });
 
 test("a rule without an answer stays open until it is known to be stored", async ({
@@ -706,9 +733,18 @@ test("a rule without an answer stays open until it is known to be stored", async
   await expect(nameField(page)).toHaveValue("Good morning");
   await expect(save(page)).not.toHaveAttribute("disabled");
 
+  // It was stored after all, but the user wants something else by now.
+  await nameField(page).fill("Sunrise");
   await setRules(page, [LAUNDRY, { ...MORNING, name: "Good morning" }]);
+  await expect(editor(page).getByRole("alert")).toHaveCount(0);
+  await expect(nameField(page)).toHaveValue("Sunrise");
+  await onCommand(page, SET, "drop");
+  await save(page).click();
+  await expect(editor(page).getByRole("alert")).toContainText(NO_ANSWER);
+
+  await setRules(page, [LAUNDRY, { ...MORNING, name: "Sunrise" }]);
   await expect(editor(page)).toHaveCount(0);
-  await expect(edit(page, "Good morning")).toBeFocused();
+  await expect(edit(page, "Sunrise")).toBeFocused();
   await expect(section(page).getByRole("alert")).toHaveCount(0);
 });
 
@@ -716,6 +752,33 @@ test("what happens to a rule elsewhere loses no input", async ({ page }) => {
   await openRules(page);
   await edit(page, "Morning").click();
   await nameField(page).fill("Good morning");
+  // An input method that is still composing keeps its text and its Escape.
+  await nameField(page).press("End");
+  const keyboard = await page.context().newCDPSession(page);
+  await keyboard.send("Input.imeSetComposition", {
+    text: "ni",
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  await expect(nameField(page)).toHaveValue("Good morningni");
+  await setRules(page, [LAUNDRY, { ...MORNING, until: "11:00" }]);
+  await expect(editor(page)).toContainText("Shows Weather until 11:00");
+  await expect(nameField(page)).toHaveValue("Good morningni");
+  await nameField(page).evaluate((field) =>
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        isComposing: true,
+        bubbles: true,
+        composed: true,
+      })
+    )
+  );
+  await expect(nameField(page)).toBeFocused();
+  await keyboard.send("Input.insertText", { text: "你" });
+  await expect(nameField(page)).toHaveValue("Good morning你");
+  await nameField(page).fill("Good morning");
+
   const others = { until: "10:00", enabled: false };
   await setRules(page, [LAUNDRY, { ...MORNING, ...others }]);
   await expect(editor(page)).toContainText("Shows Weather until 10:00");
@@ -725,10 +788,20 @@ test("what happens to a rule elsewhere loses no input", async ({ page }) => {
     "This rule was changed meanwhile."
   );
   await expect(nameField(page)).toHaveValue("Good morning");
+  // What comes while a save gets no answer is in the next one.
+  await onCommand(page, SET, "drop");
+  await onCommand(page, SET, "wait");
   await save(page).click();
+  await expect(save(page)).toHaveText("Saving…");
+  const later = { until: "12:00", enabled: true };
+  await setRules(page, [LAUNDRY, { ...MORNING, ...later, name: "Dawn" }]);
+  await finishCommands(page);
+  await expect(editor(page)).toContainText(NO_ANSWER);
+  await save(page).click();
+  await finishCommands(page);
   await expect(editor(page)).toHaveCount(0);
   expect(await lastCall(page, SET)).toMatchObject({
-    rule: { ...MORNING, ...others, name: "Good morning" },
+    rule: { ...MORNING, ...later, name: "Good morning" },
   });
 
   await edit(page, "Good morning").click();
@@ -819,7 +892,12 @@ test("it fits a phone in German", async ({ page }) => {
   await section(page)
     .getByRole("button", { name: `Bearbeiten: ${long}` })
     .click();
-  await editor(page).getByRole("textbox", { name: "Name" }).fill("");
+  await expect(editor(page).getByRole("textbox")).toHaveValue(long);
+  await expect(editor(page)).toContainText(/Zeigt Weather/);
+  expect(
+    await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+  await editor(page).getByRole("textbox").fill("");
   await expect(editor(page)).toContainText("Gib einen Namen");
   for (const control of await editor(page)
     .locator("button, select, input, ha-button")

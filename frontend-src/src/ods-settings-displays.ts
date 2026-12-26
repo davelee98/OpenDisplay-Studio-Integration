@@ -92,7 +92,7 @@ export class OdsSettingsDisplays extends LitElement {
   private details?: HTMLElementTagNameMap["ods-display-details"];
 
   /** The rule whose page is open in place of the details. */
-  @state() private openedRule?: { id: string };
+  @state() private openedRule?: { id: string; hasSent?: boolean };
   @query("ods-rule-page")
   private rulePage?: HTMLElementTagNameMap["ods-rule-page"];
   /** The rule whose page was just left. Its button gets the focus. */
@@ -216,8 +216,22 @@ export class OdsSettingsDisplays extends LitElement {
 
   /** Whether the user can go somewhere else, or wants to although something is not saved. */
   public mayLeave(): boolean {
-    if (this.unsaved.size === 0) return true;
-    return window.confirm(strings.displays.leave(this.openedName));
+    return this.mayLose([...this.unsaved]);
+  }
+
+  /** Asks if there are parts whose input is not stored. */
+  private mayLose(parts: string[]): boolean {
+    if (parts.length === 0) return true;
+    const isOnItsWay = parts.every((part) => part === "rule" && this.isSaving);
+    const { leave, leaveSaving } = strings.displays;
+    return window.confirm(isOnItsWay ? leaveSaving : leave(this.openedName));
+  }
+
+  /** Whether the rule on the open page is on its way. */
+  private get isSaving(): boolean {
+    const { openedRule, openedId, ruleSaves } = this;
+    if (!openedRule?.hasSent) return false;
+    return ruleSaves.ofRule(openedId, openedRule.id).isSaving;
   }
 
   private onEditRule(event: OdsEvent<"rule-edit">): void {
@@ -229,17 +243,19 @@ export class OdsSettingsDisplays extends LitElement {
   /** The details behind the page keep what was typed there. */
   private leaveRule(): void {
     const isUnsaved = this.unsaved.has("rule");
-    if (!isUnsaved || this.mayLeave()) this.closeRule();
+    if (this.mayLose(isUnsaved ? ["rule"] : [])) this.closeRule();
   }
 
   private closeRule(): void {
     if (!this.openedRule) return;
+    const { id, hasSent } = this.openedRule;
     // The page can close by itself while the user is somewhere else.
     const isHere = this.shadowRoot?.activeElement || hasNoFocus();
-    if (isHere) this.leftRuleId = this.openedRule.id;
+    if (isHere) this.leftRuleId = id;
     this.openedRule = undefined;
     this.unsaved.delete("rule");
-    this.ruleSaves.forgetFailure(this.openedId);
+    // Nobody saw the others, and the user gave up only this one.
+    if (hasSent) this.ruleSaves.forgetFailure(this.openedId, id);
   }
 
   private goBack(): void {
@@ -256,7 +272,8 @@ export class OdsSettingsDisplays extends LitElement {
   /** What is open inside keeps its Escape to itself. */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const isHere = event.composedPath().includes(this) || hasNoFocus();
-    const isUnused = !event.defaultPrevented && !event.repeat;
+    const isUnused =
+      !event.defaultPrevented && !event.repeat && !event.isComposing;
     if (event.key !== "Escape" || !isHere || !isUnused) return;
     const hasLevelAbove = this.openedRule !== undefined || this.hasList;
     if (!this.openedId || !hasLevelAbove) return;
@@ -343,27 +360,22 @@ export class OdsSettingsDisplays extends LitElement {
     this.tellIfLeft(display, failure, pauseSaves);
   }
 
+  /** From the list of the rules, or from the page of one. */
   private async onRuleChange(
-    display: ScheduledDisplay,
-    event: OdsEvent<"rule-change">
-  ): Promise<void> {
-    const { hass, ruleSaves } = this;
-    if (!hass) return;
-    const { change } = event.detail;
-    const failure = await ruleSaves.send(hass, display.deviceId, change);
-    this.tellIfLeft(display, failure, ruleSaves);
-  }
-
-  private async onRuleSave(
     display: ScheduledDisplay,
     event: OdsEvent<"rule-change">
   ): Promise<void> {
     const { hass, ruleSaves, openedRule } = this;
     if (!hass) return;
+    // A new change in the list takes the place of what is said there.
+    if (openedRule) openedRule.hasSent = true;
+    else ruleSaves.forgetFailure(display.deviceId);
     const { change } = event.detail;
     const failure = await ruleSaves.send(hass, display.deviceId, change);
-    // Meanwhile the user can have left it, or opened it again.
-    if (!failure && this.openedRule === openedRule) this.closeRule();
+    // Meanwhile the user can have left the page, or opened it again.
+    const isSamePage =
+      openedRule !== undefined && openedRule === this.openedRule;
+    if (!failure && isSamePage) this.closeRule();
     this.tellIfLeft(display, failure, ruleSaves);
   }
 
@@ -481,7 +493,7 @@ export class OdsSettingsDisplays extends LitElement {
         .save=${this.ruleSaves.ofRule(display.deviceId, id)}
         @unsaved-input=${this.onUnsaved}
         @rule-change=${(event: OdsEvent<"rule-change">) =>
-          this.onRuleSave(display, event)}
+          this.onRuleChange(display, event)}
         @rule-stored=${this.closeRule}
         @page-leave=${this.leaveRule}
       ></ods-rule-page>

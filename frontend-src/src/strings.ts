@@ -280,6 +280,7 @@ export const strings = {
     /** Asked before input that is not saved goes away. */
     leave: (display: string): string =>
       `Something that you changed for ${display} is not saved. Leave without it?`,
+    leaveSaving: "The change is still being saved. Leave anyway?",
     gone: (display: string): string =>
       `${display} is no longer in Home Assistant.`,
     goneUnsaved: (display: string): string =>
@@ -1836,7 +1837,7 @@ export const strings = {
     about: {
       overview: "A look at what you have built so far.",
       displays:
-        "Your displays, and the dashboard that Studio keeps up to date on each of them. Studio sends it again when something in it changes. Changes here are saved at once.",
+        "Your displays, and the dashboard that Studio keeps up to date on each of them. Studio sends it again when something in it changes. Most changes here are saved at once. Where there is a Save button, press it.",
       fonts:
         "Fonts decide how every text is drawn. Install a font once, then pick it in any Font field of an element or a widget.",
       widgets:

@@ -1,16 +1,29 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  noChange,
+  nothing,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { isSameRule, isUsable, ruleSentence } from "./display-rules";
+import {
+  hasOtherTimes,
+  isSameRule,
+  isUsable,
+  ruleSentence,
+} from "./display-rules";
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import { focusWhenDrawn, inputValue, nameFrom } from "./dom";
 import { emit } from "./events";
-import { serverClockOf } from "./moment-text";
+import { choicesHelp } from "./display-schedules";
+import { clockOf, serverClockOf, type Clock } from "./moment-text";
 import {
-  choicesHelp,
   editedRule,
   isAboutDashboard,
   isEdited,
+  rebased,
   replacesChange,
   ruleChoices,
   shownBy,
@@ -82,6 +95,8 @@ export class OdsRulePage extends LitElement {
   /** The rule as it was told last. It stays here once it is deleted. */
   private told!: Extract<StoredRule, DisplayRule>;
   private isDeleted = false;
+  /** An input method is not done with the name, so nothing may write into the field. */
+  private isComposing = false;
   /** What was last told about unsaved input. */
   private wasUnsaved = false;
 
@@ -96,6 +111,10 @@ export class OdsRulePage extends LitElement {
     const told = this.display.rules.find(({ id }) => id === this.ruleId);
     this.isDeleted = told === undefined;
     if (told && isUsable(told)) this.told = told;
+    if (this.isStored && !this.isDone) {
+      this.draft = rebased(this.draft, this.told);
+      this.sent = undefined;
+    }
   }
 
   protected updated(): void {
@@ -104,13 +123,19 @@ export class OdsRulePage extends LitElement {
       this.wasUnsaved = isUnsaved;
       emit(this, "unsaved-input", { part: "rule", isUnsaved });
     }
-    if (this.isStored) emit(this, "rule-stored");
+    if (this.isDone) emit(this, "rule-stored");
   }
 
   /** A save without an answer worked after all if the display has the rule as it was sent. */
   private get isStored(): boolean {
     if (!this.sent || this.save.isSaving || this.isDeleted) return false;
     return isSameRule(this.told, this.sent);
+  }
+
+  /** Whether the user wants nothing else than what was stored. */
+  private get isDone(): boolean {
+    const isAsStored = !isEdited(this.told, this.draft);
+    return this.isStored && isAsStored && !this.isComposing;
   }
 
   /** Another change of the rule, such as with its switch, can still be on its way. */
@@ -129,14 +154,29 @@ export class OdsRulePage extends LitElement {
 
   private onDashboard(event: Event): void {
     const value = inputValue(event);
-    const show = { dashboardId: value === USUAL ? null : value };
-    this.draft = withEdit(this.draft, this.told, "show", show);
+    this.change("show", { dashboardId: value === USUAL ? null : value });
   }
 
   private onName(event: Event): void {
     const name = nameFrom(event);
-    if (name === undefined) return;
-    this.draft = withEdit(this.draft, this.told, "name", name);
+    if (name !== undefined) this.change("name", name);
+  }
+
+  private onCompositionStart(): void {
+    this.isComposing = true;
+  }
+
+  private onCompositionEnd(event: Event): void {
+    this.isComposing = false;
+    this.onName(event);
+  }
+
+  private change<Key extends keyof RuleDraft>(
+    key: Key,
+    value: DisplayRule[Key]
+  ): void {
+    const { draft, told, sent } = this;
+    this.draft = withEdit(draft, told, key, value, sent !== undefined);
   }
 
   private onNameKey(event: KeyboardEvent): void {
@@ -208,6 +248,12 @@ export class OdsRulePage extends LitElement {
     `;
   }
 
+  private renderTimesHelp(clock: Clock): TemplateResult | typeof nothing {
+    const shown = { ...this.display, running: null, rules: [this.edited] };
+    const isOther = hasOtherTimes(shown, clock, clockOf(this.hass));
+    return this.renderHelp(isOther ? strings.displays.rules.serverTimes : "");
+  }
+
   /** What the rule does with the display. A step in a list stays as it is. */
   private renderShow(): TemplateResult {
     const { display, dashboards, edited, told } = this;
@@ -235,6 +281,7 @@ export class OdsRulePage extends LitElement {
         ${this.renderAlert("error", this.dashboardFailure, "show-refused")}
         ${this.renderHelp(choicesHelp(display, dashboards))}
         <p class="sentence">${sentence}</p>
+        ${this.renderTimesHelp(clock)}
       </div>
     `;
   }
@@ -252,10 +299,11 @@ export class OdsRulePage extends LitElement {
             autocomplete="off"
             aria-invalid=${isMissing ? "true" : "false"}
             aria-describedby=${isMissing ? "name-missing" : nothing}
-            .value=${live(name)}
+            .value=${this.isComposing ? noChange : live(name)}
             .readOnly=${this.isSaving}
             @input=${this.onName}
-            @compositionend=${this.onName}
+            @compositionstart=${this.onCompositionStart}
+            @compositionend=${this.onCompositionEnd}
             @keydown=${this.onNameKey}
           />
         </div>

@@ -19,6 +19,8 @@ export class LiveWatch<News> implements ReactiveController {
   public isRefused = false;
   private readonly host: WatchHost;
   private readonly subscription: LiveSubscription<News>;
+  /** An answer that comes late can still draw an element that was taken away. */
+  private isGone = false;
   private retryTimer?: ReturnType<typeof setTimeout>;
 
   public constructor(
@@ -38,15 +40,18 @@ export class LiveWatch<News> implements ReactiveController {
   }
 
   public hostConnected(): void {
+    this.isGone = false;
     // Home Assistant puts the same panel back after a while; it then listens again.
     this.host.requestUpdate();
   }
 
   public hostUpdated(): void {
+    if (this.isGone) return;
     if (this.host.hass) this.subscription.start(this.host.hass.connection);
   }
 
   public hostDisconnected(): void {
+    this.isGone = true;
     this.subscription.stop();
   }
 

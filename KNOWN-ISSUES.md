@@ -325,3 +325,14 @@ Since: 15.2d1
 The page keeps the input and says that the rule is gone, but offers no way to store it.
 Planned: 15.2d2 saves it as a new rule.
 Since: 15.2d1
+
+## Two people who save the same rule at the same moment can undo each other
+A save carries the whole rule as the page knew it. What somebody else stored while it was on its way
+is replaced without a word, also by a switch in the list.
+Planned: 15.2d2, where the backend checks what the edit started from and gets a command for the switch.
+Since: 15.2d1
+
+## Reloading or the sidebar of Home Assistant loses an edited rule without asking
+Studio asks only for its own ways out: back, Escape and the tabs. Save the rule before you go on.
+Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
+Since: 15.2d1

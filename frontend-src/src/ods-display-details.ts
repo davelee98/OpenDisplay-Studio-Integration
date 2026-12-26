@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  choicesHelp,
   dashboardChoices,
   durationText,
   isHardOnBattery,
@@ -287,9 +288,7 @@ export class OdsDisplayDetails extends LitElement {
     const choices = dashboardChoices(this.display, this.dashboards);
     if (choices.length === 0) {
       return html`
-        <p class="field-help">
-          ${this.display.width === null ? text.sizeUnknown : text.noneFits}
-        </p>
+        <p class="field-help">${choicesHelp(this.display, this.dashboards)}</p>
       `;
     }
     const chosen = scheduleOf(this.display).dashboardId ?? "";

@@ -1658,7 +1658,7 @@ export const polish: StringsOverride = {
     about: {
       overview: "Rzut oka na to, co już zbudowano.",
       displays:
-        "Twoje wyświetlacze i dashboard, który Studio na każdym z nich aktualizuje. Studio wysyła go ponownie, gdy coś się na nim zmieni. Zmiany tutaj są zapisywane od razu.",
+        "Twoje wyświetlacze i dashboard, który Studio na każdym z nich aktualizuje. Studio wysyła go ponownie, gdy coś się na nim zmieni. Większość zmian tutaj jest zapisywana od razu. Jeśli jest przycisk „Zapisz”, naciśnij go.",
       fonts:
         "Czcionki decydują, jak rysowany jest każdy tekst. Zainstaluj czcionkę raz, a potem wybierz ją w polu Czcionka dowolnego elementu lub widgetu.",
       widgets:

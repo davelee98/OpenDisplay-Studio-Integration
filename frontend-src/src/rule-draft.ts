@@ -1,4 +1,4 @@
-import { isSameRule, nameOf, storableRule } from "./display-rules";
+import { isSameRule, nameOf, storableRule, targetOf } from "./display-rules";
 import {
   canShow,
   chosenLabel,
@@ -35,16 +35,30 @@ const KEYS: EditedKey[] = ["name", "show"];
 const isSame = (one: unknown, other: unknown): boolean =>
   sortedJson(one) === sortedJson(other);
 
+/**
+ * What was typed or chosen. A value that is as before again is no change, except while a save
+ * may have stored another one.
+ */
 export const withEdit = <Key extends EditedKey>(
   draft: RuleDraft,
   told: DisplayRule,
   key: Key,
-  value: DisplayRule[Key]
+  value: DisplayRule[Key],
+  mayBeStored = false
 ): RuleDraft => {
   const { [key]: edit, ...others } = draft;
-  if (isSame(value, told[key])) return others;
+  if (!mayBeStored && isSame(value, told[key])) return others;
   return { ...others, [key]: { value, before: edit?.before ?? told[key] } };
 };
+
+/** The same changes, but of the rule as it is now. */
+export const rebased = (
+  { name, show }: RuleDraft,
+  told: DisplayRule
+): RuleDraft => ({
+  ...(name && { name: { ...name, before: told.name } }),
+  ...(show && { show: { ...show, before: told.show } }),
+});
 
 /** The rule as it is stored if the user saves now. */
 export const editedRule = (
@@ -61,12 +75,17 @@ export const isEdited = (told: DisplayRule, draft: RuleDraft): boolean =>
   !isSameRule(told, editedRule(told, draft));
 
 /** Whether saving would take back what somebody else changed meanwhile. */
-export const replacesChange = (told: DisplayRule, draft: RuleDraft): boolean =>
-  KEYS.some((key) => {
+export const replacesChange = (
+  told: DisplayRule,
+  draft: RuleDraft
+): boolean => {
+  const edited = editedRule(told, draft);
+  return KEYS.some((key) => {
     const edit = draft[key];
     if (!edit || isSame(edit.before, told[key])) return false;
-    return !isSame(edit.value, told[key]);
+    return !isSame(edited[key], told[key]);
   });
+};
 
 /** What the backend refuses about the dashboard of a rule, and not about the whole rule. */
 const DASHBOARD_REFUSALS = new Set([
@@ -82,8 +101,8 @@ export const isAboutDashboard = (code: string | undefined): boolean =>
   code !== undefined && DASHBOARD_REFUSALS.has(code);
 
 /** What a rule shows: a dashboard, `null` for the usual one, or nothing if it moves a list. */
-export const shownBy = ({ show }: DisplayRule): string | null | undefined =>
-  show !== null && "dashboardId" in show ? show.dashboardId : undefined;
+export const shownBy = (rule: DisplayRule): string | null | undefined =>
+  targetOf(rule).dashboardId;
 
 const STATES: Partial<Record<string, UsualDashboard["state"]>> = {
   dashboard_unknown: "deleted",
@@ -139,14 +158,4 @@ export const ruleChoices = (
     ),
     ...fitting.map(({ id, name }) => ({ value: id, label: name })),
   ];
-};
-
-/** Why there is no dashboard to choose, or not every one that there is. */
-export const choicesHelp = (
-  display: ScheduledDisplay,
-  dashboards: Dashboard[]
-): string => {
-  if (display.width === null) return strings.displays.sizeUnknown;
-  const isAnyThere = dashboards.some((one) => canShow(display, one));
-  return isAnyThere ? "" : strings.displays.noneFits;
 };

@@ -483,7 +483,8 @@ a display, with the way back, a title and one Save button. `ods-settings-display
 the page, asks before input is lost, and has the Escape key and the focus. The details stay behind
 the page, hidden, so that what was typed there is kept. `rule-draft.ts` is pure and holds only what
 the user changed, with what the rule had before. A save sends the rule as it was told last with
-these changes, so changes of somebody else stay, and the page says so if it would replace one.
+these changes, so what the page was told of somebody else stays, and it says so if it would replace
+some of it. The backend does not check yet what an edit started from (15.2d2).
 A refusal about the dashboard is known by its code (`DisplaySave.code`). Without an answer the page
 stays open until the display has the rule as it was sent.
 
