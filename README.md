@@ -630,9 +630,9 @@ comes from the Home Assistant integration behind it, which can contact its own s
 and is not listed. A file with more than 100 different web addresses is refused.
 
 Then Studio asks for **your own entities**. It lists every entity, calendar and other
-source the file uses, each once, with the widgets, plots, images and templates that use
-it. Those you do not have come first. Pick yours from a list with only what fits, leave a
-row empty to keep what the file has, or press **Skip** to keep everything.
+source the file uses, each once, with the widgets, plots, images, templates and
+texts that use it. Those you do not have come first. Pick yours from a list with only what
+fits, leave a row empty to keep what the file has, or press **Skip** to keep everything.
 
 Some things cannot be changed for you. Studio names them, so you can check them after the
 import, and leaves them as they are in the file:
@@ -1221,7 +1221,8 @@ It contains, under `data`:
 - how many group templates there are, and how many of them cannot be used
 - the structure of each dashboard: its size, language, time format and Draft or Ready status,
   the kinds of
-  elements, where they are, their layout rules, and which fields have a template. For a widget,
+  elements, where they are, their layout rules, and which fields have a template or
+  an entity. For a widget,
   also its version and how many sources it uses. For a broken dashboard, also the check that
   fails.
 

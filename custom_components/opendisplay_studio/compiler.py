@@ -16,6 +16,7 @@ from odl_layout import LayoutError  # type: ignore[import-untyped]
 
 from .absolute_layout import FreedContainer, free_container
 from .automatic_layout import Arrangement, arrange, has_automatic_containers
+from .bound_values import bound_values, note_bound_values
 from .converted_widget import (
     NO_SOURCES,
     NOTHING,
@@ -516,14 +517,14 @@ def _render_widget(
 
 
 def _code(
-    dashboard: dict[str, Any],
+    written: list[dict[str, Any]],
     widget_elements: dict[str, list[dict[str, Any]]],
     primitives: dict[str, PreparedPrimitive],
     arrangement: Arrangement,
 ) -> str:
     """Return the text of the Code view."""
     elements = raw_elements(
-        flatten_items(arrangement.place(dashboard["items"])),
+        flatten_items(arrangement.place(written)),
         widget_elements,
         _exact_texts(primitives),
         arrangement.primitives,
@@ -593,23 +594,37 @@ def _skip_drawing(
     return placed.hidden or (item["kind"] == "widget" and bounds.is_empty)
 
 
+@dataclass(frozen=True, slots=True)
+class _Inputs:
+    """The items of a dashboard with the values and fonts they have now."""
+
+    # What is drawn.
+    items: list[dict[str, Any]]
+    # With the values of entities, and with the templates and fonts as the user chose.
+    written: list[dict[str, Any]]
+    resolution: Resolution
+    installed: InstalledFonts
+
+
 async def _async_inputs(
     hass: HomeAssistant, dashboard: dict[str, Any], warnings: list[RenderWarning]
-) -> tuple[Resolution, InstalledFonts, list[dict[str, Any]]]:
-    """Resolve expressions and fonts before collecting requests for real data."""
+) -> _Inputs:
+    """Resolve bindings, templates and fonts before collecting requests for data."""
     display_value = dashboard["display"]
-    resolution = Resolution(items=dashboard["items"])
-    if has_expressions(dashboard["items"]):
+    bound = bound_values(hass, dashboard["items"], dashboard["language"])
+    resolution = Resolution(items=bound.items)
+    if has_expressions(bound.items):
         resolution = await async_resolve_expressions(
             hass,
-            dashboard["items"],
+            bound.items,
             display_value["width"],
             display_value["height"],
         )
+    note_bound_values(resolution, bound)
     warnings.extend(resolution.warnings)
     installed = await InstalledFonts.for_items(hass, resolution.items)
     items = with_installed_fonts(resolution.items, installed, warnings)
-    return resolution, installed, items
+    return _Inputs(items, bound.items, resolution, installed)
 
 
 async def async_free_container(
@@ -625,11 +640,11 @@ async def async_free_container(
     Only fonts and templates decide that, so no data is loaded and nothing is stored.
     `run_job` runs the calculation, which also draws every text and icon in it.
     """
-    _, _, items = await _async_inputs(hass, dashboard, [])
+    inputs = await _async_inputs(hass, dashboard, [])
     display = _display_context(dashboard["display"], ())
     try:
         freed: FreedContainer = await run_job(
-            free_container, container, items, registry, display
+            free_container, container, inputs.items, registry, display
         )
     except LayoutError as err:
         raise DashboardCompileError(str(err)) from err
@@ -655,7 +670,8 @@ async def async_convert_widget(  # noqa: PLR0913
     """
     check_template(item)
     warnings: list[RenderWarning] = []
-    _, installed, items = await _async_inputs(hass, dashboard, warnings)
+    inputs = await _async_inputs(hass, dashboard, warnings)
+    items = inputs.items
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
     resolver = DataResolver(
         registry.providers, registry.last_data, registry.failure_log
@@ -665,7 +681,7 @@ async def async_convert_widget(  # noqa: PLR0913
     placed = _shown_widget(item, items, arrangement)
     if item["widget"]["type"] not in registry.widget_types:
         raise ConversionError(NOTHING, "its widget is not installed", item)
-    settings = _widget_settings(dashboard, installed)
+    settings = _widget_settings(dashboard, inputs.installed)
     job = _plan_widgets([placed], registry, resolver, settings, failures).get(
         item["id"]
     )
@@ -774,7 +790,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     """
     started = monotonic()
     warnings: list[RenderWarning] = []
-    resolution, installed, items = await _async_inputs(hass, dashboard, warnings)
+    inputs = await _async_inputs(hass, dashboard, warnings)
+    items, resolution = inputs.items, inputs.resolution
     resolver = DataResolver(
         registry.providers, registry.last_data, registry.failure_log, shared
     )
@@ -783,7 +800,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         flatten_items(items),
         registry,
         resolver,
-        _widget_settings(dashboard, installed, device_id),
+        _widget_settings(dashboard, inputs.installed, device_id),
         failures,
     )
     await resolver.async_resolve(hass, dashboard["language"])
@@ -856,7 +873,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         warnings=warnings,
         dependencies=resolution,
         yaml=(
-            _code(dashboard, widget_elements, primitives, arrangement)
+            _code(inputs.written, widget_elements, primitives, arrangement)
             if with_code
             else ""
         ),

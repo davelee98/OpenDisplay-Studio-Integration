@@ -20,6 +20,7 @@ from odl_renderer.colors import (  # type: ignore[import-untyped]
     ColorResolver,
 )
 
+from custom_components.opendisplay_studio.bindings import BINDINGS, Binding
 from custom_components.opendisplay_studio.palette import HEX_BY_COLOR, PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
@@ -117,11 +118,25 @@ def _recolored_markup(text: str, recolor: Recolor) -> str:
     return _MARKUP.sub(replaced, text)
 
 
+def _recolor_around_value(binding: Binding, recolor: Recolor) -> None:
+    """
+    Recolor the markup of the texts before and after the value of an entity.
+
+    A color can begin in one and end in the other. A NUL character stands for the value;
+    neither text can have one.
+    """
+    text = _recolored_markup(f"{binding['before']}\0{binding['after']}", recolor)
+    binding["before"], binding["after"] = text.split("\0")
+
+
 def _walk_text(item: dict[str, Any], recolor: Recolor) -> None:
     """Recolor the markup of a text element, unless a template gives its text."""
     values = item["primitive"]
     text = values.get("value")
     if not values.get("parse_colors") or not isinstance(text, str):
+        return
+    if (binding := item.get(BINDINGS, {}).get("value")) is not None:
+        _recolor_around_value(binding, recolor)
         return
     if "value" in item.get("expressions", {}):
         return

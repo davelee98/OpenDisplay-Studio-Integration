@@ -1533,6 +1533,8 @@ export const german: StringsOverride = {
       `${name}: Das Zeichnen des Widgets hat länger als ${budget} ms gedauert`,
     widgetFailed: (name: string, message: string): string =>
       `${name}: Das Widget konnte nicht gezeichnet werden. ${message}`,
+    entityMissing: (name: string, entity: string): string =>
+      `${name}: Home Assistant hat keine Entität ${entity}`,
     elementFailed: (name: string, message: string): string =>
       `${name}: weggelassen, weil es nicht gezeichnet werden kann. ${message}`,
     fontNotInstalled: (

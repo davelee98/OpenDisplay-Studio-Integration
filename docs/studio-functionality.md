@@ -96,7 +96,8 @@ A physical display is optional for design and Media Source use.
   Without anything to tell, the change is made at once. The second step has:
   - each color the elements use and the new palette lacks, with the nearest color to begin with, as
     in the import. Only another palette asks. Colors written in a text, as in `[red]Hot[/red]`, count when
-    the text has Color markup. Colors in templates and those of an Inklet that is
+    the text has Color markup, also in the texts around the value of an entity. Colors in
+    templates, in the state of an entity and those of an Inklet that is
     not installed stay;
   - in Advanced, the elements that were wholly on the display and are now cut or gone, and those
     that were partly on it and are now gone. Hidden elements count too. Of a container that is gone,
@@ -491,6 +492,31 @@ Expression-driven geometry restricts moves and resize handles. A failed evaluati
 affected item and reports a warning. The preview watches tracked HA state changes with a
 500 ms delay and refreshes clock-dependent templates every minute.
 
+A Text element can also show the value of an entity without a template. It is stored in the map
+`bindings` beside the literal, and a field has a template or a binding, never both. The editor has
+no fields for it yet (19.3b); a file or the YAML tab can contain it:
+
+```yaml
+bindings:
+  value:
+    kind: entity
+    entity: sensor.kitchen
+    decimals: 1 # auto, or 0 to 3
+    unit: auto # auto, none, or {text: "°C"}
+    before: "Kitchen: "
+    after: ""
+```
+
+- `decimals: auto` shows a number as the entity reports it, not rounded as on the pages of Home
+  Assistant. A state that is no number is a word in the language of the dashboard, if Studio knows
+  it, or else the state itself.
+- An entity that has no value now, or that Home Assistant does not have, shows "—" without a unit.
+  A missing one also gives a warning in the editor. An empty state shows only the texts around it.
+- With Color markup, colors written in a state are used, as with a template.
+- Nothing is read for an element that is hidden by hand. One that a template hides does not make a
+  picture due and gives no warning.
+- Typing a text, a template and a reset each replace the entity.
+
 Images can come from web or data URLs, camera or image entities, allowed local files under
 `/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files
 have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. The backend leaves out any
@@ -553,7 +579,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
-| ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
+| ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 The backend can also show what a send would give, before anything is sent. The command
@@ -592,8 +618,9 @@ call it.
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
   frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
   has its own picture, with its own battery and signal. The time and the data of all other Inklets
-  are the same. Templates, images and the history of plots are read again for each display. The
-  picture goes to one display after the other, as **Send to device** would send it.
+  are the same. Templates, texts that show an entity, images and the history of plots are read
+  again for each display. The picture goes to one display after the other, as **Send to device**
+  would send it.
 - The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
   that are not saved.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
@@ -837,9 +864,9 @@ than 100 different addresses is refused.
 imported. It lists each entity of the file once, with the elements that use it and whether it
 exists here, the missing ones first. Entities are found in the sources, options and per-source
 fields of a widget that have an `entity` selector, in the series of a plot, in an Image with a
-camera or image entity, and in templates. The picker offers only what fits every use. An empty row
-keeps the entity of the file, and `Skip` keeps all of them. Two entities can become the same one,
-or change places.
+camera or image entity, in a text that shows an entity, and in templates. The
+picker offers only what fits every use. An empty row keeps the entity of the file, and `Skip` keeps
+all of them. Two entities can become the same one, or change places.
 
 **What Studio cannot change is named, so the user can check it.** A widget that is not installed has
 no manifest, so it keeps its entities. A widget with a source or option that names something else of

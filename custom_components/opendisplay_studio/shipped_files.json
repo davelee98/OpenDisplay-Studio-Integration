@@ -6,6 +6,8 @@
   "automatic_layout.py",
   "basic_layout.py",
   "battery_mark.py",
+  "bindings.py",
+  "bound_values.py",
   "button.py",
   "cache.py",
   "color_mapping.py",

@@ -24,6 +24,7 @@ import {
 import {
   createPrimitiveItem,
   renameItem,
+  resetPrimitiveFields,
   setDisplayNumber,
   setItemExpression,
   setFullSide,
@@ -50,7 +51,7 @@ import {
   widgetItem,
 } from "./test-support";
 import { allItems, isContainer, isWithin, locate, replaceItem } from "./tree";
-import type { Dashboard, StudioItem } from "./types";
+import type { Binding, Dashboard, StudioItem } from "./types";
 
 /**
  * Many edits by chance, always the same ones, as the editor makes them. The dashboards that
@@ -59,6 +60,14 @@ import type { Dashboard, StudioItem } from "./types";
  */
 
 const FIXTURE = "../../tests/fixtures/edited_dashboards.json";
+const KITCHEN: Binding = {
+  kind: "entity",
+  entity: "sensor.kitchen",
+  decimals: 1,
+  unit: "auto",
+  before: "Kitchen: ",
+  after: "",
+};
 const DASHBOARDS = 30;
 const EDITS = 40;
 const SIZES = [
@@ -257,6 +266,26 @@ class RandomEditor {
     setItemExpression(this.dashboard, id, key, template);
   };
 
+  /** A text shows an entity as from a file, until it gets a template, a text or a reset. */
+  private readonly showEntity = (): void => {
+    const texts = allItems(this.dashboard.items).flatMap((item) =>
+      item.kind === "primitive" && item.primitive.type === "text" ? [item] : []
+    );
+    if (texts.length === 0) return;
+    const item = this.one(texts);
+    const { dashboard } = this;
+    if (!item.bindings) {
+      resetPrimitiveFields(dashboard, item.id, { value: "Text" });
+      item.bindings = { value: KITCHEN };
+      return;
+    }
+    this.one([
+      () => setItemExpression(dashboard, item.id, "value", undefined),
+      () => resetPrimitiveFields(dashboard, item.id, { value: "Text" }),
+      () => setPrimitiveField(dashboard, item.id, "value", "New", definitions),
+    ])();
+  };
+
   /** Sometimes exactly onto the next point. */
   private readonly pullPoint = (): void => {
     const [id] = this.selection();
@@ -381,6 +410,7 @@ class RandomEditor {
     this.arrange,
     this.template,
     this.template,
+    this.showEntity,
     this.anchor,
     this.align,
     this.group,

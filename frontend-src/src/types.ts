@@ -34,6 +34,21 @@ export interface ItemFrame {
 /** Templates beside an item's literal fields, keyed by field (or `visible`). */
 export type ItemExpressions = Record<string, string>;
 
+/** The value of an entity in a text. */
+export interface EntityBinding {
+  kind: "entity";
+  entity: string;
+  /** "auto" shows a number as the entity reports it. */
+  decimals: "auto" | number;
+  unit: "auto" | "none" | { text: string };
+  before: string;
+  after: string;
+}
+/** What a field shows without a template; the backend turns it into a plain value. */
+export type Binding = EntityBinding;
+/** Beside an item's literal fields too; a field has a template or a binding, never both. */
+export type ItemBindings = Record<string, Binding>;
+
 export interface ItemState {
   id: string;
   /** What the structure tree and dialogs call the item; unique in a dashboard. */
@@ -41,6 +56,7 @@ export interface ItemState {
   locked: boolean;
   hidden: boolean;
   expressions?: ItemExpressions;
+  bindings?: ItemBindings;
   /** What the item asks of the automatic container it is in; never a calculated frame. */
   layoutRules?: LayoutChildRules;
 }
@@ -632,6 +648,8 @@ export interface PrimitiveField {
   optional?: boolean;
   /** Shown in an unset number: what it is then, such as "Auto". */
   placeholder?: string;
+  /** The field can show the value of an entity. */
+  entityValue?: boolean;
   /** The kinds of entity a field is for. */
   domains?: string[];
   /** The fields of an `object`, or of each entry of `objects`. */
@@ -934,6 +952,7 @@ export type RenderWarning =
       replacement: string;
     })
   | (AboutItem & { code: "expression_failed"; field: string; message: string })
+  | (AboutItem & { code: "entity_missing"; field: string; entity: string })
   | {
       code: "source_failed";
       source: string;

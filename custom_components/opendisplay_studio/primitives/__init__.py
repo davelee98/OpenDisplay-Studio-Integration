@@ -121,6 +121,8 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _check_aliases(field, where)
     if "domains" in field:
         _check_domains(field, where)
+    if "entityValue" in field and (nested or shape != "text"):
+        _malformed(f"{where}: only a text that is not nested may show an entity")
     if shape in {"object", "objects"}:
         children = field.get("nested")
         if not isinstance(children, list) or not children:
@@ -244,27 +246,28 @@ class PrimitiveRegistry:
 
     def field_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of the fields a type defines; none for an unknown type."""
-        definition = self._definitions.get(primitive_type)
-        if definition is None:
-            return frozenset()
-        return frozenset(field["key"] for field in definition["fields"])
+        return self._keys(primitive_type, lambda _field: True)
 
     def keys_of_shape(self, primitive_type: str, shape: str) -> frozenset[str]:
         """Return the keys of a type's fields of one shape; none for an unknown type."""
-        definition = self._definitions.get(primitive_type)
-        if definition is None:
-            return frozenset()
-        return frozenset(
-            field["key"] for field in definition["fields"] if field["shape"] == shape
-        )
+        return self._keys(primitive_type, lambda field: field["shape"] == shape)
 
     def pixel_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's sizes in pixels; none for an unknown type."""
+        return self._keys(primitive_type, lambda field: field.get("unit") == "px")
+
+    def keys_with_entity_value(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of a type's fields that can show the value of an entity."""
+        return self._keys(primitive_type, lambda field: field.get("entityValue", False))
+
+    def _keys(
+        self, primitive_type: str, is_wanted: Callable[[dict[str, Any]], bool]
+    ) -> frozenset[str]:
         definition = self._definitions.get(primitive_type)
         if definition is None:
             return frozenset()
         return frozenset(
-            field["key"] for field in definition["fields"] if field.get("unit") == "px"
+            field["key"] for field in definition["fields"] if is_wanted(field)
         )
 
     def coordinate_keys(self, primitive_type: str) -> frozenset[str]:
@@ -508,7 +511,7 @@ _CHECKS: dict[str, Check] = {
         value, name, display, relative=relative
     ),
     "icons": lambda _f, value, name, _d, _r: _icons(value, name),
-    "entity": lambda _f, value, name, _d, _r: _entity_id(value, name),
+    "entity": lambda _f, value, name, _d, _r: entity_id(value, name),
 }
 
 
@@ -543,7 +546,8 @@ def _flags(value: object, options: list[str], name: str) -> str:
     return ",".join(option for option in options if option in chosen)
 
 
-def _entity_id(value: object, name: str) -> str:
+def entity_id(value: object, name: str) -> str:
+    """Return the id of an entity, which Home Assistant need not have."""
     text = string(value, name, ENTITY_ID_LENGTH)
     if ENTITY_ID_PATTERN.fullmatch(text) is None:
         fail(f"{name} must be an entity id such as sensor.temperature")
