@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from homeassistant.components.media_source import PlayMedia
 from homeassistant.core import StateMachine
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import Template, TemplateEnvironment
 from homeassistant.helpers.template.states import (
     AllStates,
@@ -277,7 +278,7 @@ def picture(url: str, item_id: str = "picture", **fields: Any) -> Item:
 @pytest.fixture
 def home_untouched() -> Iterator[None]:
     """
-    Fail when anything reads a state, or compiles or evaluates a template.
+    Fail when anything looks for an entity, or compiles or evaluates a template.
 
     Jinja swallows what a filter raises while it compiles, so the calls are counted too.
     """
@@ -285,6 +286,11 @@ def home_untouched() -> Iterator[None]:
         (StateMachine, "get"),
         (StateMachine, "async_all"),
         (StateMachine, "async_entity_ids"),
+        (StateMachine, "async_available"),
+        (er, "async_get"),
+        (er.EntityRegistry, "async_get"),
+        (er.EntityRegistry, "async_get_entity_id"),
+        (er.EntityRegistry, "async_is_registered"),
         (AllStates, "__call__"),
         (StateTranslated, "__call__"),
         (StateAttrTranslated, "__call__"),
@@ -430,13 +436,15 @@ class TestTemplates:
         template = f"{{{{ (({constant}) == 'disarmed') and (1 | no_such_filter) }}}}"
         answers = []
 
-        for state in ("disarmed", "armed_away"):
-            hass.states.async_set(ALARM, state, {"code": state})
+        for state in ("disarmed", "armed_away", None):
+            hass.states.async_remove(ALARM)
+            if state is not None:
+                hass.states.async_set(ALARM, state, {"code": state})
             checked = await draw(hass, studio, templated(template))
             told = checked.compiled
             answers.append((told.warnings, told.item_bounds, told.unchecked))
 
-        assert answers[0] == answers[1]
+        assert all(one == answers[0] for one in answers)
 
     @pytest.mark.usefixtures("home_untouched")
     @pytest.mark.parametrize("name", ["states", "state_translated"])
@@ -532,8 +540,9 @@ class TestBindings:
             hass.states.async_remove(ALARM)
             if state is not None:
                 hass.states.async_set(ALARM, state, {"unit_of_measurement": CODE})
-            checked = await draw(hass, studio, items)
+            checked = await draw(hass, studio, items, with_margin=True)
             told = checked.compiled
+            assert "value: Stored" in told.yaml
             assert not told.dependencies.entities
             answers.append(
                 (
@@ -576,10 +585,11 @@ class TestBindings:
     async def test_the_stored_text_is_drawn(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
     ) -> None:
-        checked = await draw(hass, studio, bound())
-        plain = await draw(hass, studio, text(value="Stored"))
+        checked = await draw(hass, studio, bound(), with_margin=True)
+        plain = await draw(hass, studio, text(value="Stored"), with_margin=True)
 
         assert checked.picture.png == plain.picture.png
+        assert "value: Stored" in checked.compiled.yaml
         assert checked.compiled.yaml == plain.compiled.yaml
 
     async def test_the_review_shows_the_entity(
