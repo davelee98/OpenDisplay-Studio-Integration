@@ -1825,7 +1825,7 @@ export const german: StringsOverride = {
         remove: "Entfernen",
         inUseTitle: (name: string): string => `„${name}“ trotzdem entfernen?`,
         inUseBody:
-          "Was hier steht, verwendet es noch. Dashboards und Vorlagen behalten seine Einstellungen und zeigen einen Platzhalter, bis du das Paket wieder hinzufügst.",
+          "Was hier steht, verwendet es noch. Dashboards und Vorlagen behalten seine Einstellungen. Bis du das Paket wieder hinzufügst, zeigen sie einen Platzhalter oder können nicht verwendet werden.",
         removeAnyway: "Trotzdem entfernen",
         losses: {
           dashboards: "Dashboards",
@@ -1875,6 +1875,8 @@ export const german: StringsOverride = {
         reason: "Grund (auf Englisch):",
         noAnswer:
           "Home Assistant hat nicht geantwortet. Versuche es noch einmal.",
+        comesWith: (integration: string): string =>
+          `Sein Widget gehört zur Integration „${integration}“ und wird mit ihr aktualisiert.`,
         errors: {
           invalid_package:
             "Die Datei ist kein Paket, das Studio verwenden kann. Der Autor kann es reparieren.",

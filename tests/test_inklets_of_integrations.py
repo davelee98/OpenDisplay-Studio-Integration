@@ -249,6 +249,26 @@ class TestArriving:
         assert from_acme.pop("originName") == "Acme Solar"
         assert from_acme == {**by_hand, "id": "other", "origin": ACME}
 
+    @pytest.mark.parametrize(
+        ("name", "shown"), [("Acme\u202e \n Solar", "Acme Solar"), ("\u200b", ACME)]
+    )
+    async def test_the_name_of_an_integration_cannot_mislead(
+        self, others: OtherIntegrations, call: Call, name: str, shown: str
+    ) -> None:
+        others.add(ACME, {**GOOD, "bad": usable("api: 2\n")}, name=name)
+        await others.set_up(ACME)
+
+        result = (await call("list_widgets"))["result"]
+        review = await call("review_widget_package", data=as_text(zipped(usable())))
+
+        [bad] = result["widgetErrors"]
+        assert bad["originName"] == shown
+        assert bad["message"].startswith(f"From {shown}: ")
+        [good] = [entry for entry in result["widgets"] if entry["origin"] == ACME]
+        assert good["originName"] == shown
+        details = review["error"]["translation_placeholders"]
+        assert details == {"integration": shown}
+
     async def test_what_studio_ships_says_so(self, others: OtherIntegrations) -> None:
         studio = await others.set_up_studio()
 
@@ -1174,7 +1194,9 @@ class TestInstallingBesideAnIntegration:
         for force in (False, True):
             removal = await call("remove_widget_package", folder=FOLDER, force=force)
             assert removal["error"]["code"] == "load_failed"
-            assert "Nothing was removed" in removal["error"]["message"]
+            message = removal["error"]["message"]
+            assert message.startswith("washing_machine of Acme Solar did not finish")
+            assert "Nothing was removed" in message
         assert origins(studio) == {WIDGET_ID: "user"}
         assert (installed_widgets_path(hass) / FOLDER).is_dir()
         async with asyncio.timeout(5):

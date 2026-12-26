@@ -45,6 +45,14 @@ const HAS_REASON = new Set([
 const reasonOf = (error: unknown): string =>
   messageFrom(error, texts().noAnswer);
 
+/** What a code means. Without a sentence here, the panel does not know the code. */
+const meaningOf = (error: unknown): string | undefined => {
+  const { errors, comesWith } = texts();
+  const code = codeFrom(error) ?? "";
+  if (code !== "provided_id") return errors[code];
+  return comesWith(detailsOf(error).get("integration") ?? "");
+};
+
 /** The refusal of a file or a change. Nothing happened. */
 const refused = (
   text: NamedSentence,
@@ -52,7 +60,7 @@ const refused = (
   error: unknown
 ): PackageResult => {
   const code = codeFrom(error) ?? "";
-  const known = texts().errors[code];
+  const known = meaningOf(error);
   if (known === undefined) {
     return { type: "error", text, name, details: [], reason: reasonOf(error) };
   }
@@ -98,9 +106,9 @@ const notReloaded = (
  * Whether the backend said that it changed nothing. Any other failure can have come after the
  * folder was exchanged, and a disk that fails can have lost a package that was to be removed.
  */
-const isRefusal = (action: PackageAction, code: string): boolean =>
-  texts().errors[code] !== undefined &&
-  !(action === "remove" && code === "write_failed");
+const isRefusal = (action: PackageAction, error: unknown): boolean =>
+  meaningOf(error) !== undefined &&
+  !(action === "remove" && codeFrom(error) === "write_failed");
 
 /** Nobody knows whether it was done. */
 const unsure = (
@@ -123,15 +131,14 @@ export const notDone = (
   if (isUnanswered(error)) {
     return unsure(action, name, { details: [text.connectionLost] });
   }
-  const code = codeFrom(error) ?? "";
-  if (code === "not_reloaded") {
+  if (codeFrom(error) === "not_reloaded") {
     const sentence = isRemoval
       ? text.removedNotLoaded
       : text.installedNotLoaded;
     return notReloaded(sentence, name, error);
   }
-  if (!isRefusal(action, code)) {
-    const known = text.errors[code];
+  if (!isRefusal(action, error)) {
+    const known = meaningOf(error);
     return unsure(action, name, {
       details: known ? [known, text.lookAgain] : [text.lookAgain],
       reason: reasonOf(error),

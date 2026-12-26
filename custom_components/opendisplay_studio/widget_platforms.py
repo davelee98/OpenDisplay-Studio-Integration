@@ -33,6 +33,7 @@ from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integrat
 from homeassistant.setup import ATTR_COMPONENT
 
 from .const import DOMAIN
+from .strangers_text import MAX_NAME_SHOWN, shown_text
 from .widgets import (
     LoadedPackage,
     LoadError,
@@ -162,7 +163,9 @@ class _Provider:
         self.is_ready = False
         self.problem: LoadError | None = None
         self._integration = integration
-        self._origin = Origin(self.domain, integration.name)
+        # What people call it.
+        self.name = shown_text(integration.name, MAX_NAME_SHOWN) or self.domain
+        self._origin = Origin(self.domain, self.name)
         self._had_entry = False
         # The problem stays until the restart.
         self._is_given_up = False
@@ -171,11 +174,6 @@ class _Provider:
         # The threads that were begun, and whether they ended.
         self._threads: dict[str, threading.Event] = {}
         self._lock = asyncio.Lock()
-
-    @property
-    def name(self) -> str:
-        """Return what people call the integration."""
-        return self._integration.name
 
     @property
     def folders(self) -> list[str]:

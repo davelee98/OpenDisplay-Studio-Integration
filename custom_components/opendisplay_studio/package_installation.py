@@ -196,25 +196,27 @@ async def _async_check_unused(
     """Refuse to remove an Inklet that a dashboard, template or other Inklet needs."""
     # With `force` too: the reload converts everything for a package of an integration
     # that takes over, and in the event loop nobody could stop a migration that hangs.
-    details = await _async_in_time(
-        hass,
-        partial(_losses_without, hass.data[DOMAIN], widget_id),
-        package_folder(widget_id),
-        "Nothing was removed",
-    )
+    data: OpenDisplayStudioData = hass.data[DOMAIN]
+    catalog = data.widgets.without(widget_id)
+    package = package_folder(widget_id)
+    if widget_id in catalog.widget_types:
+        package = f"{package} of {catalog.package(widget_id).origin.integration}"
+    job = partial(_losses_without, data, catalog, widget_id)
+    details = await _async_in_time(hass, job, package, "Nothing was removed")
     if any(details.values()) and not force:
         message = f"{widget_id} is needed by {_names(details)}"
         raise PackageError("package_in_use", message, details)
 
 
-def _losses_without(data: OpenDisplayStudioData, widget_id: str) -> Losses:
+def _losses_without(
+    data: OpenDisplayStudioData, catalog: WidgetRegistry, widget_id: str
+) -> Losses:
     """
-    Return what a removal takes away or breaks.
+    Return what a removal takes away or breaks, with the catalog after it.
 
     If an integration brings an Inklet with the same ID, that one takes over. Then only
     what cannot be used with it counts.
     """
-    catalog = data.widgets.without(widget_id)
     lost = data.widgets.missing_in(catalog)
     others = [widget for widget in lost if widget["id"] != widget_id]
     gone = {widget["id"] for widget in others}
@@ -269,7 +271,7 @@ async def _async_in_time[Answer](
             result,
         )
         message = (
-            f"It did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. "
+            f"{package} did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. "
             f"{result}. Its code goes on until it ends or Home Assistant is restarted"
         )
         raise PackageError("load_failed", message) from err

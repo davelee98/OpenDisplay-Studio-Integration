@@ -105,9 +105,7 @@ const panel = (...answers: Answer[]) => {
     lists: () =>
       catalog({
         brokenDashboards: [broken("old", "Broken long ago")],
-        widgetErrors: [
-          { folder: "old", message: "", builtin: false, origin: "user" },
-        ],
+        widgetErrors: [{ folder: "old", message: "", origin: "user" }],
       }),
     isLooking: () => looks.atPackages,
     tell: (told) => news.push(told),
@@ -278,8 +276,8 @@ describe("adding a package", () => {
             broken("h", "Hall"),
           ],
           widgetErrors: [
-            { folder: "old", message: "", builtin: false, origin: "user" },
-            { folder: "dryer", message: "", builtin: false, origin: "user" },
+            { folder: "old", message: "", origin: "user" },
+            { folder: "dryer", message: "", origin: "user" },
           ],
         })
     );
@@ -412,6 +410,22 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
 
     expect(said(work)).toContain("washing.zip");
     expect(work.state.question).toBeUndefined();
+  });
+
+  it("name the integration that brings a widget", async () => {
+    const answer = refuses("provided_id", { integration: "Acme Solar" });
+    const { work } = panel(answer, () => review(), answer);
+
+    await work.add([zip()]);
+    const ofReview = work.state.result;
+    await work.add([zip()]);
+    await work.confirm();
+
+    for (const result of [ofReview, work.state.result]) {
+      expect(result?.type).toBe("error");
+      expect(result?.reason).toBeUndefined();
+      expect(result?.details.join()).toContain("Acme Solar");
+    }
   });
 
   it("show the words of the backend for a code nobody knows", async () => {

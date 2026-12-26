@@ -325,6 +325,44 @@ test("a package that did not load can be removed", async ({ page }) => {
   expect(await lastCall(page, REMOVE)).toMatchObject({ folder: "broken" });
 });
 
+test("the packages of an integration have its name and no bin", async ({
+  page,
+}) => {
+  await openPackages(page);
+  await page.evaluate(() => {
+    window.__ODS_E2E__.installPackage("acme");
+    window.__ODS_E2E__.installPackage("hello");
+  });
+  await page.getByRole("button", { name: "Reload widgets" }).click();
+  const solar = card(page, "acme-solar-today");
+  const roof = page.locator('li[data-folder="acme_solar_roof"]');
+
+  await expect(solar).toContainText("Acme Solar");
+  await expect(solar).not.toContainText("Yours");
+  await expect(solar).not.toContainText("Built in");
+  await expect(roof).toContainText("From Acme Solar: No module named roof");
+  for (const entry of [solar, roof]) {
+    await expect(entry.getByRole("button")).toHaveCount(0);
+  }
+  const hello = card(page, "hello-world");
+  await expect(hello.getByRole("button", { name: /^Remove/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to dashboards" }).click();
+  await openDashboard(page, "Kitchen display");
+  await expect(libraryItem(page, "Hello world")).toContainText("user");
+  await expect(libraryItem(page, "Solar today")).toBeVisible();
+  await expect(libraryItem(page, "Solar today")).not.toContainText("user");
+});
+
+test("a package that an integration brings is not added", async ({ page }) => {
+  await openPackages(page);
+  await choose(page, fileOf(washing({ comesWith: "Acme Solar" })));
+
+  await expect(result(page)).toContainText("cannot be installed");
+  await expect(result(page)).toContainText("Acme Solar");
+  await expect(packageDialog(page)).toHaveCount(0);
+});
+
 test("a package that is installed and did not load is no failure", async ({
   page,
 }) => {

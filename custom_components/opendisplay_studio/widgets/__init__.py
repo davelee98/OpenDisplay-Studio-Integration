@@ -133,8 +133,8 @@ type LoadedPackage = WidgetPackage | LoadError
 class LoadProgress:
     """How far the loader is, for whoever waits for it."""
 
-    # The package that is read now, by the name of its folder.
-    folder: str | None = None
+    # The folder of the package that is read now.
+    folder: Path | None = None
 
 
 def _expose_sdk() -> None:
@@ -436,7 +436,7 @@ class WidgetRegistry:
         if not root.is_dir():
             return
         for directory in package_directories(root):
-            progress.folder = directory.name
+            progress.folder = directory
             self._add(directory, origin)
 
     def _add(self, directory: Path, origin: Origin) -> None:

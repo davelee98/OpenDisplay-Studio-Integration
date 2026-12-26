@@ -130,18 +130,21 @@ async def _load_in_time(
         async with asyncio.timeout(LOAD_LIMIT_SECONDS):
             return await async_load_registry(hass, progress, provided)
     except TimeoutError as err:
+        # Only one of the user or of Studio: those of integrations are loaded already.
+        folder = progress.folder or installed_widgets_path(hass)
         # The thread goes on, but nobody uses what it still loads.
         LOGGER.warning(
             "Loading the widget packages was given up after %s seconds, while it read "
-            "%s. No widget was changed. Repair or remove this package, then reload",
+            "%s. No widget was changed. Repair or delete this folder, then reload",
             LOAD_LIMIT_SECONDS,
-            progress.folder,
+            folder,
         )
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="reload_hangs",
             translation_placeholders={
-                "folder": str(progress.folder),
+                "folder": folder.name,
+                "path": str(folder),
                 "seconds": str(LOAD_LIMIT_SECONDS),
             },
         ) from err

@@ -23,11 +23,7 @@ def widget_catalog(hass: HomeAssistant, language: str) -> dict[str, Any]:
     return {
         "widgetsRevision": registry.revision,
         "widgets": registry.definitions(language),
-        "widgetErrors": [
-            # The panel offers to remove only a package of the user.
-            {**error.as_dict(), "builtin": error.builtin}
-            for error in registry.errors
-        ],
+        "widgetErrors": [error.as_dict() for error in registry.errors],
         "dashboards": data.dashboards.list(),
         "brokenDashboards": data.dashboards.broken(),
     }

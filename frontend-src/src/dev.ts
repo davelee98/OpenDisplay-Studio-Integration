@@ -1301,6 +1301,16 @@ const helloWidget = (): WidgetDefinition => ({
   options: [],
 });
 
+const fromAcme = { origin: "acme_solar", originName: "Acme Solar" };
+
+/** An Inklet of another integration. */
+const solarWidget = (): WidgetDefinition => ({
+  ...helloWidget(),
+  ...fromAcme,
+  id: "acme-solar-today",
+  name: "Solar today",
+});
+
 /** An Inklet with a source that is no entity and one with a filter nobody knows. */
 const roomsWidget = (): WidgetDefinition => ({
   ...helloWidget(),
@@ -1323,6 +1333,7 @@ const noticeWidgets = (): WidgetDefinition[] => {
 const installedWidgets = (language: string): WidgetDefinition[] => [
   ...loadWidgetDefinitions(language),
   ...(packages.has("hello") ? [helloWidget()] : []),
+  ...(packages.has("acme") ? [solarWidget()] : []),
   ...(packages.has("rooms") ? [roomsWidget()] : []),
   ...noticeWidgets(),
   ...packages.uploads.widgets(helloWidget()),
@@ -1335,7 +1346,15 @@ const widgetErrors = (): WidgetLoadError[] => [
           folder: "broken",
           message: "broken/widget.yml: api: unsupported widget API 2",
           origin: "user",
-          builtin: false,
+        },
+      ]
+    : []),
+  ...(packages.has("acme")
+    ? [
+        {
+          ...fromAcme,
+          folder: "acme_solar_roof",
+          message: "From Acme Solar: No module named roof",
         },
       ]
     : []),

@@ -860,7 +860,6 @@ class TestLoadingInStudio:
                 {
                     "folder": "bad",
                     "message": message,
-                    "builtin": False,
                     "origin": "user",
                 }
             ]
@@ -881,17 +880,16 @@ class TestLoadingInStudio:
                 {
                     "folder": "bad",
                     "message": "half ?",
-                    "builtin": False,
                     "origin": "user",
                 }
             ]
 
     async def test_an_inklet_of_studio_that_failed_is_told_apart(
-        self, hass: HomeAssistant, call: Call
+        self, hass: HomeAssistant, call: Call, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # The panel offers to remove only what the user added.
         failed = LoadError("gauge", "it is broken", BUILT_IN)
-        hass.data[DOMAIN].widgets.errors.append(failed)
+        monkeypatch.setattr(hass.data[DOMAIN].widgets, "errors", [failed])
 
         result = (await call("list_widgets"))["result"]
 
@@ -899,7 +897,6 @@ class TestLoadingInStudio:
             {
                 "folder": "gauge",
                 "message": "it is broken",
-                "builtin": True,
                 "origin": "builtin",
             }
         ]

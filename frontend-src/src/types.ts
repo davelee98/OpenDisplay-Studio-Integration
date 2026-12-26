@@ -555,8 +555,6 @@ export interface WidgetLoadError extends WidgetOrigin {
   /** For all packages of an integration at once, its domain. */
   folder: string;
   message: string;
-  /** False for a package of the user. */
-  builtin: boolean;
 }
 
 /** What an upload is, compared with what is installed. */

@@ -1841,7 +1841,7 @@ export const strings = {
         remove: "Remove",
         inUseTitle: (name: string): string => `Remove “${name}” anyway?`,
         inUseBody:
-          "What is listed here still uses it. Dashboards and templates keep its settings and show a placeholder until you add the package again.",
+          "What is listed here still uses it. Dashboards and templates keep its settings. Until you add the package again, they show a placeholder or cannot be used.",
         removeAnyway: "Remove anyway",
         losses: {
           dashboards: "Dashboards",
@@ -1889,6 +1889,8 @@ export const strings = {
           `Studio has a question about “${name}”. You find it in the settings, under Widgets.`,
         reason: "Reason:",
         noAnswer: "Home Assistant did not answer. Try again.",
+        comesWith: (integration: string): string =>
+          `Its widget comes with the integration “${integration}” and is updated with it.`,
         errors: {
           invalid_package:
             "The file is not a package that Studio can use. Its author can repair it.",

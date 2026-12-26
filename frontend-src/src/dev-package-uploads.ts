@@ -23,6 +23,8 @@ export interface MockUpload {
   breaks?: string[];
   /** It is installed, but does not load there for this reason. */
   failsInPlace?: string;
+  /** The name of the integration that brings an Inklet with this ID. */
+  comesWith?: string;
   /** Its installed folder has a `.git`. */
   isCheckout?: boolean;
 }
@@ -63,6 +65,10 @@ export class MockUploads {
     usedBy: (id: string) => Array<{ id: string; name: string }>
   ): PackageReview {
     const { id, name, version, ...more } = readUpload(data);
+    if (more.comesWith !== undefined) {
+      const details = { integration: more.comesWith };
+      throw refusal("provided_id", "It comes with an integration", details);
+    }
     const old = this.find(id);
     return {
       digest: digestOf(data),
@@ -134,9 +140,7 @@ export class MockUploads {
     return this.packages.loaded.flatMap(({ upload }) => {
       const { id, failsInPlace: message } = upload;
       const folder = id.replaceAll("-", "_");
-      return message === undefined
-        ? []
-        : [{ folder, message, builtin: false, origin: "user" }];
+      return message === undefined ? [] : [{ folder, message, origin: "user" }];
     });
   }
 

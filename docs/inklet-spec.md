@@ -1289,7 +1289,7 @@ Packages load at setup and on each of these:
 | Trigger | Access | Result |
 |---|---|---|
 | **Reload widgets** in the Library, in Settings, and on an Inklet that is not installed | Admin | Calls the command below, updates the catalog, shows a notice and refreshes the preview |
-| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message", "builtin", "origin", "originName"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}], "widgetsRevision"}`. The error `reload_failed` if nothing could be loaded |
+| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message", "origin", "originName"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}], "widgetsRevision"}`. The error `reload_failed` if nothing could be loaded |
 | Action `opendisplay_studio.reload_widgets`, no fields | Whoever may call actions | Nothing. It fails with a reason if nothing could be loaded |
 
 All use `async_reload_widgets`, which builds a new registry in the executor and then swaps it in.
@@ -1543,7 +1543,7 @@ named, such as one with an option that it does not have.
 | `write_failed` | The disk is full, a right is missing, or `installing/` and `widgets/` are on different disks. What was installed is still in its place, or comes back at the next start, installation or removal | |
 | `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too |
 | `not_found` | There is no such package of the user. A folder without a `widget.yml` is none | |
-| `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
+| `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder`, `path` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
 
 The details are in `translation_placeholders` of the error. The message is English.
 
@@ -1576,7 +1576,7 @@ Sources: [`widgets/__init__.py`][registry], [`websocket.py`][websocket],
 | `name`, `description`, `category` | Translated |
 | `builtin` | Whether Studio ships it |
 | `origin` | `builtin`, `user`, or the domain of the integration that brings it. An entry in `widgetErrors` has it too. Only a package of `user` can be removed |
-| `originName` | The name of that integration. Only for one of an integration |
+| `originName` | The name of that integration, in one line, without control and direction characters, and with at most 100 characters. Its domain if nothing of the name can be seen. Only for one of an integration |
 | `preview` | `preview.png` as a data URL, or `null` |
 | `sources` | From the manifest, with translated labels |
 | `options` | From the manifest, with translated labels, a `default` for every field, and `select` choices as `{value, label}` |
