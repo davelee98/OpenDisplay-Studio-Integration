@@ -18,6 +18,10 @@ const SET = "opendisplay_studio/set_display_schedule";
 const SET_MARGINS = "opendisplay_studio/set_display_margins";
 const LEAVE = `Something that you changed for ${HALL} is not saved. Leave without it?`;
 
+const GONE_UNSAVED =
+  `${HALL} is no longer in Home Assistant. ` +
+  "What you had not saved for it is lost.";
+
 const overview = (page: Page): Locator => page.locator("ods-display-overview");
 const title = (page: Page, name = HALL): Locator =>
   page.getByRole("heading", { name, exact: true });
@@ -186,13 +190,17 @@ test.describe("the way in and back", () => {
     await expect(page.getByRole("tab", { name: "Displays" })).toBeFocused();
   });
 
-  test("other parts of Studio can open one display directly", async ({
-    page,
-  }) => {
+  test("the settings can open with one display", async ({ page }) => {
     await openBoth(page);
-    await page.getByRole("tab", { name: "Overview" }).click();
+    // As another part of Studio does that leads here.
     await page.locator("ods-settings").evaluate((settings) => {
-      Object.assign(settings, { tab: "displays", deviceId: "kitchen" });
+      const { hass, dashboards } = settings as HTMLElement & {
+        hass: unknown;
+        dashboards: unknown;
+      };
+      const next = document.createElement("ods-settings");
+      const start = { tab: "displays", deviceId: "kitchen" };
+      settings.replaceWith(Object.assign(next, { hass, dashboards, ...start }));
     });
 
     await expect(title(page, KITCHEN)).toBeFocused();
@@ -202,6 +210,22 @@ test.describe("the way in and back", () => {
     await page.getByRole("tab", { name: "Fonts" }).click();
     await page.getByRole("tab", { name: "Displays" }).click();
     await expect(overview(page)).toHaveCount(2);
+  });
+
+  test("another display from outside does not take the place of the open one", async ({
+    page,
+  }) => {
+    await openHall(page);
+    await more(page);
+    await top(page).fill("15");
+    await page.locator("ods-settings").evaluate((settings) => {
+      Object.assign(settings, { deviceId: "kitchen" });
+    });
+    await changeDisplay(page, "hallway", { power: "external" });
+    await expect(details(page)).toContainText("Cable");
+
+    await expect(top(page)).toHaveValue("15");
+    await expect(details(page, KITCHEN)).toHaveCount(0);
   });
 });
 
@@ -214,6 +238,37 @@ test.describe("one display", () => {
     await page.keyboard.press("Escape");
     await expect(details(page)).toBeVisible();
   });
+
+  test("is named in the question before leaving", async ({ page }) => {
+    const asked = answer(page, false);
+    await openDisplays(page);
+    await more(page);
+    await top(page).fill("15");
+    await page.getByRole("tab", { name: "Fonts" }).click();
+
+    await expect(top(page)).toHaveValue("15");
+    expect(asked).toEqual([LEAVE]);
+  });
+
+  for (const [what, others] of [
+    ["removed", []],
+    ["replaced", ["kitchen"]],
+  ] as Array<[string, string[]]>) {
+    test(`tells of lost input when it is ${what}`, async ({ page }) => {
+      await openDisplays(page);
+      await more(page);
+      await top(page).fill("15");
+      await page.evaluate(
+        (ids) => window.__ODS_E2E__.setDevices(ids, []),
+        others
+      );
+      await changeDisplay(page, "hallway", {});
+
+      await expect(tab(page).locator(".notice")).toHaveText(GONE_UNSAVED);
+      await expect(details(page)).toHaveCount(0);
+      await expect(details(page, KITCHEN)).toHaveCount(others.length);
+    });
+  }
 
   test("stays open when another one is added", async ({ page }) => {
     await openDisplays(page);
@@ -280,6 +335,74 @@ test.describe("what was typed and not saved", () => {
     expect(asked).toEqual([]);
   });
 
+  for (const typed of ["20", "0"]) {
+    test(`${typed} typed while an earlier number is stored is asked about`, async ({
+      page,
+    }) => {
+      const asked = answer(page, false);
+      await openHall(page);
+      await more(page);
+      await onCommand(page, SET_MARGINS, "wait");
+      await top(page).fill("15");
+      await details(page).getByRole("button", { name: "Save" }).click();
+      await top(page).fill(typed);
+      await back(page).click();
+      await expect(top(page)).toHaveValue(typed);
+      expect(asked).toEqual([LEAVE]);
+      await finishCommands(page);
+
+      await expect(
+        details(page).getByRole("button", { name: "Save", exact: true })
+      ).toBeEnabled();
+      await expect(top(page)).toHaveValue(typed);
+    });
+  }
+
+  test("is not asked about while exactly that is stored", async ({ page }) => {
+    const asked = answer(page, false);
+    await openHall(page);
+    await more(page);
+    await onCommand(page, SET_MARGINS, "wait");
+    await top(page).fill("15");
+    await details(page).getByRole("button", { name: "Save" }).click();
+    await top(page).fill("20");
+    await top(page).fill("15");
+    await back(page).click();
+    await expect(row(page, HALL)).toBeVisible();
+    await finishCommands(page);
+
+    expect(asked).toEqual([]);
+  });
+
+  test("an old error does not come back with the next number", async ({
+    page,
+  }) => {
+    answer(page, true);
+    await openHall(page);
+    await more(page);
+    await onCommand(page, SET_MARGINS, { code: "save_unconfirmed" });
+    await onCommand(page, SET_MARGINS, "wait");
+    await top(page).fill("15");
+    await details(page).getByRole("button", { name: "Save" }).click();
+    await back(page).click();
+    await finishCommands(page);
+    await expect(page.locator("ods-app .guide-news")).toContainText(HALL);
+    await row(page, HALL).click();
+    await more(page);
+    await top(page).fill("16");
+    await expect(details(page).getByRole("alert")).toHaveCount(0);
+
+    // Nor one that was read here, once its numbers are given up.
+    await onCommand(page, SET_MARGINS, { code: "save_unconfirmed" });
+    await details(page).getByRole("button", { name: "Save" }).click();
+    await expect(details(page).getByRole("alert")).toHaveCount(1);
+    await back(page).click();
+    await row(page, HALL).click();
+    await more(page);
+    await top(page).fill("17");
+    await expect(details(page).getByRole("alert")).toHaveCount(0);
+  });
+
   test("stays while news of any display come", async ({ page }) => {
     await openHall(page);
     await more(page);
@@ -324,6 +447,57 @@ test.describe("what was typed and not saved", () => {
   });
 });
 
+test.describe("a time that was refused", () => {
+  const HOURS = { from: "22:00", to: "06:00" };
+  const refuse = async (page: Page): Promise<Locator> => {
+    await openHall(page);
+    await changeDisplay(page, "hallway", {
+      schedule: { ...KEPT, quietHours: HOURS },
+    });
+    await more(page);
+    const to = details(page).getByLabel("To", { exact: true });
+    await to.fill("22:00");
+    await to.press("Enter");
+    await expect(details(page).getByRole("alert")).toHaveCount(1);
+    return to;
+  };
+
+  for (const [what, quietHours] of [
+    ["turned off", null],
+    ["changed", { from: "21:00", to: "05:00" }],
+  ] as const) {
+    test(`is forgotten once the hours are ${what} elsewhere`, async ({
+      page,
+    }) => {
+      const asked = answer(page, false);
+      await refuse(page);
+      await changeDisplay(page, "hallway", {
+        schedule: { ...KEPT, quietHours },
+      });
+
+      await expect(details(page).getByRole("alert")).toHaveCount(0);
+      await back(page).click();
+      await expect(row(page, HALL)).toBeVisible();
+      expect(asked).toEqual([]);
+    });
+  }
+
+  test("is forgotten once the stored one is typed again", async ({ page }) => {
+    const asked = answer(page, false);
+    const to = await refuse(page);
+    // To leave the field says nothing new.
+    await to.blur();
+    await expect(details(page).getByRole("alert")).toHaveCount(1);
+    await to.fill("06:00");
+    await to.blur();
+
+    await expect(details(page).getByRole("alert")).toHaveCount(0);
+    await back(page).click();
+    await expect(row(page, HALL)).toBeVisible();
+    expect(asked).toEqual([]);
+  });
+});
+
 test.describe("a display that goes away", () => {
   const removeHall = async (page: Page) => {
     await page.evaluate(() => window.__ODS_E2E__.setDevices(["kitchen"], []));
@@ -350,9 +524,7 @@ test.describe("a display that goes away", () => {
     await top(page).fill("15");
     await removeHall(page);
 
-    await expect(tab(page).getByRole("alert")).toHaveText(
-      `${HALL} is no longer in Home Assistant. What you had not saved for it is lost.`
-    );
+    await expect(tab(page).getByRole("alert")).toHaveText(GONE_UNSAVED);
   });
 
   test("leaves the focus in the list", async ({ page }) => {
@@ -390,6 +562,10 @@ test("a change that fails after the way back is told in the page", async ({
   await expect(page.locator("ods-app .guide-news")).toContainText(
     `Settings of ${HALL}: Studio could not check that this was saved.`
   );
+  // It was told, so it is not said again.
+  await row(page, HALL).click();
+  await expect(details(page)).toBeVisible();
+  await expect(details(page).getByRole("alert")).toHaveCount(0);
 });
 
 for (const [language, tabName, settings, backName] of [

@@ -63,6 +63,11 @@ export class ScheduleChanges {
     return failure.isUnsure ? strings.displays.noAnswerHere : failure.text;
   }
 
+  /** For a failure that was told elsewhere. */
+  public forgetFailure(deviceId: string): void {
+    if (this.failures.delete(deviceId)) this.onChange();
+  }
+
   /** The backend told how the displays are. A change that nobody answered may be stored. */
   public noteDisplays(displays: ScheduledDisplay[]): void {
     for (const display of displays) {

@@ -26608,6 +26608,9 @@ var zk = {
 	of(e) {
 		return this.saves.get(e) ?? zk;
 	}
+	forgetFailure(e) {
+		this.of(e).failure && (this.unsure.delete(e), this.note(e, zk));
+	}
 	valueOnItsWay(e) {
 		return this.onTheirWay.get(e)?.value;
 	}
@@ -26856,16 +26859,22 @@ var zk = {
 		];
 	}
 	willUpdate(e) {
-		if (!e.has("display") || !this.draft) return;
-		let { margins: t } = this.display;
-		Wk(this.draft, t) && (this.draft = void 0, this.keepFocus());
+		!e.has("display") && !e.has("save") || !this.draft || !this.isStored(this.draft) || (this.draft = void 0, this.keepFocus());
 	}
 	updated() {
-		let e = this.draft !== void 0 && !this.save.isSaving;
+		let e = this.draft !== void 0 && !this.isOnItsWay(this.draft);
 		e !== this.wasUnsaved && (this.wasUnsaved = e, H(this, "unsaved-input", {
 			part: "margins",
 			isUnsaved: e
 		}));
+	}
+	isOnItsWay(e) {
+		let { save: t, sent: n } = this;
+		return t.isSaving && n !== void 0 && Wk(e, n);
+	}
+	isStored(e) {
+		let { save: t, sent: n, display: r } = this;
+		return !(t.isSaving && n !== void 0 && !this.isOnItsWay(e)) && Wk(e, r.margins);
 	}
 	async keepFocus() {
 		let e = this.shadowRoot?.activeElement;
@@ -26903,8 +26912,8 @@ var zk = {
 		let r = Uk({
 			...Uk(this.margins, this.rotation),
 			[e]: Gk(n)
-		}, -this.rotation), i = Wk(r, this.display.margins);
-		this.draft = i ? void 0 : r;
+		}, -this.rotation);
+		this.draft = this.isStored(r) ? void 0 : r;
 	}
 	onLeave() {
 		this.typed = void 0;
@@ -26916,7 +26925,7 @@ var zk = {
 		this.turned = sh(this.rotation, e);
 	}
 	store() {
-		!this.canSave || this.save.isSaving || H(this, "margins-save", { margins: this.margins });
+		!this.canSave || this.save.isSaving || (this.sent = this.margins, H(this, "margins-save", { margins: this.sent }));
 	}
 	renderField(e, t) {
 		let { typed: n } = this, r = n?.edge === e ? n.text : String(t[e]), i = !this.size;
@@ -27740,7 +27749,7 @@ var TA = {
 	to: "06:00"
 }, EA = class extends P {
 	constructor(...e) {
-		super(...e), this.hours = null, this.isSame = !1;
+		super(...e), this.hours = null, this.isSame = !1, this.isTyped = !1;
 	}
 	static {
 		this.styles = [
@@ -27760,6 +27769,9 @@ var TA = {
       }
     `
 		];
+	}
+	willUpdate(e) {
+		e.has("hours") && this.isSame && this.setSame(!1);
 	}
 	get field() {
 		return {
@@ -27781,13 +27793,21 @@ var TA = {
 		H(this, "quiet-hours-change", { hours: t });
 	}
 	onTime(e, t) {
-		let { hours: n } = this, r = wg(t);
-		if (!n || r === n[e]) return;
-		let i = {
+		let { hours: n, isTyped: r } = this;
+		if (this.isTyped = !1, !n || !r) return;
+		let i = wg(t);
+		if (i === n[e]) {
+			this.setSame(!1);
+			return;
+		}
+		let a = {
 			...n,
-			[e]: r
+			[e]: i
 		};
-		this.setSame(i.from === i.to), r !== "" && !this.isSame && H(this, "quiet-hours-change", { hours: i }), this.requestUpdate();
+		this.setSame(a.from === a.to), i !== "" && !this.isSame && H(this, "quiet-hours-change", { hours: a }), this.requestUpdate();
+	}
+	onInput() {
+		this.isTyped = !0;
 	}
 	onKeyDown(e, t) {
 		t.key === "Enter" && this.onTime(e, t);
@@ -27799,6 +27819,7 @@ var TA = {
         <input
           type="time"
           .value=${fD(n)}
+          @input=${this.onInput}
           @blur=${(t) => this.onTime(e, t)}
           @keydown=${(t) => this.onKeyDown(e, t)}
         />
@@ -28320,6 +28341,9 @@ var AA = class extends Bk {
 		let t = this.failures.get(e);
 		return t ? t.isUnsure ? k.displays.noAnswerHere : t.text : "";
 	}
+	forgetFailure(e) {
+		this.failures.delete(e) && this.onChange();
+	}
 	noteDisplays(e) {
 		for (let t of e) {
 			let e = this.failures.get(t.deviceId);
@@ -28348,7 +28372,7 @@ var AA = class extends Bk {
 	}
 }, NA = class extends P {
 	constructor(...e) {
-		super(...e), this.dashboards = [], this.deviceId = "", this.openedId = "", this.notice = "", this.hasList = !1, this.openedName = "", this.lastId = "", this.unsaved = /* @__PURE__ */ new Set(), this.hasMoved = !1, this.hadFocus = !1, this.watch = new UO(this), this.changes = new MA(() => this.requestUpdate()), this.marginSaves = new Yk(() => this.requestUpdate()), this.markSaves = new Vk(() => this.requestUpdate()), this.pauseSaves = new AA(() => this.requestUpdate()), this.onKeyDown = (e) => {
+		super(...e), this.dashboards = [], this.firstDeviceId = "", this.openedId = "", this.notice = "", this.hasList = !1, this.openedName = "", this.lastId = "", this.unsaved = /* @__PURE__ */ new Set(), this.hasMoved = !1, this.hadFocus = !1, this.watch = new UO(this), this.changes = new MA(() => this.requestUpdate()), this.marginSaves = new Yk(() => this.requestUpdate()), this.markSaves = new Vk(() => this.requestUpdate()), this.pauseSaves = new AA(() => this.requestUpdate()), this.onKeyDown = (e) => {
 			let t = e.composedPath().includes(this) || JD(), n = !e.defaultPrevented && !e.repeat;
 			if (e.key !== "Escape" || !t || !n || !this.openedId || !this.hasList) return;
 			let r = Bg();
@@ -28406,9 +28430,9 @@ var AA = class extends Bk {
 	disconnectedCallback() {
 		window.removeEventListener("keydown", this.onKeyDown), super.disconnectedCallback();
 	}
-	willUpdate(e) {
-		let t = this.watch.news?.displays ?? [];
-		this.changes.noteDisplays(t), this.marginSaves.noteDisplays(t), this.markSaves.noteDisplays(t), this.pauseSaves.noteDisplays(t), e.has("deviceId") && this.deviceId && this.enter(this.deviceId), this.watch.news && this.chooseLevel(this.watch.news), this.hadFocus = !!this.shadowRoot?.activeElement;
+	willUpdate() {
+		let e = this.watch.news?.displays ?? [];
+		this.changes.noteDisplays(e), this.marginSaves.noteDisplays(e), this.markSaves.noteDisplays(e), this.pauseSaves.noteDisplays(e), !this.hasUpdated && this.firstDeviceId && this.enter(this.firstDeviceId), this.watch.news && this.chooseLevel(this.watch.news), this.hadFocus = !!this.shadowRoot?.activeElement;
 	}
 	updated() {
 		let e = this.hadFocus && !this.shadowRoot?.activeElement;
@@ -28424,7 +28448,7 @@ var AA = class extends Bk {
 		}
 		this.hasList ||= e.length > 1, this.openedId && !n && this.leaveGone();
 		let [r] = e;
-		r && !this.hasList && !this.openedId && (this.openedId = r.deviceId);
+		r && !this.hasList && !this.openedId && (this.openedId = r.deviceId, this.openedName = r.name);
 	}
 	noteLoss() {
 		this.unsaved.size !== 0 && (this.unsaved.clear(), this.notice = k.displays.lost(this.openedName));
@@ -28447,7 +28471,7 @@ var AA = class extends Bk {
 		return this.unsaved.size === 0 || window.confirm(k.displays.leave(this.openedName));
 	}
 	goBack() {
-		this.mayLeave() && (this.unsaved.clear(), this.notice = "", this.openedId = "", this.hasMoved = !0);
+		this.mayLeave() && (this.marginSaves.forgetFailure(this.openedId), this.unsaved.clear(), this.notice = "", this.openedId = "", this.hasMoved = !0);
 	}
 	focusTarget() {
 		if (this.details) return this.details;
@@ -28467,34 +28491,34 @@ var AA = class extends Bk {
 		let { hass: n, changes: r } = this;
 		if (!n) return;
 		let i = await r.send(n, e, t.detail.changes);
-		this.tellIfLeft(e, i);
+		this.tellIfLeft(e, i, r);
 	}
 	async onMarginsSave(e, t) {
 		let { hass: n, marginSaves: r } = this;
 		if (!n) return;
 		let { deviceId: i } = e, { margins: a } = t.detail, o = await r.send(n, i, a);
-		this.picturesOutdated?.(i), this.tellIfLeft(e, o);
+		this.picturesOutdated?.(i), this.tellIfLeft(e, o, r);
 	}
 	async onBatteryMarkChange(e, t) {
 		let { hass: n, markSaves: r } = this;
 		if (!n) return;
 		let { deviceId: i } = e, a = await r.send(n, i, t.detail.shown);
-		this.picturesOutdated?.(i), this.tellIfLeft(e, a);
+		this.picturesOutdated?.(i), this.tellIfLeft(e, a, r);
 	}
 	async onPauseChange(e, t) {
 		let { hass: n, pauseSaves: r } = this;
 		if (!n) return;
 		let { change: i } = t.detail, a = await r.send(n, e.deviceId, i);
-		this.tellIfLeft(e, a);
+		this.tellIfLeft(e, a, r);
 	}
-	tellIfLeft(e, t) {
-		let n = this.isConnected && this.openedId === e.deviceId;
-		if (!t || n) return;
-		let r = k.displays.about(e.name, t);
+	tellIfLeft(e, t, n) {
+		let r = this.isConnected && this.openedId === e.deviceId;
+		if (!t || r) return;
+		let i = k.displays.about(e.name, t);
 		this.tell?.({
 			type: "warning",
-			text: r
-		});
+			text: i
+		}), n.forgetFailure(e.deviceId);
 	}
 	renderRefused() {
 		return this.watch.isRefused ? M`
@@ -28591,7 +28615,7 @@ var AA = class extends Bk {
     `;
 	}
 };
-K([I({ attribute: !1 })], NA.prototype, "hass", void 0), K([I({ attribute: !1 })], NA.prototype, "dashboards", void 0), K([I({ attribute: !1 })], NA.prototype, "deviceId", void 0), K([I({ attribute: !1 })], NA.prototype, "tell", void 0), K([I({ attribute: !1 })], NA.prototype, "picturesOutdated", void 0), K([L()], NA.prototype, "openedId", void 0), K([L()], NA.prototype, "notice", void 0), K([R("ods-display-details")], NA.prototype, "details", void 0), NA = K([F("ods-settings-displays")], NA);
+K([I({ attribute: !1 })], NA.prototype, "hass", void 0), K([I({ attribute: !1 })], NA.prototype, "dashboards", void 0), K([I({ attribute: !1 })], NA.prototype, "firstDeviceId", void 0), K([I({ attribute: !1 })], NA.prototype, "tell", void 0), K([I({ attribute: !1 })], NA.prototype, "picturesOutdated", void 0), K([L()], NA.prototype, "openedId", void 0), K([L()], NA.prototype, "notice", void 0), K([R("ods-display-details")], NA.prototype, "details", void 0), NA = K([F("ods-settings-displays")], NA);
 //#endregion
 //#region src/ods-settings-fonts.ts
 var PA = 6, FA = (e, t) => {
@@ -29259,7 +29283,7 @@ var VA = () => ({
 	}
 ], UA = class extends P {
 	constructor(...e) {
-		super(...e), this.dashboards = [], this.widgets = [], this.widgetErrors = [], this.tab = "overview", this.deviceId = "", this.fontCount = 0;
+		super(...e), this.dashboards = [], this.widgets = [], this.widgetErrors = [], this.tab = "overview", this.deviceId = "", this.firstDeviceId = "", this.fontCount = 0;
 	}
 	static {
 		this.styles = [
@@ -29375,6 +29399,9 @@ var VA = () => ({
 	connectedCallback() {
 		super.connectedCallback(), this.countFonts();
 	}
+	willUpdate() {
+		this.hasUpdated || (this.firstDeviceId = this.deviceId);
+	}
 	async countFonts() {
 		if (this.hass) try {
 			this.fontCount = (await wv(this.hass)).length;
@@ -29389,7 +29416,7 @@ var VA = () => ({
 		this.mayLeave() && H(this, "settings-close");
 	}
 	select(e) {
-		e === this.tab || !this.mayLeave() || (this.tab = e, this.deviceId = "", e === "overview" && this.countFonts());
+		e === this.tab || !this.mayLeave() || (this.tab = e, this.firstDeviceId = "", e === "overview" && this.countFonts());
 	}
 	renderTab(e) {
 		return M`
@@ -29434,7 +29461,7 @@ var VA = () => ({
         <ods-settings-displays
           .hass=${this.hass}
           .dashboards=${this.dashboards}
-          .deviceId=${this.deviceId}
+          .firstDeviceId=${this.firstDeviceId}
           .tell=${this.tell}
           .picturesOutdated=${this.picturesOutdated}
         ></ods-settings-displays>

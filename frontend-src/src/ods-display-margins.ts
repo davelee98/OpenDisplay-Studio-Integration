@@ -125,25 +125,39 @@ export class OdsDisplayMargins extends LitElement {
   /** The field that has the focus, with its text, which may be no number yet. */
   @state() private typed?: { edge: Edge; text: string };
 
+  /** What was given away to be stored last. */
+  private sent?: Margins;
   /** What was last told about unsaved input. */
   private wasUnsaved = false;
 
   @query("input") private firstField?: HTMLElement;
 
   protected willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.has("display") || !this.draft) return;
-    const { margins } = this.display;
-    if (!hasSameMargins(this.draft, margins)) return;
+    if (!changed.has("display") && !changed.has("save")) return;
+    if (!this.draft || !this.isStored(this.draft)) return;
     this.draft = undefined;
     void this.keepFocus();
   }
 
-  /** While it is stored, nothing is lost: a problem is then told in the page. */
+  /** What is being stored is not lost: a problem is then told in the page. */
   protected updated(): void {
-    const isUnsaved = this.draft !== undefined && !this.save.isSaving;
+    const isUnsaved = this.draft !== undefined && !this.isOnItsWay(this.draft);
     if (isUnsaved === this.wasUnsaved) return;
     this.wasUnsaved = isUnsaved;
     emit(this, "unsaved-input", { part: "margins", isUnsaved });
+  }
+
+  private isOnItsWay(margins: Margins): boolean {
+    const { save, sent } = this;
+    return save.isSaving && sent !== undefined && hasSameMargins(margins, sent);
+  }
+
+  /** Whether the display has these margins and keeps them, as no others are on their way. */
+  private isStored(margins: Margins): boolean {
+    const { save, sent, display } = this;
+    const isReplaced =
+      save.isSaving && sent !== undefined && !this.isOnItsWay(margins);
+    return !isReplaced && hasSameMargins(margins, display.margins);
   }
 
   /** The button cannot be pressed any more once everything is stored. */
@@ -196,8 +210,7 @@ export class OdsDisplayMargins extends LitElement {
       { ...seen, [edge]: pixelsFrom(text) },
       -this.rotation
     );
-    const isStored = hasSameMargins(next, this.display.margins);
-    this.draft = isStored ? undefined : next;
+    this.draft = this.isStored(next) ? undefined : next;
   }
 
   /** The field now shows the number that counts. */
@@ -215,7 +228,8 @@ export class OdsDisplayMargins extends LitElement {
 
   private store(): void {
     if (!this.canSave || this.save.isSaving) return;
-    emit(this, "margins-save", { margins: this.margins });
+    this.sent = this.margins;
+    emit(this, "margins-save", { margins: this.sent });
   }
 
   private renderField(edge: Edge, seen: Margins): TemplateResult {

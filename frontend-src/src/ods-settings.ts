@@ -197,8 +197,11 @@ export class OdsSettings extends LitElement {
 
   /** Which tab is open. Another part of Studio can choose it, and a display with it. */
   @property({ attribute: false }) public tab: SettingsTab = "overview";
-  /** The display to open in the tab of the displays. */
+  /** The display that is open when the settings open. A later change of it does nothing. */
   @property({ attribute: false }) public deviceId = "";
+
+  /** The display to open with its tab, until the user went on. */
+  private firstDeviceId = "";
 
   @query("ods-settings-displays")
   private displays?: HTMLElementTagNameMap["ods-settings-displays"];
@@ -208,6 +211,10 @@ export class OdsSettings extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     void this.countFonts();
+  }
+
+  protected willUpdate(): void {
+    if (!this.hasUpdated) this.firstDeviceId = this.deviceId;
   }
 
   private async countFonts(): Promise<void> {
@@ -232,7 +239,7 @@ export class OdsSettings extends LitElement {
   private select(tab: SettingsTab): void {
     if (tab === this.tab || !this.mayLeave()) return;
     this.tab = tab;
-    this.deviceId = "";
+    this.firstDeviceId = "";
     if (tab === "overview") void this.countFonts();
   }
 
@@ -288,7 +295,7 @@ export class OdsSettings extends LitElement {
         <ods-settings-displays
           .hass=${this.hass}
           .dashboards=${this.dashboards}
-          .deviceId=${this.deviceId}
+          .firstDeviceId=${this.firstDeviceId}
           .tell=${this.tell}
           .picturesOutdated=${this.picturesOutdated}
         ></ods-settings-displays>

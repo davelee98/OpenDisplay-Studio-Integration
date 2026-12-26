@@ -44,6 +44,19 @@ it("keeps why it did not work until the next try", async () => {
   await again;
 });
 
+it("forgets a failure that was told elsewhere, but not a save", async () => {
+  const saves = new MarginSaves(vi.fn());
+  const refusing = hassWith(() => Promise.reject({ code: "invalid_margins" }));
+  await saves.send(refusing, "hall", MARGINS);
+  saves.forgetFailure("hall");
+  expect(saves.of("hall").failure).toBe("");
+
+  const saving = saves.send(refusing, "hall", MARGINS);
+  saves.forgetFailure("hall");
+  expect(saves.of("hall").isSaving).toBe(true);
+  await saving;
+});
+
 describe("without an answer", () => {
   const silent = hassWith(() => Promise.reject({ code: 3 }));
   const hall = (margins: Margins, marginsError?: string) =>

@@ -47,6 +47,13 @@ export class DisplaySaves<Value> {
     return this.saves.get(deviceId) ?? NONE;
   }
 
+  /** For a failure that was told elsewhere, or whose value the user gave up. */
+  public forgetFailure(deviceId: string): void {
+    if (!this.of(deviceId).failure) return;
+    this.unsure.delete(deviceId);
+    this.note(deviceId, NONE);
+  }
+
   protected valueOnItsWay(deviceId: string): Value | undefined {
     return this.onTheirWay.get(deviceId)?.value;
   }

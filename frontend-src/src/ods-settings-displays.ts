@@ -1,11 +1,4 @@
-import {
-  css,
-  html,
-  LitElement,
-  nothing,
-  type PropertyValues,
-  type TemplateResult,
-} from "lit";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -79,8 +72,8 @@ export class OdsSettingsDisplays extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
-  /** The display to open, for another part of Studio that leads here. */
-  @property({ attribute: false }) public deviceId = "";
+  /** The display that is open at first, if any. A later change of it does nothing. */
+  @property({ attribute: false }) public firstDeviceId = "";
   /** Says in the page what became of a change after the tab was left. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
@@ -123,13 +116,13 @@ export class OdsSettingsDisplays extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected willUpdate(changed: PropertyValues<this>): void {
+  protected willUpdate(): void {
     const displays = this.watch.news?.displays ?? [];
     this.changes.noteDisplays(displays);
     this.marginSaves.noteDisplays(displays);
     this.markSaves.noteDisplays(displays);
     this.pauseSaves.noteDisplays(displays);
-    if (changed.has("deviceId") && this.deviceId) this.enter(this.deviceId);
+    if (!this.hasUpdated && this.firstDeviceId) this.enter(this.firstDeviceId);
     if (this.watch.news) this.chooseLevel(this.watch.news);
     this.hadFocus = Boolean(this.shadowRoot?.activeElement);
   }
@@ -157,6 +150,7 @@ export class OdsSettingsDisplays extends LitElement {
     const [first] = displays;
     if (first && !this.hasList && !this.openedId) {
       this.openedId = first.deviceId;
+      this.openedName = first.name;
     }
   }
 
@@ -201,6 +195,8 @@ export class OdsSettingsDisplays extends LitElement {
 
   private goBack(): void {
     if (!this.mayLeave()) return;
+    // It is about pixels that the user gave up.
+    this.marginSaves.forgetFailure(this.openedId);
     this.unsaved.clear();
     this.notice = "";
     this.openedId = "";
@@ -250,7 +246,7 @@ export class OdsSettingsDisplays extends LitElement {
     const { hass, changes } = this;
     if (!hass) return;
     const failure = await changes.send(hass, display, event.detail.changes);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, changes);
   }
 
   private async onMarginsSave(
@@ -264,7 +260,7 @@ export class OdsSettingsDisplays extends LitElement {
     const failure = await marginSaves.send(hass, deviceId, margins);
     // Without an answer they may be stored, so the pictures may be old as well.
     this.picturesOutdated?.(deviceId);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, marginSaves);
   }
 
   private async onBatteryMarkChange(
@@ -276,7 +272,7 @@ export class OdsSettingsDisplays extends LitElement {
     const { deviceId } = display;
     const failure = await markSaves.send(hass, deviceId, event.detail.shown);
     this.picturesOutdated?.(deviceId);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, markSaves);
   }
 
   private async onPauseChange(
@@ -287,15 +283,20 @@ export class OdsSettingsDisplays extends LitElement {
     if (!hass) return;
     const { change } = event.detail;
     const failure = await pauseSaves.send(hass, display.deviceId, change);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, pauseSaves);
   }
 
-  /** The details say it as long as they are there. */
-  private tellIfLeft(display: ScheduledDisplay, failure: string): void {
+  /** The details say it as long as they are there. What the page told is not said there again. */
+  private tellIfLeft(
+    display: ScheduledDisplay,
+    failure: string,
+    saves: { forgetFailure: (deviceId: string) => void }
+  ): void {
     const isOpen = this.isConnected && this.openedId === display.deviceId;
     if (!failure || isOpen) return;
     const text = strings.displays.about(display.name, failure);
     this.tell?.({ type: "warning", text });
+    saves.forgetFailure(display.deviceId);
   }
 
   private renderRefused(): TemplateResult | typeof nothing {
