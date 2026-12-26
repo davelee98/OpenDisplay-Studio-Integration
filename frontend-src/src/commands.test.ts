@@ -47,6 +47,8 @@ const actions = (): CommandActions => ({
   showShortcuts: vi.fn(),
   split: vi.fn(),
   convertWidget: vi.fn(),
+  exportGroup: vi.fn(),
+  insertGroup: vi.fn(),
 });
 
 const key = (

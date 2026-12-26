@@ -195,10 +195,10 @@ class TestFile:
         [
             ("text", "not_a_dashboard_file"),
             ({"format": "other", "version": 1}, "not_a_dashboard_file"),
-            ({"format": FILE_FORMAT, "version": "1"}, "not_a_dashboard_file"),
+            ({"format": FILE_FORMAT, "version": "1"}, "incomplete_file"),
             (
                 {"format": FILE_FORMAT, "version": 1, "dashboard": {}},
-                "not_a_dashboard_file",
+                "incomplete_file",
             ),
             ({"format": FILE_FORMAT, "version": 99, "dashboard": {}}, "file_too_new"),
         ],
@@ -529,7 +529,7 @@ class TestReadFileCommand:
             ({"format": "other"}, "not_a_dashboard_file"),
             ({"version": 99}, "file_too_new"),
             ({"dashboard": EMPTY}, "invalid_dashboard"),
-            ({"dashboard": {"display": {}, "items": []}}, "not_a_dashboard_file"),
+            ({"dashboard": {"display": {}, "items": []}}, "incomplete_file"),
             (
                 {"dashboard": {"display": {}, "items": [nested(600)]}},
                 "invalid_dashboard",

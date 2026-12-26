@@ -231,6 +231,15 @@ describe("a problem with the text", () => {
     ).toEqual({ message: "Rest.grow is wrong", line: undefined });
   });
 
+  it("says what the text lacks", () => {
+    const missing = {
+      code: "incomplete_file",
+      message: "The file has no mode",
+    };
+
+    expect(yamlProblem(missing).message).toBe("The file has no mode");
+  });
+
   it("says that the editor of a dashboard cannot be changed", () => {
     expect(yamlProblem({ code: "file_is_basic", message: "" }).message).toMatch(
       /stays Basic or Advanced/

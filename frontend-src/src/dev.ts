@@ -13,6 +13,8 @@ import robotoMonoBold from "@fontsource/roboto-mono/files/roboto-mono-latin-700-
 import robotoMono from "@fontsource/roboto-mono/files/roboto-mono-latin-400-normal.woff2?url";
 import {
   exportedFile,
+  exportedGroup,
+  preparedGroup,
   preparedImport,
   readNewDashboard,
   type MockInstallation,
@@ -60,6 +62,7 @@ import type {
   WidgetLoadError,
   HomeAssistant,
   ImportChoices,
+  ContainerItem,
   Dashboard,
   Display,
   DisplayDevice,
@@ -1735,6 +1738,22 @@ const hass: HomeAssistant = {
         },
         (message.choices ?? {}) as Partial<ImportChoices>,
         mockInstallation()
+      ) as T;
+    }
+    if (message.type === "opendisplay_studio/export_group") {
+      const { group, display } = message as unknown as {
+        group: ContainerItem;
+        display: Display;
+      };
+      return { file: exportedGroup(group, display, now) } as T;
+    }
+    if (message.type === "opendisplay_studio/prepare_group") {
+      return preparedGroup(
+        message.file,
+        message.display as Display,
+        (message.choices ?? {}) as Partial<ImportChoices>,
+        mockInstallation(),
+        primitiveDefinitions
       ) as T;
     }
     if (message.type === "opendisplay_studio/change_display") {

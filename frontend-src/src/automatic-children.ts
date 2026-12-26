@@ -25,11 +25,13 @@ import { sizeLimit } from "./primitives";
 import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
+  allItems,
   ancestors,
   displayOrigin,
   insertItem,
   isAutomatic,
   isContainer,
+  isDebugGrid,
   isWithin,
   locate,
   removeFromTree,
@@ -57,6 +59,7 @@ type Bounds = Record<string, ItemBounds>;
 
 /** Why a container does not take an element, or elements cannot be grouped or ungrouped. */
 export type Refusal =
+  | { reason: "second-grid" }
   | { reason: "locked"; container: string }
   | { reason: "depth"; name: string }
   | { reason: "group-depth" }
@@ -74,7 +77,7 @@ const containerOf = (
 };
 
 /** How many levels of containers an element has, itself included. */
-const levelsOf = (item: StudioItem): number =>
+export const levelsOf = (item: StudioItem): number =>
   isContainer(item) ? 1 + Math.max(0, ...item.children.map(levelsOf)) : 0;
 
 /** Whether elements would be nested too deep in a container, or at the top level. */
@@ -97,17 +100,26 @@ const placementRefusal = (
   return element && { reason: "placement", element, layout };
 };
 
+/** A dashboard with two debug grids cannot be saved, wherever they are in it. */
+const hasSecondGrid = (items: StudioItem[]): boolean =>
+  allItems(items).filter(isDebugGrid).length > 1;
+
 /**
  * Why `arriving` cannot go into a container, or `undefined` when all of them can. One that
- * does not arrange its elements refuses only what no container can have.
+ * does not arrange its elements refuses only what no container can have. With `isMove` they
+ * are in the dashboard already, and do not come on top of what it has.
  */
 export const insertionRefusal = (
   dashboard: Dashboard,
   arriving: StudioItem[],
   containerId: string | undefined,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  { isMove = false } = {}
 ): Refusal | undefined => {
   const { items } = dashboard;
+  if (!isMove && hasSecondGrid([...items, ...arriving])) {
+    return { reason: "second-grid" };
+  }
   const container = containerOf(items, containerId);
   if (!container) return undefined;
   const isArranged = isAutomatic(container);
@@ -198,6 +210,8 @@ export const placementText = (
 export const refusalText = (refusal: Refusal, isNew = false): string => {
   const text = strings.layoutRules;
   switch (refusal.reason) {
+    case "second-grid":
+      return text.secondGrid;
     case "locked":
       return text.lockedContainer(refusal.container);
     case "depth":
@@ -243,7 +257,9 @@ export const insertAt = (
     dashboard,
     arriving,
     containerId,
-    definitions
+    definitions,
+    // Moved elements also come here. Whoever adds new ones has asked about them before.
+    { isMove: true }
   );
   const container = containerOf(dashboard.items, containerId);
   if (refusal || !container) return refusal;
@@ -398,7 +414,9 @@ export const moveRefusal = (
   const item = locate(dashboard.items, move.itemId)?.item;
   const to = newParent(dashboard.items, move)?.to;
   if (!item || !to) return undefined;
-  return insertionRefusal(dashboard, [item], to.id, definitions);
+  return insertionRefusal(dashboard, [item], to.id, definitions, {
+    isMove: true,
+  });
 };
 
 /**

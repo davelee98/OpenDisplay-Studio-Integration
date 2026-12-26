@@ -503,3 +503,7 @@ export const listPosition = (
   const place = inListOrder(siblings, parent).indexOf(item) + 1;
   return { place, count: siblings.length };
 };
+
+/** The debug grid covers any display as a whole, and a dashboard has at most one. */
+export const isDebugGrid = (item: StudioItem): boolean =>
+  item.kind === "primitive" && item.primitive.type === "debug_grid";

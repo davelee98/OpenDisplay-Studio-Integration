@@ -644,6 +644,24 @@ Files from older versions still work. They do not have the grid of a Basic
 dashboard, so such a file becomes a new Advanced dashboard with every widget where
 it was.
 
+### Move only a group
+
+In an Advanced dashboard, right-click a group or a container and choose **Export as file**. In
+another Advanced dashboard, choose **Insert from file…** under **Containers** in the library. The
+group comes to the place it had, is selected, and one undo removes it. If a container is selected,
+the group goes into it, as with a paste.
+
+Studio asks the same as before an import: it names widgets and fonts you do not have, lists web
+addresses, and lets you choose colors and your own entities. If there is nothing to ask, the group
+is inserted at once. A group made for a larger display is made smaller so that it fits, and Studio
+says so. It is never made larger. A place or size that comes from an expression stays as it is, and
+a text or an icon cannot get smaller than its smallest size. Studio names these elements, so that you
+can check them.
+
+The file of a group cannot be imported as a dashboard, and a dashboard file cannot be inserted as a
+group. Studio says where the file belongs. A dashboard can have at most 256 elements, so a group
+that does not fit in is refused.
+
 ## Keep a display up to date
 
 Give each display its usual dashboard, and Studio sends it again when something in it changes, such as
@@ -1027,6 +1045,8 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Hide, Lock | tree buttons, context menu of the tree | Hide an element from the picture, or keep it from being moved |
 | Make group, Ungroup | <kbd>Ctrl</kbd> + <kbd>G</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Turn the selection into a group, or dissolve one |
 | Convert to elements… | context menus of a widget, not in Basic | Turn a widget into a group of the elements that it draws now, after asking. You can then edit each of them, but they no longer get new values |
+| Export as file | context menus of a group or a container, not in Basic | Save it as a file for [another dashboard](#move-only-a-group) |
+| Insert from file… | library, under Containers, not in Basic | Put such a file in the dashboard |
 | Enter group, Exit group | <kbd>Enter</kbd> or double-click, <kbd>Esc</kbd> | Select the members of a group one by one |
 | Bring to front, Send to back | arrange bar, context menus | Change the drawing order; the last element is on top. In a container that arranges its elements they are called Move to end and Move to start |
 | Move up, Move down | <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>, arrange bar, context menus | Move the element one row up or down in the tree |

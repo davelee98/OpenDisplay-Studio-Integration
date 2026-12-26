@@ -1,0 +1,124 @@
+{
+  "format": "opendisplay-studio-group",
+  "version": 1,
+  "exportedAt": "2026-12-01T08:00:00+00:00",
+  "display": {
+    "width": 800,
+    "height": 480,
+    "padding": 0,
+    "palette": "spectra6"
+  },
+  "group": {
+    "id": "block",
+    "locked": false,
+    "hidden": false,
+    "name": "Weather block",
+    "kind": "container",
+    "x": 420,
+    "y": 220,
+    "width": 360,
+    "height": 240,
+    "grouped": true,
+    "background": null,
+    "children": [
+      {
+        "id": "photo",
+        "locked": false,
+        "hidden": false,
+        "name": "Photo",
+        "kind": "primitive",
+        "primitive": {
+          "type": "dlimg",
+          "url": "https://photos.example/garden.png",
+          "x": 5,
+          "y": 5,
+          "xsize": 40,
+          "ysize": 30,
+          "resize_method": "stretch",
+          "rotate": 0,
+          "rotation": null
+        }
+      },
+      {
+        "id": "title",
+        "locked": false,
+        "hidden": false,
+        "name": "Title",
+        "kind": "primitive",
+        "primitive": {
+          "type": "text",
+          "value": "Outside",
+          "x": 20,
+          "y": 110,
+          "size": 24,
+          "color": "blue",
+          "anchor": null,
+          "max_width": null,
+          "truncate": false,
+          "font": "missing.ttf",
+          "align": "left",
+          "spacing": 5,
+          "stroke_width": 0,
+          "stroke_fill": "white",
+          "parse_colors": false,
+          "rotation": null
+        }
+      },
+      {
+        "id": "today",
+        "locked": false,
+        "hidden": false,
+        "name": "Garden",
+        "kind": "widget",
+        "widget": {
+          "type": "sensor-card",
+          "version": "2.3.0",
+          "sources": {
+            "entities": [
+              {
+                "id": "sensor.garden"
+              }
+            ],
+            "secondary": []
+          },
+          "options": {
+            "showIcon": true,
+            "showName": true,
+            "showUnit": true,
+            "decimals": "auto",
+            "showSeparator": true,
+            "align": "auto",
+            "valueSize": "auto",
+            "secondaryText": "",
+            "alertBelow": "",
+            "alertAbove": "",
+            "alertColor": "accent",
+            "coloredStates": "none",
+            "state1": "",
+            "stateColor1": "accent",
+            "state2": "",
+            "stateColor2": "accent",
+            "state3": "",
+            "stateColor3": "accent",
+            "state4": "",
+            "stateColor4": "accent",
+            "showFrame": true,
+            "cornerRadius": 6,
+            "color": "black",
+            "background": "white",
+            "font": "ppb.ttf"
+          }
+        },
+        "frame": {
+          "x": 10,
+          "y": 10,
+          "width": 160,
+          "height": 80
+        },
+        "layout": {
+          "padding": 0
+        }
+      }
+    ]
+  }
+}
