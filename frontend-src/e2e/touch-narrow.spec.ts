@@ -13,6 +13,8 @@ import {
   freeStage,
   middleOf,
   PHONE,
+  PHONE_HELD_SIDEWAYS,
+  selectionBar,
   settle,
   tab,
 } from "./narrow-helpers";
@@ -28,7 +30,7 @@ import {
 
 test.use({ hasTouch: true });
 
-const TURNED = { width: 740, height: 420 };
+const TURNED = { width: 740, height: 460 };
 
 const undo = (page: Page) =>
   page.getByRole("button", { name: "Undo", exact: true });
@@ -258,6 +260,69 @@ test("tapping Properties leaves the Layout step, so two taps join nothing", asyn
     page.locator("ods-inspector").getByRole("heading", { level: 2 }).first()
   ).toHaveText("sensor-card_2");
   await expect(slots).toHaveCount(4);
+});
+
+test.describe("a view that was lost over a low canvas", () => {
+  const fit = (page: Page) =>
+    page
+      .locator("ods-zoom-bar")
+      .getByRole("button", { name: "Fit", exact: true });
+  const pinch = async (page: Page) => {
+    const { x, y } = middleOf(await canvasBox(page));
+    const pair = (half: number): Point[] => [
+      { x: x - half, y },
+      { x: x + half, y },
+    ];
+    const touch = await fingersOn(page);
+    await touch("touchStart", ...pair(20));
+    await moveFingers(touch, pair(20), pair(70));
+    await touch("touchEnd");
+  };
+
+  test("comes back with Fit over an open panel", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await openKitchen(page);
+    await tab(page, "Elements").click();
+    await expectFitted(page);
+    const before = await canvasBox(page);
+    await expect(page.locator("ods-zoom-bar")).toHaveCount(0);
+
+    await pinch(page);
+    await expect(page.locator("ods-zoom-bar").getByRole("button")).toHaveCount(
+      1
+    );
+    expect((await canvasBox(page)).width).toBeGreaterThan(before.width * 2);
+    await fit(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(fit(page)).toHaveCount(0);
+    expect(await canvasBox(page)).toEqual(before);
+    await expect(page.locator(".canvas-stage")).toBeFocused();
+  });
+
+  test("Fit makes room for the bar of the selection and for hints", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE_HELD_SIDEWAYS);
+    await page.goto("/?asleep");
+    await page.locator(".dashboard-card-open").first().click();
+    await expectFitted(page);
+    const before = await canvasBox(page);
+    await element(page, "temperature").click();
+    await expect(selectionBar(page)).toBeVisible();
+    await pinch(page);
+    expect((await canvasBox(page)).width).toBeGreaterThan(before.width * 2);
+    await expect(fit(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(fit(page)).toBeVisible();
+
+    await page.getByRole("button", { name: "Send to device" }).click();
+    const hint = page.locator("ods-delivery-status ha-alert");
+    // Nothing of the button is over the hint, so its own button can be pressed.
+    await hint.getByRole("button", { name: "Dismiss alert" }).click();
+    await expect(hint).toHaveCount(0);
+    await fit(page).click();
+    await expect.poll(() => canvasBox(page)).toEqual(before);
+  });
 });
 
 test("two fingers zoom from a fit below 25 % without a jump", async ({

@@ -140,6 +140,7 @@ A physical display is optional for design and Media Source use.
   is selected, so selecting moves neither the view nor a button. The bar is above the zoom buttons, or
   at the left of them where the window is wide enough. On a phone held sideways it ends beside the
   display. A canvas up to 240 px high, as over an open panel of a phone, has no zoom buttons.
+  Only **Fit** is there while the view is not fitted and the bar of the selection is not shown.
 - In a narrow Studio the hints are over the canvas, above the zoom buttons and that bar, or beside
   the bar on a phone held sideways. When a panel
   leaves less than about 80 px of the canvas, they are at the end of the panel instead, and a hint of

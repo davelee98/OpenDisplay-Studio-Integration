@@ -352,7 +352,11 @@ import "./ods-panel-sheet";
 import type { OdsSelectionBar } from "./ods-selection-bar";
 import "./ods-selection-bar";
 import type { SheetHeight } from "./sheet-heights";
-import { canvasBars, type CanvasBars } from "./canvas-bars";
+import {
+  BAR_GAP,
+  selectionBarPlace,
+  type SelectionBarPlace,
+} from "./canvas-bars";
 import { shownArea } from "./framed-picture";
 import { hintPlace, type CanvasRoom, type HintPlace } from "./hint-place";
 import "./ods-new-dashboard-dialog";
@@ -1117,12 +1121,17 @@ export class OdsApp extends LitElement {
   }
 
   /** A narrow canvas has a bar for what is selected, as long as no panel is open. */
-  private get hasSelectionBar(): boolean {
+  private get canHaveSelectionBar(): boolean {
     if (!this.studioWidth.isNarrow || this.openPanel) return false;
-    if (this.view !== "design") return false;
-    if (!this.isBasic) return this.selection.length > 0;
     // In Layout the regions themselves are changed, with the tools of its panel.
-    return this.basicStep === "widgets" && this.selectedRegionId !== "";
+    return !this.isBasic || this.basicStep === "widgets";
+  }
+
+  private get hasSelectionBar(): boolean {
+    if (!this.canHaveSelectionBar || this.view !== "design") return false;
+    return this.isBasic
+      ? this.selectedRegionId !== ""
+      : this.selection.length > 0;
   }
 
   /** What was pressed in the bar, or asked for there, is gone together with the bar. */
@@ -5203,7 +5212,8 @@ export class OdsApp extends LitElement {
         .selectedRegionId=${this.selectedRegionId}
         .moveMessage=${this.moveMessage}
         .narrow=${this.studioWidth.isNarrow}
-        .panelOpen=${this.openPanel !== undefined}
+        .canHaveSelectionBar=${this.canHaveSelectionBar}
+        .hasSelectionBar=${this.hasSelectionBar}
         .workMessage=${this.isConversionSlow ? strings.conversion.preparing : ""}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
@@ -5283,32 +5293,31 @@ export class OdsApp extends LitElement {
     return strings.basic.region(letter);
   }
 
-  /** The bars over a narrow canvas, once its room is measured. */
-  private get canvasBars(): CanvasBars | undefined {
+  /** Where the bar of the selection is, if there is one and the canvas is measured. */
+  private get selectionBarPlace(): SelectionBarPlace | undefined {
     const { canvasRoom, current } = this;
-    if (!canvasRoom || !current) return undefined;
+    if (!this.hasSelectionBar || !canvasRoom || !current) return undefined;
     const area = shownArea(current.display, this.preview?.fit);
-    return canvasBars(canvasRoom, area, this.openPanel !== undefined);
-  }
-
-  private get selectionBarStyle(): Record<string, string> {
-    const place = this.canvasBars?.selection;
-    if (!place) return {};
-    const { bottom, maxWidth, isAtLeft } = place;
-    return {
-      bottom: `${bottom}px`,
-      "max-width": `${maxWidth}px`,
-      margin: isAtLeft ? "0 auto 0 0" : "0 auto",
-    };
+    return selectionBarPlace(canvasRoom, area);
   }
 
   private renderSelectionBar(): TemplateResult | typeof nothing {
-    if (!this.hasSelectionBar) return nothing;
+    const place = this.selectionBarPlace;
+    if (!place) return nothing;
+    const style = styleMap({
+      position: "absolute",
+      left: `${BAR_GAP}px`,
+      right: `${BAR_GAP}px`,
+      bottom: `${place.bottom}px`,
+      width: "fit-content",
+      "max-width": `${place.maxWidth}px`,
+      margin: place.isAtLeft ? "0 auto 0 0" : "0 auto",
+    });
     const isEmptyRegion = this.selection.length === 0;
     return html`
       <ods-selection-bar
         slot="selection"
-        style=${styleMap(this.selectionBarStyle)}
+        style=${style}
         .label=${this.selectionLabel}
         .context=${this.commandContext()}
         .panel=${isEmptyRegion ? "widgets" : "properties"}
@@ -5640,9 +5649,9 @@ export class OdsApp extends LitElement {
   /** Only over the canvas of a narrow Studio, once its room is measured. */
   private get hintPlace(): HintPlace | undefined {
     if (!this.studioWidth.isNarrow || this.view !== "design") return undefined;
-    const { canvasRoom, canvasBars: bars } = this;
-    if (!canvasRoom || !bars) return undefined;
-    return hintPlace(canvasRoom, bars, this.hasSelectionBar);
+    return (
+      this.canvasRoom && hintPlace(this.canvasRoom, this.selectionBarPlace)
+    );
   }
 
   private get hintPlaceStyle(): Record<string, string> {

@@ -67,14 +67,6 @@ export class OdsPanelSheet extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
       }
-      ::slotted([slot="selection"]) {
-        position: absolute;
-        inset-inline: 8px;
-        bottom: 8px;
-        width: fit-content;
-        max-width: calc(100% - 16px);
-        margin-inline: auto;
-      }
       .sheet {
         grid-row: 2;
         min-height: 0;

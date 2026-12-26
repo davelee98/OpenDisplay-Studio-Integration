@@ -107,9 +107,12 @@ interface Size {
   height: number;
 }
 
-/** The room for the display, and how much of its lower end a fitted view leaves to the bars. */
+/** The room for the display, and what a fitted view leaves of it to the bars. */
 export interface Stage extends Size {
+  /** At the lower end. */
   below?: number;
+  /** At each of the two sides, at least. */
+  beside?: number;
 }
 
 /** What is shown, and how far its middle is from the middle of the display. */
@@ -123,13 +126,18 @@ const fitLength = (length: number): number =>
 
 /** Zoom so the display fills 95 % of the stage less a margin, centred above the bars. */
 export const fitViewport = (stage: Stage, area: ShownArea): Viewport => {
-  const { below = 0 } = stage;
+  const { below = 0, beside = 0 } = stage;
   const { width, height, offsetX = 0, offsetY = 0 } = area;
   const share = Math.min(
     fitLength(stage.width) / width,
     fitLength(Math.max(0, stage.height - below)) / height
   );
-  const zoom = clamp(FIT_SHARE * share, MIN_FIT_ZOOM, MAX_ZOOM);
+  const between = (stage.width - 2 * beside) / width;
+  const zoom = clamp(
+    Math.min(FIT_SHARE * share, between),
+    MIN_FIT_ZOOM,
+    MAX_ZOOM
+  );
   return {
     zoom,
     panX: 0 - zoom * offsetX,

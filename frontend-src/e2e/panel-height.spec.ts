@@ -244,6 +244,25 @@ for (const size of [PHONE, LOW_PHONE, PHONE_HELD_SIDEWAYS]) {
   });
 }
 
+test("a hint can be read over a very low canvas with a selection", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/?asleep");
+  await page.locator(".dashboard-card-open").first().click();
+  await page.locator("ods-canvas .selection").first().click();
+  await page.setViewportSize({ width: 360, height: 360 });
+  await page.getByRole("button", { name: "Send to device" }).click();
+  const place = page.locator(".hints");
+  await expect(place.locator("ha-alert")).toBeVisible();
+  await settle(page);
+  const { y, height } = await boxOf(place);
+  expect(height).toBeGreaterThanOrEqual(60);
+  const toolbar = await boxOf(page.locator(".workspace-meta"));
+  expect(y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+  expectApart(await boxOf(place), await boxOf(selectionBar(page)));
+});
+
 test("a warning is over the canvas, and not over the panel in use", async ({
   page,
 }) => {

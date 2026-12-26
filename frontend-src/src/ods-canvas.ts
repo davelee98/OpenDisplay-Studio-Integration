@@ -20,7 +20,13 @@ import {
 } from "./commands";
 import { canvasFrames } from "./canvas-frames";
 import { isPictureOf } from "./dashboards";
-import { isAdditiveClick, isMacPlatform, leaveTree, usesSpace } from "./dom";
+import {
+  focusOnce,
+  isAdditiveClick,
+  isMacPlatform,
+  leaveTree,
+  usesSpace,
+} from "./dom";
 import { dropPlaceAt, isPictured, type DropPlace } from "./drop-place";
 import { freeHandles, hasFullSide, isFullSize } from "./display-fill";
 import { emit, type BasicStep, type OdsEvent } from "./events";
@@ -82,7 +88,7 @@ import {
   removePoint,
   type Point,
 } from "./polygon-points";
-import { canvasBars } from "./canvas-bars";
+import { hasZoomBar, roomForFit } from "./canvas-bars";
 import { displayBox, shownArea } from "./framed-picture";
 import { remeasured } from "./primitive-shape";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
@@ -874,15 +880,6 @@ export class OdsCanvas extends LitElement {
       .workspace.narrow .workspace-meta:has(.work:not(:empty)) .size {
         display: none;
       }
-      .workspace.narrow .canvas-stage {
-        container: stage / size;
-      }
-      /* Over a phone's sheet the display needs its room, and two fingers can zoom there too. */
-      @container stage (max-height: 240px) {
-        ods-zoom-bar {
-          display: none;
-        }
-      }
     `,
   ];
 
@@ -895,8 +892,9 @@ export class OdsCanvas extends LitElement {
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   /** Whether Studio is narrow. A panel then takes its room from the canvas, and gives it back. */
   @property({ type: Boolean }) public narrow = false;
-  /** Whether a panel takes room from a narrow canvas. */
-  @property({ type: Boolean }) public panelOpen = false;
+  /** Whether a narrow canvas gets a bar when something is selected, and whether it has it now. */
+  @property({ type: Boolean }) public canHaveSelectionBar = false;
+  @property({ type: Boolean }) public hasSelectionBar = false;
   @property() public selectedItemId = "";
   /** Every selected item; `selectedItemId` is the main one. */
   @property({ attribute: false }) public selectedItemIds: string[] = [];
@@ -956,9 +954,12 @@ export class OdsCanvas extends LitElement {
   private fittedArea?: ShownArea;
   /** The room it was fitted to, and whether that was in a narrow Studio. */
   private fittedStage?: Stage & { isNarrow: boolean };
-  private readonly stageObserver = new ResizeObserver(() =>
-    this.onStageResize()
-  );
+  /** The room of the stage, as soon as it is measured. */
+  @state() private measuredStage?: Stage;
+  private readonly stageObserver = new ResizeObserver(() => {
+    this.measuredStage = this.stageSize;
+    this.onStageResize();
+  });
   private stopGesture?: () => void;
   /** Ends a gesture that changes items and puts them back. */
   private cancelChange?: () => void;
@@ -995,6 +996,8 @@ export class OdsCanvas extends LitElement {
 
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("preview") && this.preview) this.keepFitted();
+    // The bar needs its room, or gives it back, without another size of the stage.
+    if (changed.has("canHaveSelectionBar")) this.onStageResize();
   }
 
   disconnectedCallback(): void {
@@ -1092,8 +1095,7 @@ export class OdsCanvas extends LitElement {
     if (!stage) return undefined;
     const size = { width: stage.clientWidth, height: stage.clientHeight };
     if (!this.narrow) return size;
-    const { below } = canvasBars(size, this.shownArea, this.panelOpen);
-    return { ...size, below };
+    return roomForFit(size, this.shownArea, this.canHaveSelectionBar);
   }
 
   /** The display with the edges that its frame hides, as the picture shows it. */
@@ -2002,6 +2004,39 @@ export class OdsCanvas extends LitElement {
   private onZoomFit(event: Event): void {
     event.stopPropagation();
     this.toggleFitView();
+    // The button alone goes with the press, and must not take the focus with it.
+    if (this.zoomControls === "fit" && this.stage) focusOnce(this.stage);
+  }
+
+  /**
+   * A low canvas has only a way back to a view that was lost. That needs no room of its own, so
+   * it is not there together with the bar of the selection.
+   */
+  private get zoomControls(): "all" | "fit" | "none" {
+    const { measuredStage } = this;
+    if (!this.narrow || !measuredStage || hasZoomBar(measuredStage)) {
+      return "all";
+    }
+    const { stageSize } = this;
+    const isLost =
+      stageSize && !isFitted(this.viewport, stageSize, this.shownArea);
+    return isLost && !this.hasSelectionBar ? "fit" : "none";
+  }
+
+  private renderZoomBar(): TemplateResult | typeof nothing {
+    const { zoomControls } = this;
+    if (zoomControls === "none") return nothing;
+    return html`
+      <ods-zoom-bar
+        .zoom=${this.viewport.zoom}
+        .narrow=${this.narrow}
+        .onlyFit=${zoomControls === "fit"}
+        @zoom-change=${this.onZoomChange}
+        @zoom-step=${this.onZoomStep}
+        @zoom-reset=${this.onZoomReset}
+        @zoom-fit=${this.onZoomFit}
+      ></ods-zoom-bar>
+    `;
   }
 
   // --- items -----------------------------------------------------------------
@@ -3016,14 +3051,7 @@ export class OdsCanvas extends LitElement {
             ${this.isBasic ? this.renderRegions() : this.renderItems()}
           </div>
         </div>
-        <ods-zoom-bar
-          .zoom=${zoom}
-          .narrow=${this.narrow}
-          @zoom-change=${this.onZoomChange}
-          @zoom-step=${this.onZoomStep}
-          @zoom-reset=${this.onZoomReset}
-          @zoom-fit=${this.onZoomFit}
-        ></ods-zoom-bar>
+        ${this.renderZoomBar()}
       </section>
     `;
   }

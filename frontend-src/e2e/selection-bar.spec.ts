@@ -17,7 +17,7 @@ import {
   zoomBar,
 } from "./narrow-helpers";
 import { tap } from "./touch-helpers";
-import type { StudioItem } from "../src/types";
+import type { Dashboard, StudioItem } from "../src/types";
 
 /** The bar over the canvas of a narrow Studio, for what is selected. */
 
@@ -65,7 +65,7 @@ const openBoxes = async (page: Page, language = "en", boxes = BOXES) => {
     await page.goto(`/?lang=${language}`);
     await page.locator(".dashboard-card-open").first().click();
   }
-  await expect(outline(page, "one")).toBeVisible();
+  await expect(display(page)).toBeVisible();
   await settle(page);
 };
 
@@ -277,6 +277,65 @@ test.describe("the display is clear of the bars", () => {
         await expectClear(page);
       });
     }
+  }
+
+  const SMALL = { width: 568, height: 320 };
+  const LABEL = { width: 296, height: 128 };
+  const STRIP = { width: 792, height: 272 };
+  const letters = ["a", "b", "c", "d"];
+  /** A basic dashboard with four empty regions. */
+  const grid = (size: typeof LABEL): Dashboard => ({
+    ...board("Boxes", [], size),
+    mode: "basic",
+    layout: {
+      columns: 2,
+      rows: 2,
+      gap: 4,
+      regions: letters.map((id, index) => ({
+        id,
+        row: Math.floor(index / 2),
+        column: index % 2,
+        rowSpan: 1,
+        columnSpan: 1,
+      })),
+    },
+  });
+
+  for (const [window, size, least] of [
+    [PHONE_HELD_SIDEWAYS, LABEL, { basic: 300, advanced: 220 }],
+    [PHONE_HELD_SIDEWAYS, STRIP, { basic: 300, advanced: 300 }],
+    [SMALL, LABEL, { basic: 130, advanced: 130 }],
+    [SMALL, STRIP, { basic: 190, advanced: 130 }],
+  ] as const) {
+    const name = `${size.width} x ${size.height} at ${window.width} x ${window.height}`;
+    test(`a flat display stays large: ${name}`, async ({ page }) => {
+      await page.setViewportSize(window);
+      await openBoxes(page, "en", board("Boxes", [box("one", 40)], size));
+      const { width } = await boxOf(display(page));
+      expect(width).toBeGreaterThan(least.advanced);
+      await tap(page, middleOf(await boxOf(outline(page, "one"))));
+      await expect(selectionBar(page)).toBeVisible();
+      await expectClear(page);
+    });
+
+    test(`and in Basic: ${name}`, async ({ page }) => {
+      await page.setViewportSize(window);
+      await openBoxes(page, "en", grid(size));
+      // The Layout step never has the bar, so its room is for the display.
+      const layout = await boxOf(display(page));
+      const stage = await boxOf(page.locator(".canvas-stage"));
+      expect(layout.height / stage.height).toBeGreaterThan(0.8);
+
+      await tab(page, "Widgets").click();
+      await tab(page, "Widgets").click();
+      await settle(page);
+      const before = await boxOf(display(page));
+      expect(before.width).toBeGreaterThan(least.basic);
+      await slots(page).nth(2).click();
+      await expect(selectionBar(page)).toContainText("Region C");
+      expect(await boxOf(display(page))).toEqual(before);
+      await expectClear(page);
+    });
   }
 
   for (const language of ["en", "de", "pl"]) {
