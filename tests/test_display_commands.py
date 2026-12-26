@@ -107,6 +107,7 @@ async def test_every_display_and_each_change(
         },
         "pending": None,
         "pause": None,
+        "rules": [],
         "margins": {"top": 0, "right": 0, "bottom": 0, "left": 0},
     }
 
@@ -398,6 +399,7 @@ class TestTheFile:
         [
             {"longestMinutes": 2},
             {"quietHours": {"from": "late"}},
+            {"quietHours": {"from": "0\u0669:00", "to": "22:00"}},
             {"automatic": "yes"},
             {"dashboardId": 3},
         ],

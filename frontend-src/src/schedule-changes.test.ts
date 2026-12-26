@@ -12,6 +12,7 @@ const DISPLAY: ScheduledDisplay = {
   battery: null,
   schedule: null,
   dashboard: null,
+  rules: [],
   defaults: { minimumMinutes: 15, longestMinutes: 60 },
   limits: {
     minimumMinutes: [1, 1440],

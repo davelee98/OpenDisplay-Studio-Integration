@@ -23,3 +23,4 @@ docs:
   - {title: "In IBM Plex Mono", state: hot-water, size: square, palette: spectra6, options: {font: IBMPlexMono-Medium.ttf}}
   - {title: "In Inter on a wide frame", state: heating, size: wide, palette: spectra6, options: {font: Inter-SemiBold.ttf}}
   - {title: "In Atkinson Hyperlegible, the processor", state: processor, size: tall, palette: spectra6, options: {font: AtkinsonHyperlegible-Bold.ttf}}
+  - {title: "The target temperature of a thermostat, which is an attribute", state: target-temperature, size: square}

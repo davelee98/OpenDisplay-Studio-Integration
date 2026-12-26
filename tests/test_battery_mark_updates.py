@@ -10,6 +10,8 @@ from . import test_auto_refresh as automatic
 from . import test_display_commands as commands
 from . import test_paced_sends as paced
 from .test_battery_mark import SET, measure
+from .test_display_rules import LAUNDRY, SCHEDULE
+from .test_display_rules import SET as SET_RULE
 from .test_send_dashboard import Uploads, add_display
 
 if TYPE_CHECKING:
@@ -205,3 +207,27 @@ async def test_a_sensor_that_comes_later_is_told(
 
     [hall] = await panel.next()
     assert hall["battery"]["isLow"] is False
+
+
+async def test_the_battery_and_the_rules_of_a_display_are_told_together(
+    hass: HomeAssistant, home: Home, panel: Panel, call: Call
+) -> None:
+    measure(hass, "Hall", 80)
+    hass.states.async_set("binary_sensor.washer", "on")
+    normal = await home.save("Normal")
+    changes = {"dashboardId": normal["id"], "automatic": False}
+    assert (await call(SCHEDULE, device_id=home.hall, **changes))["success"]
+    rule = (await call(SET_RULE, device_id=home.hall, rule=LAUNDRY))["result"]["rule"]
+    await panel.subscribe()
+    await home.settle()
+    await panel.newest()
+
+    measure(hass, "Hall", 15)
+    [hall] = await panel.next()
+    assert (hall["battery"]["isLow"], hall["rules"]) == (True, [rule])
+
+    renamed = {**rule, "name": "Washer"}
+    assert (await call(SET_RULE, device_id=home.hall, rule=renamed))["success"]
+    await home.settle()
+    [hall] = await panel.newest()
+    assert (hall["battery"]["isLow"], hall["rules"]) == (True, [renamed])

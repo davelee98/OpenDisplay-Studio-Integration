@@ -22,3 +22,4 @@ docs:
   - {title: "In IBM Plex Mono", state: single, size: quadrant, palette: spectra6, options: {font: IBMPlexMono-Medium.ttf, color: blue}}
   - {title: "In Atkinson Hyperlegible", state: single, size: square, palette: spectra6, options: {font: AtkinsonHyperlegible-Bold.ttf}}
   - {title: "In Inter on a strip", state: single, size: strip, palette: spectra6, options: {font: Inter-SemiBold.ttf, color: green}}
+  - {title: "The target temperature of a thermostat, which is an attribute", state: target-temperature, size: quadrant}

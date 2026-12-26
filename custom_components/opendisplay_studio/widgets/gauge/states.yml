@@ -97,6 +97,30 @@ unavailable:
     entities:
       - {id: sensor.gone, missing: false, name: Gone, state: unavailable, display_state: unavailable, unit: "", icon: gauge, device_class: null, available: false, last_changed: ""}
 
+target-temperature:
+  name: The target temperature of a thermostat in Polish
+  language: pl
+  now: "2026-10-31T11:30:00+01:00"
+  options: {min: 5, max: 30}
+  sources:
+    entities:
+      - {id: climate.hall, attribute: temperature}
+  data:
+    entities:
+      - {id: climate.hall, missing: false, name: Korytarz, attribute: temperature, state: "21.5", display_state: "21.5", unit: "°C", icon: thermostat, device_class: null, available: true, last_changed: ""}
+
+word:
+  name: An attribute that is a word
+  language: de
+  now: "2026-10-31T11:30:00+01:00"
+  options: {}
+  sources:
+    entities:
+      - {id: climate.hall, attribute: hvac_action}
+  data:
+    entities:
+      - {id: climate.hall, missing: false, name: Flur, attribute: hvac_action, state: "heating", display_state: "Heizen", unit: "", icon: thermostat, device_class: null, available: true, last_changed: ""}
+
 missing-sources:
   name: No entity chosen yet
   language: en
