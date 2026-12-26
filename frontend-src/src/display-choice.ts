@@ -5,6 +5,7 @@ import {
   hasSameCanvas,
   PRESET_PROFILES,
   turnedCanvas,
+  withTurnedColumns,
   type DashboardSource,
 } from "./dashboards";
 import { profileById } from "./display-profiles";
@@ -28,11 +29,12 @@ type Identity = Pick<
   "profileId" | "deviceId" | "width" | "height" | "palette"
 >;
 
-const withIdentity = (display: Display, identity: Identity): Display => ({
-  ...display,
-  ...identity,
-  background: backgroundIn(identity.palette, display.background),
-});
+const withIdentity = (display: Display, identity: Identity): Display =>
+  withTurnedColumns(display, {
+    ...display,
+    ...identity,
+    background: backgroundIn(identity.palette, display.background),
+  });
 
 /** The display of an OpenDisplay device: its resolution and its colors. */
 export const displayFromDevice = (
@@ -50,12 +52,13 @@ export const displayFromDevice = (
 export const withDeviceSize = (
   display: Display,
   device: DisplayDevice
-): Display => ({
-  ...display,
-  ...CUSTOM_LINK,
-  deviceId: device.id,
-  ...canvasSize(device, display.rotation),
-});
+): Display =>
+  withTurnedColumns(display, {
+    ...display,
+    ...CUSTOM_LINK,
+    deviceId: device.id,
+    ...canvasSize(device, display.rotation),
+  });
 
 /** A predefined display, in one of the colors it offers. */
 export const displayFromProfile = (

@@ -1362,6 +1362,26 @@ export const german: StringsOverride = {
     derivedFields: "Position und Größe bearbeiten",
   },
 
+  /** The columns and rows that elements can snap to instead of the snap size. */
+  columnGrid: {
+    snapTo: "Einrasten an",
+    toPixels: "Pixeln",
+    toColumns: "Spalten",
+    columns: "Spalten",
+    rows: "Zeilen",
+    margin: "Rand",
+    gap: "Abstand",
+    size: (width: string, height: string): string =>
+      `Eine Spalte ist ${width} breit und eine Zeile ${height} hoch.`,
+    noRoom:
+      "Für diese Spalten und Zeilen ist kein Platz. Bis dahin rasten Elemente an Pixeln ein. Wähle weniger, oder einen kleineren Rand oder Abstand.",
+    help: "Die Spalten liegen innerhalb des äußeren Rands. Sie helfen nur beim Platzieren und sind in keinem Bild. Elemente in einem Container rasten weiter an Pixeln ein. Den Rasterschritt dafür findest du unter Dashboard-Einstellungen → Erweiterte Display-Optionen.",
+    snap: (columns: number, rows: number): string =>
+      `Einrasten ${columns} × ${rows}`,
+    shownTitle:
+      "Die Spalten immer zeigen. Sonst erscheinen sie, während du etwas verschiebst oder seine Größe änderst.",
+  },
+
   canvas: {
     fillsDisplay:
       "Füllt das Display. Um ihn zu verschieben oder seine Größe zu ändern, schalte „Ganze Breite“ oder „Ganze Höhe“ aus.",

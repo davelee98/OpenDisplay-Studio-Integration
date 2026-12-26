@@ -69,6 +69,10 @@ A physical display is optional for design and Media Source use.
   gets smaller there, without stretching, so that all of it can be seen. The previews, the pictures
   of the list, the Media Source and sending all do this.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
+  An optional `columnGrid` has `columns`, `rows`, `margin` and `gap`. It divides the area inside
+  the padding for snapping in Advanced. No picture, no ODL and nothing that is sent has it. An
+  exported file and the YAML tab do. Another display keeps the numbers, and one turned by a
+  quarter swaps columns and rows. Importing into the open dashboard keeps the grid that is there.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
   its own.
@@ -344,8 +348,17 @@ moves it. The points of a small line or polygon do not.
   runs at a time: a press of another pointer takes it back, as leaving Design does.
   When the phone is turned or a panel opens while a finger is down, a view that was fitted is
   fitted again once the finger is lifted.
+- Snap to pixels or to columns, chosen with nothing selected. With columns, the left and top
+  edges of an element or a selection go to where a column or row starts, and the right and bottom
+  edges to where one ends, from 8 px away. Between them nothing is rounded. A nearer line of
+  another element wins. A column also wins over the edges and the center of the display when it is
+  as near. Points of lines and polygons snap too, and a level line stays level. A new element
+  goes to a close column with its left edge and to a close row with its top edge, but never off
+  the display. Elements in
+  a container use the snap size. `Grid` always shows the columns; without it they show during a drag.
+  Where the columns have no room, the editor says so and snaps to pixels.
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
-  step. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
+  step, which goes to the next column if there are columns and stops at the last one. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
   to 15° increments. Whole-display rotation is separate.
 - Drag an element within, into, out of or between containers that arrange their elements. A
   marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and
@@ -1093,7 +1106,8 @@ See the [rules of the settings](../frontend-src/src/display-schedules.ts) and th
   save of the dashboard stores it.
 - The store allows 100 dashboards. Names allow 100 characters. Each dashboard supports
   256 items and eight container levels. Each display dimension is 64–4096 px. Snap is
-  1–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend
+  1–256 px. A column grid has 1–48 columns and rows, a margin of 0–1024 px and a gap of
+  0–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend
   one display length beyond either edge. Templates allow 2,048 characters.
   The editor stops at the limits for places, sizes, container levels and names: a handle, an arrow
   key, aligning or a number field goes no farther, and resizing a group stops when something in it

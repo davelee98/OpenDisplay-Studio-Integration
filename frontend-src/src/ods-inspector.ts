@@ -1,3 +1,12 @@
+import {
+  columnLines,
+  defaultColumnGrid,
+  GRID_KEYS,
+  GRID_LIMITS,
+  sizeText,
+  withGridNumber,
+  type GridKey,
+} from "./column-grid";
 import { fieldEdit, type DesignPolicy } from "./design-policy";
 import {
   css,
@@ -39,6 +48,7 @@ import { clamp } from "./math";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
+  ColumnGrid,
   ComposePreviewResponse,
   Dashboard,
   HaFormSchema,
@@ -88,6 +98,19 @@ const backgroundField = (): PrimitiveField => ({
   label: strings.fields.background,
   shape: "color",
   section: "appearance",
+});
+
+/** What elements snap to: pixels, unless the dashboard has a column grid. */
+const snapToField = (): PrimitiveField => ({
+  key: "snapTo",
+  label: strings.columnGrid.snapTo,
+  shape: "enum",
+  section: "appearance",
+  options: ["pixels", "columns"],
+  optionLabels: {
+    pixels: strings.columnGrid.toPixels,
+    columns: strings.columnGrid.toColumns,
+  },
 });
 
 /** Beside the size of its frame, the size of a picture needs a name of its own. */
@@ -298,6 +321,8 @@ export class OdsInspector extends LitElement {
         margin-top: 10px;
       }
       .field-grid + .field-grid,
+      .section-body > .field-grid + ods-value-field,
+      .section-body > ods-value-field + .field-grid,
       .field-grid + .stack-field,
       .stack-field + .field-grid {
         margin-top: 10px;
@@ -626,14 +651,88 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  /** Padding and snapping, for a dashboard whose elements are placed by hand. */
-  private renderWorkingArea(): TemplateResult {
+  private onSnapToChange(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    const { display } = this.dashboard;
+    const hasColumns = event.detail.value === "columns";
+    if (hasColumns === (display.columnGrid !== undefined)) return;
+    const grid = hasColumns ? defaultColumnGrid(display) : undefined;
+    emit(this, "column-grid-change", { grid });
+  }
+
+  private onGridNumberChange(
+    event: OdsEvent<"field-change">,
+    grid: ColumnGrid,
+    key: GridKey
+  ): void {
+    event.stopPropagation();
+    const value = this.numberFrom(event);
+    if (value === undefined) return;
+    emit(this, "column-grid-change", {
+      grid: withGridNumber(grid, key, value),
+    });
+  }
+
+  private renderGridNumber(grid: ColumnGrid, key: GridKey): TemplateResult {
+    const [min, max] = GRID_LIMITS[key];
+    return html`
+      <ods-property-field
+        .label=${strings.columnGrid[key]}
+        .fieldKey=${key}
+        .value=${grid[key]}
+        .min=${min}
+        .max=${max}
+        @field-change=${(event: OdsEvent<"field-change">) =>
+          this.onGridNumberChange(event, grid, key)}
+      ></ods-property-field>
+    `;
+  }
+
+  /** The columns to snap to, with how large a field of the grid is. */
+  private renderColumnGrid(grid: ColumnGrid): TemplateResult {
+    const text = strings.columnGrid;
+    const lines = columnLines(this.dashboard.display);
     return html`
       <div class="field-grid">
-        ${this.renderDisplayField(strings.fields.padding, "padding", 0, 1024)}
+        ${GRID_KEYS.map((key) => this.renderGridNumber(grid, key))}
+      </div>
+      ${
+        lines
+          ? html`
+              <p class="field-help grid-size">
+                ${text.size(sizeText(lines.x), sizeText(lines.y))}
+              </p>
+            `
+          : html`
+              <ha-alert alert-type="warning">${text.noRoom}</ha-alert>
+            `
+      }
+      <p class="field-help">${text.help}</p>
+    `;
+  }
+
+  private renderSnapSize(): TemplateResult {
+    return html`
+      <div class="field-grid">
         ${this.renderDisplayField(strings.fields.snapSize, "snapSize", 1, 256)}
       </div>
       <p class="field-help">${strings.inspector.workingAreaHelp}</p>
+    `;
+  }
+
+  /** Padding and snapping, for a dashboard whose elements are placed by hand. */
+  private renderWorkingArea(): TemplateResult {
+    const { columnGrid } = this.dashboard.display;
+    return html`
+      <div class="field-grid">
+        ${this.renderDisplayField(strings.fields.padding, "padding", 0, 1024)}
+      </div>
+      <ods-value-field
+        .field=${snapToField()}
+        .value=${columnGrid ? "columns" : "pixels"}
+        @primitive-field-change=${this.onSnapToChange}
+      ></ods-value-field>
+      ${columnGrid ? this.renderColumnGrid(columnGrid) : this.renderSnapSize()}
     `;
   }
 

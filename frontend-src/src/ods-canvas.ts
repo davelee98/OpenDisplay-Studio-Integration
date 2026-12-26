@@ -19,6 +19,7 @@ import {
   type CommandId,
 } from "./commands";
 import { canvasFrames } from "./canvas-frames";
+import { columnLines } from "./column-grid";
 import { isPictureOf } from "./dashboards";
 import { isAdditiveClick, isMacPlatform, leaveTree, usesSpace } from "./dom";
 import { dropPlaceAt, isPictured, type DropPlace } from "./drop-place";
@@ -129,6 +130,7 @@ import {
 } from "./viewport";
 import type { OdsRegionLayer } from "./ods-region-layer";
 import "./ods-region-layer";
+import "./ods-column-grid";
 import "./ods-example-badge";
 import "./ods-frame-cover";
 import "./ods-zoom-bar";
@@ -934,7 +936,9 @@ export class OdsCanvas extends LitElement {
   @state() private spacing: SpacingMark[] = [];
   /** With Pan on the wheel moves the view; with it off the wheel zooms. */
   @state() private panMode = true;
-  /** The dots of the snap grid on the working area; the Grid toggle shows or hides them. */
+  /** Whether a drag snaps to the column grid, which is then shown in any case. */
+  @state() private usesColumns = false;
+  /** The dots or the columns that elements snap to; the Grid toggle shows or hides them. */
   @state() private gridVisible = true;
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
@@ -1452,6 +1456,7 @@ export class OdsCanvas extends LitElement {
       this.showDropPlace();
       this.guides = [];
       this.spacing = [];
+      this.usesColumns = false;
     };
     const stopWatching = this.watchEscape(clear, before);
     const sticky: StickyState = {};
@@ -1486,6 +1491,7 @@ export class OdsCanvas extends LitElement {
           snap,
           sticky
         );
+        this.usesColumns = snapping && snap?.columns !== undefined;
         this.guides = snapping && snap ? movedGuides(targets, items, snap) : [];
         this.spacing =
           snapping && snap ? movedSpacing(targets, items, snap) : [];
@@ -1718,10 +1724,12 @@ export class OdsCanvas extends LitElement {
   ): void {
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
-    const stopWatching = this.watchEscape(() => {
+    const clear = (): void => {
       this.resizing = undefined;
       this.guides = [];
-    }, before);
+      this.usesColumns = false;
+    };
+    const stopWatching = this.watchEscape(clear, before);
     const original = structuredClone(item);
     const found = locate(this.dashboard.items, item.id);
     const measured = this.measure(item);
@@ -1755,13 +1763,13 @@ export class OdsCanvas extends LitElement {
           },
           targets
         );
+        this.usesColumns = snapping && targets?.columns !== undefined;
         this.guides = resized.guides;
         emit(this, "items-transform", { items: [resized.item] });
       },
       onEnd: (_end, activated) => {
         stopWatching();
-        this.resizing = undefined;
-        this.guides = [];
+        clear();
         if (activated) emit(this, "item-transform-end", { before });
       },
       onCancel: this.cancelChange,
@@ -2342,26 +2350,32 @@ export class OdsCanvas extends LitElement {
     if (!editablePoints(item.primitive)) return;
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
-    const stopWatching = this.watchEscape(() => undefined, before);
-    const offset = locate(this.dashboard.items, item.id)?.offset ?? {
-      x: 0,
-      y: 0,
+    const clear = (): void => {
+      this.usesColumns = false;
     };
+    const stopWatching = this.watchEscape(clear, before);
+    const { offset, parent } = locate(this.dashboard.items, item.id) ?? {};
+    const columns = parent ? undefined : columnLines(this.dashboard.display);
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
       onMove: (move) => {
         const { dx, dy } = this.displayDelta(event, move);
         const snapping = this.snapEnabled && !move.ctrlKey && !move.metaKey;
-        const moved = dragPoint(item, index, { x: dx, y: dy }, this.dashboard, {
-          offset,
-          snapEnabled: snapping,
-          definitions: this.primitives,
-        });
+        this.usesColumns = snapping && columns !== undefined;
+        const moved = dragPoint(
+          item,
+          index,
+          { x: dx, y: dy },
+          this.dashboard,
+          { offset, snapEnabled: snapping, definitions: this.primitives },
+          columns
+        );
         if (moved) emit(this, "items-transform", { items: [moved] });
       },
       onEnd: (_end, activated) => {
         stopWatching();
+        clear();
         if (activated) emit(this, "item-transform-end", { before });
       },
       onCancel: this.cancelChange,
@@ -2712,7 +2726,11 @@ export class OdsCanvas extends LitElement {
         class=${classes}
         aria-label=${strings.canvas.grid}
         aria-pressed=${this.gridVisible}
-        title=${strings.canvas.gridTitle}
+        title=${
+          columnLines(this.dashboard.display)
+            ? strings.columnGrid.shownTitle
+            : strings.canvas.gridTitle
+        }
         @click=${this.toggleGrid}
       >
         <ha-icon icon="mdi:grid"></ha-icon>
@@ -2722,6 +2740,12 @@ export class OdsCanvas extends LitElement {
   }
 
   private renderSnapToggle(): TemplateResult {
+    const { display } = this.dashboard;
+    const { columnGrid, snapSize } = display;
+    const label =
+      columnGrid && columnLines(display)
+        ? strings.columnGrid.snap(columnGrid.columns, columnGrid.rows)
+        : strings.canvas.snap(snapSize);
     const classes = classMap({
       "tool-toggle": true,
       active: this.snapEnabled,
@@ -2733,7 +2757,7 @@ export class OdsCanvas extends LitElement {
         @click=${this.toggleSnap}
       >
         <ha-icon icon="mdi:magnet"></ha-icon>
-        <span>${strings.canvas.snap(this.dashboard.display.snapSize)}</span>
+        <span>${label}</span>
       </button>
     `;
   }
@@ -2923,12 +2947,25 @@ export class OdsCanvas extends LitElement {
       ...percentBox(workingArea(dashboard), dashboard.display),
       "--snap-size": `${dashboard.display.snapSize * this.viewport.zoom}px`,
     });
+    const columns = columnLines(dashboard.display);
+    const hasDots = this.gridVisible && !columns;
+    const showsColumns = this.gridVisible || this.usesColumns;
     return html`
       <div
-        class="working-area ${this.gridVisible ? "" : "no-grid"}"
+        class="working-area ${hasDots ? "" : "no-grid"}"
         aria-hidden="true"
         style=${workingAreaStyle}
       ></div>
+      ${
+        columns && showsColumns
+          ? html`
+              <ods-column-grid
+                aria-hidden="true"
+                .lines=${columns}
+              ></ods-column-grid>
+            `
+          : nothing
+      }
       ${placedItems.map((placed) => this.renderPlaced(placed))}
       ${this.renderSelectionBox()} ${this.renderMarquee()}
       ${this.guides.map((guide) => this.renderGuide(guide))}

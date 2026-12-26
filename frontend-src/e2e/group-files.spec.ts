@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { parse } from "yaml";
 import {
+  exportAs,
   finishCommands,
   importFile,
   lastCall,
@@ -60,6 +62,7 @@ const full = Array.from({ length: 254 }, (_entry, index) =>
   text(`text-${index}`, `Text ${index}`)
 );
 
+const COLUMN_GRID = { columns: 6, rows: 4, margin: 10, gap: 10 };
 const dashboards = [
   board("Source", [
     block,
@@ -74,6 +77,7 @@ const dashboards = [
       text("first", "First"),
     ]),
   ]),
+  board("Columns", [text("own", "Own")], { columnGrid: COLUMN_GRID }),
   board("Full", full),
   board("Small", [], { width: 150, height: 100 }),
 ];
@@ -233,6 +237,31 @@ test.describe("insert", () => {
     await button(page, "Undo").click();
     expect(await items(page)).toEqual(before);
     await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("a group keeps its place beside columns, which stay as they are", async ({
+    page,
+  }) => {
+    const grid = page.locator("ods-column-grid .column");
+    await go(page, "Source");
+    const { content } = await exported(page, "block");
+    await go(page, "Columns");
+    await expect(grid).toHaveCount(6);
+    await insert(page, content);
+
+    await expect.poll(async () => (await items(page)).length).toBe(2);
+    await expect(grid).toHaveCount(6);
+    const stored = parse((await exportAs(page, "YAML")).text).dashboard;
+    expect(stored.display.columnGrid).toEqual(COLUMN_GRID);
+    const group = stored.items[1];
+    expect(group).toMatchObject({ x: 40, y: 20, width: 300, height: 60 });
+
+    await outline(page, group.id).click();
+    await page.keyboard.press("Shift+ArrowRight");
+    // The next column starts at 75.
+    await expect
+      .poll(async () => (await placeOf(outline(page, group.id)))[0])
+      .toBe(75);
   });
 
   test("the review shows what is missing, and nothing is loaded before it", async ({

@@ -117,7 +117,10 @@ export interface CommandActions {
   toggleCode(): void;
   tryDisplay(): void;
   zoom(how: "in" | "out" | "reset"): void;
-  /** Moves the items by one step in a direction; `snapped` steps by the snap size. */
+  /**
+   * Moves the items by one step in a direction. `snapped` steps by the snap size, or to the
+   * next column or row where the dashboard has them.
+   */
   nudge(itemIds: string[], direction: Direction, snapped: boolean): void;
   /** Splits the selected region of a basic dashboard in two. */
   split(direction: CutDirection): void;
@@ -224,8 +227,8 @@ const DIRECTIONS: Record<Direction, { key: string; icon: string }> = {
 };
 
 /**
- * One nudge command per direction and step: 1 px, or the snap size with Shift. In a basic
- * dashboard the arrow keys move the widget to the next region instead.
+ * One nudge command per direction and step: 1 px, or with Shift the snap size or as far as the
+ * next column. In a basic dashboard the arrow keys move the widget to the next region instead.
  */
 const nudgeCommands = (): Command[] =>
   (Object.keys(DIRECTIONS) as Direction[]).flatMap((direction) =>
