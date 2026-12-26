@@ -43,8 +43,9 @@
   as a warning. The page that shows it follows in the panel.
 - See on the display itself that its battery is low. From 15 % on, a small battery appears in the top
   right corner of the picture, until the battery has 20 % again. It comes with the next update, so it
-  costs one more picture when the battery gets low and one after charging. A switch for each display
-  follows in the panel.
+  costs one more picture when the battery gets low and one after charging. You can turn it off for
+  each display, in the settings under Displays, where the card also says when the battery is low. The
+  editor says whose battery it is.
 <!-- Do not release this entry before roadmap step 18.3b: until then a display with a Status strip
      gets a new picture at every check. Then remove the bold part, what follows it and this note. -->
 - See on the display when its picture was made, with the battery and signal of that display. The new

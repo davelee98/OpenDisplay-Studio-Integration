@@ -301,15 +301,16 @@ The panel gets all of this with two commands, both for administrators only:
   `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
   that the margins may take), `margins`, `rules`, `battery`, and `pending` or null. `battery` has
   `level`, `isLow` and `isMarkShown`, or is null without a sensor. It is told when it gets low or is
-  charged, and not each percent. `error` says why a stored schedule cannot be used, `marginsError`
-  why stored margins do not count, and `lastDeliveredAt` when a picture last arrived.
-  `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
-  `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
-  The panel relies on it, because another browser may have made or renamed the dashboard. `pending`
-  has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an automation
-  goes before a refresh. `pause` is null, or has the time `until` which the display is paused, null
-  if the pause has no end. The message has the `error` `schedules_unreadable` if the file with the
-  schedules could not be read. No display has a schedule then, and none can be changed.
+  charged, and only while it is low at each percent. `error` says why a stored schedule cannot be
+  used, `marginsError` why stored margins do not count, and `lastDeliveredAt` when a picture last
+  arrived. `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the
+  `id`, `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or
+  `deleted`. The panel relies on it, because another browser may have made or renamed the dashboard.
+  `pending` has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an
+  automation goes before a refresh. `pause` is null, or has the time `until` which the display is
+  paused, null if the pause has no end. The message has the `error` `schedules_unreadable` if the
+  file with the schedules could not be read. No display has a schedule then, and none can be
+  changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `automatic`,
   `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from` and `to` as
   `HH:MM`). What is left out stays, and null means the default. If what is stored cannot be used, a

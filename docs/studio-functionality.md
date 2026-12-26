@@ -936,16 +936,19 @@ makes it.
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
+| **Battery low (12 %)** | Under the name, from 15 % down until the battery has 20 % again. Without a percent while the display does not tell it |
+| **Show when the battery is low** (More) | On at first. Whether the pictures for the display have the mark of a low battery. Only for a display with a battery that Home Assistant knows |
 | **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
 
 The four fields of **Hidden by the frame** are around a drawing of the display as it hangs. It is
-turned like the usual dashboard, or like the dashboards made for the display if they agree. The arrows
-turn the drawing with its hidden edges and the numbers in the fields, not the display or a dashboard.
-Turned to the right, the left edge of the display is at the top. Whichever way it is turned, Studio
-stores the edges of the display itself. The frame can hide at most half of each side. The fields are
-disabled while the display is not loaded. If what is stored does not count, because it is damaged or
-does not fit a smaller display, the card says so. If no answer comes to a save, the card says that too,
-until the display has the numbers.
+turned like the usual dashboard, or like the dashboards made for the display if they agree. The
+arrows turn the drawing with its hidden edges and the numbers in the fields, not the display or a
+dashboard. Turned to the right, the left edge of the display is at the top. Whichever way it is
+turned, Studio stores the edges of the display itself. The frame can hide at most half of each side.
+The fields are disabled while the display is not loaded. If what is stored does not count, because
+it is damaged or does not fit a smaller display, the card says so. They are stored together with the
+choice about the mark of a low battery, so damage in one of them stops both, and the card asks to
+check both. If no answer comes to a save, the card says that too, until the display has the numbers.
 
 On the canvas the hidden edges are hatched around the dashboard. What hangs out of the
 dashboard shows through. Positions and sizes stay those of the
@@ -958,8 +961,13 @@ The mark lies above everything and covers what is there. A small display has a m
 one of 800 x 480 px has 40 x 24 px. The editor, the list, the Media Source and earlier versions show
 it for the display of the dashboard, and a send shows the battery of each display. The mark is not
 in the YAML, the ODL or an exported file, and it cannot be selected. The card with the numbers in
-the corners never has it. A battery that gets low or is charged sends nothing by itself. The command
-`set_display_battery_mark` turns the mark off for a display. The panel has no switch for it yet.
+the corners never has it. A battery that gets low or is charged sends nothing by itself.
+
+**Show when the battery is low** turns the mark off or on for one display, also while Home Assistant
+cannot reach it. A change updates the display only if its battery is low, and gives the open
+dashboard a new picture. While the mark is in the picture, the panel with the properties says whose
+battery is low and where the mark can be turned off. In a window of 900 px or less that panel is not
+there, and so neither is the sentence.
 
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the

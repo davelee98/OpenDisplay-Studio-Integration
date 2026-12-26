@@ -185,7 +185,7 @@ class TestTheSwitch:
         assert len(uploads.calls) == before
 
 
-async def test_the_panel_hears_of_low_and_charged_and_not_of_each_percent(
+async def test_the_panel_hears_of_each_percent_only_of_a_low_battery(
     hass: HomeAssistant, home: Home, panel: Panel, call: Call
 ) -> None:
     add_display(hass, "Attic")
@@ -205,9 +205,11 @@ async def test_the_panel_hears_of_low_and_charged_and_not_of_each_percent(
     measure(hass, "Hall", 15)
     told = battery(await panel.next())
     assert told == {"level": 15, "isLow": True, "isMarkShown": True}
-    measure(hass, "Hall", 14)
-    measure(hass, "Hall", "unavailable")
-    assert await panel.newest() == []
+    # The card says how low it is.
+    for state, level in ((14, 14), ("unavailable", None)):
+        measure(hass, "Hall", state)
+        told = battery(await panel.next())
+        assert told == {"level": level, "isLow": True, "isMarkShown": True}
 
     await call(SET, device_id=home.hall, shown=False)
     told = battery(await panel.next())
@@ -215,6 +217,8 @@ async def test_the_panel_hears_of_low_and_charged_and_not_of_each_percent(
     measure(hass, "Hall", 20)
     told = battery(await panel.next())
     assert told == {"level": 20, "isLow": False, "isMarkShown": False}
+    measure(hass, "Hall", 21)
+    assert await panel.newest() == []
 
 
 async def test_a_sensor_that_comes_later_is_told(

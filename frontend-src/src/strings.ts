@@ -320,13 +320,27 @@ export const strings = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant does not know how this display gets its power. " +
       `A shortest interval below ${sparing} empties a battery sooner.`,
-    marginsUnusable: (isLoaded: boolean): string => {
+    battery: {
+      low: (level: number | null): string =>
+        level === null ? "Battery low" : `Battery low (${level} %)`,
+      markLabel: "Show when the battery is low",
+      markHelp:
+        "A small battery in the top right corner of the picture, from 15 % down.",
+    },
+    /** The backend counts all of them as damaged if one is. */
+    pictureSettingsDamaged: ({
+      isLoaded,
+      battery,
+    }: Pick<ScheduledDisplay, "isLoaded" | "battery">): string => {
       const problem =
-        "Studio cannot use the stored pixels that the frame of this display hides, so it keeps none free.";
-      const remedy = isLoaded
-        ? "Open More, enter them again and save."
-        : "Once Home Assistant reaches the display, open More, enter them again and save.";
-      return `${problem} ${remedy}`;
+        "Studio cannot use the stored settings for the pictures of this display, so it keeps nothing free for the frame.";
+      const pixels = isLoaded
+        ? "Open More, enter the pixels that the frame hides again and save."
+        : "Once Home Assistant reaches the display, open More, enter the pixels that the frame hides again and save.";
+      const mark = battery
+        ? " Then check whether a low battery is shown as you want it."
+        : "";
+      return `${problem} ${pixels}${mark}`;
     },
     margins: {
       title: "Hidden by the frame",
@@ -984,6 +998,9 @@ export const strings = {
   },
 
   inspector: {
+    batteryMark: (display: string): string =>
+      `The battery of ${display || "the display"} is low. Studio adds the mark at the top right. ` +
+      "You can turn it off in the settings, under Displays.",
     advanced: "Advanced",
     reset: "reset",
     resetTitle: (section: string): string => `Reset ${section} to the defaults`,

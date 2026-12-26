@@ -2800,7 +2800,7 @@ export class OdsApp extends LitElement {
     }
   }
   /** The open dashboard gets a new picture. Nothing in it changes, so it stays saved. */
-  private readonly drawBesideMargins = (deviceId: string): void => {
+  private readonly drawAgainFor = (deviceId: string): void => {
     if (this.current?.display.deviceId === deviceId) void this.composePreview();
   };
   private changeTab(tab: EditorTab): void {
@@ -4632,7 +4632,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .dashboards=${this.dashboards}
         .tell=${this.tellNews}
-        .marginsSaved=${this.drawBesideMargins}
+        .picturesOutdated=${this.drawAgainFor}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         @settings-close=${this.showGallery}
@@ -4719,6 +4719,7 @@ export class OdsApp extends LitElement {
         .widgetDefinition=${this.selectedDefinition}
         .primitives=${this.primitives}
         .preview=${this.preview}
+        .displayName=${this.deviceName}
         .policy=${this.policy}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}

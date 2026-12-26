@@ -168,6 +168,10 @@ export class OdsInspector extends LitElement {
       .panel-resizer:hover {
         background: color-mix(in srgb, var(--studio-accent) 30%, transparent);
       }
+      .battery-note {
+        margin: 0;
+        padding: 10px 14px;
+      }
       .properties {
         min-height: 0;
         flex: 1 1 auto;
@@ -362,6 +366,8 @@ export class OdsInspector extends LitElement {
   public widgetDefinition?: WidgetDefinition;
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property({ attribute: false }) public preview?: ComposePreviewResponse;
+  /** The name of the display of the dashboard, if it is known. */
+  @property() public displayName = "";
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];
   @property() public enteredGroupId = "";
@@ -508,6 +514,18 @@ export class OdsInspector extends LitElement {
     return this.renderWarnings(warnings.filter((w) => this.isSelected(w)));
   }
 
+  /** The mark is in the picture and nowhere in the dashboard, so nothing can select it. */
+  private renderBatteryNote({
+    batteryMark,
+  }: ComposePreviewResponse): TemplateResult | typeof nothing {
+    if (!batteryMark) return nothing;
+    return html`
+      <p class="field-help battery-note">
+        ${strings.inspector.batteryMark(this.displayName)}
+      </p>
+    `;
+  }
+
   private renderMetrics(): TemplateResult | typeof nothing {
     const preview = this.preview;
     if (!preview) {
@@ -525,6 +543,7 @@ export class OdsInspector extends LitElement {
     ];
     return html`
       ${this.renderWarnings(preview.warnings.filter((w) => !this.isSelected(w)))}
+      ${this.renderBatteryNote(preview)}
       <details class="inspector-section telemetry">
         <summary>${strings.inspector.diagnostics}</summary>
         <div class="section-body metrics">

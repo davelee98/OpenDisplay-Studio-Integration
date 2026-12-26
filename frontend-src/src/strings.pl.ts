@@ -318,13 +318,23 @@ export const polish: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
       `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
-    marginsUnusable: (isLoaded: boolean): string => {
+    battery: {
+      low: (level: number | null): string =>
+        level === null ? "Słaba bateria" : `Słaba bateria (${level}%)`,
+      markLabel: "Pokazuj słabą baterię",
+      markHelp:
+        "Mała bateria w prawym górnym rogu obrazu, gdy zostało najwyżej 15%.",
+    },
+    pictureSettingsDamaged: ({ isLoaded, battery }): string => {
       const problem =
-        "Studio nie może użyć zapisanej liczby pikseli, które zakrywa ramka tego wyświetlacza, więc nie zostawia żadnych wolnych.";
-      const remedy = isLoaded
-        ? "Otwórz „Więcej”, wpisz je ponownie i zapisz."
-        : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, wpisz je ponownie i zapisz.";
-      return `${problem} ${remedy}`;
+        "Studio nie może użyć zapisanych ustawień obrazów tego wyświetlacza, więc nie zostawia wolnego miejsca na ramkę.";
+      const pixels = isLoaded
+        ? "Otwórz „Więcej”, wpisz ponownie piksele, które zakrywa ramka, i zapisz."
+        : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, wpisz ponownie piksele, które zakrywa ramka, i zapisz.";
+      const mark = battery
+        ? " Potem sprawdź, czy słaba bateria jest pokazywana tak, jak chcesz."
+        : "";
+      return `${problem} ${pixels}${mark}`;
     },
     margins: {
       title: "Zakryte przez ramkę",
@@ -952,6 +962,9 @@ export const polish: StringsOverride = {
   },
 
   inspector: {
+    batteryMark: (display: string): string =>
+      `${display ? `Bateria wyświetlacza ${display}` : "Bateria wyświetlacza"} jest słaba. Studio dodaje znacznik w prawym górnym rogu. ` +
+      "Możesz go wyłączyć w ustawieniach, w części Wyświetlacze.",
     background: "Tło",
     backgroundEnabled: "Tło",
     backgroundFill: "Wypełnienie",
