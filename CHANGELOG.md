@@ -21,6 +21,10 @@
 - Studio can tell the condition of each display: battery, signal, last contact, whether it can be
   reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
   as a warning. The page that shows it follows in the panel.
+- One display whose own configuration is damaged no longer stops the others. The list of displays in
+  the settings did not load then, and "Send to displays" and automations failed for all of them. Now
+  only that display cannot get pictures, and it is shown as not available. The log of Home Assistant
+  says so once.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
   and Import are icons now, and on a phone the buttons no longer run off the screen. There Export is
   not offered.

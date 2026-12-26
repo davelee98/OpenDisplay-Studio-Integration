@@ -1123,8 +1123,9 @@ export interface Margins {
 export interface ScheduledDisplay {
   deviceId: string;
   name: string;
+  /** Also false for a display whose configuration is damaged. Nothing can be sent to it either. */
   isLoaded: boolean;
-  /** Both are unknown while Home Assistant cannot reach the display. */
+  /** Both are unknown while it is not loaded. */
   width: number | null;
   height: number | null;
   power: "battery" | "external" | "unknown";
@@ -1247,11 +1248,11 @@ export interface SendsNews {
   sends: LastSend[];
 }
 
-/** The last picture that a display is known to have got. It may show another one since. */
-export interface LastConfirmed {
+/** The last picture that got to a display. It may show another one since. */
+export interface LastPicture {
   /** The picture itself is the answer of `sent_picture`. */
   sendId: string;
-  /** When it arrived. That can be long after it was sent. */
+  /** When it arrived or was handed over. That can be long after it was sent. */
   at: string;
   /** Empty as in `LastSend`. The name is that of then. */
   dashboardId: string;
@@ -1294,11 +1295,19 @@ export interface DisplayHealth {
   lastContactAt: string | null;
   firmware: string | null;
   model: string | null;
-  /** `null` while Home Assistant has not loaded the display. */
+  /**
+   * `null` while Home Assistant has not loaded the display. One with a damaged configuration can
+   * have some, although `subscribe_displays` says that it is not loaded.
+   */
   capabilities: DisplayCapabilities | null;
-  /** Always `null` with Home Assistant's own OpenDisplay, which never says that one arrived. */
-  lastConfirmed: LastConfirmed | null;
-  /** The newest send that failed or was dropped, unless the display got a picture since. */
+  /** Known to have arrived. Home Assistant's own OpenDisplay never says so of a new one. */
+  lastConfirmed: LastPicture | null;
+  /**
+   * Handed over since, without a word about its arrival. Never call it confirmed. `null` after a
+   * restart, until the next send.
+   */
+  lastHandedOver: LastPicture | null;
+  /** The last send that failed or was dropped, unless the display got a picture since. */
   lastProblem: LastSend | null;
   /** What OpenDisplay keeps until the display wakes up. */
   waiting: LastSend | null;

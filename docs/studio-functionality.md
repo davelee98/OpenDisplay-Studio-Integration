@@ -972,9 +972,9 @@ shortest interval.
 
 Studio also reads the condition of each display from Home Assistant: its battery, whether it can be
 reached, signal and last contact, firmware and what the display has. It also knows the last picture
-that arrived for sure, what waits for the display and what did not arrive. The panel does not show
-this yet.
-See [Condition of a display](../ARCHITECTURE.md#condition-of-a-display).
+that arrived for sure, one that was handed over since, what waits for the display and what did not
+arrive. The panel does not show this yet. See [Condition of a display](../ARCHITECTURE.md#condition-
+of-a-display).
 
 See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
 [way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).

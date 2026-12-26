@@ -50,7 +50,12 @@ NOTHING_KNOWN = {
     "model": '7.5" BWR',
 }
 # See `test_last_deliveries.py`.
-NOTHING_SENT = {"lastConfirmed": None, "lastProblem": None, "waiting": None}
+NOTHING_SENT = {
+    "lastConfirmed": None,
+    "lastHandedOver": None,
+    "lastProblem": None,
+    "waiting": None,
+}
 
 
 class Page:

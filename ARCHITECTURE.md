@@ -256,8 +256,11 @@ before, as if heard at that moment but with a signal of -127. That is no contact
 "Connectivity" of OpenDisplay, and a display that is not loaded is not reachable. `capabilities` is
 what the configuration of a loaded display says. `guarded_readings.py` keeps a display that cannot
 be read from harming the others: its reading is None, and the reason is logged once. In all lists of
-displays and for a send, one with a damaged configuration, for example without a panel, counts as
-not loaded (`_usable_display` in `devices.py`).
+displays and for a send, one with a damaged configuration, for example without a panel or with a
+size of 0, counts as not loaded: `isLoaded` is false in `subscribe_displays`, although the health can
+still have `capabilities`. `_read_safely` in `devices.py` is the one place that decides so. It only
+guards the reading, so that a mistake in Studio does not look like a damaged display, and logs the
+kind of error once.
 
 `followed_entities.py` finds an entity of OpenDisplay by its platform and the end of its unique ID,
 also after it was renamed or turned off, and follows it.
@@ -275,17 +278,23 @@ displays that are set up but have no device yet. Each of the others has:
 | `firmware`, `model` | From the device of OpenDisplay, or null. They stay while it is not loaded |
 | `capabilities` | Null while it is not loaded. Else `width`, `height`, `colors` (null if Studio does not know them), `power` as in `subscribe_displays`, `buttons` (their number), `hasTouch`, `hasLight`, `hasBuzzer`, `hasNfc`, `hasWifi` and `hasClimateSensor` (temperature or humidity). Null for what the version of the OpenDisplay library does not know. Width and height are null for a configuration without a panel |
 | `lastConfirmed` | The last send that is known to have arrived, or null: `{sendId, at, dashboardId, dashboardName, picture, changedByOthersAt?}` |
-| `lastProblem` | The newest send that failed or was dropped, or null. As in `subscribe_sends` |
+| `lastHandedOver` | In the same form, a send that OpenDisplay took since without a word about its arrival, or null |
+| `lastProblem` | The last send that failed or was dropped, or null. As in `subscribe_sends` |
 | `waiting` | The send that OpenDisplay keeps for the sleeping display, or null. As in `subscribe_sends` |
 
-`last_deliveries.py` makes the last three from the log of the sends. Each has a trap:
+`last_deliveries.py` makes the last four from the log of the sends. Each has a trap:
 
-- `lastConfirmed` is never a picture that was only handed over (`unconfirmed`), so with Home
-  Assistant's own OpenDisplay it is always null. `at` is when it arrived. It does not say what the
-  display shows: an upload that failed halfway may have left anything there. `changedByOthersAt` is
-  there if a call of another sender named this display since. Nobody hears of a picture from the app
-  on a phone, a call for a whole room does not say which displays it means, and a restart forgets it.
-  `picture` is as in `subscribe_sends`, and `sent_picture` has the picture itself.
+- `lastConfirmed` is never a picture that was only handed over (`unconfirmed`), so Home Assistant's
+  own OpenDisplay never adds a new one. `at` is when it arrived. It does not say what the display
+  shows: an upload that failed halfway may have left anything there. `changedByOthersAt` is there if
+  a call of another sender named this display after the last picture of Studio got there. Nobody
+  hears of a picture from the app on a phone, a call for a whole room does not say which displays it
+  means, and a restart forgets it. `picture` is as in `subscribe_sends`, and `sent_picture` has the
+  picture itself.
+- `lastHandedOver` is there only while it is newer than `lastConfirmed`. The result `unconfirmed` is
+  not enough for it: an upload that another one took the place of has it too, and so has a picture
+  that waited until nobody knew any more. `Delivery.counts_from` tells them apart. That is not
+  stored, so after a restart it is null until the next send.
 - `lastProblem` ends with the next picture that arrives or is handed over, and when the display
   shows what is wanted already. A picture that waited and was given up after a newer one arrived is
   none, and neither is `replaced`, `cancelled` or `paused`.
@@ -362,8 +371,10 @@ the list is empty. Each has:
   characters.
 - `picture`: `kept`, `no_room`, `restarted` or null, see below. It is not in the file.
 
-The last send that is known to have arrived is always one of the 20, however many failed since. So
-it is known after a restart too.
+Up to three sends are always among the 20, however many follow (`SendHistory`): the last one that is
+known to have arrived, one that was handed over since, and the last one that failed or was dropped
+if the display got nothing since. What ends a problem is decided by the order in which things
+happen, because a clock can go back. After a restart the stored order and times tell.
 
 In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
 `last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
@@ -379,10 +390,11 @@ only their number and size. If the user turns on the debug log of Home Assistant
 has all answers, also the pictures.
 
 All displays together have 16 MiB (`MAX_BYTES`). Equal pictures count once. Without room the oldest
-go first, then those that wait for a sleeping display, and last the newest confirmed picture of each
-display (`last_confirmed`). A picture that is being uploaded is in memory anyway. It counts from the
-end of the upload, so it can take the place of the one confirmed before it. One entry stands for
-several sends in a row that had no effect, and has the picture of the last of them.
+go first, then those that wait for a sleeping display, and last what each display got last: the
+newest confirmed picture, and one that was handed over since. A picture that is being uploaded is in
+memory anyway. It counts from the end of the upload, so it can take the place of the one confirmed
+before it. One entry stands for several sends in a row that had no effect, and has the picture of
+the last of them.
 
 `picture` in `subscribe_sends` says whether it can be sent again: `kept`, `no_room` if it gave way to
 newer ones, `restarted` if Home Assistant was restarted since, and null if nothing was drawn. Two

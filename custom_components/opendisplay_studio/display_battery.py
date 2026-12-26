@@ -10,7 +10,7 @@ from __future__ import annotations
 from math import isfinite
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from .devices import loaded_display, read_power_source
+from .devices import loaded_display, power_source
 from .followed_entities import async_follow_entities, find_entities
 from .guarded_readings import GuardedReadings
 from .listeners import Listeners
@@ -101,7 +101,7 @@ class DisplayBatteries:
     def _is_wired(self, device_id: str) -> bool:
         """Return whether a cable feeds a display. Only a loaded one can tell."""
         if loaded_display(self._hass, device_id) is not None:
-            if self._guarded.read(read_power_source, device_id) == "external":
+            if self._guarded.read(power_source, device_id) == "external":
                 self._wired.add(device_id)
             else:
                 self._wired.discard(device_id)

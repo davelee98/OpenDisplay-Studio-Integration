@@ -126,7 +126,8 @@ class _Display:
     # The picture it accepted last, and what its image entities said then.
     accepted: tuple[str, tuple[str, ...]] | None = None
     called_by_others_at: float = -inf
-    # The same on the clock on the wall, only for a call that named this display.
+    # When a call of another sender named this display, unless a picture of Studio got
+    # there since.
     changed_by_others_at: datetime | None = None
     # The newest picture, and those that OpenDisplay keeps until the display wakes up.
     latest: Delivery | None = None
@@ -184,7 +185,7 @@ class SentPictures:
 
     def changed_by_others_at(self, device_id: str) -> datetime | None:
         """
-        Return when something else last sent to a display, as far as anybody told.
+        Return when something else sent to a display after Studio, as far as known.
 
         A picture from the app on a phone is never heard of, and a call for a whole room
         does not say which displays it means.
@@ -399,6 +400,8 @@ class SentPictures:
         upload.note_answer()
         upload.ended.set()
         self._note_shown(display, delivery, image_states, is_certain=has_arrived)
+        if delivery.counts_from is not None:
+            display.changed_by_others_at = None
         if delivery.status == "delivered":
             display.delivered_at = delivery.settled_at
         elif delivery.status == "queued":
@@ -452,6 +455,7 @@ class SentPictures:
         delivery.settle(status, at or dt_util.utcnow(), reason)
         if status == "delivered":
             display.delivered_at = delivery.counts_from = delivery.settled_at
+            display.changed_by_others_at = None
         self._tell(delivery, has_ended_waiting=True)
 
     def note_news(self, device_id: str, news: News) -> None:

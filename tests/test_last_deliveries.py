@@ -14,10 +14,15 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
-from custom_components.opendisplay_studio import kept_pictures
+from custom_components.opendisplay_studio import devices, kept_pictures
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.delivery_news import async_watch_deliveries
 from custom_components.opendisplay_studio.delivery_times import DeliveryTimes
+from custom_components.opendisplay_studio.devices import (
+    list_display_devices,
+    list_known_displays,
+    power_source,
+)
 from custom_components.opendisplay_studio.pending_sends import (
     PendingSends,
     async_pace_sends,
@@ -54,7 +59,12 @@ sleeping = logged.sleeping
 PREFIX = "data:image/png;base64,"
 CAT = media("local/cat.png")
 # What the page says about a display to which nothing was ever sent.
-NOTHING = {"lastConfirmed": None, "lastProblem": None, "waiting": None}
+NOTHING = {
+    "lastConfirmed": None,
+    "lastHandedOver": None,
+    "lastProblem": None,
+    "waiting": None,
+}
 
 
 class Page:
@@ -165,8 +175,8 @@ class TestAPictureThatNeverArrives:
         waiting = (await log.sends())[0]
         assert (waiting["dashboardName"], waiting["result"]) == ("B", "queued")
         assert page.now(home.hall) == {
+            **NOTHING,
             "lastConfirmed": confirmed,
-            "lastProblem": None,
             "waiting": waiting,
         }
 
@@ -240,7 +250,7 @@ async def test_one_that_arrives_late(
 
 
 async def test_an_older_picture_that_is_given_up_after_a_newer_one_arrived(
-    home: Home, call: Call, sleeping: SleepingDisplays, page: Page
+    hass: HomeAssistant, home: Home, call: Call, sleeping: SleepingDisplays, page: Page
 ) -> None:
     """OpenDisplay 4.3 keeps the older one, which then expires for nothing."""
     await by_hand(call, await home.save("A"))
@@ -250,9 +260,11 @@ async def test_an_older_picture_that_is_given_up_after_a_newer_one_arrived(
     await home.until(10)
     sleeping.drop(home.hall)
 
-    told = page.now(home.hall)
-    assert told["lastConfirmed"]["dashboardName"] == "B"
-    assert (told["lastProblem"], told["waiting"]) == (None, None)
+    for _ in range(2):
+        told = page.now(home.hall)
+        assert told["lastConfirmed"]["dashboardName"] == "B"
+        assert (told["lastProblem"], told["waiting"]) == (None, None)
+        await restart(hass, home, sleeping)
 
 
 async def test_what_is_no_problem(
@@ -292,26 +304,314 @@ async def test_the_picture_that_the_display_shows_already_ends_a_problem(
     assert page.now(home.hall)["lastProblem"] is None
 
 
-async def test_the_opendisplay_of_home_assistant_never_confirms(
-    hass: HomeAssistant, home: Home, call: Call, page: Page
-) -> None:
-    uploads = Uploads(hass)
-    x = await home.save("X")
-    await by_hand(call, x)
-    assert page.now(home.hall) == NOTHING
-
-    await home.until(1)
-    uploads.errors[home.hall] = upload_error()
+async def fail(
+    home: Home, sleeping: SleepingDisplays, call: Call, name: str
+) -> dict[str, Any]:
+    """Send a dashboard to the hall display, whose upload fails."""
+    dashboard = await home.save(name)
+    sleeping.error = upload_error()
     with pytest.raises(AssertionError, match="send_failed"):
+        await by_hand(call, dashboard)
+    sleeping.error = None
+    return dashboard
+
+
+async def ask_in_a_pause(home: Home, times: int = 22) -> None:
+    """Fill the list with sends that did nothing, and never two alike in a row."""
+    await home.studio.pauses.async_pause(home.hall, "Hall", None)
+    dashboards = [await home.save("X"), await home.save("Y")]
+    for number in range(times):
+        await home.ask(dashboards[number % 2])
+
+
+class TestAProblemIsNotForgotten:
+    """An automation goes on while the display is paused, and fills the list."""
+
+    async def test_after_a_failure(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        log: Log,
+        call: Call,
+        sleeping: SleepingDisplays,
+        page: Page,
+    ) -> None:
+        a = await confirm(home, sleeping, call, "A")
+        await home.until(5)
+        await fail(home, sleeping, call, "B")
+        problem = page.now(home.hall)["lastProblem"]
+        assert problem["dashboardName"] == "B"
+
+        await ask_in_a_pause(home)
+
+        told = page.now(home.hall)
+        assert told["lastProblem"] == problem
+        assert told["lastConfirmed"]["dashboardId"] == a["id"]
+        names = [send["dashboardName"] for send in await log.sends()]
+        assert len(names) == 20
+        assert names[-2:] == ["B", "A"]
+
+        await restart(hass, home, sleeping)
+        restored = {**problem, "picture": "restarted"}
+        assert page.now(home.hall)["lastProblem"] == restored
+        # The next picture still ends it.
+        await confirm(home, sleeping, call, "C")
+        assert page.now(home.hall)["lastProblem"] is None
+        assert "B" not in [send["dashboardName"] for send in await log.sends()][:19]
+
+    async def test_after_a_picture_that_waited(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        sleeping: SleepingDisplays,
+        page: Page,
+    ) -> None:
+        await by_hand(call, await home.save("A"))
+        await ask_in_a_pause(home)
+        page.open()
+        await home.until(3)
+
+        sleeping.drop(home.hall)
+
+        told = page.newest(home.hall)
+        page.close()
+        assert (told["lastProblem"]["dashboardName"], told["waiting"]) == ("A", None)
+        assert told["lastProblem"]["endedAt"] == at(3).isoformat()
+        await restart(hass, home, sleeping)
+        assert page.now(home.hall)["lastProblem"]["dashboardName"] == "A"
+
+    async def test_when_it_fails_once_more_afterwards(
+        self, home: Home, call: Call, sleeping: SleepingDisplays, page: Page
+    ) -> None:
+        """Both are one entry then, which must not be lost either."""
+        b = await fail(home, sleeping, call, "B")
+        sleeping.error = upload_error()
+        for _ in range(2):
+            with pytest.raises(AssertionError, match="send_failed"):
+                await by_hand(call, b)
+        sleeping.error = None
+
+        await ask_in_a_pause(home)
+
+        problem = page.now(home.hall)["lastProblem"]
+        assert (problem["dashboardName"], problem["count"]) == ("B", 3)
+
+
+async def test_a_clock_that_goes_back_hides_no_problem(
+    hass: HomeAssistant, home: Home, call: Call, sleeping: SleepingDisplays, page: Page
+) -> None:
+    await home.until(60)
+    await confirm(home, sleeping, call, "A")
+    home.clock.move_to(at(10))
+
+    await fail(home, sleeping, call, "B")
+
+    assert page.now(home.hall)["lastProblem"]["dashboardName"] == "B"
+    await restart(hass, home, sleeping)
+    assert page.now(home.hall)["lastProblem"]["dashboardName"] == "B"
+
+
+async def test_the_problem_that_ended_last(
+    home: Home, call: Call, sleeping: SleepingDisplays, page: Page
+) -> None:
+    """A waited all the time while B was refused, and is given up now."""
+    a = await home.save("A")
+    await by_hand(call, a)
+    await home.until(5)
+    small = await home.save("B", width=100, height=100, deviceId="another")
+    with pytest.raises(HomeAssistantError):
+        await home.ask(small, home.hall)
+    await home.until(30)
+    await home.ask(a)
+    assert page.now(home.hall)["lastProblem"]["dashboardName"] == "B"
+
+    await home.until(40)
+    sleeping.drop(home.hall)
+
+    problem = page.now(home.hall)["lastProblem"]
+    assert (problem["dashboardName"], problem["result"]) == ("A", "dropped")
+
+
+async def test_a_late_arrival_ends_a_problem_after_a_restart_too(
+    hass: HomeAssistant, home: Home, call: Call, sleeping: SleepingDisplays, page: Page
+) -> None:
+    await by_hand(call, await home.save("A"))
+    await home.until(5)
+    await fail(home, sleeping, call, "B")
+    await home.until(20)
+    sleeping.wake(home.hall)
+    assert page.now(home.hall)["lastProblem"] is None
+
+    await restart(hass, home, sleeping)
+
+    assert page.now(home.hall)["lastProblem"] is None
+
+
+class TestOnlyHandedOver:
+    """The OpenDisplay of Home Assistant never says whether a picture arrived."""
+
+    async def test_it_is_never_called_confirmed(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        log: Log,
+        call: Call,
+        sleeping: SleepingDisplays,
+        page: Page,
+    ) -> None:
+        hass.services.async_remove("opendisplay", "upload_image")
+        uploads = Uploads(hass)
+        x = await home.save("X")
         await by_hand(call, x)
-    assert page.now(home.hall)["lastProblem"]["result"] == "failed"
+        [send] = await log.sends()
+        handed_over = {
+            "sendId": send["id"],
+            "at": at(0).isoformat(),
+            "dashboardId": x["id"],
+            "dashboardName": "X",
+            "picture": "kept",
+        }
+        assert page.now(home.hall) == {**NOTHING, "lastHandedOver": handed_over}
 
-    # It was handed over, so there is nothing to complain about any more.
-    await home.until(2)
-    uploads.errors.clear()
-    await by_hand(call, x)
+        await home.until(1)
+        await outside(hass, "upload_image", device_id=home.hall, image=CAT)
+        uploads.errors[home.hall] = upload_error()
+        with pytest.raises(AssertionError, match="send_failed"):
+            await by_hand(call, x)
+        told = page.now(home.hall)
+        assert told["lastProblem"]["result"] == "failed"
+        changed = {**handed_over, "changedByOthersAt": at(1).isoformat()}
+        assert told["lastHandedOver"] == changed
 
-    assert page.now(home.hall) == NOTHING
+        # It was handed over again, so there is nothing to complain about any more.
+        await home.until(2)
+        uploads.errors.clear()
+        await by_hand(call, x)
+        told = page.now(home.hall)
+        assert told["lastProblem"] is None
+        assert told["lastHandedOver"]["at"] == at(2).isoformat()
+        assert "changedByOthersAt" not in told["lastHandedOver"]
+
+        # The picture is gone, and nobody knows any more which send it was.
+        await restart(hass, home, sleeping)
+        assert page.now(home.hall) == NOTHING
+
+    async def test_a_problem_before_it_is_over_after_a_restart_too(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        sleeping: SleepingDisplays,
+        page: Page,
+    ) -> None:
+        await fail(home, sleeping, call, "B")
+        await home.until(5)
+        hass.services.async_remove("opendisplay", "upload_image")
+        Uploads(hass)
+        await by_hand(call, await home.save("X"))
+
+        await restart(hass, home, sleeping)
+
+        assert page.now(home.hall)["lastProblem"] is None
+
+    async def test_only_if_it_is_newer_than_the_confirmed_one(
+        self,
+        home: Home,
+        call: Call,
+        sleeping: SleepingDisplays,
+        page: Page,
+    ) -> None:
+        await confirm(home, sleeping, call, "A")
+        sleeping.asleep.clear()
+        sleeping.answer = {"status": "something new"}
+        await home.until(1)
+        await by_hand(call, await home.save("B"))
+        told = page.now(home.hall)
+        assert told["lastConfirmed"]["dashboardName"] == "A"
+        assert told["lastHandedOver"]["dashboardName"] == "B"
+
+        sleeping.answer = None
+        await home.until(2)
+        await confirm(home, sleeping, call, "C")
+
+        told = page.now(home.hall)
+        assert told["lastConfirmed"]["dashboardName"] == "C"
+        assert told["lastHandedOver"] is None
+
+    async def test_one_that_another_took_the_place_of(
+        self, home: Home, log: Log, call: Call, sleeping: SleepingDisplays, page: Page
+    ) -> None:
+        await fail(home, sleeping, call, "A")
+        sleeping.answer = {"status": "superseded"}
+        await by_hand(call, await home.save("B"))
+
+        assert (await log.results())[0] == ("unconfirmed", None)
+        told = page.now(home.hall)
+        assert told["lastHandedOver"] is None
+        assert told["lastProblem"]["dashboardName"] == "A"
+
+    async def test_one_that_waited_until_nobody_knew_any_more(
+        self, home: Home, log: Log, call: Call, sleeping: SleepingDisplays, page: Page
+    ) -> None:
+        assert home.hall in sleeping.asleep
+        await by_hand(call, await home.save("A"))
+        await home.until(25 * 60)
+
+        assert await log.results() == [("unconfirmed", None)]
+        assert page.now(home.hall) == NOTHING
+
+    async def test_it_and_its_picture_stay_as_long_as_the_confirmed_one(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        page: Page,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        uploads = Uploads(hass)
+        await by_hand(call, await home.save("Mine"))
+        before = page.now(home.hall)["lastHandedOver"]
+        # There is room for one of the two.
+        room = len(uploads.pictures[home.hall]) * 3 // 2
+        monkeypatch.setattr(kept_pictures, "MAX_BYTES", room)
+        await home.until(1)
+        uploads.errors[home.hall] = upload_error()
+
+        with pytest.raises(AssertionError, match="send_failed"):
+            await by_hand(call, await home.save("Next"))
+        assert len(uploads.pictures[home.hall]) <= room
+        await ask_in_a_pause(home)
+
+        told = page.now(home.hall)
+        assert told["lastHandedOver"] == before
+        assert before["picture"] == "kept"
+        assert told["lastProblem"]["picture"] == "no_room"
+        fields = {"device_id": home.hall, "send_id": before["sendId"]}
+        assert (await call("sent_picture", **fields))["success"]
+
+    async def test_a_clock_that_goes_back_hides_no_problem_after_it(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        sleeping: SleepingDisplays,
+        page: Page,
+    ) -> None:
+        sleeping.asleep.clear()
+        sleeping.answer = {"status": "something new"}
+        await home.until(60)
+        await by_hand(call, await home.save("A"))
+        home.clock.move_to(at(10))
+        # Nothing asks when the display was updated, which would correct that time.
+        log = home.studio.send_log
+        b = log.begin(home.hall, Cause("person"), "", "B")
+        log.end(b, "failed", "display_changed")
+        assert page.now(home.hall)["lastProblem"]["dashboardName"] == "B"
+
+        await restart(hass, home, sleeping)
+
+        assert page.now(home.hall)["lastProblem"]["dashboardName"] == "B"
 
 
 async def test_twenty_failures_after_a_confirmed_one(
@@ -427,6 +727,26 @@ class TestAnotherSender:
         assert (told["dashboardName"], told["at"]) == ("B", at(8).isoformat())
         assert "changedByOthersAt" not in told
 
+    async def test_before_a_picture_that_waited_arrives(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        sleeping: SleepingDisplays,
+        page: Page,
+    ) -> None:
+        await by_hand(call, await home.save("A"))
+        await home.until(5)
+        hass.services.async_register("opendisplay", "drawcustom", lambda _call: None)
+        await outside(hass, "drawcustom", device_id=home.hall)
+        await home.until(7)
+
+        sleeping.wake(home.hall)
+
+        told = page.now(home.hall)["lastConfirmed"]
+        assert told["dashboardName"] == "A"
+        assert "changedByOthersAt" not in told
+
     async def test_only_if_that_is_known(
         self,
         hass: HomeAssistant,
@@ -524,7 +844,19 @@ def _no_size(hass: HomeAssistant, device_id: str) -> None:
     panel.pixel_width = None
 
 
-@pytest.mark.parametrize("damage", [_no_panel, _nothing_readable, _no_size])
+def _size_of_zero(hass: HomeAssistant, device_id: str) -> None:
+    [panel] = entry_of(hass, device_id).runtime_data.device_config.displays
+    panel.pixel_height = 0
+
+
+def _secret_text(hass: HomeAssistant, device_id: str) -> None:
+    [panel] = entry_of(hass, device_id).runtime_data.device_config.displays
+    panel.pixel_width = "private"
+
+
+@pytest.mark.parametrize(
+    "damage", [_no_panel, _nothing_readable, _no_size, _size_of_zero, _secret_text]
+)
 @pytest.mark.parametrize("command", ["subscribe_displays", "subscribe_display_health"])
 async def test_a_damaged_display_does_not_harm_the_others(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
@@ -560,3 +892,39 @@ async def test_a_damaged_display_does_not_harm_the_others(  # noqa: PLR0913, PLR
     # The others still get their pictures.
     answer = await home.ask(x)
     assert answer["results"][home.hall] == {"status": "unconfirmed"}
+
+
+async def test_a_damaged_display_is_told_once_in_the_log_and_gets_nothing(
+    hass: HomeAssistant, home: Home, call: Call, caplog: pytest.LogCaptureFixture
+) -> None:
+    uploads = Uploads(hass)
+    x = await home.save("X")
+    _secret_text(hass, home.hall)
+    caplog.clear()
+
+    answer = await call("send_to_device", dashboard=x)
+
+    assert answer["error"]["code"] == "send_failed"
+    assert "Hall" in answer["error"]["message"]
+    assert uploads.calls == []
+    assert (await logged.Log(home).results())[0] == ("failed", "display_unavailable")
+    for _ in range(3):
+        assert not list_display_devices(hass)
+        assert power_source(hass, home.hall) == "unknown"
+    told = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert len([text for text in told if "configuration" in text]) == 1
+    assert "ValueError" in caplog.text
+    assert "private" not in caplog.text
+
+
+@pytest.mark.parametrize("function", ["_palette", "_turned", "_entry_name"])
+async def test_a_mistake_in_studio_does_not_look_like_a_damaged_display(
+    hass: HomeAssistant, home: Home, monkeypatch: pytest.MonkeyPatch, function: str
+) -> None:
+    def broken(*_arguments: Any) -> Any:
+        raise NameError("a typo")
+
+    monkeypatch.setattr(devices, function, broken)
+
+    with pytest.raises(NameError):
+        list_known_displays(hass)

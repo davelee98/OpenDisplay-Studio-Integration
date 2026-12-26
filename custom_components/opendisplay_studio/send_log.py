@@ -90,18 +90,19 @@ class SendLog:
         queued = self._queued.values()
         return next((send for send in queued if send.device_id == device_id), None)
 
-    def last_problem(
-        self, device_id: str, arrived_at: datetime | None
-    ) -> LoggedSend | None:
-        """Return the send that failed since `arrived_at`, see `SendHistory`."""
+    def last_handed_over(self, device_id: str) -> LoggedSend | None:
+        """
+        Return the send that OpenDisplay took last without a word about its arrival.
+
+        There is none if one is known to have arrived since, and none after a restart.
+        """
         history = self._histories.get(device_id)
-        if history is None:
-            return None
-        confirmed = history.last_confirmed
-        # It is known here a moment before the others hear of it.
-        confirmed_at = confirmed.ended_at if confirmed else None
-        moments = [moment for moment in (arrived_at, confirmed_at) if moment]
-        return history.last_problem(max(moments, default=None))
+        return history.last_handed_over if history else None
+
+    def last_problem(self, device_id: str) -> LoggedSend | None:
+        """Return the last send that failed or was dropped, unless that is over."""
+        history = self._histories.get(device_id)
+        return history.last_problem if history else None
 
     def last_confirmed(self, device_id: str) -> LoggedSend | None:
         """Return the last send to a display that is known to have arrived."""
@@ -119,11 +120,16 @@ class SendLog:
         """Return the IDs of the displays whose sends are known."""
         return list(self._histories)
 
-    def restore(self, device_id: str, sends: list[LoggedSend]) -> None:
+    def restore(
+        self,
+        device_id: str,
+        sends: list[LoggedSend],
+        handed_over_at: datetime | None = None,
+    ) -> None:
         """Take over what was stored, before anything is sent. Pictures never are."""
         for send in sends:
             send.lost_picture = "restarted" if send.was_drawn else None
-        self._histories[device_id] = SendHistory(sends)
+        self._histories[device_id] = SendHistory(sends, handed_over_at)
 
     @callback
     def forget(self, device_id: str) -> None:
@@ -188,17 +194,31 @@ class SendLog:
     def _end_with(self, send: LoggedSend, delivery: Delivery) -> None:
         failure = delivery.failure
         if failure is None:
-            self._end(send, delivery.status, delivery.reason, None)
+            has_no_word = delivery.status == "unconfirmed"
+            is_handed_over = has_no_word and delivery.counts_from is not None
+            self._end(
+                send,
+                delivery.status,
+                delivery.reason,
+                None,
+                is_handed_over=is_handed_over,
+            )
         else:
             self._end(send, "failed", failure.translation_key, failure.reason)
 
     def _end(
-        self, send: LoggedSend, result: Result, reason: str | None, words: str | None
+        self,
+        send: LoggedSend,
+        result: Result,
+        reason: str | None,
+        words: str | None,
+        *,
+        is_handed_over: bool = False,
     ) -> None:
         send.end(dt_util.utcnow(), result, reason, words)
         history = self._histories.get(send.device_id)
         if history is not None:
-            history.note_end(send)
+            history.note_end(send, is_handed_over=is_handed_over)
             self._tell_result(send.device_id)
         self._end_listeners.tell(send)
 
