@@ -8,6 +8,15 @@
   polygon keep their points, so with a mouse drag them beside the points.
 - The frame, the handles and the guides on the canvas have the colors of your Home Assistant theme.
   Beside the main color is a black or white line, so that the frame shows on every picture.
+- Show a value as a bar. The Gauge has the new style "Bar", lying or standing, with its minimum and
+  maximum and the colors of its ranges. A Sensor list can show a bar beside each value with "Show
+  bars", all on one scale, to compare the temperatures of rooms. Gauges and lists you already have do
+  not change.
+- Give a Sensor card a second line, such as "Feels like 18.2 °C" under the temperature. Pick a second
+  entity, write a text, or do both. Without a text the entity shows its name.
+- Color a Sensor card by its state, such as red for "Unlocked" and green for "Locked". Choose how many
+  states get a color, up to four, and pick them from Home Assistant's list. "Alert below" and "Alert
+  above" still come first. Cards you already have do not change.
 - Make a container as large as the display. Turn on "Full width", "Full height" or both in the
   properties of a container that is directly on the display. It then follows when you turn the
   display, choose another one or change the outer padding, also in "Try another display". A row,

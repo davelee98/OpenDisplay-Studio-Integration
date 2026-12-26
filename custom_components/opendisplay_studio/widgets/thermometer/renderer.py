@@ -21,6 +21,7 @@ from custom_components.opendisplay_studio.sdk import (
     number_of,
     number_text,
     readings_of,
+    scale_of,
     show_old_data,
     spans_of,
 )
@@ -64,11 +65,6 @@ class Plan:
     radius: int
     center: tuple[int, int]
     texts: Texts
-
-
-def _scale(options: dict[str, Any]) -> tuple[float, float]:
-    low, high = float(options["min"]), float(options["max"])
-    return (low, high) if high > low else (low, low + 1)
 
 
 def _texts(radius: int, reading: Reading, *, show_name: bool) -> Texts:
@@ -264,7 +260,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     elements = compose(context, {"type": "column", **look.frame(), "children": []})
     if plan.radius < MIN_RADIUS:
         return elements
-    low, high = _scale(options)
+    low, high = scale_of(options)
     outer = Dial(*plan.center, plan.radius, START, SWEEP, low, high)
     spans = spans_of(options["ranges"], low, high)
     band_width = clamp(round(plan.radius * 0.06), 3, 8) if spans else 0

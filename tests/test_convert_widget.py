@@ -361,6 +361,14 @@ async def test_example_data_is_never_converted(call: Call, widget_id: str) -> No
     assert error["translation_placeholders"].keys() == {"name"}
 
 
+async def test_a_card_with_only_its_second_line_is_not_converted(call: Call) -> None:
+    picks = {"entities": [], "secondary": [{"id": "sensor.b"}]}
+
+    error = await refused(call, [widget_item("sensor-card", sources=picks)])
+
+    assert error["code"] == "sources_missing"
+
+
 def picks_of(widget_id: str) -> dict[str, list[Item]]:
     """Return a choice for each source that Home Assistant does not know."""
     return {

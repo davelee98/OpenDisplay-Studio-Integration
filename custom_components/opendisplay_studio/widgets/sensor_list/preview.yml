@@ -17,3 +17,4 @@ docs:
   - {title: "Numbers that line up in IBM Plex Mono", state: alert-list, size: quadrant, palette: spectra6, options: {font: IBMPlexMono-Medium.ttf}}
   - {title: "In Barlow Condensed", state: alert-list, size: half horizontal, palette: spectra6, options: {font: BarlowCondensed-Bold.ttf}}
   - {title: "In Atkinson Hyperlegible on a tall frame", state: alert-list, size: half vertical, palette: spectra6, options: {font: AtkinsonHyperlegible-Bold.ttf}}
+  - {title: "With bars from 18 to 26 °C, and an alert above 24 °C", state: bars, size: quadrant, palette: spectra6}

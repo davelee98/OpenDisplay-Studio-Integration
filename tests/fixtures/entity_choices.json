@@ -15,6 +15,13 @@
           "entity": {}
         },
         "max": 1
+      },
+      {
+        "key": "secondary",
+        "selector": {
+          "entity": {}
+        },
+        "max": 1
       }
     ],
     "weather": [
@@ -85,7 +92,8 @@
                 {
                   "id": "sensor.hall"
                 }
-              ]
+              ],
+              "secondary": []
             },
             "options": {}
           },
@@ -261,7 +269,8 @@
             {
               "id": "sensor.kitchen_temperature"
             }
-          ]
+          ],
+          "secondary": []
         },
         "box": null,
         "history": [
@@ -288,7 +297,8 @@
                 {
                   "id": "sensor.hall"
                 }
-              ]
+              ],
+              "secondary": []
             },
             "options": {}
           },
@@ -459,7 +469,8 @@
             {
               "id": "sensor.hall"
             }
-          ]
+          ],
+          "secondary": []
         },
         "box": null,
         "history": [

@@ -23,3 +23,5 @@ docs:
   - {title: "In Atkinson Hyperlegible", state: single, size: square, palette: spectra6, options: {font: AtkinsonHyperlegible-Bold.ttf}}
   - {title: "In Inter on a strip", state: single, size: strip, palette: spectra6, options: {font: Inter-SemiBold.ttf, color: green}}
   - {title: "The target temperature of a thermostat, which is an attribute", state: target-temperature, size: quadrant}
+  - {title: "A second line with another entity", state: second-entity, size: quadrant}
+  - {title: "A second line with a text, in the color for the state of a lock", state: colored-state, size: quadrant, palette: spectra6}

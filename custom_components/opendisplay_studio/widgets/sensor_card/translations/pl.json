@@ -10,5 +10,19 @@
   "options.valueSize.medium": "Średni",
   "options.valueSize.large": "Duży",
   "options.showSeparator": "Pokaż separator",
-  "options.align.auto": "Automatyczne"
+  "options.align.auto": "Automatyczne",
+  "sources.secondary": "Drugi wiersz",
+  "sources.secondary.attribute": "Atrybut",
+  "options.secondaryText": "Tekst drugiego wiersza",
+  "sections.stateColors": "Kolor według stanu",
+  "options.coloredStates": "Liczba stanów",
+  "options.coloredStates.none": "Brak",
+  "options.state1": "Stan 1",
+  "options.stateColor1": "Kolor 1",
+  "options.state2": "Stan 2",
+  "options.stateColor2": "Kolor 2",
+  "options.state3": "Stan 3",
+  "options.stateColor3": "Kolor 3",
+  "options.state4": "Stan 4",
+  "options.stateColor4": "Kolor 4"
 }
