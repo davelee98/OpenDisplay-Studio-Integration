@@ -465,6 +465,12 @@ export const strings = {
       runningDashboard: "A dashboard",
       runsNow: "Runs now",
       showUsual: "Show the usual dashboard",
+      /** Instead of that button. */
+      chooseUsual: "Choose a usual dashboard to end this rule.",
+      usualNotShown:
+        "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
+      /** Only for somebody whose clock shows another time. */
+      serverTimes: "These times are those of Home Assistant.",
       inPause:
         "The display is paused, so it keeps its picture until the pause ends.",
       remove: "Delete",
@@ -478,7 +484,7 @@ export const strings = {
       /** `words` is what Home Assistant says about it. */
       triggerRefused: (words?: string): string => {
         const text =
-          "Home Assistant does not accept what starts this rule, so it never starts. Choose again what starts it.";
+          "Home Assistant does not accept something that starts this rule, so that does not start it. Choose it again.";
         return words ? `${text} Home Assistant says: “${words}”` : text;
       },
       /** `time` is empty if nobody knows it. */

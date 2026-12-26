@@ -457,6 +457,10 @@ export const german: StringsOverride = {
       runningDashboard: "Ein Dashboard",
       runsNow: "Läuft gerade",
       showUsual: "Übliches Dashboard zeigen",
+      chooseUsual: "Wähle ein übliches Dashboard, um diese Regel zu beenden.",
+      usualNotShown:
+        "Das übliche Dashboard kann gerade nicht gezeigt werden. Wähle oben ein anderes, um diese Regel zu beenden.",
+      serverTimes: "Diese Zeiten sind die von Home Assistant.",
       inPause:
         "Das Display ist pausiert. Deshalb behält es sein Bild, bis die Pause endet.",
       remove: "Löschen",
@@ -470,7 +474,7 @@ export const german: StringsOverride = {
         "Studio kann diese Regel nicht verwenden. Deshalb tut sie nichts. Sie lässt sich nur löschen.",
       triggerRefused: (words?: string): string => {
         const text =
-          "Home Assistant akzeptiert nicht, was diese Regel startet. Deshalb startet sie nie. Wähle neu, was sie startet.";
+          "Home Assistant akzeptiert etwas nicht, das diese Regel starten soll. Davon startet sie nicht. Wähle es neu.";
         return words ? `${text} Home Assistant meldet: „${words}“` : text;
       },
       tooOften: (time: string): string => {

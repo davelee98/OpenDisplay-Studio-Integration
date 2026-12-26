@@ -441,7 +441,9 @@ deletes them or ends what runs. `display-rules.ts` is pure and has the sentences
 the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has one
 `DisplaySaves` for each rule. A switch sends the rule as it was told last, with only `enabled`
 changed. A time that is over disappears without news. A `problem` or a kind of `show` that the panel
-does not know gets a neutral sentence.
+does not know gets a neutral sentence. All times there are on the clock of Home Assistant, as
+`until` is (`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard
+that can be shown, a sentence takes the place of the button that ends what runs.
 
 ### Automatic refreshing
 

@@ -4,6 +4,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   canShowUsual,
+  hasOtherTimes,
   isRunning,
   isUsable,
   nextMoment,
@@ -12,10 +13,11 @@ import {
   ruleSentence,
   runningText,
   storableRule,
+  usualHelp,
 } from "./display-rules";
 import { focusOnce } from "./dom";
 import { emit, type OdsEvent } from "./events";
-import { clockOf, type Clock } from "./moment-text";
+import { clockOf, serverClockOf, type Clock } from "./moment-text";
 import type { RuleSave } from "./rule-saves";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles, stateStyles } from "./studio-styles";
@@ -212,12 +214,22 @@ export class OdsDisplayRules extends LitElement {
     `;
   }
 
+  private renderHelp(text: string): TemplateResult | typeof nothing {
+    if (!text) return nothing;
+    return html`
+      <p class="field-help">${text}</p>
+    `;
+  }
+
   private renderPauseHelp(): TemplateResult | typeof nothing {
     const { running, pause } = this.display;
     if (!running || !pause) return nothing;
-    return html`
-      <p class="field-help">${strings.displays.rules.inPause}</p>
-    `;
+    return this.renderHelp(strings.displays.rules.inPause);
+  }
+
+  private renderTimesHelp(clock: Clock): TemplateResult | typeof nothing {
+    const isOther = hasOtherTimes(this.display, clock, clockOf(this.hass));
+    return this.renderHelp(isOther ? strings.displays.rules.serverTimes : "");
   }
 
   private renderRunning(clock: Clock): TemplateResult {
@@ -227,7 +239,7 @@ export class OdsDisplayRules extends LitElement {
         <p role="status" .textContent=${text}></p>
         ${this.renderEnd()}
       </div>
-      ${this.renderPauseHelp()}
+      ${this.renderHelp(usualHelp(this.display))} ${this.renderPauseHelp()}
     `;
   }
 
@@ -329,7 +341,7 @@ export class OdsDisplayRules extends LitElement {
     const { rules, running } = this.display;
     const { failures } = this.save;
     if (rules.length === 0 && !running && failures.length === 0) return nothing;
-    const clock = clockOf(this.hass);
+    const clock = serverClockOf(this.hass);
     return html`
       <section aria-labelledby="rules-title">
         <h3 id="rules-title">${strings.displays.rules.title}</h3>
@@ -342,6 +354,7 @@ export class OdsDisplayRules extends LitElement {
             (rule) => this.renderRule(rule, clock)
           )}
         </ul>
+        ${this.renderTimesHelp(clock)}
       </section>
       ${this.renderQuestion()}
     `;

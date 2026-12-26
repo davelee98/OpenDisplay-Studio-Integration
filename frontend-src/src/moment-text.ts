@@ -18,6 +18,12 @@ export const clockOf = (hass: HomeAssistant): Clock => ({
   now: new Date(),
 });
 
+/** For times of the day that Home Assistant acts on, whatever zone the profile has. */
+export const serverClockOf = (hass: HomeAssistant): Clock => {
+  const clock = clockOf(hass);
+  return { ...clock, timeZone: hass.config?.time_zone ?? clock.timeZone };
+};
+
 /** Making one takes much longer than using it, and lists need the same few again and again. */
 const formats = new Map<string, Intl.DateTimeFormat>();
 

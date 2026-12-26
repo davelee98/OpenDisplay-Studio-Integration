@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  canShowUsual,
+  hasOtherTimes,
   isChangedAs,
   isUsable,
   nextMoment,
@@ -8,6 +10,7 @@ import {
   ruleSentence,
   runningText,
   storableRule,
+  usualHelp,
 } from "./display-rules";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
@@ -20,6 +23,7 @@ import type {
   RunningRule,
   ScheduledDisplay,
   StoredRule,
+  UsualDashboard,
 } from "./types";
 
 const CLOCK: Clock = {
@@ -129,7 +133,7 @@ describe("what is wrong with a rule", () => {
   /** Every problem of the backend. A missing one does not compile. */
   const PROBLEMS: Record<Exclude<RuleProblem, "too_often">, string> = {
     no_normal_dashboard: "no usual dashboard",
-    invalid_trigger: "Home Assistant does not accept what starts this rule",
+    invalid_trigger: "so that does not start it",
     trigger_missing: "no longer in Home Assistant",
     dashboard_unknown: "The dashboard was deleted",
     dashboard_draft: "Set it to Ready",
@@ -209,6 +213,47 @@ describe("the rule that runs", () => {
     [{ dashboardId: "weather" }, "Weather until 10:10"],
     [{ dashboardId: "0f3a" }, "A dashboard until 10:10"],
   ])("%j", (values, expected) => expect(text(values)).toBe(expected));
+
+  it.each([
+    [undefined, false, "Choose a usual dashboard to end this rule."],
+    ["ready", true, ""],
+    ["draft", false, "cannot be shown now"],
+    ["broken", false, "cannot be shown now"],
+    ["other_size", false, "cannot be shown now"],
+    ["deleted", false, "cannot be shown now"],
+  ] as const)(
+    "goes back to a usual dashboard only if it can be shown: %s",
+    (state: UsualDashboard["state"] | undefined, canGoBack, help) => {
+      const dashboard = state
+        ? { id: "weather", name: "Weather", state }
+        : null;
+      const display = hall({ running: running(), dashboard });
+      expect(canShowUsual(display)).toBe(canGoBack);
+      if (help) expect(usualHelp(display)).toContain(help);
+      else expect(usualHelp(display)).toBe("");
+      expect(usualHelp({ ...display, running: null })).toBe("");
+    }
+  );
+
+  it("says whose times these are only if the reader has others", () => {
+    const tokyo = { ...CLOCK, timeZone: "Asia/Tokyo" };
+    const until = { ...RULE, forMinutes: null, until: "09:00" };
+    const other = (values: Partial<ScheduledDisplay>, reader = tokyo) =>
+      hasOtherTimes(hall(values), CLOCK, reader);
+    expect(other({ running: running() })).toBe(true);
+    expect(other({ rules: [until] })).toBe(true);
+    const ignored = { ignoredUntil: "2026-12-25T10:40:00Z" };
+    const often = { ...RULE, problem: "too_often" as const, ...ignored };
+    expect(other({ rules: [often] })).toBe(true);
+    // Nothing here is a time of the day.
+    expect(other({})).toBe(false);
+    expect(other({ running: running({ endsAt: undefined }) })).toBe(false);
+    const isOver = { endsAt: "2026-12-25T09:00:00Z" };
+    expect(other({ running: running(isOver) })).toBe(false);
+    // Another name for the same time.
+    const reykjavik = { ...CLOCK, timeZone: "Atlantic/Reykjavik" };
+    expect(other({ rules: [until] }, reykjavik)).toBe(false);
+  });
 
   it("knows when to look at the clock again", () => {
     const ignored: StoredRule = {

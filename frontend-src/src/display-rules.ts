@@ -133,12 +133,37 @@ export const runningText = (
   return end ? text.runningUntil(name, end) : name;
 };
 
-/** Ending a rule changes nothing that can be seen while it shows the usual dashboard. */
-export const canShowUsual = ({
-  running,
-  dashboard,
-}: ScheduledDisplay): boolean =>
+const isUsualHidden = ({ running, dashboard }: ScheduledDisplay): boolean =>
   running !== null && running.dashboardId !== dashboard?.id;
+
+/** Whether the display gets another picture if the rule ends now. */
+export const canShowUsual = (display: ScheduledDisplay): boolean =>
+  isUsualHidden(display) && display.dashboard?.state === "ready";
+
+/** What to do first if there is no usual dashboard to go back to, or nothing. */
+export const usualHelp = (display: ScheduledDisplay): string => {
+  if (!isUsualHidden(display) || canShowUsual(display)) return "";
+  const { chooseUsual, usualNotShown } = strings.displays.rules;
+  return display.dashboard ? usualNotShown : chooseUsual;
+};
+
+/** Whether a time shown here is another one on the clock of the reader. */
+export const hasOtherTimes = (
+  { running, rules }: ScheduledDisplay,
+  clock: Clock,
+  reader: Clock
+): boolean => {
+  const now = clock.now.toISOString();
+  const shown = [
+    running?.endsAt,
+    ...rules.filter(isUsable).map(({ ignoredUntil }) => ignoredUntil),
+  ].filter((moment) => !isOver(moment, clock));
+  // That is a time of any day, so the difference of today counts.
+  const hasUntil = rules.some((rule) => isUsable(rule) && rule.until !== null);
+  return [...shown, ...(hasUntil ? [now] : [])].some(
+    (moment) => momentText(moment, clock) !== momentText(moment, reader)
+  );
+};
 
 /** In how many milliseconds the first of the times shown here is over, if there is one. */
 export const nextMoment = (

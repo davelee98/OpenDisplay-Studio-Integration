@@ -387,6 +387,66 @@ test("a rule that shows the usual dashboard needs no way back", async ({
   await expect(end(page)).toHaveCount(0);
 });
 
+for (const [usual, dashboard, text] of [
+  ["none", null, "Choose a usual dashboard to end this rule."],
+  [
+    "a draft",
+    "draft",
+    "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
+  ],
+  [
+    "a deleted one",
+    "gone",
+    "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
+  ],
+] as const) {
+  test(`without a usual dashboard to go back to: ${usual}`, async ({
+    page,
+  }) => {
+    await openRules(page, [LAUNDRY], {
+      running: RUNNING,
+      schedule: dashboard && { ...KEPT, dashboardId: dashboard },
+    });
+    await expect(state(page)).toHaveText("Weather until 18:30");
+    await expect(section(page)).toContainText(text);
+    await expect(end(page)).toHaveCount(0);
+
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await expect(end(page)).toBeVisible();
+    await expect(section(page)).not.toContainText(text);
+  });
+}
+
+test("all times are those of Home Assistant", async ({ page }) => {
+  const hint = "These times are those of Home Assistant.";
+  await openRules(
+    page,
+    [
+      MORNING,
+      {
+        ...LAUNDRY,
+        problem: "too_often",
+        ignoredUntil: "2026-12-24T18:40:00+00:00",
+      },
+    ],
+    { running: RUNNING }
+  );
+  await expect(section(page)).not.toContainText(hint);
+  await page.evaluate(() => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: object;
+    };
+    panel.hass = { ...panel.hass, config: { time_zone: "Asia/Tokyo" } };
+  });
+
+  await expect(state(page)).toHaveText("Weather until 03:30");
+  await expect(rule(page, "Washing machine")).toContainText(
+    "Ignored until 03:40"
+  );
+  await expect(rule(page, "Morning")).toContainText("until 09:00");
+  await expect(section(page)).toContainText(hint);
+});
+
 test("a time that is over goes away without any news", async ({ page }) => {
   await openRules(page, [LAUNDRY], {
     running: { ...RUNNING, endsAt: "2026-12-24T18:20:01+00:00" },
@@ -499,6 +559,12 @@ for (const [language, settings, texts] of [
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 1 });
     }
+    await section(page).locator("li button").nth(1).click();
+    const content = page.locator("ods-confirm-dialog .content");
+    expect(
+      await content.evaluate((part) => part.scrollWidth - part.clientWidth)
+    ).toBe(0);
+    await page.keyboard.press("Escape");
     const settingsPage = page.locator("ods-settings .settings");
     expect(
       await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
