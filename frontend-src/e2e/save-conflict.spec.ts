@@ -14,6 +14,8 @@ import {
   openKitchen,
   rowIds,
 } from "./helpers";
+import { items } from "./layout-helpers";
+import type { StudioItem } from "../src/types";
 
 /** Two people save one dashboard: nothing is lost without a question. */
 
@@ -561,6 +563,77 @@ test.describe("the user's own saves", () => {
     await expect(saveButton(page)).toBeDisabled();
     await expect(page.locator("ods-conflict-dialog")).toHaveCount(0);
     expect(await storedName(page)).toBe("Two");
+  });
+
+  /** Goes on with a drag; Control keeps it from being pulled to a line it passes. */
+  const dragTo = async (page: Page, x: number, y: number) => {
+    await page.keyboard.down("Control");
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.keyboard.up("Control");
+  };
+  /** Drags the widget of the kitchen away and saves it there; the answer has to wait. */
+  const saveDuringDrag = async (page: Page) => {
+    await openKitchen(page);
+    const box = await page
+      .locator('.selection[data-item-id="temperature"]')
+      .boundingBox();
+    if (!box) throw new Error("The widget is not on the canvas");
+    const start = { x: box.x + 40, y: box.y + 40 };
+    await onCommand(page, UPDATE, "wait");
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await dragTo(page, start.x + 50, start.y + 30);
+    await save(page);
+    return start;
+  };
+  const frameIn = (all: StudioItem[] = []) => {
+    const [widget] = all;
+    if (widget?.kind !== "widget") throw new Error("The widget is missing");
+    return widget.frame;
+  };
+  const shownFrame = async (page: Page) => frameIn(await items(page));
+  const storedFrame = async (page: Page) =>
+    frameIn(
+      await page.evaluate(
+        () =>
+          window.__ODS_E2E__.dashboards().find(({ id }) => id === "demo")?.items
+      )
+    );
+
+  for (const ending of ["let go", "Escape"]) {
+    test(`what a slow save stored is not what a drag goes back to: ${ending}`, async ({
+      page,
+    }) => {
+      const start = await saveDuringDrag(page);
+      if (ending === "Escape") {
+        await page.keyboard.press("Escape");
+      } else {
+        await dragTo(page, start.x, start.y);
+      }
+      await page.mouse.up();
+      await finishCommands(page);
+
+      expect(await storedFrame(page)).not.toEqual(await shownFrame(page));
+      await expect(saveButton(page)).toBeEnabled();
+      await save(page);
+      await expect.poll(() => callCount(page, UPDATE)).toBe(1);
+      await finishCommands(page);
+      await expect(saveButton(page)).toBeDisabled();
+      expect(await storedFrame(page)).toEqual(await shownFrame(page));
+    });
+  }
+
+  test("a drag that ends where a slow save stored it leaves nothing to save", async ({
+    page,
+  }) => {
+    const start = await saveDuringDrag(page);
+    await dragTo(page, start.x + 90, start.y + 60);
+    await dragTo(page, start.x + 50, start.y + 30);
+    await page.mouse.up();
+    await finishCommands(page);
+
+    await expect(saveButton(page)).toBeDisabled();
+    expect(await storedFrame(page)).toEqual(await shownFrame(page));
   });
 
   test("a drag ends when the newer version is opened", async ({ page }) => {
