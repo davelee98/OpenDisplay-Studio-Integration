@@ -75,6 +75,15 @@ type PackageErrorCode = Literal[
     "several_packages",
     "needs_newer_studio",
     "reserved_id",
+    "changed_upload",
+    "changed_installed",
+    "is_checkout",
+    "load_failed",
+    "dashboards_would_break",
+    "package_in_use",
+    "not_found",
+    "write_failed",
+    "not_reloaded",
 ]
 
 
@@ -111,12 +120,22 @@ def _can_be_seen(character: str) -> bool:
 
 
 class PackageError(Exception):
-    """A package cannot be used; `code` names the reason."""
+    """A package cannot be used, exchanged or removed; `code` names the reason."""
 
-    def __init__(self, code: PackageErrorCode, message: str) -> None:
-        """Say in `message` what is wrong; it may quote the package."""
+    def __init__(
+        self,
+        code: PackageErrorCode,
+        message: str,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        """
+        Say in `message` what is wrong; it may quote the package.
+
+        `details` are the values that the panel needs for its own sentence.
+        """
         super().__init__(shown_text(message, MAX_REASON_LENGTH))
         self.code = code
+        self.details = details
 
 
 def _refuse(message: str, code: PackageErrorCode = "invalid_package") -> Never:

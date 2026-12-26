@@ -39,6 +39,7 @@ from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
 from .kept_pictures import KeptPictures
 from .measure import use_font_directories
+from .package_folders import PackageFolders
 from .panel import async_register_panel
 from .pauses import Pauses
 from .pending_sends import PendingSends, async_pace_sends
@@ -107,6 +108,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     """Set up storage, the ODL renderer, panel APIs, and PNG endpoint."""
+    # Home Assistant may have stopped while a package was exchanged.
+    await hass.async_add_executor_job(PackageFolders.of(hass).tidy)
     widgets = await async_load_registry(hass)
     dashboards = DashboardStore(hass, widgets)
     await dashboards.async_load()

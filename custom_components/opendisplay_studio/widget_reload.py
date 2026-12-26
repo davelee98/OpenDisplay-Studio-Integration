@@ -78,13 +78,22 @@ class WidgetReloads:
     async def _run(self, hass: HomeAssistant) -> WidgetRegistry:
         async with self.lock:
             self._next = None
-            registry = await _load_in_time(hass)
-            data = hass.data[DOMAIN]
-            data.widgets = registry
-            data.dashboards.revalidate(registry)
-            data.group_templates.revalidate(registry)
-            self._listeners.tell()
-            return registry
+            return await self.async_load_locked(hass)
+
+    async def async_load_locked(self, hass: HomeAssistant) -> WidgetRegistry:
+        """
+        Do what a reload does, for one who holds the lock and changed the files.
+
+        So nobody works with the old catalog in between. Those who wait for a reload get
+        theirs afterwards.
+        """
+        registry = await _load_in_time(hass)
+        data = hass.data[DOMAIN]
+        data.widgets = registry
+        data.dashboards.revalidate(registry)
+        data.group_templates.revalidate(registry)
+        self._listeners.tell()
+        return registry
 
 
 async def _load_in_time(hass: HomeAssistant) -> WidgetRegistry:

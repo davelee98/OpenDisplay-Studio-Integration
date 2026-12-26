@@ -40,8 +40,15 @@ something (`user-activity.ts`). See
 An uploaded package of an Inklet is only data until an administrator confirms it.
 `package_upload.py` unpacks and checks the ZIP file in memory, `installed_packages.py` reads what it
 would replace from the disk, and `websocket_packages.py` reports both. None of them runs code of a
-package or writes anything, and the panel does not ask them yet (R 20.1). See
-[Review of an upload](docs/inklet-spec.md#review-of-an-upload).
+package or writes anything. See [Review of an upload](docs/inklet-spec.md#review-of-an-upload).
+
+`package_installation.py` installs, replaces and removes a package. It holds the lock of the
+reloads, does the review again, and loads the package for the first time in `installing/`, beside
+the installed ones, where it also looks which dashboards, templates and other Inklets could not be
+used with it. `package_folders.py` moves whole folders by renaming them, and tidies up at the start
+of Home Assistant if it stopped in the middle. Then the normal reload runs, still under the lock
+(`async_load_locked`). The panel does not ask any of this yet (R 20.1). See [Installing and
+removing](docs/inklet-spec.md#installing-and-removing).
 
 For both preview and Media Source resolution, the backend performs the same
 steps:

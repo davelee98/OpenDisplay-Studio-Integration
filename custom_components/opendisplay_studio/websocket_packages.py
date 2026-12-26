@@ -1,8 +1,7 @@
-"""The WebSocket command that reports on an uploaded package without installing it."""
+"""The WebSocket commands that review, install and remove packages of Inklets."""
 
 from __future__ import annotations
 
-from base64 import b64decode
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -11,9 +10,15 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
-from .dashboard_usage import stored_dashboards_with_widget
-from .installed_packages import change_by, is_built_in, read_installed
-from .package_upload import PackageError, PackageUpload, read_upload, shown_text
+from .dashboard_usage import stored_dashboards_with_widgets
+from .installed_packages import change_by, read_installed, read_package_text
+from .package_installation import (
+    ConfirmedUpload,
+    async_install_package,
+    async_remove_package,
+)
+from .package_upload import PackageError, shown_text
+from .websocket_widgets import widget_catalog
 from .widget_reload import installed_widgets_path
 
 if TYPE_CHECKING:
@@ -23,29 +28,9 @@ MAX_NAME_SHOWN: Final = 100
 MAX_DESCRIPTION_SHOWN: Final = 300
 
 
-def _decoded(text: str) -> bytes:
-    try:
-        return b64decode(text, validate=True)
-    except ValueError as err:
-        message = "The file is not valid base64"
-        raise PackageError("invalid_package", message) from err
-
-
-def _checked_upload(text: str) -> PackageUpload:
-    """Return the package in the base64 text of a ZIP file, or raise `PackageError`."""
-    upload = read_upload(_decoded(text))
-    if is_built_in(upload.folder):
-        message = (
-            f"The ID {upload.manifest['id']} belongs to a widget that comes with "
-            "OpenDisplay Studio. The author has to choose another ID"
-        )
-        raise PackageError("reserved_id", message)
-    return upload
-
-
 def _report(text: str, installed_root: Path) -> dict[str, Any]:
     """Describe an uploaded package and what it would replace, without its users."""
-    upload = _checked_upload(text)
+    upload = read_package_text(text)
     manifest = upload.manifest
     installed = read_installed(installed_root / upload.folder)
     replaces = installed and {
@@ -53,6 +38,7 @@ def _report(text: str, installed_root: Path) -> dict[str, Any]:
         "author": shown_text(installed.author, MAX_NAME_SHOWN),
         "change": change_by(upload, installed),
         "fingerprint": installed.fingerprint,
+        "isCheckout": installed.is_checkout,
     }
     return {
         "digest": upload.digest,
@@ -64,6 +50,23 @@ def _report(text: str, installed_root: Path) -> dict[str, Any]:
         "preview": upload.preview,
         "replaces": replaces,
     }
+
+
+def _send_failure(
+    connection: websocket_api.ActiveConnection, msg_id: int, err: PackageError
+) -> None:
+    if err.details is None:
+        connection.send_error(msg_id, err.code, str(err))
+        return
+    # Home Assistant sends the values only together with a key.
+    connection.send_error(
+        msg_id,
+        err.code,
+        str(err),
+        translation_key=err.code,
+        translation_domain=DOMAIN,
+        translation_placeholders=err.details,
+    )
 
 
 @websocket_api.websocket_command(
@@ -92,15 +95,76 @@ async def websocket_review_widget_package(
                 _report, msg["data"], installed_widgets_path(hass)
             )
     except PackageError as err:
-        connection.send_error(msg["id"], err.code, str(err))
+        _send_failure(connection, msg["id"], err)
         return
     if report["replaces"] is not None:
-        report["replaces"]["usedBy"] = stored_dashboards_with_widget(
-            data.dashboards, report["id"]
+        report["replaces"]["usedBy"] = stored_dashboards_with_widgets(
+            data.dashboards, {report["id"]}
         )
     connection.send_result(msg["id"], report)
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/install_widget_package",
+        # The same bytes as in the review, and what it answered about them.
+        vol.Required("data"): str,
+        vol.Required("digest"): str,
+        vol.Required("replaces"): vol.Any(str, None),
+        # Without it nothing is installed that would break a dashboard.
+        vol.Optional("accept_broken", default=False): bool,
+        vol.Optional("language", default="en"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_install_widget_package(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Install exactly the package that was reviewed, and return the new catalog."""
+    confirmed = ConfirmedUpload(
+        msg["data"], msg["digest"], msg["replaces"], msg["accept_broken"]
+    )
+    try:
+        widget_id = await async_install_package(hass, confirmed)
+    except PackageError as err:
+        _send_failure(connection, msg["id"], err)
+        return
+    connection.send_result(
+        msg["id"], {"id": widget_id, **widget_catalog(hass, msg["language"])}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/remove_widget_package",
+        # The ID with `_` for each `-`, or the folder of one that did not load.
+        vol.Required("folder"): str,
+        # Without `force` a package that dashboards still use is kept.
+        vol.Optional("force", default=False): bool,
+        vol.Optional("language", default="en"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_remove_widget_package(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Remove a package of the user, and return the new catalog."""
+    try:
+        await async_remove_package(hass, msg["folder"], force=msg["force"])
+    except PackageError as err:
+        _send_failure(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], widget_catalog(hass, msg["language"]))
+
+
 def async_register_package_commands(hass: HomeAssistant) -> None:
-    """Register the commands about uploaded packages."""
+    """Register the commands about packages of Inklets."""
     websocket_api.async_register_command(hass, websocket_review_widget_package)
+    websocket_api.async_register_command(hass, websocket_install_widget_package)
+    websocket_api.async_register_command(hass, websocket_remove_widget_package)

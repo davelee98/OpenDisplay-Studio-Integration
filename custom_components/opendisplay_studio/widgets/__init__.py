@@ -138,7 +138,10 @@ def _load_module(directory: Path, file_name: str, *, builtin: bool) -> Any:
         raise WidgetPackageError(message)
     if builtin:
         return importlib.import_module(f"{__package__}.{directory.name}.{path.stem}")
-    digest = _package_digest(directory)
+    # The place is a part of the name, so that a package on trial never takes the
+    # modules of the installed one, whose code can be the same.
+    origin = f"{directory}:{_package_digest(directory)}"
+    digest = sha256(origin.encode("utf-8", "surrogateescape")).hexdigest()[:16]
     name = f"opendisplay_studio_widget_{directory.name}_{path.stem}_{digest}"
     # Executed from source, not through the import system: its bytecode cache is
     # keyed on modification time and would keep serving code the user just changed.
@@ -287,7 +290,7 @@ def _label_choices(option: dict[str, Any], label: Callable[[str, str], str]) -> 
     ]
 
 
-def _load_message(error: BaseException) -> str:
+def load_message(error: BaseException) -> str:
     """Say why a package did not load, in a text that can be sent to the panel."""
     if not isinstance(error, Exception):
         # Such as an exit code, which alone is no reason.
@@ -359,8 +362,62 @@ class WidgetRegistry:
             )
             self._report(directory.name, duplicate, files, builtin=builtin)
             return
-        self._packages[widget_id] = package
+        self._put(package)
+
+    def _put(self, package: WidgetPackage) -> None:
+        self._packages[package.manifest["id"]] = package
         self.providers.update(package.providers)
+
+    def with_package(self, directory: Path) -> WidgetRegistry:
+        """
+        Return the catalog as it would be with the package in `directory`.
+
+        It takes the place of a package with the same ID. This runs its code and raises
+        whatever is wrong with it, also a `SystemExit`. Nothing here changes.
+        """
+        manifest = _read_manifest(directory)
+        package = _load_package(directory, manifest, builtin=False)
+        return self._rearranged(manifest["id"], package)
+
+    def without(self, widget_id: str) -> WidgetRegistry:
+        """Return the catalog as it would be without a package. Nothing here changes."""
+        return self._rearranged(widget_id)
+
+    def _rearranged(
+        self, widget_id: str, added: WidgetPackage | None = None
+    ) -> WidgetRegistry:
+        """
+        Return a catalog with `added`, or nothing, in place of the package with an ID.
+
+        Like a reload, it leaves out a package that uses a provider of none before it.
+        For `added` this raises the error.
+        """
+        packages = [] if added is None else [added]
+        packages += [
+            package
+            for package in self._packages.values()
+            if package.manifest["id"] != widget_id
+        ]
+        catalog = WidgetRegistry()
+        catalog.failure_log = FailureLog(is_trial=True)
+        packages.sort(key=lambda package: (not package.builtin, package.folder))
+        for package in packages:
+            try:
+                catalog._check_providers(package)
+            except ManifestError:
+                if package is added:
+                    raise
+                continue
+            catalog._put(package)
+        return catalog
+
+    def missing_in(self, other: WidgetRegistry) -> list[dict[str, str]]:
+        """Return the id and name of every Inklet here that `other` does not have."""
+        return [
+            {"id": widget_id, "name": package.manifest["name"]}
+            for widget_id, package in sorted(self._packages.items())
+            if widget_id not in other.widget_types
+        ]
 
     def _report(
         self,
@@ -370,7 +427,7 @@ class WidgetRegistry:
         *,
         builtin: bool,
     ) -> None:
-        message = _load_message(error)
+        message = load_message(error)
         reason = describe_error(error, files, MANIFEST_KEYS)
         self.errors.append(LoadError(folder, message, builtin, reason))
 

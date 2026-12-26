@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import os
+from base64 import b64decode
 from dataclasses import dataclass
 from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath
-from typing import Literal
+from typing import Final, Literal
 
 import voluptuous as vol
 
@@ -19,10 +20,14 @@ from .package_upload import (
     is_left_out,
     package_fingerprint,
     read_manifest_content,
+    read_upload,
 )
 from .widgets import BUILTIN_WIDGET_DIRECTORY
-from .widgets.manifest import MANIFEST_FILE, package_version
+from .widgets.manifest import MANIFEST_FILE, package_folder, package_version
 from .widgets.migrations import is_newer
+
+# Git keeps everything there that was ever committed. It is a file in some checkouts.
+REPOSITORY: Final = ".git"
 
 type Change = Literal["newer", "older", "same", "identical", "unknown"]
 
@@ -36,6 +41,32 @@ class InstalledPackage:
     author: str
     # Changes with every file, so that nobody replaces something else than they saw.
     fingerprint: str
+    # It holds the history of a repository, which replacing or removing would delete.
+    is_checkout: bool
+
+
+def read_package_text(text: str, digest: str | None = None) -> PackageUpload:
+    """
+    Return the package in the base64 text of a ZIP file, or raise `PackageError`.
+
+    With `digest`, only the file that has it is read. See `read_upload`.
+    """
+    try:
+        data = b64decode(text, validate=True)
+    except ValueError as err:
+        message = "The file is not valid base64"
+        raise PackageError("invalid_package", message) from err
+    if digest is not None and sha256(data).hexdigest() != digest:
+        message = "This is not the file that was confirmed. Review it again"
+        raise PackageError("changed_upload", message)
+    upload = read_upload(data)
+    if is_built_in(upload.folder):
+        message = (
+            f"The ID {upload.manifest['id']} belongs to a widget that comes with "
+            "OpenDisplay Studio. The author has to choose another ID"
+        )
+        raise PackageError("reserved_id", message)
+    return upload
 
 
 def is_built_in(folder: str) -> bool:
@@ -45,6 +76,38 @@ def is_built_in(folder: str) -> bool:
     Reads the disk: call it in an executor.
     """
     return (BUILTIN_WIDGET_DIRECTORY / folder / MANIFEST_FILE).is_file()
+
+
+def installed_folders(root: Path) -> frozenset[str]:
+    """
+    Return the names of the packages in the folder of the user, broken ones too.
+
+    A link counts wherever it leads. Reads the disk: call it in an executor.
+    """
+    if not root.is_dir():
+        return frozenset()
+    return frozenset(
+        place.name
+        for place in root.iterdir()
+        if place.is_symlink() or (place / MANIFEST_FILE).is_file()
+    )
+
+
+def widget_id_in(folder: str) -> str | None:
+    """Return the ID of the Inklet that a folder is for, or None if it is for none."""
+    widget_id = folder.replace("_", "-")
+    return widget_id if package_folder(widget_id) == folder else None
+
+
+def is_checkout(directory: Path) -> bool:
+    """
+    Return whether a folder holds a repository, and is not only a link to one.
+
+    Reads the disk: call it in an executor.
+    """
+    return not directory.is_symlink() and (directory / REPOSITORY).exists(
+        follow_symlinks=False
+    )
 
 
 def read_installed(directory: Path) -> InstalledPackage | None:
@@ -67,6 +130,7 @@ def read_installed(directory: Path) -> InstalledPackage | None:
         version=version,
         author=author if isinstance(author, str) else "",
         fingerprint=_fingerprint(directory),
+        is_checkout=is_checkout(directory),
     )
 
 

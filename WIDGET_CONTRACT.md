@@ -119,6 +119,7 @@ Every open panel gets the new widgets. `renderer` and `provider` in `widget.yml`
 paths inside the folder of the package; otherwise the package is reported and nothing of it runs.
 
 Packages are Python code that runs inside Home Assistant. Only files an administrator
-places in the config folder are loaded; the panel can neither upload nor download one. The backend
-can already [review an upload](docs/inklet-spec.md#review-of-an-upload): it reads the package as data,
-and runs and installs nothing.
+places in the config folder, or confirmed as an upload, are loaded. The backend can
+[review an upload](docs/inklet-spec.md#review-of-an-upload), which reads it as data and runs nothing,
+and [install or remove a package](docs/inklet-spec.md#installing-and-removing). The panel does not
+offer this yet.
