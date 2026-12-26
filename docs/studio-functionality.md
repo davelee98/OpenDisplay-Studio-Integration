@@ -131,12 +131,17 @@ A physical display is optional for design and Media Source use.
   the canvas. A slow drag ends in the nearest height or closes the panel, and a fling down closes it.
   The height counts for all panels until Studio is closed. In a window up to 500 px high, such as a
   phone held sideways, a panel always takes all but the upper toolbar, and the bar at the top has two
-  rows.
+  rows. The line is no button there; dragging it down still closes the panel.
 - While something is selected and no panel is open, a bar at the bottom of the canvas has **×** to let
   go of it, its name or the number of elements, **Edit** for its properties and **Delete**, which asks
   as everywhere. In Basic it is there in the **Widgets** step. For an empty region **Edit** opens the
   widgets, and there is nothing to delete.
-- In a narrow Studio the hints are over the canvas, above the zoom buttons and that bar. When a panel
+- In a narrow Studio a fitted view leaves the zoom buttons and that bar free, whether or not something
+  is selected, so selecting moves neither the view nor a button. The bar is above the zoom buttons, or
+  at the left of them where the window is wide enough. On a phone held sideways it ends beside the
+  display. A canvas up to 240 px high, as over an open panel of a phone, has no zoom buttons.
+- In a narrow Studio the hints are over the canvas, above the zoom buttons and that bar, or beside
+  the bar on a phone held sideways. When a panel
   leaves less than about 80 px of the canvas, they are at the end of the panel instead, and a hint of
   the picture waits until there is room; the sign on the **Properties** tab stays. No hint covers the
   bar at the top or the toolbars. A long one scrolls.

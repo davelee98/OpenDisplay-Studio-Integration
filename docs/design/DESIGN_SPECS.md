@@ -358,8 +358,9 @@ They should not be merged into one overloaded screen.
   sheet is closed, and `Properties` goes with `Widgets` ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
 - The sheet is half or high, and its title is the handle. High leaves the toolbars of the canvas free.
   While the sheet is closed, a bar over the canvas has the name of the selection, `Edit` and
-  `Delete`. That bar, the zoom bar and the hints lie above each other and never cover the header or
-  the toolbars. In the lists a finger scrolls, because a list that moves its entries cannot be read.
+  `Delete`. That bar, the zoom bar and the hints never cover each other, the header or the toolbars,
+  and a fitted view leaves the room of both bars free. In the lists a finger scrolls, because a list
+  that moves its entries cannot be read.
 - Every page has the menu button of Home Assistant at the left of its header. It shows only where
   Home Assistant hides its sidebar.
 - Define consistent loading, empty, validation, disabled, and error states using

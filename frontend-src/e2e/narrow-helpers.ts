@@ -26,6 +26,18 @@ export const middleOf = ({ x, y, width, height }: ItemBounds) => ({
   y: y + height / 2,
 });
 
+export const zoomBar = (page: Page) =>
+  page.locator("ods-zoom-bar .zoom-controls");
+
+/** What the bars leave of the canvas for the display. Both keep their room at all times. */
+export const freeStage = async (page: Page): Promise<ItemBounds> => {
+  const stage = await boxOf(page.locator("ods-canvas .canvas-stage"));
+  if (!(await zoomBar(page).isVisible())) return stage;
+  const isOneRow = stage.width > 560;
+  const rows = isOneRow || (await anySheet(page).isVisible()) ? 1 : 2;
+  return { ...stage, height: stage.height - 48 * rows };
+};
+
 /** The view follows a new size of the stage a moment later. */
 export const settle = (page: Page) => page.waitForTimeout(200);
 

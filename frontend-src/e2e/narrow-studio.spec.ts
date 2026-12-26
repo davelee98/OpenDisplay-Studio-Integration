@@ -6,6 +6,7 @@ import {
   openGallery,
   openKitchen,
 } from "./helpers";
+import { freeStage } from "./narrow-helpers";
 
 /** Studio with less than 900 px for itself: one bar with tabs in place of the side panels. */
 
@@ -258,7 +259,7 @@ test.describe("the sheet", () => {
       await settle(page);
       const [inner, outer] = await Promise.all([
         canvas(page).boundingBox(),
-        stage(page).boundingBox(),
+        freeStage(page),
       ]);
       expect(inner!.y).toBeGreaterThanOrEqual(outer!.y);
       expect(inner!.y + inner!.height).toBeLessThanOrEqual(
@@ -383,7 +384,7 @@ test.describe("the sheet", () => {
     await settle(page);
     const [inner, outer] = await Promise.all([
       canvas(page).boundingBox(),
-      stage(page).boundingBox(),
+      freeStage(page),
     ]);
     const middle = (box: typeof inner) => box!.y + box!.height / 2;
     expect(Math.abs(middle(inner) - middle(outer))).toBeLessThan(2);
@@ -611,4 +612,18 @@ test.describe("the menu of Home Assistant", () => {
     await openGallery(page);
     await expect(menu(page)).toHaveCount(0);
   });
+});
+
+test("Tab goes through the toolbar in the order that is seen", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await openKitchen(page);
+  const places = await page
+    .locator("ods-canvas .workspace-meta button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().x)
+    );
+  expect(places).toHaveLength(6);
+  expect(places).toEqual([...places].sort((one, other) => one - other));
 });

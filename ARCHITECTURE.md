@@ -743,7 +743,8 @@ the picture of `preview_sending`, and decides nothing itself.
 `StudioWidth` measures Studio itself, not the window, and `ods-app` passes the result down. Below
 900 px `ods-panel-sheet` puts the panels it gets into one sheet over a bar with tabs. They are the
 same elements at every width, so what is typed or searched in them stays. It also measures the room
-that the sheet leaves for the canvas, and `hint-place.ts` finds the place for the hints.
+that the sheet leaves for the canvas. `canvas-bars.ts` finds the places of the bars over it and what
+a fitted view leaves free for them, and `hint-place.ts` the place for the hints.
 
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing

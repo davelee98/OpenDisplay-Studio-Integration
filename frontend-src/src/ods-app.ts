@@ -348,12 +348,9 @@ import "./ods-panel-sheet";
 import type { OdsSelectionBar } from "./ods-selection-bar";
 import "./ods-selection-bar";
 import type { SheetHeight } from "./sheet-heights";
-import {
-  hintPlace,
-  SELECTION_BAR_ROOM,
-  type CanvasRoom,
-  type HintPlace,
-} from "./hint-place";
+import { canvasBars, type CanvasBars } from "./canvas-bars";
+import { shownArea } from "./framed-picture";
+import { hintPlace, type CanvasRoom, type HintPlace } from "./hint-place";
 import "./ods-new-dashboard-dialog";
 
 const ancestorIds = (dashboard: Dashboard, id: string): string[] =>
@@ -4996,9 +4993,6 @@ export class OdsApp extends LitElement {
       "--inspector-width": this.rightCollapsed
         ? "48px"
         : `${this.inspectorWidth}px`,
-      "--selection-bar-room": this.hasSelectionBar
-        ? `${SELECTION_BAR_ROOM}px`
-        : "0px",
     };
   }
 
@@ -5046,6 +5040,7 @@ export class OdsApp extends LitElement {
         .selectedRegionId=${this.selectedRegionId}
         .moveMessage=${this.moveMessage}
         .narrow=${this.studioWidth.isNarrow}
+        .panelOpen=${this.openPanel !== undefined}
         .workMessage=${this.isConversionSlow ? strings.conversion.preparing : ""}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
@@ -5125,12 +5120,32 @@ export class OdsApp extends LitElement {
     return strings.basic.region(letter);
   }
 
+  /** The bars over a narrow canvas, once its room is measured. */
+  private get canvasBars(): CanvasBars | undefined {
+    const { canvasRoom, current } = this;
+    if (!canvasRoom || !current) return undefined;
+    const area = shownArea(current.display, this.preview?.fit);
+    return canvasBars(canvasRoom, area, this.openPanel !== undefined);
+  }
+
+  private get selectionBarStyle(): Record<string, string> {
+    const place = this.canvasBars?.selection;
+    if (!place) return {};
+    const { bottom, maxWidth, isAtLeft } = place;
+    return {
+      bottom: `${bottom}px`,
+      "max-width": `${maxWidth}px`,
+      margin: isAtLeft ? "0 auto 0 0" : "0 auto",
+    };
+  }
+
   private renderSelectionBar(): TemplateResult | typeof nothing {
     if (!this.hasSelectionBar) return nothing;
     const isEmptyRegion = this.selection.length === 0;
     return html`
       <ods-selection-bar
         slot="selection"
+        style=${styleMap(this.selectionBarStyle)}
         .label=${this.selectionLabel}
         .context=${this.commandContext()}
         .panel=${isEmptyRegion ? "widgets" : "properties"}
@@ -5462,14 +5477,20 @@ export class OdsApp extends LitElement {
   /** Only over the canvas of a narrow Studio, once its room is measured. */
   private get hintPlace(): HintPlace | undefined {
     if (!this.studioWidth.isNarrow || this.view !== "design") return undefined;
-    return this.canvasRoom && hintPlace(this.canvasRoom, this.hasSelectionBar);
+    const { canvasRoom, canvasBars: bars } = this;
+    if (!canvasRoom || !bars) return undefined;
+    return hintPlace(canvasRoom, bars, this.hasSelectionBar);
   }
 
   private get hintPlaceStyle(): Record<string, string> {
     const place = this.hintPlace;
     if (!place) return {};
-    const { bottom, maxHeight } = place;
-    return { bottom: `${bottom}px`, "max-height": `${maxHeight}px` };
+    const { left, bottom, maxHeight } = place;
+    return {
+      left: `${left}px`,
+      bottom: `${bottom}px`,
+      "max-height": `${maxHeight}px`,
+    };
   }
 
   /** What lies over every tab of the editor, one below the other. */

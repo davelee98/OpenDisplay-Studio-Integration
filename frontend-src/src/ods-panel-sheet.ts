@@ -75,12 +75,6 @@ export class OdsPanelSheet extends LitElement {
         max-width: calc(100% - 16px);
         margin-inline: auto;
       }
-      /* The middle is all that a phone held sideways has for the display. */
-      @media (max-height: 500px) {
-        ::slotted([slot="selection"]) {
-          margin-inline-start: 0;
-        }
-      }
       .sheet {
         grid-row: 2;
         min-height: 0;
@@ -123,6 +117,10 @@ export class OdsPanelSheet extends LitElement {
         cursor: inherit;
         outline-offset: -4px;
       }
+      /* A line only, because the sheet cannot get higher. */
+      span.handle {
+        pointer-events: none;
+      }
       .handle::before {
         content: "";
         width: 40px;
@@ -130,7 +128,7 @@ export class OdsPanelSheet extends LitElement {
         border-radius: 2px;
         background: var(--studio-muted);
       }
-      .handle:hover::before {
+      button.handle:hover::before {
         background: var(--studio-accent);
       }
       h2 {
@@ -214,6 +212,9 @@ export class OdsPanelSheet extends LitElement {
   /** The tab the arrow keys went to last. Tab goes to it, and not to each one. */
   @state() private reachedTab?: PanelTabId;
 
+  /** Whether there is room for more than half of the window. */
+  @state() private hasTwoHeights = true;
+
   /** The size of the sheet while its handle is dragged, in px. */
   @state() private draggedSize?: number;
 
@@ -265,7 +266,10 @@ export class OdsPanelSheet extends LitElement {
     if (room === this.observedRoom) return;
     this.roomObserver.disconnect();
     this.observedRoom = room;
-    if (room) this.roomObserver.observe(room);
+    if (!room) return;
+    this.roomObserver.observe(room);
+    // The sheet can keep the room for the canvas while the window gets another height.
+    this.roomObserver.observe(this);
   }
 
   /** A size that the owner sets, without its unit. */
@@ -279,8 +283,11 @@ export class OdsPanelSheet extends LitElement {
   private tellRoom(): void {
     const { canvasRoom, bar } = this;
     if (!canvasRoom || !bar) return;
+    const { half, high } = this.sizes;
+    this.hasTwoHeights = half < high;
     const withoutToolbars = canvasRoom.clientHeight - this.sizeOf("--toolbars");
     emit(this, "canvas-room-change", {
+      width: canvasRoom.clientWidth,
       height: Math.max(0, withoutToolbars),
       below: this.clientHeight - canvasRoom.clientHeight,
       tabBar: bar.offsetHeight,
@@ -330,7 +337,10 @@ export class OdsPanelSheet extends LitElement {
       this.suppressClick = false;
     }, 0);
     if (height === "closed") this.close();
-    else emit(this, "panel-height-change", { height });
+    // Without a second height the one that was chosen stays for a higher window.
+    else if (sizes.half < sizes.high) {
+      emit(this, "panel-height-change", { height });
+    }
   }
 
   /** Puts the sheet back. After the drag has ended by itself, its click is still to come. */
@@ -410,6 +420,23 @@ export class OdsPanelSheet extends LitElement {
     return isThere ? this.reachedTab : this.tabs[0]?.id;
   }
 
+  private renderHandle(): TemplateResult {
+    if (!this.hasTwoHeights) {
+      return html`
+        <span class="handle"></span>
+      `;
+    }
+    return html`
+      <button
+        class="handle"
+        title=${strings.panels.height}
+        aria-label=${strings.panels.height}
+        aria-expanded=${this.height === "high" ? "true" : "false"}
+        @click=${this.onHandleClick}
+      ></button>
+    `;
+  }
+
   private renderSheet(): TemplateResult {
     const { openTab } = this;
     const label = openTab?.label ?? "";
@@ -423,13 +450,7 @@ export class OdsPanelSheet extends LitElement {
       >
         <header @pointerdown=${this.startDrag}>
           <h2>${label}</h2>
-          <button
-            class="handle"
-            title=${strings.panels.height}
-            aria-label=${strings.panels.height}
-            aria-expanded=${this.height === "high" ? "true" : "false"}
-            @click=${this.onHandleClick}
-          ></button>
+          ${this.renderHandle()}
           <button
             class="icon-button"
             title=${strings.panels.close}

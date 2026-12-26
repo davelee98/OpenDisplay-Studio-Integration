@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   libraryItem,
   openDashboard,
@@ -8,51 +8,40 @@ import {
   storedDashboard,
 } from "./helpers";
 import {
+  anySheet,
+  boxOf,
+  freeStage,
+  middleOf,
+  PHONE,
+  settle,
+  tab,
+} from "./narrow-helpers";
+import {
   dragWithFinger,
   fingersOn,
   moveFingers,
   tap,
   type Point,
 } from "./touch-helpers";
-import type { ItemBounds } from "../src/types";
 
 /** Fingers on a phone, where the panels are in a sheet that takes its room from the canvas. */
 
 test.use({ hasTouch: true });
 
-const PHONE = { width: 360, height: 740 };
-const TURNED = { width: 740, height: 460 };
+const TURNED = { width: 740, height: 420 };
 
-const tab = (page: Page, name: string) =>
-  page.locator("ods-panel-sheet").getByRole("tab", { name, exact: true });
-const anySheet = (page: Page) => page.locator("ods-panel-sheet .sheet");
 const undo = (page: Page) =>
   page.getByRole("button", { name: "Undo", exact: true });
 const rows = (page: Page) => page.locator("ods-structure [role=treeitem]");
 const element = (page: Page, id: string) =>
   page.locator(`ods-canvas [data-item-id="${id}"]`).first();
 
-const boxOf = async (part: Locator): Promise<ItemBounds> => {
-  const box = await part.boundingBox();
-  if (!box) throw new Error("It is not visible");
-  return box;
-};
-const middleOf = ({ x, y, width, height }: ItemBounds): Point => ({
-  x: x + width / 2,
-  y: y + height / 2,
-});
 const canvasBox = (page: Page) => boxOf(page.locator("ods-canvas .canvas"));
-const stageBox = (page: Page) =>
-  boxOf(page.locator("ods-canvas .canvas-stage"));
-
-/** The view follows a new size of the stage a moment later. */
-const settle = (page: Page) => page.waitForTimeout(200);
-
-/** Whether the display is whole in the middle of the stage, and fills it one way. */
+/** Whether the display is whole in the middle of what the bars leave, and fills it one way. */
 const expectFitted = async (page: Page) => {
   await settle(page);
   const shown = await canvasBox(page);
-  const room = await stageBox(page);
+  const room = await freeStage(page);
   const share = Math.max(shown.width / room.width, shown.height / room.height);
   expect(share).toBeGreaterThan(0.8);
   expect(share).toBeLessThan(0.96);
@@ -62,7 +51,7 @@ const expectFitted = async (page: Page) => {
 
 /** A place on the stage beside the display. */
 const besideDisplay = async (page: Page): Promise<Point> => {
-  const { x, y, width } = await stageBox(page);
+  const { x, y, width } = await freeStage(page);
   return { x: x + width / 2, y: y + 12 };
 };
 
@@ -118,7 +107,7 @@ test.describe("the stage changes while a finger is down", () => {
     const after = await canvasBox(page);
     expect(after.width).toBeCloseTo(before.width, 0);
     expect(middleOf(after).x).toBeCloseTo(
-      middleOf(await stageBox(page)).x + 60,
+      middleOf(await freeStage(page)).x + 60,
       -0.5
     );
   });
@@ -196,7 +185,7 @@ test.describe("a finger on the sheet", () => {
     await settle(page);
     const count = await rows(page).count();
     const list = page.locator("ods-library .catalog-scroll");
-    const tile = middleOf(await boxOf(libraryItem(page, "Rectangle")));
+    const tile = middleOf(await boxOf(libraryItem(page, "Container")));
     await dragWithFinger(page, tile, 0, -120);
     await expect
       .poll(() => list.evaluate((part) => part.scrollTop))
@@ -213,7 +202,7 @@ test.describe("a finger on the sheet", () => {
     // The first tap after scrolling can stop it, so it waits.
     await page.waitForTimeout(500);
     await list.evaluate((part) => part.scrollTo(0, 0));
-    await tap(page, middleOf(await boxOf(libraryItem(page, "Rectangle"))));
+    await tap(page, middleOf(await boxOf(libraryItem(page, "Container"))));
     await expect(rows(page)).toHaveCount(count + 1);
   });
 

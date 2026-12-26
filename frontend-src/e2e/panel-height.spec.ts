@@ -8,6 +8,7 @@ import {
   middleOf,
   PHONE,
   PHONE_HELD_SIDEWAYS,
+  selectionBar,
   settle,
   tab,
 } from "./narrow-helpers";
@@ -159,6 +160,55 @@ test("a phone held sideways has room for the sheet and for Undo", async ({
   );
 });
 
+test("a phone held sideways has one height, and keeps the one chosen before", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await openKitchen(page);
+  await tab(page, "Elements").click();
+  await expectHalf(page);
+
+  await page.setViewportSize(PHONE_HELD_SIDEWAYS);
+  await expect(handle(page)).toHaveCount(0);
+  const before = await boxOf(anySheet(page));
+  const at = middleOf(await boxOf(anySheet(page).locator(".handle")));
+  const drag = async (dy: number) => {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y + dy, { steps: 8 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+  };
+  await drag(15);
+  await expect.poll(() => boxOf(anySheet(page))).toEqual(before);
+
+  await page.setViewportSize(PHONE);
+  await expectHalf(page);
+  await page.setViewportSize(PHONE_HELD_SIDEWAYS);
+  await drag(130);
+  await expect(anySheet(page)).toBeHidden();
+});
+
+test("a hint sideways has the height of the canvas beside the bar", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE_HELD_SIDEWAYS);
+  await page.goto("/?asleep");
+  await page.locator(".dashboard-card-open").first().click();
+  await settle(page);
+  await page.locator("ods-canvas .selection").first().click();
+  await expect(selectionBar(page)).toBeVisible();
+  await page.getByRole("button", { name: "Send to device" }).click();
+  const alert = page.locator("ods-delivery-status ha-alert");
+  await expect(alert).toBeVisible();
+  const place = await boxOf(page.locator(".hints"));
+  expectApart(place, await boxOf(selectionBar(page)));
+  const close = alert.getByRole("button", { name: "Dismiss alert" });
+  const { y, height } = await boxOf(close);
+  expect(y).toBeGreaterThanOrEqual(place.y);
+  expect(y + height).toBeLessThanOrEqual(place.y + place.height);
+});
+
 for (const size of [PHONE, LOW_PHONE, PHONE_HELD_SIDEWAYS]) {
   test(`a hint covers no button at ${size.width} x ${size.height}`, async ({
     page,
@@ -186,7 +236,8 @@ for (const size of [PHONE, LOW_PHONE, PHONE_HELD_SIDEWAYS]) {
     await expectClear();
     await tab(page, "Add").click();
     await expectClear();
-    await handle(page).click();
+    // Sideways a panel has that height already.
+    if (size !== PHONE_HELD_SIDEWAYS) await handle(page).click();
     await expectClear();
     await hint.getByRole("button", { name: "Dismiss alert" }).click();
     await expect(hint).toHaveCount(0);

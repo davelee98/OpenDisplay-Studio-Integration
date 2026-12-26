@@ -82,6 +82,7 @@ import {
   removePoint,
   type Point,
 } from "./polygon-points";
+import { canvasBars } from "./canvas-bars";
 import { displayBox, shownArea } from "./framed-picture";
 import { remeasured } from "./primitive-shape";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
@@ -125,6 +126,7 @@ import {
   wheelViewport,
   zoomStep,
   type ShownArea,
+  type Stage,
   type Viewport,
 } from "./viewport";
 import type { OdsRegionLayer } from "./ods-region-layer";
@@ -862,28 +864,21 @@ export class OdsCanvas extends LitElement {
         gap: 8px;
         padding: 0 8px;
       }
-      /*
-       * Undo and Redo begin the bar, and a message takes the place of the size, so that none
-       * of the buttons before it moves.
-       */
       .workspace.narrow .history-controls {
-        order: -3;
         margin-inline-start: 0;
       }
-      .workspace.narrow .try-display {
-        order: -2;
-      }
-      .workspace.narrow .history-controls + .tool-toggle {
+      .workspace.narrow .padding + .tool-toggle {
         margin-inline-start: auto;
       }
+      /* A message takes its place, so that none of the buttons before it moves. */
       .workspace.narrow .workspace-meta:has(.work:not(:empty)) .size {
         display: none;
       }
       .workspace.narrow .canvas-stage {
         container: stage / size;
       }
-      /* Over a phone's sheet the bar would cover the display, which is fitted there anyway. */
-      @container stage (max-height: 180px) {
+      /* Over a phone's sheet the display needs its room, and two fingers can zoom there too. */
+      @container stage (max-height: 240px) {
         ods-zoom-bar {
           display: none;
         }
@@ -900,6 +895,8 @@ export class OdsCanvas extends LitElement {
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   /** Whether Studio is narrow. A panel then takes its room from the canvas, and gives it back. */
   @property({ type: Boolean }) public narrow = false;
+  /** Whether a panel takes room from a narrow canvas. */
+  @property({ type: Boolean }) public panelOpen = false;
   @property() public selectedItemId = "";
   /** Every selected item; `selectedItemId` is the main one. */
   @property({ attribute: false }) public selectedItemIds: string[] = [];
@@ -958,7 +955,7 @@ export class OdsCanvas extends LitElement {
   /** What the view was fitted to last. */
   private fittedArea?: ShownArea;
   /** The room it was fitted to, and whether that was in a narrow Studio. */
-  private fittedStage?: { width: number; height: number; isNarrow: boolean };
+  private fittedStage?: Stage & { isNarrow: boolean };
   private readonly stageObserver = new ResizeObserver(() =>
     this.onStageResize()
   );
@@ -1090,10 +1087,13 @@ export class OdsCanvas extends LitElement {
     this.setViewport(DEFAULT_VIEWPORT);
   }
 
-  private get stageSize(): { width: number; height: number } | undefined {
+  private get stageSize(): Stage | undefined {
     const stage = this.stage;
     if (!stage) return undefined;
-    return { width: stage.clientWidth, height: stage.clientHeight };
+    const size = { width: stage.clientWidth, height: stage.clientHeight };
+    if (!this.narrow) return size;
+    const { below } = canvasBars(size, this.shownArea, this.panelOpen);
+    return { ...size, below };
   }
 
   /** The display with the edges that its frame hides, as the picture shows it. */
@@ -2770,15 +2770,20 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
-  /** The size of the display, and beside it the way to see the dashboard on another one. */
   private renderSize(): TemplateResult {
     const { width, height } = this.dashboard.display;
+    return html`
+      <span class="size">${strings.common.sizeInPixels(width, height)}</span>
+    `;
+  }
+
+  /** The way to see the dashboard on another display. */
+  private renderTryDisplay(): TemplateResult {
     const { label, icon } = commandView(
       commandById("try-display"),
       this.historyContext
     );
     return html`
-      <span class="size">${strings.common.sizeInPixels(width, height)}</span>
       <button
         class="tool-toggle try-display"
         aria-label=${label}
@@ -2801,13 +2806,26 @@ export class OdsCanvas extends LitElement {
     target.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
 
+  /** A narrow bar begins with the buttons used most, which nothing before them can move. */
+  private renderToolbarStart(): TemplateResult {
+    if (!this.narrow) {
+      return html`
+        ${this.renderSize()} ${this.renderTryDisplay()}
+      `;
+    }
+    return html`
+      ${this.renderHistoryControls()} ${this.renderTryDisplay()}
+      ${this.renderSize()}
+    `;
+  }
+
   /** Free placement: layers, pan, the snap grid and snapping. */
   private renderToolbar(): TemplateResult {
     const dashboard = this.dashboard;
     const { padding } = dashboard.display;
     return html`
       <div class="workspace-meta" @focusin=${this.showFocused}>
-        ${this.renderSize()}
+        ${this.renderToolbarStart()}
         <span
           class="work"
           role="status"
@@ -2817,9 +2835,9 @@ export class OdsCanvas extends LitElement {
           ${strings.canvas.layers(countItems(dashboard.items))}
         </span>
         <span class="padding">${strings.canvas.padding(padding)}</span>
-        ${this.renderHistoryControls()} ${this.renderPanToggle()}
-        ${this.renderGridToggle()} ${this.renderSnapToggle()}
-        ${this.renderZoomReadout()}
+        ${this.narrow ? nothing : this.renderHistoryControls()}
+        ${this.renderPanToggle()} ${this.renderGridToggle()}
+        ${this.renderSnapToggle()} ${this.renderZoomReadout()}
       </div>
     `;
   }
@@ -2829,10 +2847,10 @@ export class OdsCanvas extends LitElement {
     const { padding } = this.dashboard.display;
     return html`
       <div class="workspace-meta" @focusin=${this.showFocused}>
-        ${this.renderSize()}
+        ${this.renderToolbarStart()}
         <span class="padding">${strings.canvas.padding(padding)}</span>
-        ${this.renderHistoryControls()} ${this.renderPanToggle()}
-        ${this.renderZoomReadout()}
+        ${this.narrow ? nothing : this.renderHistoryControls()}
+        ${this.renderPanToggle()} ${this.renderZoomReadout()}
       </div>
     `;
   }

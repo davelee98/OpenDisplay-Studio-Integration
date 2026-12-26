@@ -1009,7 +1009,7 @@ Drag the short line at the top of a panel to make it higher, or fling it down to
 tap on the line changes the height too. While no panel is open, a bar under the picture shows what
 you selected: **Edit** opens its properties, **Delete** asks and then deletes it, and **×** lets go of
 it. In the lists, move one finger to scroll and tap an element to add or select it. To drag one out
-of a list, use a mouse or a pen.
+of a list, use a mouse.
 
 <p align="center">
   <img src="docs/images/basic-phone.webp" alt="The editor on a phone: the dashboard above, and below it the list of widgets over a bar with the tabs Layout, Widgets and Properties" width="300">

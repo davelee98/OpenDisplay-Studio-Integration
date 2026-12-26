@@ -6,12 +6,17 @@ import {
   anySheet,
   boxOf,
   expectApart,
+  freeStage,
+  LOW_PHONE,
+  middleOf,
   PHONE,
   PHONE_HELD_SIDEWAYS,
   selectionBar,
   settle,
   tab,
+  zoomBar,
 } from "./narrow-helpers";
+import { tap } from "./touch-helpers";
 import type { StudioItem } from "../src/types";
 
 /** The bar over the canvas of a narrow Studio, for what is selected. */
@@ -48,11 +53,11 @@ const BOXES = board("Boxes", [
 
 const inBar = (page: Page, name: string) =>
   selectionBar(page).getByRole("button", { name, exact: true });
-const zoomBar = (page: Page) => page.locator("ods-zoom-bar .zoom-controls");
-const openBoxes = async (page: Page, language = "en") => {
+const display = (page: Page) => page.locator("ods-canvas .canvas");
+const openBoxes = async (page: Page, language = "en", boxes = BOXES) => {
   await page.addInitScript((dashboard) => {
     window.__ODS_PROMO__ = { dashboards: [dashboard] };
-  }, BOXES);
+  }, boxes);
   if (language === "en") {
     await openGallery(page);
     await openDashboard(page, "Boxes");
@@ -187,6 +192,111 @@ test.describe("in Basic", () => {
   });
 });
 
+/** The bars lie over the canvas at the lower end, where an upright display ends too. */
+test.describe("the display is clear of the bars", () => {
+  test.use({ hasTouch: true });
+
+  const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+  const LOWEST = board(
+    "Boxes",
+    [
+      box("one", 40),
+      container("pair", "pair", 720, undefined, [box("inside", 0)], {
+        x: 380,
+        width: 80,
+        height: 60,
+        grouped: true,
+      }),
+    ],
+    { width: 480, height: 800 }
+  );
+  const WIDE = board("Boxes", [box("one", 40)], { width: 800, height: 480 });
+  const FLAT = board("Boxes", [box("one", 40)], { width: 1600, height: 200 });
+
+  const expectClear = async (page: Page) => {
+    const shown = await boxOf(display(page));
+    const { y, height } = await freeStage(page);
+    if (await zoomBar(page).isVisible()) {
+      expect(shown.y + shown.height).toBeLessThanOrEqual(y + height);
+      expectApart(shown, await boxOf(zoomBar(page)));
+    }
+    if (await selectionBar(page).isVisible()) {
+      expectApart(shown, await boxOf(selectionBar(page)));
+    }
+  };
+
+  test("a double tap opens the lowest group, whose handles are free", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await openBoxes(page, "en", LOWEST);
+    const before = await boxOf(display(page));
+    const zoom = await boxOf(zoomBar(page));
+    const at = middleOf(await boxOf(outline(page, "inside")));
+    await tap(page, at);
+    await expect(selectionBar(page)).toContainText("pair");
+    expect(await boxOf(zoomBar(page))).toEqual(zoom);
+    expect(await boxOf(display(page))).toEqual(before);
+    await expectClear(page);
+    for (const side of HANDLES) {
+      const handle = outline(page, "pair").locator(`.resize-${side}`);
+      const place = await boxOf(handle);
+      expectApart(place, await boxOf(zoomBar(page)));
+      expectApart(place, await boxOf(selectionBar(page)));
+    }
+
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Escape");
+    await expect(selectionBar(page)).toHaveCount(0);
+    await tap(page, at, 2);
+    await expect(outline(page, "pair")).toHaveClass(/entered/);
+    expect(await boxOf(display(page))).toEqual(before);
+  });
+
+  for (const [shape, boxes] of [
+    ["upright", LOWEST],
+    ["wide", WIDE],
+    ["very wide", FLAT],
+  ] as const) {
+    for (const size of [
+      PHONE,
+      LOW_PHONE,
+      PHONE_HELD_SIDEWAYS,
+      { width: 568, height: 320 },
+      { width: 768, height: 1024 },
+    ]) {
+      test(`${shape}, ${size.width} x ${size.height}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await openBoxes(page, "en", boxes);
+        const before = await boxOf(display(page));
+        await expectClear(page);
+        await tap(page, middleOf(await boxOf(outline(page, "one"))));
+        await expect(selectionBar(page)).toContainText("one");
+        await settle(page);
+        expect(await boxOf(display(page))).toEqual(before);
+        await expectClear(page);
+      });
+    }
+  }
+
+  for (const language of ["en", "de", "pl"]) {
+    for (const size of [PHONE_HELD_SIDEWAYS, { width: 844, height: 390 }]) {
+      test(`a long name ends beside it: ${language}, ${size.width}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const long = { ...box("one", 40), name: LONG_NAME };
+        await openBoxes(page, language, board("Boxes", [long]));
+        await outline(page, "one").click();
+        const bar = await boxOf(selectionBar(page));
+        const shown = await boxOf(display(page));
+        expect(bar.x + bar.width).toBeLessThanOrEqual(shown.x - 8);
+        await expect(selectionBar(page)).toHaveAccessibleName(LONG_NAME);
+      });
+    }
+  }
+});
+
 for (const [language, names] of [
   ["en", ["Deselect", "Edit", "Delete"]],
   ["de", ["Auswahl aufheben", "Bearbeiten", "Löschen"]],
@@ -198,7 +308,7 @@ for (const [language, names] of [
     }) => {
       await page.setViewportSize(size);
       await openBoxes(page, language);
-      await outline(page, "long").click({ force: true });
+      await outline(page, "long").click();
       const bar = await boxOf(selectionBar(page));
       expect(bar.x).toBeGreaterThanOrEqual(0);
       expect(bar.x + bar.width).toBeLessThanOrEqual(size.width);
@@ -224,6 +334,9 @@ for (const [language, names] of [
       if (await zoomBar(page).isVisible()) {
         expectApart(await boxOf(hint), await boxOf(zoomBar(page)));
       }
+      const close = hint.getByRole("button", { name: "Dismiss alert" });
+      await close.click();
+      await expect(hint.locator("ha-alert")).toHaveCount(0);
     });
   }
 }

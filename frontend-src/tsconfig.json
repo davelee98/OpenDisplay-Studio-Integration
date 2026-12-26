@@ -248,6 +248,7 @@
     "src/structure-model.ts",
     "src/time-ago.ts",
     "src/tree.ts",
+    "src/canvas-bars.ts",
     "src/hint-place.ts",
     "src/ods-panel-sheet.ts",
     "src/ods-selection-bar.ts",
