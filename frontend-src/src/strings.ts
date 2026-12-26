@@ -966,6 +966,14 @@ export const strings = {
     unavailable: (names: string): string => `Cannot be reached now: ${names}`,
   },
 
+  /** The bar with tabs that a narrow Studio has in place of its side panels. */
+  panels: {
+    label: "Panels",
+    add: "Add",
+    properties: "Properties",
+    close: "Close panel",
+  },
+
   library: {
     sections: {
       text: "Text",

@@ -80,6 +80,11 @@ export class OdsLayoutPanel extends LitElement {
         color: var(--studio-text);
         font-weight: 600;
       }
+      /* The title of the sheet says the same. */
+      :host([in-sheet]) .toolbox {
+        padding-top: 10px;
+        border: 0;
+      }
     `,
   ];
 
@@ -93,6 +98,10 @@ export class OdsLayoutPanel extends LitElement {
 
   /** Whether the canvas shows the regions. It has none while the layout has no room. */
   @property({ type: Boolean }) public showsRegions = false;
+
+  /** In a narrow Studio the panel is in the sheet over the bar with the tabs. */
+  @property({ type: Boolean, attribute: "in-sheet", reflect: true })
+  public inSheet = false;
 
   private withinLimits(key: GridKey, value: number): number {
     const { minLines, maxLines, maxGap } = this.limits;
@@ -179,17 +188,24 @@ export class OdsLayoutPanel extends LitElement {
     `;
   }
 
+  private renderTitle(): TemplateResult | typeof nothing {
+    if (this.inSheet) return nothing;
+    return html`
+      <div class="panel-title">
+        <div>
+          <span class="eyebrow">${strings.basic.layoutTitle}</span>
+          <h2>${strings.basic.layoutHeading}</h2>
+        </div>
+      </div>
+    `;
+  }
+
   protected render(): TemplateResult | typeof nothing {
     if (!this.layout || !this.limits) return nothing;
     return html`
       <aside class="toolbox">
-        <div class="panel-title">
-          <div>
-            <span class="eyebrow">${strings.basic.layoutTitle}</span>
-            <h2>${strings.basic.layoutHeading}</h2>
-          </div>
-        </div>
-        ${this.renderReadyMade()} ${this.renderGrid()} ${this.renderRegions()}
+        ${this.renderTitle()} ${this.renderReadyMade()} ${this.renderGrid()}
+        ${this.renderRegions()}
       </aside>
     `;
   }

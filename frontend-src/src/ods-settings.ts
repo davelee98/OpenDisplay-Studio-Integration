@@ -96,6 +96,7 @@ export class OdsSettings extends LitElement {
         margin-inline: auto;
       }
       header {
+        --menu-button-gap: 14px;
         display: flex;
         align-items: center;
         gap: 14px;
@@ -327,6 +328,7 @@ export class OdsSettings extends LitElement {
     return html`
       <main class="settings">
         <header>
+          <ha-menu-button></ha-menu-button>
           <button
             type="button"
             class="icon-button"

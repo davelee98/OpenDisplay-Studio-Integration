@@ -49,6 +49,7 @@ import type {
   StudioItem,
   WidgetDefinition,
 } from "./types";
+import { WhenShown } from "./when-shown";
 
 /** Where a dragged row would land; an empty id is the Root row. */
 interface DropTarget {
@@ -92,6 +93,12 @@ export class OdsStructure extends LitElement {
         flex-direction: column;
         border-bottom: 1px solid var(--studio-border);
         overflow-anchor: none;
+      }
+      /* In the sheet the tree has the room and the title for itself. */
+      :host([in-sheet]) .layers {
+        flex: 1 1 auto;
+        padding-top: 10px;
+        border-bottom: 0;
       }
       .layers > header {
         min-height: 48px;
@@ -355,6 +362,9 @@ export class OdsStructure extends LitElement {
   @property({ attribute: false }) public focusSource!: FocusSource;
   /** An element whose name should be edited now, asked for by the Rename command. */
   @property() public renameRequestId = "";
+  /** In a narrow Studio the tree is in the sheet over the bar with the tabs. */
+  @property({ type: Boolean, attribute: "in-sheet", reflect: true })
+  public inSheet = false;
 
   @state() private collapsed = new Set<string>();
   @state() private searchText = "";
@@ -366,6 +376,12 @@ export class OdsStructure extends LitElement {
   /** The item whose row had the focus before the rows change. */
   private focusedItemId?: string;
   private suppressClick = false;
+  /** A selection that is made while the tree is hidden is shown when the tree is. */
+  private readonly showSelected = new WhenShown(
+    this,
+    () => this.layerList,
+    () => this.scrollToRow(this.selectedItemId)
+  );
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -386,7 +402,7 @@ export class OdsStructure extends LitElement {
       emit(this, "rename-handled");
     }
     if (changed.has("selectedItemId") && this.selectedItemId) {
-      this.scrollToRow(this.selectedItemId);
+      this.showSelected.ask();
     }
     if (changed.has("items")) this.keepFocusOnItem();
   }
@@ -895,27 +911,33 @@ export class OdsStructure extends LitElement {
     `;
   }
 
+  private renderTitle(): TemplateResult | typeof nothing {
+    if (this.inSheet) return nothing;
+    return html`
+      <header>
+        <div>
+          <span class="eyebrow">${strings.structure.title}</span>
+          <h2>${strings.structure.heading}</h2>
+        </div>
+        <div class="layers-header-actions">
+          <span class="count">${countItems(this.items)}</span>
+          <button
+            class="icon-button"
+            title=${strings.structure.collapse}
+            aria-label=${strings.structure.collapse}
+            @click=${this.collapse}
+          >
+            <ha-icon icon="mdi:chevron-right"></ha-icon>
+          </button>
+        </div>
+      </header>
+    `;
+  }
+
   protected render(): TemplateResult {
     return html`
       <section class="layers">
-        <header>
-          <div>
-            <span class="eyebrow">${strings.structure.title}</span>
-            <h2>${strings.structure.heading}</h2>
-          </div>
-          <div class="layers-header-actions">
-            <span class="count">${countItems(this.items)}</span>
-            <button
-              class="icon-button"
-              title=${strings.structure.collapse}
-              aria-label=${strings.structure.collapse}
-              @click=${this.collapse}
-            >
-              <ha-icon icon="mdi:chevron-right"></ha-icon>
-            </button>
-          </div>
-        </header>
-        ${this.renderBreadcrumb()}
+        ${this.renderTitle()} ${this.renderBreadcrumb()}
         <label class="tree-search">
           <input
             type="search"

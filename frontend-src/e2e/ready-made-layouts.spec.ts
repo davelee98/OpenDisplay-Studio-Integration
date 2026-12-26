@@ -342,6 +342,7 @@ test.describe("in the Layout tab", () => {
     expect(await fits(layouts(dialog))).toBe(true);
     await layout(dialog, "Large on the left").click();
     await create(page, dialog);
+    await page.getByRole("tab", { name: "Layout" }).click();
 
     expect(await fits(page.locator("html"))).toBe(true);
     expect(await fits(panel(page).locator(".toolbox"))).toBe(true);

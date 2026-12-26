@@ -12,10 +12,15 @@ export interface Viewport {
   panY: number;
 }
 
+/** How far the user can zoom out. Only fitting goes further, for the low canvas of a phone. */
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 5;
 const FIT_SHARE = 0.95;
 const FIT_MARGIN = 32;
+/** A low or narrow stage has less to give away. */
+const FIT_MARGIN_SHARE = 0.1;
+/** Without any room there is still a view to go back from. */
+const MIN_FIT_ZOOM = 0.02;
 const BUTTON_ZOOM_FACTOR = 1.2;
 
 export const DEFAULT_VIEWPORT: Viewport = { zoom: 1, panX: 0, panY: 0 };
@@ -31,13 +36,17 @@ export interface StagePoint {
   y: number;
 }
 
-/** Zoom by `factor` and keep the display point under `point` where it is on screen. */
+/**
+ * Zoom by `factor` and keep the display point under `point` where it is on screen. From a fit
+ * below the minimum one can zoom in, but not further out.
+ */
 export const zoomAt = (
   viewport: Viewport,
   factor: number,
   point: StagePoint
 ): Viewport => {
-  const zoom = clamp(viewport.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+  const smallest = Math.min(MIN_ZOOM, viewport.zoom);
+  const zoom = clamp(viewport.zoom * factor, smallest, MAX_ZOOM);
   const applied = zoom / viewport.zoom;
   return {
     zoom,
@@ -75,14 +84,17 @@ export interface ShownArea extends Size {
   offsetY?: number;
 }
 
+const fitLength = (length: number): number =>
+  length - Math.min(FIT_MARGIN, FIT_MARGIN_SHARE * length);
+
 /** Zoom so the display fills 95 % of the stage less a margin, centred. */
 export const fitViewport = (stage: Size, area: ShownArea): Viewport => {
   const { width, height, offsetX = 0, offsetY = 0 } = area;
   const share = Math.min(
-    (stage.width - FIT_MARGIN) / width,
-    (stage.height - FIT_MARGIN) / height
+    fitLength(stage.width) / width,
+    fitLength(stage.height) / height
   );
-  const zoom = clamp(FIT_SHARE * share, MIN_ZOOM, MAX_ZOOM);
+  const zoom = clamp(FIT_SHARE * share, MIN_FIT_ZOOM, MAX_ZOOM);
   return { zoom, panX: 0 - zoom * offsetX, panY: 0 - zoom * offsetY };
 };
 

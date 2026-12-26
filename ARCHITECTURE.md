@@ -652,6 +652,10 @@ confirmation, `sendFirstDashboard`, which stores the dashboard and then sends wh
 `ods-guide-dialog` shows the display picker, the starters, the entity step of the import and
 the picture of `preview_sending`, and decides nothing itself.
 
+`StudioWidth` measures Studio itself, not the window, and `ods-app` passes the result down. Below
+900 px `ods-panel-sheet` puts the panels it gets into one sheet over a bar with tabs. They are the
+same elements at every width, so what is typed or searched in them stays.
+
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing
 overlay uses those bounds for selection and only applies an optimistic local

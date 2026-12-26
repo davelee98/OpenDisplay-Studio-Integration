@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Use the whole editor on a phone, on a tablet and beside an open Home Assistant sidebar. When there
+  is little room, the picture has the full width, and a bar at the bottom opens Add, Elements and
+  Properties, in Basic Layout, Widgets and Properties. Before, the properties could not be opened
+  there at all. A new button at the top left opens the menu of Home Assistant where it is hidden.
 - Change what an Inklet draws, piece by piece. "Convert to elements…" in its context menu turns it
   into a group of texts, icons and shapes that look the same, with the values of that moment. They
   no longer get new values. Studio asks first, and one undo brings the Inklet back. If it cannot be

@@ -941,6 +941,13 @@ export const polish: StringsOverride = {
     unavailable: (names: string): string => `Teraz nieosiągalne: ${names}`,
   },
 
+  panels: {
+    label: "Panele",
+    add: "Dodaj",
+    properties: "Właściwości",
+    close: "Zamknij panel",
+  },
+
   library: {
     containers: "Kontenery",
     container: "Kontener",
