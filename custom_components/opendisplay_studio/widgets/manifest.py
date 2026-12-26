@@ -167,6 +167,10 @@ MANIFEST_SCHEMA: Final = vol.Schema(
         vol.Optional("sources", default=list): [SOURCE_SCHEMA],
         # Data about the home itself, for which the user picks nothing: name → provider.
         vol.Optional("homeData", default=dict): {_key: vol.All(str, vol.Length(min=1))},
+        # The same about the display that the picture is for.
+        vol.Optional("displayData", default=dict): {
+            _key: vol.All(str, vol.Length(min=1))
+        },
         vol.Optional("options", default=list): [SECTION_SCHEMA],
         vol.Optional("data", default=dict): DATA_SCHEMA,
         vol.Optional("renderer", default="renderer.py"): str,
@@ -245,8 +249,9 @@ def _pick_problem(
     manifest: dict[str, Any], provider: str, reference: str
 ) -> str | None:
     """Return why a provider cannot get this field of each pick that it reads."""
-    if provider in manifest["homeData"].values():
-        return "homeData has no picks"
+    for label in ("homeData", "displayData"):
+        if provider in manifest[label].values():
+            return f"{label} has no picks"
     sources = [
         source for source in manifest["sources"] if source.get("data") == provider
     ]
@@ -265,12 +270,14 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
         field["key"] for section in manifest["options"] for field in section["fields"]
     ]
     source_keys = [source["key"] for source in manifest["sources"]]
-    # Both name a value of `context.data`, so they share their names.
-    data_keys = [*dict.fromkeys(source_keys), *manifest["homeData"]]
+    # All of them name a value of `context.data`, so they share their names.
+    home_keys = [*dict.fromkeys(source_keys), *manifest["homeData"]]
+    display_keys = [*dict.fromkeys(home_keys), *manifest["displayData"]]
     for label, keys in (
         ("options", option_keys),
         ("sources", source_keys),
-        ("homeData", data_keys),
+        ("homeData", home_keys),
+        ("displayData", display_keys),
     ):
         duplicated = {key for key in keys if keys.count(key) > 1}
         if duplicated:

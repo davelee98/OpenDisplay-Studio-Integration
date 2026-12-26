@@ -113,6 +113,7 @@ def built_in_providers() -> dict[str, DataProvider]:
     """Return the shared providers by name."""
     from .calendar_events import CalendarEventsProvider  # noqa: PLC0415
     from .device_entities import DeviceEntitiesProvider  # noqa: PLC0415
+    from .display_status import DisplayStatusProvider  # noqa: PLC0415
     from .entity_history import EntityHistoryProvider  # noqa: PLC0415
     from .entity_state import EntityStateProvider  # noqa: PLC0415
     from .entity_status import EntityStatusProvider  # noqa: PLC0415
@@ -128,6 +129,7 @@ def built_in_providers() -> dict[str, DataProvider]:
         CalendarEventsProvider(),
         TodoItemsProvider(),
         HomeEnergyProvider(),
+        DisplayStatusProvider(),
         WeatherForecastProvider(),
     ]
     return {provider.name: provider for provider in providers}

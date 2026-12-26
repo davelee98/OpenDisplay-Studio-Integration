@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from custom_components.opendisplay_studio.item_failures import FailureLog
 
     from .last_data import DataKey, LastData, OldData
+    from .shared_readings import SharedReadings
 
 type RequestKey = tuple[str, str, ParamsKey]
 
@@ -37,6 +38,8 @@ OPTION_REFERENCE_PREFIX = "@options."
 PICK_REFERENCE_PREFIX = "@pick."
 # The source id of data about the home itself, which is not an entity.
 HOME = ""
+# The same for data about the display of a dashboard that is linked to none.
+NO_DISPLAY = ""
 
 
 def provider_params(
@@ -108,12 +111,20 @@ class DataResolver:
         providers: dict[str, DataProvider],
         last_data: LastData,
         log: FailureLog,
+        shared: SharedReadings | None = None,
     ) -> None:
-        """Resolve requests through `providers`, keyed by name."""
+        """
+        Resolve requests through `providers`, keyed by name.
+
+        What is in `shared` is not read again, except data about the display.
+        """
         self._providers = providers
         self._last_data = last_data
         self._log = log
+        self._shared = shared
         self._keys: set[RequestKey] = set()
+        # The requests about the display that the picture is for.
+        self._about_display: set[RequestKey] = set()
         self._readings: dict[RequestKey, _Reading] = {}
         # When the reading of the sources began.
         self.started_at = dt_util.utcnow()
@@ -127,12 +138,21 @@ class DataResolver:
         self._keys.add(key)
         return key
 
+    def request_display(
+        self, provider_name: str, device_id: str, params: dict[str, Any]
+    ) -> RequestKey:
+        """Register a need for data about the display that the picture is for."""
+        key = self.request(provider_name, device_id, params)
+        self._about_display.add(key)
+        return key
+
     async def async_resolve(self, hass: HomeAssistant, language: str) -> None:
         """Fetch every distinct request once, concurrently."""
-        self.started_at = dt_util.utcnow()
+        shared = self._shared
+        self.started_at = dt_util.utcnow() if shared is None else shared.started_at
         keys = sorted(self._keys, key=repr)
         readings = await asyncio.gather(
-            *(self._read(hass, key, language) for key in keys)
+            *(self._read_once(hass, key, language) for key in keys)
         )
         self._readings = dict(zip(keys, readings, strict=True))
         # Asked now, because an Inklet can change the value that it is given.
@@ -161,6 +181,18 @@ class DataResolver:
 
         return ask_next_change(ask, log_error)
 
+    async def _read_once(
+        self, hass: HomeAssistant, key: RequestKey, language: str
+    ) -> _Reading:
+        """Read one source, unless that was done for the picture of another display."""
+        if self._shared is None or key in self._about_display:
+            return await self._read(hass, key, language)
+        known: _Reading | None = self._shared.get(key)
+        if known is None:
+            known = await self._read(hass, key, language)
+            self._shared.keep(key, known)
+        return known
+
     async def _read(
         self, hass: HomeAssistant, key: RequestKey, language: str
     ) -> _Reading:
@@ -188,13 +220,19 @@ class DataResolver:
                 return self._failed(key, error)
             shown = {**value.value, **part}
             return self._with_warning(key, error, shown, old if part else None)
-        if not _is_missing(value):
+        if not _is_missing(value) and key not in self._about_display:
             is_entity = hass.states.get(source_id) is not None
             self._last_data.keep((*key, language), value, is_entity=is_entity)
         return _Reading(value)
 
     def _old_data(self, hass: HomeAssistant, key: DataKey) -> OldData | None:
-        """Return the last data of a source; an entity that is gone has none."""
+        """
+        Return the last data of a source; an entity that is gone has none.
+
+        Nor has a display. It would say when an earlier picture was drawn.
+        """
+        if key[:3] in self._about_display:
+            return None
         old = self._last_data.read(key)
         if old is not None and old.is_entity and hass.states.get(key[1]) is None:
             return None
@@ -211,7 +249,9 @@ class DataResolver:
         """Return `value` with a warning that says how old it is."""
         provider_name, source_id, _ = key
         error.log_source(self._log, provider_name, source_id)
-        source = {"source": source_id or provider_name, "message": str(error)}
+        # The ID of a device says nothing to the user.
+        name = provider_name if key in self._about_display else source_id
+        source = {"source": name or provider_name, "message": str(error)}
         age = {} if old is None else {"age": round(old.age)}
         old_since = None if old is None else dt_util.now() - timedelta(seconds=old.age)
         warning = RenderWarning(WarningCode.SOURCE_FAILED, details=source | age)
@@ -244,14 +284,18 @@ class DataResolver:
     def source_ids(self) -> set[str]:
         """Return every source read, so the preview can refresh when one changes."""
         entities: set[str] = set()
-        for (provider, source_id, _), reading in self._readings.items():
+        for key, reading in self._readings.items():
+            provider, source_id, _ = key
             if source_id == HOME:
                 continue
+            # A display is no entity, but there can be some about it.
+            is_display = key in self._about_display
             # A package with a broken hook still refreshes on its own source.
             with suppress(BaseException):
                 ids = self._providers[provider].entities_read(source_id, reading.value)
                 if isinstance(ids, set) and all(isinstance(item, str) for item in ids):
-                    entities.update(ids)
+                    entities.update(ids - {source_id} if is_display else ids)
                     continue
-            entities.add(source_id)
+            if not is_display:
+                entities.add(source_id)
         return entities

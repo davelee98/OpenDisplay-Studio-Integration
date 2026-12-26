@@ -32,7 +32,8 @@ display can fetch.
   Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart.
   They read your entities, recorded history, calendars, tasks and forecasts.
   Device card automatically picks the main state and readings of a device you choose.
-  Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
+  Clock and date shows when the display was last refreshed, and Status strip adds the battery and
+  signal of the display itself. Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Energy overview shows solar, grid, battery and home from
   the energy dashboard of Home Assistant, without anything to pick. Section title is a heading
   for a part of a dashboard. Write
@@ -389,6 +390,14 @@ The widgets that come with Studio:
       Solar, grid, battery and home, now and today, from the energy dashboard of Home Assistant.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="docs/widgets/images/status-strip-1.png" alt="Status strip" width="360"><br>
+      <b>Status strip</b><br>
+      When the picture was made, with the battery and signal of the display that shows it. There is
+      nothing to set up.
+    </td>
+  </tr>
 </table>
 
 <p align="center">
@@ -669,6 +678,8 @@ Good to know:
   battery appears in the top right corner, over the dashboard. It goes away once the battery has 20 %
   again. Both come with the next update, at the latest after the longest interval. The editor shows
   the mark for the display of the dashboard. It is not in your dashboard or in exported files.
+- **A Status strip updates the display at every check.** Its time is always new, so the picture is
+  never the same. Choose a longer longest interval if the display runs on a battery.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
 
 ### Keep dashboards clear of the frame

@@ -388,6 +388,7 @@ only when it matters. A hidden one keeps its value, and
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |
+| Status strip | Show when the picture was made, with the battery and signal of the display it is on, without any setup |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |
@@ -399,12 +400,13 @@ Home Assistant's word for it, or the usual unit, where Studio knows it. An attri
 is "—". Web addresses and secrets are not shown, so they are "—" too, even a harmless address. A dial whose entity or attribute has only words asks for an attribute with a number.
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,
-weather forecasts and the energy of the home. Equivalent requests are shared within a render. Python widget renderers receive
-data, time, language, display and frame information and return ODL. The compiler warns when
-the content of a widget does not fit or the widget is below its minimum size. It drops
-elements whose integer anchor lies outside the widget frame. It does not check the entire
-drawing, so text or shapes can still extend beyond the edge.
+widgets. Shared providers cover entity state, history and long-term statistics, device readings,
+calendar events, to-do items, weather forecasts, the energy of the home and the status of the
+display. Equivalent requests are shared within a render. Python widget renderers receive data,
+time, language, display and frame information and return ODL. The compiler warns when the content
+of a widget does not fit or the widget is below its minimum size. It drops elements whose integer
+anchor lies outside the widget frame. It does not check the entire drawing, so text or shapes can
+still extend beyond the edge.
 
 The `{}` control keeps a literal alongside a template. Primitive fields and item visibility
 can use expressions. Widget options and container geometry have no general template support.
@@ -512,8 +514,9 @@ Optional `device_id` names one or more displays to use instead of the linked one
 call it.
 
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
-  frames hide the same pixels, or nothing, get the same picture. It goes to one display after the
-  other, as **Send to device** would send it.
+  frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
+  has its own picture, with its own battery and signal, and the rest is the same. It goes to one
+  display after the other, as **Send to device** would send it.
 - The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
   that are not saved.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is

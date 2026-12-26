@@ -363,6 +363,7 @@ class WidgetRegistry:
                 source["data"] for source in manifest["sources"] if "data" in source
             },
             "homeData": set(manifest["homeData"].values()),
+            "displayData": set(manifest["displayData"].values()),
         }
         for field, names in wanted.items():
             missing = sorted(names - offered)

@@ -17,8 +17,9 @@ from custom_components.opendisplay_studio.widgets.options import option_defaults
 LOGGER = logging.getLogger(__name__)
 STATES_FILE = "states.yml"
 DATETIME_KEYS = {"now", "start", "end", "datetime", "due"}
-# When something goes out of date. Older packages can have any other text here.
-UNTIL_KEY = "until"
+# When something goes out of date, or was drawn. Older packages can have any other text
+# here.
+LENIENT_DATETIME_KEYS = {"until", "drawn_at"}
 
 
 def load_states(folder: Path) -> dict[str, dict[str, Any]]:
@@ -30,7 +31,7 @@ def load_states(folder: Path) -> dict[str, dict[str, Any]]:
     return states or {}
 
 
-def _until(text: str) -> datetime | str:
+def _moment(text: str) -> datetime | str:
     """Return the time in a text, or the text when it is no time with a zone."""
     try:
         moment = datetime.fromisoformat(text)
@@ -42,8 +43,8 @@ def _until(text: str) -> datetime | str:
 def _with_datetime(key: Any, value: Any) -> Any:
     if isinstance(value, str) and key in DATETIME_KEYS:
         return datetime.fromisoformat(value)
-    if isinstance(value, str) and key == UNTIL_KEY:
-        return _until(value)
+    if isinstance(value, str) and key in LENIENT_DATETIME_KEYS:
+        return _moment(value)
     return with_datetimes(value)
 
 

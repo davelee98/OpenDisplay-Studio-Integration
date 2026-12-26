@@ -201,6 +201,20 @@ The shared provider `home_energy` works the same way. It gives your widget the p
 energy today of what the energy dashboard has: solar, grid, battery and home. The
 [specification](inklet-spec.md#shared-providers) lists its keys.
 
+For something about the display that shows the picture, use `displayData`. **Status strip** gets the
+battery and signal of the display this way:
+
+```yaml
+minStudioVersion: 0.4.0       # the first Studio that knows displayData
+displayData:
+  status: display_status
+```
+
+`context.data["status"]` is again a list with one entry. Any value in it can be `None`, because a
+dashboard need not have a display and a display need not report everything. When a dashboard goes to
+several displays, your widget is drawn for each of them. Think twice before you show the time
+`drawn_at`: it is always new, so the display gets a new picture at every check.
+
 ## 3. Draw inside the box
 
 ```python

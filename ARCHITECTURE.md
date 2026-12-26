@@ -153,7 +153,7 @@ and a little of the accent color in it. `needs_battery_mark` asks `DisplayBatter
 in `delivery.py` joins that with the `Fit`: it has all that a display changes about a picture. For
 a preview, the list, a version and the Media Source it is that of the linked display. For a send,
 each display has its own. The dashboard is compiled once and drawn once for each different
-`PictureTraits`.
+`PictureTraits`. One with [data of the display](#data-of-the-display) is the exception.
 
 `ContainedDrawing` puts the elements after those of the dashboard. So they lie on top, are made
 smaller with a `Fit` and are turned with the picture. They belong to no item. If the renderer ever
@@ -315,6 +315,25 @@ gone, the page says so. The elements are `ods-settings-displays` with
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`,
 `display_size`, `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
+
+### Data of the display
+
+An Inklet with `displayData` shows something about the display itself, such as Status strip its
+battery and signal. A dashboard with one is compiled and drawn for each display of a send
+(`_async_render_for_each` in `delivery.py`). Any other dashboard still has one compile for all.
+
+`SharedReadings` keeps the time and all other readings of the first compile for the next ones. So
+the displays differ only in the data about themselves, and no source is asked twice. Each compile
+gets copies, because a renderer may change what it is given. Images, templates and the history of
+plots are read for each display.
+
+`SourceResolver.request_display` asks the provider with the ID of the device, or with `NO_DISPLAY`
+for a dashboard without one. This ID is never a dependency and is in no warning. Old data does not
+stand in for a failed reading, because an old battery or time would look like a new one.
+`display_status` takes its values from `DisplayBatteries` and `BluetoothContacts`, so a strip and
+the mark of a low battery use the same rule. Previews, the list, versions and the Media Source take
+the linked display. Only the preview follows the battery sensor. An update by itself does not,
+because the sensor belongs to the display that the picture goes to.
 
 ### Condition of a display
 

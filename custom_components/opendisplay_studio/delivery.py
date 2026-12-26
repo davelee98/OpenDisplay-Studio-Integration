@@ -11,7 +11,9 @@ from .battery_mark import battery_mark
 from .compiler import CompiledDashboard, async_compile_dashboard
 from .const import DOMAIN, LOGGER
 from .contained_drawing import ContainedDrawing
+from .data_providers.shared_readings import SharedReadings
 from .display_settings import fit_on, needs_battery_mark
+from .items import every_item
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots
 from .rendering import OdlRenderResult
@@ -22,6 +24,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .margins import Fit
+    from .widgets import WidgetRegistry
 
 PREVIEW_MARGIN_LIMIT: Final = 256
 
@@ -115,6 +118,42 @@ async def async_render_dashboard(
     )
 
 
+def _shows_display(dashboard: dict[str, Any], registry: WidgetRegistry) -> bool:
+    """Return whether an Inklet shows something about the display that it is on."""
+    types = {
+        item["widget"]["type"]
+        for item in every_item(dashboard["items"])
+        if item["kind"] == "widget"
+    }
+    return any(
+        registry.definition(widget_type)["displayData"]
+        for widget_type in types & registry.widget_types
+    )
+
+
+async def _async_render_for_each(
+    hass: HomeAssistant, dashboard: dict[str, Any], device_ids: Iterable[str]
+) -> dict[str, RenderedDashboard]:
+    """
+    Compile and draw a dashboard for each display, because each shows its own data.
+
+    The time and all other data are the same in all of these pictures.
+    """
+    shared = SharedReadings()
+    rendered = {}
+    for device_id in device_ids:
+        started = monotonic()
+        # Read now, so that the mark and an Inklet tell the same about the battery.
+        traits = picture_traits(hass, dashboard, device_id)
+        compiled = await _async_compile(
+            hass, dashboard, device_id=device_id, shared=shared
+        )
+        rendered[device_id] = await _async_draw(
+            hass, dashboard, compiled, traits, started, for_device=True
+        )
+    return rendered
+
+
 async def async_render_for_displays(
     hass: HomeAssistant, dashboard: dict[str, Any], *, device_ids: Iterable[str]
 ) -> dict[str, RenderedDashboard]:
@@ -122,8 +161,11 @@ async def async_render_for_displays(
     Compile a validated dashboard once and return its picture for each display.
 
     It is drawn once for all displays whose frames hide the same and whose batteries are
-    all low, or all are not.
+    all low, or all are not. If an Inklet shows something about its display, it is
+    compiled and drawn for each one.
     """
+    if _shows_display(dashboard, hass.data[DOMAIN].widgets):
+        return await _async_render_for_each(hass, dashboard, device_ids)
     started = monotonic()
     traits = {
         device_id: picture_traits(hass, dashboard, device_id)
@@ -139,12 +181,14 @@ async def async_render_for_displays(
     return {device_id: rendered[its] for device_id, its in traits.items()}
 
 
-async def _async_compile(
+async def _async_compile(  # noqa: PLR0913
     hass: HomeAssistant,
     dashboard: dict[str, Any],
     *,
     with_code: bool = False,
     examples: bool = False,
+    device_id: str | None = None,
+    shared: SharedReadings | None = None,
 ) -> CompiledDashboard:
     data = hass.data[DOMAIN]
     return await async_compile_dashboard(
@@ -155,6 +199,8 @@ async def _async_compile(
         examples=examples,
         run_job=data.renderer.async_run_job,
         run_limited=data.renderer.async_run_limited,
+        device_id=device_id,
+        shared=shared,
     )
 
 

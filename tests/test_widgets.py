@@ -149,6 +149,7 @@ class TestBuiltInCatalog:
             "device-card",
             "todo-list",
             "energy-overview",
+            "status-strip",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
