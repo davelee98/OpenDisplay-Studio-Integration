@@ -7,7 +7,7 @@ import { rememberFocus } from "./focus-source";
 const openParts: FloatingPart[] = [];
 
 /** Whether a popover or menu floats over the page. */
-export const isAnyPartOpen = (): boolean => openParts.length > 0;
+export const isPartOpen = (): boolean => openParts.length > 0;
 
 /** Whether what had the focus is gone, so that keys do nothing. */
 export const hasNoFocus = (): boolean => {

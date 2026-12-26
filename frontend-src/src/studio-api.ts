@@ -1,6 +1,7 @@
 import type {
   BootstrapResponse,
   ComposePreviewResponse,
+  ContainerItem,
   Dashboard,
   DashboardImport,
   DashboardPicture,
@@ -19,6 +20,7 @@ import type {
   SendingPreview,
   SendsNews,
   SentDashboard,
+  SentPicture,
   SentToDisplays,
   IconCatalog,
   GridLayout,
@@ -140,6 +142,21 @@ export const freeContainer = (
     dashboard,
     container_id: containerId,
   });
+
+/** The group of elements that looks like an Inklet does now; nothing is saved. */
+export const convertWidget = async (
+  hass: HomeAssistant,
+  dashboard: Dashboard,
+  itemId: string
+): Promise<ContainerItem> => {
+  const { container } = await hass.callWS<{ container: ContainerItem }>({
+    type: "opendisplay_studio/convert_widget",
+    dashboard,
+    item_id: itemId,
+    language: hass.language,
+  });
+  return container;
+};
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */
 export const getDashboard = (
@@ -308,6 +325,32 @@ export const subscribeSends = (
     { type: "opendisplay_studio/subscribe_sends", device_id: deviceId },
     { resubscribe: false }
   );
+
+/** The picture of one of the last sends to a display, as the display got it. */
+export const sentPicture = (
+  hass: HomeAssistant,
+  deviceId: string,
+  sendId: string
+): Promise<SentPicture> =>
+  hass.callWS<SentPicture>({
+    type: "opendisplay_studio/sent_picture",
+    device_id: deviceId,
+    send_id: sendId,
+  });
+
+/** Sends that picture to the same display again. `digest` is that of the one on the screen. */
+export const resendPicture = (
+  hass: HomeAssistant,
+  deviceId: string,
+  sendId: string,
+  digest: string
+): Promise<Pick<SentDashboard, "delivery" | "isReplaced">> =>
+  hass.callWS({
+    type: "opendisplay_studio/resend_picture",
+    device_id: deviceId,
+    send_id: sendId,
+    digest,
+  });
 
 /** Changes what a display shows by itself. What is left out stays as it is. */
 export const setDisplaySchedule = async (

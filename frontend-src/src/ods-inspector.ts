@@ -667,7 +667,7 @@ export class OdsInspector extends LitElement {
       <ods-property-field
         .label=${field.label}
         .fieldKey=${field.key}
-        unit="px"
+        .unit=${field.unit}
         .value=${field.value}
         .min=${field.min}
         .max=${field.max}

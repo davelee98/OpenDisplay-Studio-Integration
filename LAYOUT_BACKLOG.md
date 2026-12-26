@@ -233,7 +233,7 @@ Test these contracts before enabling the chosen representation.
 
 ### Convert an Inklet to elements
 
-The backend does it for today's output (R 8.5.4a). `converted_widget.py` compares the whole picture
+The editor does it for today's output (R 8.5.4). `converted_widget.py` compares the whole picture
 before it answers, so what an element cannot store yet is refused and never drawn differently.
 `tests/widgets/test_converted.py` tries every built-in Inklet in every state. Before enabling
 each new SDK output in Studio, prove it can also become an editable snapshot. Map resolved

@@ -57,6 +57,11 @@ export const dialogStyles = css`
   }
 `;
 
+/** The dialogs on the page. */
+const openDialogs = new Set<ModalDialog>();
+
+export const isDialogOpen = (): boolean => openDialogs.size > 0;
+
 /**
  * Shows the `<dialog>` of an element as a modal for as long as the element is on the page.
  * The browser keeps the focus out of the page behind it. Escape and a click beside the
@@ -82,6 +87,7 @@ export class ModalDialog implements ReactiveController {
   }
 
   public hostConnected(): void {
+    openDialogs.add(this);
     this.giveFocusBack = rememberFocus();
     window.addEventListener("keydown", this.onWindowKeyDown, true);
     // Home Assistant puts the panel back after a while, and the dialog has to open again.
@@ -89,6 +95,8 @@ export class ModalDialog implements ReactiveController {
   }
 
   public hostUpdated(): void {
+    // An element that was removed can still be drawn once more. It opens nothing.
+    if (!this.host.isConnected) return;
     if (!this.dialog) {
       this.dialog = this.host.renderRoot.querySelector("dialog") ?? undefined;
       this.dialog?.addEventListener("cancel", this.onNativeCancel);
@@ -107,6 +115,7 @@ export class ModalDialog implements ReactiveController {
   }
 
   public hostDisconnected(): void {
+    openDialogs.delete(this);
     window.removeEventListener("keydown", this.onWindowKeyDown, true);
     // It would come back as one that lets the focus go to the page behind it.
     this.dialog?.close();
@@ -120,8 +129,9 @@ export class ModalDialog implements ReactiveController {
     this.onCancel();
   };
 
-  private readonly onClick = (event: Event): void => {
-    if (this.staysOnClickBeside) return;
+  private readonly onClick = (event: MouseEvent): void => {
+    // The second click of two was meant for what opened the dialog.
+    if (this.staysOnClickBeside || event.detail > 1) return;
     if (event.target === this.dialog) this.onCancel();
   };
 

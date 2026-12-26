@@ -48,6 +48,7 @@ export const strings = {
     ungroup: "Ungroup",
     enterGroup: "Enter group",
     exitGroup: "Exit group",
+    convertWidget: "Convert to elements…",
     deselect: "Deselect",
     copy: "Copy",
     cut: "Cut",
@@ -410,6 +411,38 @@ export const strings = {
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
+    /** The picture of one of the last sends. */
+    sentPicture: {
+      show: "Show the picture",
+      of: (time: string, display: string): string =>
+        `Picture of ${time} for ${display}`,
+      picture: "The picture as it was sent",
+      loading: "Loading the picture…",
+      loadFailed: "The picture could not be loaded.",
+      tryAgain: "Try again",
+      resend: "Send again",
+      exact: (display: string, time: string): string =>
+        `${display} gets exactly this picture, with the data of ${time}.`,
+      returns: (name: string): string =>
+        `“${name}” returns with the next update.`,
+      unreachable:
+        "Home Assistant has to reach the display before you can send to it.",
+      gone: "The picture is no longer there.",
+      noRoom:
+        "The picture is no longer there. Studio keeps only the latest ones.",
+      restarted:
+        "The picture is no longer there. Studio keeps pictures only until Home Assistant restarts.",
+      changed:
+        "This send was tried again meanwhile and has a newer picture now. Look at it before you send it.",
+      /** In the page, once the dialog is closed. */
+      notSent:
+        "Nothing was sent. This send was tried again meanwhile and has a newer picture now.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
+      showNewer: "Show the newer picture",
+      noAnswer:
+        "No answer came, so Studio does not know whether the picture was sent. The last sends show it once Home Assistant is back.",
+      failed: "The picture could not be sent.",
+    },
     /** The list of the last sends in the card. */
     sends: {
       title: "Last sends",
@@ -1001,6 +1034,78 @@ export const strings = {
     pasteFailed: "The elements could not be pasted",
     collapseRow: (name: string): string => `Collapse ${name}`,
     expandRow: (name: string): string => `Expand ${name}`,
+  },
+
+  conversion: {
+    title: (name: string): string => `Convert “${name}” to elements?`,
+    becomes: (count: number): string =>
+      count === 1
+        ? "It becomes a group with one element that you can edit."
+        : `It becomes a group of ${count} elements that you can edit one by one.`,
+    curve: "The curve becomes many short lines.",
+    values: "The values stay as they are now.",
+    valuesWithImage:
+      "The values stay as they are now. " +
+      "Only an image that is loaded from an address can still change.",
+    keepsTemplate:
+      "Its expression for “Visible” stays, so it can still appear and disappear.",
+    canUndo: "You can undo this.",
+    convert: "Convert",
+    preparing: "Preparing the elements…",
+    noAnswer: (name: string): string =>
+      `No answer came, so “${name}” was not converted. ` +
+      "Try again once Home Assistant is back.",
+    stopped: (name: string): string =>
+      `“${name}” was not converted, because you went on with something else. ` +
+      "You can start it again.",
+    failed: (name: string): string => `“${name}” could not be converted`,
+    changed: (name: string): string =>
+      `The dashboard has changed meanwhile, so “${name}” was not converted. ` +
+      "Try again.",
+    sourcesMissing: (name: string): string =>
+      `Choose the sources of “${name}” first. There is nothing to convert yet.`,
+    sourcesGone: (name: string, sources: string): string =>
+      `“${name}” cannot be converted, because Home Assistant does not have ${sources}. ` +
+      "Choose other sources first.",
+    oneSourceGone: (name: string): string =>
+      `“${name}” cannot be converted, because one of its sources is gone. ` +
+      "Choose another one first.",
+    nothing: (name: string): string =>
+      `“${name}” draws nothing now, so there is nothing to convert.`,
+    tooMany: (name: string, count: string, room: string): string =>
+      `“${name}” has ${count} elements. This dashboard has room for ${room}.`,
+    tooSlow: (name: string, seconds: string): string =>
+      `“${name}” was not converted, because it takes more than ${seconds} seconds.`,
+    notStorable: (name: string, reason: string): string =>
+      `“${name}” cannot be converted. ${reason}`,
+    reasons: {
+      outOfRange: (
+        type: string,
+        field: string,
+        value: string,
+        minimum: string,
+        maximum: string
+      ): string =>
+        `“${field}” of an element of the type “${type}” would be ${value}. ` +
+        `It can only be from ${minimum} to ${maximum}.`,
+      invalidField: (type: string, field: string): string =>
+        `An element of the type “${type}” cannot store its “${field}”.`,
+      unknownType: (type: string): string =>
+        `There is no element of the type “${type}”.`,
+      looksDifferent: "The elements would look different.",
+      elementLooksDifferent: (type: string): string =>
+        `An element of the type “${type}” would look different.`,
+      cannotBeDrawn: (type: string): string =>
+        `An element of the type “${type}” cannot be drawn by itself.`,
+      liveData: "Its plot would go on with new data.",
+      template:
+        "Its expression for “Visible” must be a single {{ … }}, because a group can only have that.",
+      tooDeep: (most: string): string =>
+        `Containers can be at most ${most} deep in each other.`,
+      otherLayout:
+        "The container around it would then arrange its elements in another way.",
+      invalidDashboard: "The dashboard would not be valid with its elements.",
+    },
   },
 
   inspector: {

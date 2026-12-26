@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { trackPointerGesture, type GestureTarget } from "./pointer-gesture";
+import {
+  gesturesEnded,
+  trackPointerGesture,
+  type GestureTarget,
+} from "./pointer-gesture";
 
 class FakeTarget implements GestureTarget {
   private readonly listeners = new Map<string, Set<(event: never) => void>>();
@@ -25,6 +29,29 @@ class FakeTarget implements GestureTarget {
 }
 
 const pointer = (x: number, y: number) => ({ clientX: x, clientY: y });
+
+describe("gesturesEnded", () => {
+  it("waits for every gesture, however each ends, and not without one", async () => {
+    const target = new FakeTarget();
+    let hasEnded = false;
+    await gesturesEnded();
+    trackPointerGesture({ origin: pointer(0, 0), target });
+    const dispose = trackPointerGesture({
+      origin: pointer(0, 0),
+      target: new FakeTarget(),
+    });
+    const ended = gesturesEnded().then(() => {
+      hasEnded = true;
+    });
+    dispose();
+    dispose();
+    await Promise.resolve();
+    expect(hasEnded).toBe(false);
+    target.emit("pointerup");
+    await ended;
+    expect(hasEnded).toBe(true);
+  });
+});
 
 describe("trackPointerGesture", () => {
   it("ignores movement below the threshold and activates once beyond it", () => {

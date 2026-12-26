@@ -756,7 +756,7 @@ RENDERER = render
 - [x] **8.5.2 Resize** is limited by `minSize`; the live size badge shows it.
 - [x] **8.5.3 Widgets are leaves** in the structure tree and can live inside containers and groups
   like primitives.
-- [ ] **8.5.4 Convert to elements.** The context menu of an Inklet in an Advanced dashboard replaces
+- [x] **8.5.4 Convert to elements.** The context menu of an Inklet in an Advanced dashboard replaces
   it with a group of the elements it draws now. They have fixed values and look the same to the
   pixel at the dashboard's own size. Studio asks first and names the number of elements; one undo
   brings the Inklet back. It refuses, with the reason, when a source is missing or gone, when the
@@ -770,7 +770,14 @@ RENDERER = render
     than an element can be becomes several beside each other. In a container that arranges its
     elements, the group stores the size or the rules with which every place stays, or the Inklet is
     not converted.
-  - [ ] **b) Editor.** The menu entry, the question and the undo step.
+  - [x] **b) Editor.** The menu entry, the question and the undo step. *Done:* "Convert to elements…"
+    is dimmed while a source is missing, the package is not installed or the Inklet is hidden. The
+    question also says that a curve becomes many short lines, that an image from an address can still
+    change and that a template on "Visible" stays. Every reason names the element and the field as
+    the properties do. While the elements take longer than a second, the bar above the canvas says
+    so. A change made meanwhile is kept, and nothing is converted. The question never opens over
+    something else that the user does by then; a hint says that it was stopped. The angles of an arc
+    are shown in degrees.
 
 ### 8.6 Tooling
 
@@ -2447,7 +2454,7 @@ the same display.
   - Test cancellation, an incompatible dashboard in a rule and a successful copy. Edit the
     copy and check after a restart that only the destination follows the new times.
 
-- [ ] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
+- [x] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
   the original picture, its time and the destination. `Resend` sends the same PNG with the
   original delivery settings, even if the dashboard or its data has changed. Never draw it
   again. Keep recent pictures in memory with a total byte limit. If a picture has expired or
@@ -2459,7 +2466,8 @@ the same display.
   - [x] **15.16a** The backend: the pictures of the last 20 sends of each display, 16 MiB together.
     The last one of each display that is known to have arrived goes last. Two commands for the panel
     show a picture and send it again. A display that needs another size now is refused.
-  - [ ] **15.16b** Picture and "Send again" in the last sends of the panel.
+  - [x] **15.16b** Picture and "Send again" in the last sends of the panel. The dialog shows the
+    picture upright and says of when it is, what became of it and what the display shows after it.
 
 Steps 15.7–15.9 and 15.11–15.16 each bring their own tests with simulated time.
 

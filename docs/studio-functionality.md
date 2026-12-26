@@ -360,6 +360,15 @@ moves it. The points of a small line or polygon do not.
   be arranged is refused with the reason. Its children have a handle for the width and one for the
   height, where the layout leaves them to the child. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
+- Convert an Inklet to elements from its context menu, in an advanced dashboard. It becomes a group
+  in the same place, with the same name and lock, of the texts, icons and shapes that it draws now.
+  Studio first asks and names the number of elements. They have fixed values and look the same; only
+  an image from an address is still loaded again. One undo brings the Inklet back with its sources
+  and options. The entry is dimmed while a source is missing, the package is not installed or the
+  Inklet is hidden, so example data is never converted. The bar above the canvas says "Preparing the
+  elements…" when that takes longer than a second. The user can go on meanwhile; then nothing is
+  converted, and a hint says so. Studio refuses with the reason when the dashboard has no room,
+  when an element cannot be stored or when the Inklet draws nothing.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
   `rectangle_pattern`, `circle`, `ellipse`, `arc`, `polygon`), data (`progress_bar`, `plot`)
@@ -1011,7 +1020,15 @@ are in the order of these times:
 - The last picture that is known to have arrived keeps its row, however many sends failed since.
 
 Studio keeps the pictures of these sends in memory, at most 16 MiB for all displays, until Home
-Assistant restarts. It never writes them to a file. The panel does not show them yet.
+Assistant restarts. It never writes them to a file. **Show the picture** in a row opens the picture
+as it was sent, upright, with its time, the display and what became of it. **Send again** sends
+exactly this picture to the same display, with the data of then. It goes out at once, also in a
+pause, and gets a row of its own. The dialog stays open and says whether the picture arrived or
+waits, and what follows: the usual dashboard at the next update, or nothing until the pause ends. A
+row whose picture is gone says why instead of the button. The dialog says why a picture cannot be
+sent: the display is out of reach or needs another size now, or the picture is gone meanwhile. If
+the same send was tried again and has a newer picture, the dialog offers to look at that one first.
+If the dialog is closed while it sends, a problem is told in the page.
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.

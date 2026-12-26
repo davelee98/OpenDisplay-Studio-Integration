@@ -198,6 +198,31 @@ export const isInside = (container: Element, element: Element): boolean => {
   return shown !== null;
 };
 
+/** The field that has the focus, and what is in it. */
+interface FieldInUse {
+  field: HTMLElement;
+  text: string;
+}
+
+export const fieldInUse = (): FieldInUse | undefined => {
+  const field = focusedElement();
+  if (!field) return undefined;
+  if (field.matches("input, textarea, select")) {
+    const { value } = field as HTMLInputElement | HTMLSelectElement;
+    return { field, text: value };
+  }
+  return field.isContentEditable
+    ? { field, text: field.textContent }
+    : undefined;
+};
+
+/** Whether the user went to a field, or typed in one, since `before` was looked up. */
+export const hasTypedSince = (before: FieldInUse | undefined): boolean => {
+  const now = fieldInUse();
+  if (!now) return false;
+  return now.field !== before?.field || now.text !== before.text;
+};
+
 /**
  * Takes the focus from a row of a tree. A press on the canvas leaves the focus where it was, but
  * the arrow keys that follow are meant for what was pressed and not for the tree.

@@ -92,6 +92,7 @@ export interface OdsEventMap {
   "schedule-change": { changes: Partial<DisplaySchedule> };
   "quiet-hours-change": { hours: QuietHours | null };
   "margins-save": { margins: Margins };
+  "sent-picture-close": undefined;
   "battery-mark-change": { shown: boolean };
   "pause-change": { change: PauseChange };
   "update-offer-close": undefined;

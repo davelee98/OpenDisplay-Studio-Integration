@@ -246,6 +246,14 @@ export class OdsCanvas extends LitElement {
         white-space: nowrap;
         container-type: inline-size;
       }
+      /* It stays on the page, so that a screen reader tells of a text that appears in it. */
+      .work:empty {
+        position: absolute;
+      }
+      /* It takes the room of what the panel says elsewhere too, so no button moves away. */
+      .work:not(:empty) ~ :is(.layer-count, .padding) {
+        display: none;
+      }
       /*
        * Each width is what the longest language needs for all that is still shown. The layers
        * go first, because the structure panel counts them too.
@@ -853,6 +861,8 @@ export class OdsCanvas extends LitElement {
   @property() public selectedRegionId = "";
   /** Where the widget moved last went, for a screen reader. */
   @property() public moveMessage = "";
+  /** What Studio is working on for the user, while that takes long. */
+  @property() public workMessage = "";
 
   @property({ attribute: false }) public focusSource!: FocusSource;
   /** Pan and zoom live in the shell so they survive a trip to the code view. */
@@ -2649,6 +2659,11 @@ export class OdsCanvas extends LitElement {
     return html`
       <div class="workspace-meta" @focusin=${this.showFocused}>
         ${this.renderSize()}
+        <span
+          class="work"
+          role="status"
+          .textContent=${this.workMessage}
+        ></span>
         <span class="layer-count">
           ${strings.canvas.layers(countItems(dashboard.items))}
         </span>

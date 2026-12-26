@@ -6,6 +6,10 @@
   is little room, the picture has the full width, and a bar at the bottom opens Add, Elements and
   Properties, in Basic Layout, Widgets and Properties. Before, the properties could not be opened
   there at all. A new button at the top left opens the menu of Home Assistant where it is hidden.
+- Change what an Inklet draws, piece by piece. "Convert to elements…" in its context menu turns it
+  into a group of texts, icons and shapes that look the same, with the values of that moment. They
+  no longer get new values. Studio asks first, and one undo brings the Inklet back. If it cannot be
+  done, Studio tells the reason. Only in Advanced dashboards.
 - Move small elements on the canvas. Drag a selected icon, a short text or a thin rectangle by its
   middle and it moves, at every zoom and also with a finger. Before, it often became larger instead.
   The squares that change the size now stand further out on a small element. A short line and a small
@@ -37,6 +41,7 @@
   addresses and secrets are not shown. Gauge and Thermometer now also accept thermostats, water
   heaters, humidifiers and the weather.
 - The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
+  Their fields say "°" instead of "px", and the repeats of a pattern no longer say "px".
 - Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
   that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges
@@ -48,10 +53,11 @@
 - Send the open dashboard to several displays at once. When other displays have the same size, a
   small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
   result for each. A dashboard without a display can be sent this way too.
-- Studio now remembers the pictures that it sent last, so that you can send one again exactly as it
-  was. The button for that follows in the panel. The pictures stay in the memory of Home Assistant
-  until it restarts, and Studio never writes them to a file. "Last sends" also keeps the last update
-  that is known to have reached the display, however many failed since.
+- Look at the pictures that Studio sent last, and send one again exactly as it was, with the data of
+  then. "Show the picture" is in the last sends of each display, in the settings under Displays. The
+  pictures stay in the memory of Home Assistant until it restarts, and Studio never writes them to a
+  file. "Last sends" also keeps the last update that is known to have reached the display, however
+  many failed since.
 - Studio can tell the condition of each display: battery, signal, last contact, whether it can be
   reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
   as a warning. The page that shows it follows in the panel.
