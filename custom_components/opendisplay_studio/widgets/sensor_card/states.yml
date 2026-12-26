@@ -12,6 +12,30 @@ single:
     entities:
       - {id: sensor.kitchen_temperature, missing: false, name: Kitchen temperature, state: "21.4", display_state: "21.4", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
 
+target-temperature:
+  name: The target temperature of a thermostat
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    entities:
+      - {id: climate.hall, attribute: temperature, label: Hall target}
+  data:
+    entities:
+      - {id: climate.hall, missing: false, name: Hall, attribute: temperature, state: "21.5", display_state: "21.5", unit: "°C", icon: thermostat, device_class: null, available: true, last_changed: ""}
+
+attribute-missing:
+  name: A thermostat that has no humidity
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    entities:
+      - {id: climate.hall, attribute: current_humidity}
+  data:
+    entities:
+      - {id: climate.hall, missing: false, name: Flur, attribute: current_humidity, state: "unavailable", display_state: "—", unit: "", icon: thermostat, device_class: null, available: false, last_changed: ""}
+
 missing-sources:
   name: No entity chosen yet
   language: en

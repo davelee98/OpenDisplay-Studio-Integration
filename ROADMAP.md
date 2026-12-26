@@ -2512,8 +2512,14 @@ acceptance of phase 9.
   in Sensor card, which a tall frame draws below the name, the corners in Room status, and the
   background in Battery, Calendar, History chart, School timetable, Sun and moon and Waste
   collection.
-- [ ] **18.2 Attributes.** Sensor Inklets can show an attribute of an entity instead of its state,
+- [x] **18.2 Attributes.** Sensor Inklets can show an attribute of an entity instead of its state,
   such as the target temperature of a thermostat.
+  *Done* for the four with one value per entity: Sensor card, Sensor list, Gauge and Thermometer.
+  The words are those of Home Assistant, and a number has the usual unit where Studio knows it. Web
+  addresses and secrets are not shown. In `widget.yml` a parameter of a provider can now be a field
+  of the pick, `"@pick.<key>"`, for every package. The charts still show only states, because Home
+  Assistant keeps no statistics of attributes. An entity can be picked once in a Sensor list, so two
+  of its attributes need two Inklets.
 - [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
 - [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.

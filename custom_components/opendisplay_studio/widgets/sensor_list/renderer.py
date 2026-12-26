@@ -29,11 +29,9 @@ READABLE_LETTERS: Final = 4
 SPARE: Final = 1
 
 
-def _needed_width(
-    options: dict[str, Any], reading: Reading, name: str, size: int
-) -> int:
+def _needed_width(options: dict[str, Any], value: str, name: str, size: int) -> int:
     """Return the width of a row that shows `name`, which may be a part of the name."""
-    widths = [text_width(reading.text, size)]
+    widths = [text_width(value, size)]
     if options["showIcon"]:
         widths.append(size)
     # Without a name there is a spacer in its place, with a gap on both sides too.
@@ -78,20 +76,30 @@ def _loses_something(
     return bool(too_high or name["value"] == CUT_MARK)
 
 
-def _smaller_size(
-    options: dict[str, Any], reading: Reading, width: int, usual: int
-) -> int:
-    """Return the largest text size that leaves room for the start of the name."""
+def _smaller_row(
+    look: Look, options: dict[str, Any], reading: Reading, width: int, usual: int
+) -> dict[str, Any]:
+    """
+    Return the row in the largest text size that leaves room for the start of the name.
+
+    An attribute that is too long for the smallest text is cut.
+    """
     name = reading.name
     if len(name) > READABLE_LETTERS:
         name = name[:READABLE_LETTERS] + CUT_MARK
     # The layout counts a little more width than the letters have.
     room = width - REACH
-    return largest_size(
+    size = largest_size(
         usual,
-        lambda size: _needed_width(options, reading, name, size) <= room,
+        lambda size: _needed_width(options, reading.text, name, size) <= room,
         MIN_TEXT,
     )
+    row = _row(look, options, reading, size)
+    if reading.is_attribute:
+        room_for_value = room - _needed_width(options, "", name, size)
+        if text_width(reading.text, size) > room_for_value > 0:
+            row["children"][-1] |= {"w": room_for_value, "truncate": True}
+    return row
 
 
 def _fitting_row(
@@ -110,11 +118,10 @@ def _fitting_row(
     if options["showName"]:
         too_long = _loses_something(context, look, row, height)
     else:
-        too_long = _needed_width(options, reading, "", usual) > width + SPARE
+        too_long = _needed_width(options, reading.text, "", usual) > width + SPARE
     if not too_long:
         return row
-    size = _smaller_size(options, reading, width, usual)
-    return _row(look, options, reading, size)
+    return _smaller_row(look, options, reading, width, usual)
 
 
 def _list(context: WidgetContext, look: Look, found: list[Reading]) -> dict[str, Any]:

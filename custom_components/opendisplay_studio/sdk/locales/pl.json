@@ -71,6 +71,10 @@
     "long_date": "{day} {month}",
     "month_year": "{month} {year}"
   },
+  "switch": {
+    "true": "Tak",
+    "false": "Nie"
+  },
   "states": {
     "unavailable": "Niedostępny",
     "unknown": "Nieznany",
