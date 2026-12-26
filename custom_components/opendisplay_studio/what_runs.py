@@ -17,14 +17,13 @@ from typing import Any, Final, Literal, NamedTuple
 
 from .delivery_record import as_moment
 from .rules import Rule
-from .send_history import Cause
 
-# How a change of the dashboard goes out: without regard to the shortest interval, or
-# only once that is over.
-type Pace = Literal["at_once", "paced"]
 type FindRule = Callable[[str], Rule | None]
 
 RULE_KEYS: Final = frozenset({"kind", "ruleId", "startedAt"})
+# No rule ran before that, so an earlier start is damaged. Times near the end of the
+# calendar cannot be told in every time zone.
+YEARS: Final = range(2000, 9999)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,25 +57,6 @@ class Target(NamedTuple):
     rule: Rule | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class Change:
-    """Another dashboard for a display, which that has not got yet."""
-
-    pace: Pace
-    cause: Cause
-    # The number of the request, see `SentPictures.number_request`. After a restart
-    # every picture is newer.
-    asked: int = 0
-    # Whether somebody pressed a button. That goes before the picture of a person that
-    # still waits for the display.
-    is_press: bool = False
-    # Whether a trigger has just fired. Nothing else goes out in the first minutes after
-    # the start of Home Assistant.
-    has_fired: bool = False
-    # Whether OpenDisplay keeps the picture for the sleeping display.
-    is_queued: bool = False
-
-
 def restored_running(value: object) -> Running | None:
     """Return what is stored about a rule that runs, or None if it is damaged."""
     if not isinstance(value, dict):
@@ -85,6 +65,8 @@ def restored_running(value: object) -> Running | None:
     text = value.get("startedAt")
     started_at = as_moment(text) if isinstance(text, str) else None
     if not isinstance(rule_id, str) or started_at is None:
+        return None
+    if started_at.year not in YEARS:
         return None
     more = {key: value[key] for key in value if key not in RULE_KEYS}
     return Running(rule_id, started_at, more=more)

@@ -225,7 +225,7 @@ class AutoRefresh:
             self._begins_at is None
             or change is None
             or not change.has_fired
-            or change.pace != "at_once"
+            or not change.is_hurried
         ):
             return False
         self._begun_early.add(device_id)

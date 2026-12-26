@@ -38,10 +38,10 @@ if TYPE_CHECKING:
 
     from . import OpenDisplayStudioData
     from .compiler import CompiledDashboard
+    from .due_changes import Change
     from .running_rules import RunningRules
     from .send_rules import Origin, WaitReason
     from .sending import Outcome
-    from .what_runs import Change
 
     type HoldReason = Literal[
         "dashboard_broken",
@@ -76,7 +76,7 @@ class Waiting(NamedTuple):
 
 
 def _is_hurried(change: Change | None) -> bool:
-    return change is not None and change.pace == "at_once"
+    return change is not None and change.is_hurried
 
 
 def _origin_of(change: Change | None) -> Origin:
@@ -121,9 +121,9 @@ class DisplayRefresher:
         self._queued: int | None = None
         self._away_since: datetime | None = None
         self._is_resting = False
-        # The last change of the dashboard that was taken in, see `Change.asked`, and
-        # whether it was still to do at the last look.
-        self._asked: int | None = None
+        # The last change of the dashboard that was taken in, and whether it was still
+        # to do at the last look.
+        self._change_number: int | None = None
         self._had_change = False
         # Whether the content is refreshed too, and not only a change of the dashboard.
         self.is_automatic = True
@@ -218,11 +218,11 @@ class DisplayRefresher:
             return
         self._state.note_sent(begun_at, compiled.next_change_at)
         self._entities.show(compiled.dependencies, begun_at)
-        is_queued = isinstance(outcome, Delivery) and outcome.status == "queued"
+        picture = outcome if isinstance(outcome, Delivery) else None
         if not self._is_resting:
-            self._rules.note_shown(self._device_id, is_queued=is_queued)
-        if isinstance(outcome, Delivery) and is_queued:
-            self._queued = outcome.generation
+            self._rules.note_shown(self._device_id, picture)
+        if picture is not None and picture.status == "queued":
+            self._queued = picture.generation
         else:
             self._queued = None
             self._state.forget_failures()
@@ -248,27 +248,29 @@ class DisplayRefresher:
     @callback
     def note_delivery(self, delivery: Delivery) -> None:
         """Note how the wait of a picture for the sleeping display ended."""
-        if delivery.generation != self._queued:
+        self._note_end_of_wait(delivery)
+        # It may also have been the picture of somebody else that this waited for.
+        self.look_again()
+
+    def _note_end_of_wait(self, picture: Delivery | None) -> None:
+        if picture is None or picture.generation != self._queued:
+            return
+        if picture.status == "queued":
             return
         self._queued = None
         # The picture of another sender that replaced it is no failure.
-        was_lost = delivery.status == "dropped" and delivery.reason != "replaced"
-        if not self._is_resting:
-            if was_lost:
-                self._rules.note_lost(self._device_id)
-            elif self._is_latest(delivery):
-                self._rules.note_shown(self._device_id, is_queued=False)
-        if delivery.status == "delivered":
+        was_lost = picture.status == "dropped" and picture.reason != "replaced"
+        if picture.status == "delivered":
             self._state.forget_failures()
-            return
-        if was_lost and self._is_latest(delivery):
+        elif was_lost and self._is_latest(picture):
             self._state.note_failure(dt_util.utcnow())
-            self.look_again()
 
     @callback
     def look_again(self) -> None:
         """Draw and send the dashboard if it is due and may go now, else wait."""
         self._stop_timer()
+        # Others may hear of a lost picture before this does, and look here.
+        self._note_end_of_wait(self._studio.sent_pictures.latest(self._device_id))
         if self._is_resting:
             return
         now = dt_util.utcnow()
@@ -340,7 +342,8 @@ class DisplayRefresher:
         had_change, self._had_change = self._had_change, change is not None
         if change is None:
             return
-        is_new, self._asked = change.asked != self._asked, change.asked
+        is_new = change.number != self._change_number
+        self._change_number = change.number
         if is_new and (change.is_press or not had_change):
             self._state.begin_again(now, change.cause)
         elif self._state.changed_at is None:

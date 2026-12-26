@@ -217,16 +217,35 @@ without an end removes the earlier ones without an end. `until` is the next time
 so after the start.
 
 `running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`:
-`{"displays": {<owner>: {"running": [...], "change": "at_once" | "paced" | null}}}`. The owner is
-the device ID so far. What it does not know in that file stays there: other keys, and what runs with
-another `kind`. The file is written 1 second after a change, then at most once a minute, and at a
-normal stop. If it is damaged, nothing runs. A timer looks at the next end, and at least every 15
-minutes while anything runs.
+`{"displays": {<owner>: {"running": [...]}}}`. The owner is the device ID so far. What it does not
+know in that file stays there: other keys, and what runs with another `kind`. A display where
+nothing runs has no entry. The file is written 1 second after a change, then at most once a minute,
+and at a normal stop. If it is damaged, nothing runs. A timer looks at the next end, and at least
+every 15 minutes while anything runs.
 
-A **change** is another dashboard that the display has not got yet. It is in a hurry (`at_once`)
-when a rule starts that has an end or is urgent, when somebody pressed a button, and at every end.
-Else it is `paced`. It is over once the display has the picture. It stays while OpenDisplay keeps
-the picture for a sleeping display, so if that one gets lost, the next one is in a hurry as well.
+A **change** (`due_changes.py`, pure) is another dashboard that the display has not got yet. It is
+in a hurry (`at_once`) when a rule starts that has an end or is urgent, and when somebody pressed a
+button. Else it is `paced`. It is a **return** if the display may still show what is over. That is
+in a hurry too, and so is whatever comes next until the display has got something else. Whether
+something is over is decided only in the look in which a rule ends, so nothing else that happens
+passes the shortest interval.
+
+A change is there until its picture arrived, or was accepted by an integration that tells nothing.
+Whether it is **due** is never stored. It follows from the newest picture for the display each
+time: not while that brings the change, or is one that somebody asked for later, but again as soon
+as that is lost. At the end of a rule the newest picture counts as later if somebody else asked for
+it, so what a person sends right before the end stays. If the user ends what runs, only what is
+asked for after that is later.
+
+No change is stored either. After a restart it follows from what runs and from the last sends
+(`send_log.py`):
+
+- A rule with an end that still runs is sent once more. One without an end is sent if the display
+  shows something else, and as a return if that is the dashboard of a rule with an end.
+- Else the normal dashboard returns if a rule ended meanwhile, or if the display still shows the
+  dashboard of a rule.
+- What a person or an automation sent after the start of the rule stays.
+
 `AutoRefresh` has a `DisplayRefresher` for the dashboard that should be shown. That of a dashboard
 which can come back rests, sends nothing and notes what changes. So nothing that is over can go out:
 no request is stored, and `is_overridden` asks once more right before the upload.

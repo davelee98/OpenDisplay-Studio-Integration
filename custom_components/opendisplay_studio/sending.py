@@ -261,7 +261,7 @@ def is_overridden(
     studio = _studio(hass)
     if request.origin in OWN:
         target = studio.running_rules.target(device_id)
-        return target is not None and target.dashboard_id != dashboard_id
+        return target is None or target.dashboard_id != dashboard_id
     if request.origin != "automation" or not request.is_for_usual:
         return False
     return studio.schedules.normal_dashboard_id(device_id) != dashboard_id

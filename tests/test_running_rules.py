@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+from collections import Counter
 from dataclasses import replace
 from datetime import time, timedelta
 from typing import TYPE_CHECKING, Any
@@ -81,6 +82,14 @@ END = "end_display_rules"
 # Nearly the whole day, so that only a rule changes the display in it.
 QUIET = {"from": "10:01", "to": "09:00"}
 
+# Times that cannot be told in each time zone.
+LONG_AGO = {
+    "kind": "rule",
+    "ruleId": "known",
+    "startedAt": "0001-01-01T00:00:00+00:00",
+}
+LATEST = "9999-12-31T23:59:59+00:00"
+
 
 class Wall:
     """The hall display with rules, and when which dashboard was drawn for it."""
@@ -134,7 +143,7 @@ class Wall:
             self.dashboards[shown] = await self.kept.save(shown)
         known = {"until": None, "is_urgent": False, "is_enabled": True, **fields}
         self.rules[name] = Rule(
-            id=uuid4().hex,
+            id=known.pop("id", uuid4().hex),
             name=name,
             triggers=[{"trigger": "event", "event_type": "test"}],
             dashboard_id=shown and self.dashboards[shown]["id"],
@@ -979,14 +988,13 @@ class TestTheFile:
                             "startedAt": at(20).isoformat(),
                         }
                     ],
-                    "change": None,
                 }
             }
         }
         await wall.until(22)
         await wall.start("G")
-        stored = (await store_what_runs(wall))["displays"][wall.hall]
-        assert (len(stored["running"]), stored["change"]) == (2, "paced")
+        [stored] = (await store_what_runs(wall))["displays"].values()
+        assert (list(stored), len(stored["running"])) == (["running"], 2)
         await wall.until(HOUR)
         await wall.change("G")
 
@@ -1027,7 +1035,8 @@ class TestTheFile:
             {"displays": {"HALL": []}},
             {"displays": {"HALL": {"running": {}}}},
             {"displays": {"HALL": {"running": [{"ruleId": 1}]}}},
-            {"displays": {"HALL": {"running": [], "change": "soon"}}},
+            {"displays": {"HALL": {"running": [LONG_AGO]}}},
+            {"displays": {"HALL": {"running": [{**LONG_AGO, "startedAt": LATEST}]}}},
         ],
     )
     @pytest.mark.usefixtures("uploads")
@@ -1039,9 +1048,10 @@ class TestTheFile:
         damaged: Any,
     ) -> None:
         await wall.show_normal()
-        await wall.add("L", 10)
+        await wall.add("L", until=time(13), id="known")
         if isinstance(damaged, dict) and "HALL" in damaged.get("displays", {}):
             damaged = {"displays": {wall.hall: damaged["displays"]["HALL"]}}
+        await wall.hass.config.async_set_time_zone("America/New_York")
         hass_storage[RUNNING_KEY] = {
             "version": 1,
             "minor_version": 1,
@@ -1072,7 +1082,7 @@ class TestTheFile:
             "startedAt": at(0).isoformat(),
             "step": 2,
         }
-        entry = {"running": [message, rule], "change": None, "checkedAt": "then"}
+        entry = {"change": {"step": 1}, "running": [message, rule]}
         content = {"displays": {wall.hall: entry}, "groups": {"a": 1}}
         hass_storage[RUNNING_KEY] = {
             "version": 1,
@@ -1091,16 +1101,15 @@ class TestTheFile:
 
         assert stored["groups"] == {"a": 1}
         assert stored["displays"][wall.hall] == {
+            "change": {"step": 1},
             "running": [message],
-            "change": None,
-            "checkedAt": "then",
         }
 
         # The normal dashboard is chosen, so nothing of it may come back later.
         await wall.choose("N")
         await wall.until(32)
         [left] = hass_storage[RUNNING_KEY]["data"]["displays"].values()
-        assert left == {"running": [], "change": None, "checkedAt": "then"}
+        assert left == {"change": {"step": 1}}
 
 
 @pytest.mark.usefixtures("uploads")
@@ -1569,11 +1578,15 @@ class Story:
         # How long the rules run that have an end, and when each rule started last.
         self.minutes = {name: self.dice.randint(1, 20) for name in "LKJ"}
         self.starts: dict[str, float] = {}
+        # When a person sent X last.
+        self.person_at = -1.0
         self.is_draft = False
         self.is_quiet = self.dice.random() < 0.5
 
     async def begin(self) -> None:
-        await self.wall.show_normal(quietHours=QUIET if self.is_quiet else None)
+        # Nothing but the rules may bring the right dashboard back.
+        quiet = QUIET if self.is_quiet else None
+        await self.wall.show_normal(quietHours=quiet, longestMinutes=24 * HOUR)
         for name, minutes in self.minutes.items():
             await self.wall.add(name, minutes)
         for name in "GH":
@@ -1592,6 +1605,16 @@ class Story:
             and not (name == "K" and self.is_draft)
         ]
         return max(running, key=lambda name: self.starts[name], default="N")
+
+    def may_show(self) -> set[str]:
+        """
+        Return what the display may show once everything works and all is sent.
+
+        What a person sent since the start of a rule stays until the next refresh.
+        """
+        expected = self.expected()
+        is_newest = self.person_at > self.starts.get(expected, -1.0)
+        return {expected, "X"} if is_newest else {expected}
 
     async def go_on(self) -> None:
         """Let some time pass, and then let one thing happen."""
@@ -1616,6 +1639,7 @@ class Story:
 
     async def _person(self) -> None:
         if self.sleeping.error is None:
+            self.person_at = self.wall.minute
             await self.wall.send("X")
 
     async def _draft(self) -> None:
@@ -1668,11 +1692,11 @@ async def test_nothing_that_is_over_is_sent_and_the_right_one_stays(
     assert wall.target == story.expected()
     # Only a person sent X.
     assert {name for _, name in wall.not_wanted} <= {"X"}
-    possible = [await wall.picture(story.expected())]
-    if story.is_quiet:
-        # What a person sent may stay until the quiet hours are over.
-        possible.append(await wall.picture("X"))
+    # Nothing is sent again and again.
+    assert max(Counter(minute for minute, _ in wall.times).values()) <= 6
+    possible = [await wall.picture(name) for name in story.may_show()]
     assert sleeping.shown[wall.hall] in possible
-    assert wall.studio.running_rules.change(wall.hall) is None
+    # Nothing is left that would be due at some time.
+    assert not wall.studio.running_rules._changes
     waiting = wall.kept.waits()
     assert waiting is None or waiting[0] == "quiet_hours"
