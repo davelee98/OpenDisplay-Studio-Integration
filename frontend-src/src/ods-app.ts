@@ -1144,12 +1144,14 @@ export class OdsApp extends LitElement {
   private takeSaved(saved: Dashboard): void {
     const { current } = this;
     if (current?.id !== saved.id) return;
-    if (current === this.beingSaved) {
+    if (this.beingSaved && hasSameContent(current, this.beingSaved)) {
       this.current = structuredClone(saved);
       this.dirty = false;
       return;
     }
     this.current = asVersion(current, saved);
+    // A drag that went back to where it began meanwhile took itself for unchanged.
+    this.dirty = true;
   }
 
   private async failToStore(

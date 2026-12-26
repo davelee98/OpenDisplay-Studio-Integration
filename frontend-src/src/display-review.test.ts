@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import arrangedAnew from "../../tests/fixtures/arranged_anew.json";
 import {
   leftOutside,
   reviewNotes,
@@ -7,6 +8,7 @@ import {
   type DrawnDashboard,
 } from "./display-review";
 import { settingsOf } from "./dashboards";
+import type { LayoutRules } from "./layout-controls";
 import { strings } from "./strings";
 import {
   containerItem,
@@ -325,6 +327,120 @@ describe("settledChange", () => {
     });
     return { result, calls, drawings };
   };
+
+  describe("a container that the new display arranges anew", () => {
+    type Places = Partial<Record<string, number[]>>;
+    type Case = (typeof arrangedAnew)[number];
+    const NEW_DISPLAY = { width: 296, height: 128 };
+    const FULL = { fillsWidth: true, fillsHeight: true };
+
+    const drawnAt = (places: Places): DrawnDashboard => ({
+      itemBounds: Object.fromEntries(
+        Object.entries(places).map(([id, place = []]) => {
+          const [x, y, width, height] = place;
+          return [id, { x, y, width, height }];
+        })
+      ),
+    });
+
+    const arrangedBy = ({ rules, before }: Case): ContainerItem => {
+      const cells = Object.keys(before).filter((id) => id !== "full");
+      return containerItem(
+        "full",
+        cells.map((id) => containerItem(id)),
+        { ...box(0, 0, 400, 300), ...FULL, layoutRules: rules as LayoutRules }
+      );
+    };
+
+    const reviewed = async (
+      item: ContainerItem,
+      fitted: ContainerItem,
+      pictures: DrawnDashboard[],
+      display: Partial<Dashboard["display"]> = NEW_DISPLAY
+    ) => {
+      const drawings: Dashboard[] = [];
+      const current = dashboardWith([item], { palette: "bwr" });
+      const settings = {
+        ...settingsOf(current),
+        display: {
+          ...current.display,
+          ...display,
+          palette: "bw" as const,
+        },
+      };
+      const change = answer({ content: { items: [fitted] } });
+      const hass = { callWS: async () => change } as unknown as HomeAssistant;
+      const result = await settledChange(hass, settings, {
+        now: () => current,
+        draw: async (dashboard) => {
+          drawings.push(dashboard);
+          return pictures[drawings.length - 1];
+        },
+      });
+      return { review: result?.review, drawings };
+    };
+
+    it.each(arrangedAnew)("names what is lost in $case", async (one) => {
+      const item = arrangedBy(one);
+      const fitted = { ...item, ...NEW_DISPLAY };
+
+      const { review, drawings } = await reviewed(item, fitted, [
+        drawnAt(one.before),
+        drawnAt(one.after),
+      ]);
+
+      expect(review?.outside ?? []).toEqual(one.lost);
+      // The new picture has the colors of before, because none is chosen yet.
+      expect(drawings).toHaveLength(2);
+      expect(drawings[1]).toMatchObject({
+        display: { ...NEW_DISPLAY, palette: "bwr" },
+        items: [fitted],
+      });
+    });
+
+    it("names an element that gets no room at all", async () => {
+      const item = arrangedBy(arrangedAnew[3]);
+      const { before, after } = arrangedAnew[3];
+
+      const { review } = await reviewed(item, { ...item, ...NEW_DISPLAY }, [
+        drawnAt(before),
+        drawnAt({ ...after, "cell-2": [0, 32, 296, 0] }),
+      ]);
+
+      expect(review?.outside).toEqual(["cell-2"]);
+    });
+
+    it("looks also when only the padding takes the room", async () => {
+      const [one] = arrangedAnew;
+      const item = arrangedBy(one);
+      const padding = 80;
+      const inside = box(padding, padding, 240, 140);
+
+      const { review } = await reviewed(
+        item,
+        { ...item, ...inside },
+        [
+          drawnAt(one.before),
+          drawnAt({ ...one.before, "cell-8": [200, 260, 120, 60] }),
+        ],
+        { padding }
+      );
+
+      expect(review?.outside).toEqual(["cell-8"]);
+    });
+
+    it("says that it cannot tell without the new picture", async () => {
+      const [one] = arrangedAnew;
+      const item = arrangedBy(one);
+
+      const { review } = await reviewed(item, { ...item, ...NEW_DISPLAY }, [
+        drawnAt(one.before),
+      ]);
+
+      expect(review).toBeDefined();
+      expect(review?.outside).toBeUndefined();
+    });
+  });
 
   it("asks nobody when the elements stay as they are", async () => {
     const { result, calls } = await settle(

@@ -49,8 +49,10 @@ export const freeHandles = (item: StudioItem): ResizeHandle[] =>
 
 const removeSwitches = (item: StudioItem): void => {
   if (!isContainer(item)) return;
-  delete item.fillsWidth;
-  delete item.fillsHeight;
+  for (const axis of AXES) {
+    // One that is written as off says nothing wrong.
+    if (isFull(item, axis)) delete item[FULL_SIDES[axis]];
+  }
   item.children.forEach(removeSwitches);
 };
 

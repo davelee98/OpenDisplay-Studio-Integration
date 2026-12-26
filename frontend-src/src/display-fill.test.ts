@@ -19,6 +19,7 @@ import {
   movedSpacing,
   moveSelection,
   moveTargets,
+  resizeWithSnapping,
   snapTargetsFor,
 } from "./selection-gesture";
 import {
@@ -160,6 +161,17 @@ describe("the switches", () => {
     expect(switchesOf(findItem(filled(next).items, "page"))).toEqual({});
   });
 
+  it("leave one that is written as off, wherever it is", () => {
+    const off = { fillsWidth: false, fillsHeight: false };
+    const dashboard = dashboardWith([
+      containerItem("around", [containerItem("inner", [], off)]),
+      containerItem("group", [], { ...off, grouped: true }),
+      containerItem("beside", [], off),
+    ]);
+
+    expect(filled(dashboard)).toEqual(dashboard);
+  });
+
   it("go off in a group and do not come back without it", () => {
     const dashboard = dashboardWith([page()], { padding: 0 });
 
@@ -287,6 +299,39 @@ describe("dragging", () => {
 
     // The bar ends at 60.
     expect(places).toEqual([[20, 60]]);
+  });
+});
+
+describe("resizing the side that is free", () => {
+  const resized = (shiftKey: boolean, dy: number) => {
+    const dashboard = dashboardWith([bar()], { snapSize: 1 });
+    return resizeWithSnapping(
+      dashboard.items[0],
+      "s",
+      shiftKey,
+      { dx: 0, dy },
+      dashboard,
+      { snapEnabled: true },
+      { siblings: [], parent: DISPLAY }
+    );
+  };
+
+  it("keeps no proportions with Shift, because the other side is full", () => {
+    expect(itemBounds(resized(true, 150).item)).toEqual({
+      x: 0,
+      y: 20,
+      width: 400,
+      height: 190,
+    });
+    expect(resized(true, 150).item).toEqual(resized(false, 150).item);
+  });
+
+  it("shows guides only for that side", () => {
+    // Its lower edge gets to the lower edge of the display.
+    const { guides } = resized(false, 239);
+
+    expect(guides.map(({ axis }) => axis)).toEqual(["y"]);
+    expect(resized(false, 100).guides).toEqual([]);
   });
 });
 

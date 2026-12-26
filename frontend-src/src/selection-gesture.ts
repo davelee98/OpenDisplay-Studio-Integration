@@ -1,5 +1,5 @@
 import { boundingBox } from "./container-ops";
-import { freeStep, isFull } from "./display-fill";
+import { freeStep, hasFullSide, isFull } from "./display-fill";
 import {
   itemBounds,
   snapToGrid,
@@ -194,7 +194,8 @@ const resizedBox = (
 /**
  * `original` resized by dragging `handle` by (dx, dy). With `targets`, the dragged edges
  * are pulled onto the lines of the siblings and the parent when they come close, and the
- * lines they then share are returned as guides. Without them it is the plain resize.
+ * lines they then share are returned as guides. Without them it is the plain resize. A full
+ * side of a container stays as it is, so there are no proportions to keep and no guides along it.
  */
 export const resizeWithSnapping = (
   original: StudioItem,
@@ -206,10 +207,11 @@ export const resizeWithSnapping = (
   targets?: SnapTargets
 ): SnappedResize => {
   const offset = options.offset ?? { x: 0, y: 0 };
+  const keepsAspect = shiftKey && !hasFullSide(original);
   const run = (dx: number, dy: number, snapEnabled: boolean): StudioItem =>
     transformItem(
       original,
-      { mode: "resize", handle, shiftKey },
+      { mode: "resize", handle, shiftKey: keepsAspect },
       dx,
       dy,
       dashboard,
@@ -217,12 +219,18 @@ export const resizeWithSnapping = (
     );
   const boxOf = (item: StudioItem): ItemBounds =>
     resizedBox(original, item, options.measured, offset);
+  const guidesAt = (box: ItemBounds): Guide[] =>
+    targets
+      ? alignmentGuides(box, targets).filter(
+          ({ axis }) => !isFull(original, axis)
+        )
+      : [];
   const first = run(delta.dx, delta.dy, options.snapEnabled);
   if (!targets || !options.snapEnabled) return { item: first, guides: [] };
   const firstBox = boxOf(first);
   const pull = resizeSnapAdjustment(firstBox, handle, targets);
   if (pull.dx === 0 && pull.dy === 0) {
-    return { item: first, guides: alignmentGuides(firstBox, targets) };
+    return { item: first, guides: guidesAt(firstBox) };
   }
   // The grid has already rounded the edges; ask for them where they are, plus the pull,
   // and without the grid so it does not round the pull away.
@@ -231,7 +239,7 @@ export const resizeWithSnapping = (
     (draggedEdge(firstBox, handle, axis) ?? 0) -
     (draggedEdge(startBox, handle, axis) ?? 0);
   const pulled = run(moved("x") + pull.dx, moved("y") + pull.dy, false);
-  return { item: pulled, guides: alignmentGuides(boxOf(pulled), targets) };
+  return { item: pulled, guides: guidesAt(boxOf(pulled)) };
 };
 
 /**

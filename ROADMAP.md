@@ -2288,8 +2288,6 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     container or as a group the switches go off and the size stays. A drag never turns one off.
   - Studio does not name a full container as moved or cut when the display changes, but still names
     an element in it that is.
-  - Studio does not name a full container as moved or cut when the display changes, but still names
-    an element in it that is.
 
 **12.7** (copy as Advanced) covers moved lines and split regions too.
 

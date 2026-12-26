@@ -42,6 +42,9 @@ if TYPE_CHECKING:
 
 FIXTURE: Final = Path(__file__).parent / "fixtures" / "full_sides.json"
 CASES: Final[list[dict[str, Any]]] = json.loads(FIXTURE.read_text(encoding="utf-8"))
+ARRANGED: Final[list[dict[str, Any]]] = json.loads(
+    FIXTURE.with_name("arranged_anew.json").read_text(encoding="utf-8")
+)
 BOTH: Final = {"fillsWidth": True, "fillsHeight": True}
 WHITE: Final = {"fill": "white", "outline": "black", "width": 1, "radius": 0}
 LARGE: Final = {"width": 1201, "height": 825}
@@ -257,6 +260,29 @@ async def test_what_is_in_it_follows_and_every_picture_is_the_same(
     assert same_picture(editor, await received_by_the_display(hass, value))
     media = picture(await media_picture(hass, {**value, "status": "ready"}))
     assert same_picture(editor, media)
+
+
+@pytest.mark.usefixtures("studio")
+@pytest.mark.parametrize("case", ARRANGED, ids=lambda case: case["case"])
+async def test_what_is_arranged_anew_is_where_the_panel_is_told(
+    hass: HomeAssistant, call: Call, case: dict[str, Any]
+) -> None:
+    # `display-review.test.ts` names what is lost from the same places.
+    cells = [
+        block(f"cell-{number}", **case["children"])
+        for number in range(1, case["count"] + 1)
+    ]
+    whole = {**full("flex", cells), "layoutRules": case["rules"]}
+    old = with_items([whole], width=400, height=300)
+    new_display = {**old["display"], "width": 296, "height": 128}
+
+    answer = await call("change_display", dashboard=old, display=new_display)
+    content = answer["result"]["content"]
+    new = validated({**old, "display": new_display, **content})
+
+    for value, places in ((old, case["before"]), (new, case["after"])):
+        frames = await arranged(hass, {**value, "id": "hall"})
+        assert {key: list(frame) for key, frame in frames.items()} == places
 
 
 @pytest.mark.usefixtures("studio")

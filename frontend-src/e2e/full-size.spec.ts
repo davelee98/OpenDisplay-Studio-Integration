@@ -27,7 +27,21 @@ const page = (overrides: Partial<ContainerItem> = {}): ContainerItem =>
     ...overrides,
   });
 const BOTH = { fillsWidth: true, fillsHeight: true };
+const cell = (number: number): StudioItem =>
+  container(`cell-${number}`, `Cell ${number}`, 0, { h: 60, shrink: 0 }, [], {
+    background: WHITE,
+  });
 const DASHBOARDS = [
+  board("Long", [
+    container(
+      "list",
+      "List",
+      0,
+      { display: "flex", direction: "column" },
+      [1, 2, 3, 4].map(cell),
+      { ...BOTH, x: 0, width: 400, height: 300, background: WHITE }
+    ),
+  ]),
   board("Plain", [page()]),
   board("Bar", [
     container("under", "Under", 200, undefined, [], {
@@ -85,8 +99,8 @@ const drag = async (
   await target.mouse.up();
 };
 
-/** Gives the open dashboard another size of its own in its settings. */
-const resizeDisplay = async (target: Page, width: number, height: number) => {
+/** Asks for another size of the open dashboard in its settings. */
+const askForSize = async (target: Page, width: number, height: number) => {
   await target
     .locator("ods-header")
     .getByRole("button", { name: "Dashboard settings" })
@@ -96,7 +110,11 @@ const resizeDisplay = async (target: Page, width: number, height: number) => {
   await dialog.getByRole("spinbutton", { name: "Width" }).fill(String(width));
   await dialog.getByRole("spinbutton", { name: "Height" }).fill(String(height));
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+};
+/** The same where there is nothing to tell, so that it is done at once. */
+const resizeDisplay = async (target: Page, width: number, height: number) => {
+  await askForSize(target, width, height);
+  await expect(target.getByRole("dialog")).toHaveCount(0);
 };
 
 test.beforeEach(async ({ page: target }) => {
@@ -201,6 +219,22 @@ test("follows another size, a turned display and the outer padding", async ({
   await padding.fill("20");
   await padding.press("Enter");
   expect(await frameOf(target, "page")).toEqual([20, 20, 360, 260]);
+});
+
+test("names what a smaller display leaves outside in a full container", async ({
+  page: target,
+}) => {
+  await openDashboard(target, "Long");
+
+  await askForSize(target, 296, 128);
+
+  const dialog = target.getByRole("dialog", { name: "On the new display" });
+  await expect(dialog.getByRole("listitem")).toHaveText(["Cell 3", "Cell 4"]);
+  expect(await frameOf(target, "list")).toEqual([0, 0, 400, 300]);
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await frameOf(target, "list")).toEqual([0, 0, 296, 128]);
+  await undoOnce(target);
 });
 
 test("trying another display draws it as large as that and changes nothing", async ({
