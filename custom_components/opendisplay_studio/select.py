@@ -9,6 +9,7 @@ from homeassistant.components.select import SelectEntity
 from .dashboard_names import unique_names
 from .display_entities import DisplayEntity, async_add_to_displays
 from .send_checks import fits, last_display_size
+from .send_rules import origin_of
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -52,8 +53,7 @@ class DashboardSelect(DisplayEntity[Offer], SelectEntity):
         size = last_display_size(self.hass, self._device_id)
         dashboards = self._studio.dashboards.summaries()
         names = unique_names(dashboards)
-        schedule = self._studio.schedules.get(self._device_id)
-        chosen_id = schedule.dashboard_id if schedule else None
+        chosen_id = self._studio.schedules.normal_dashboard_id(self._device_id)
         offered = [
             (names[dashboard.id], dashboard.id)
             for dashboard in dashboards
@@ -94,4 +94,6 @@ class DashboardSelect(DisplayEntity[Offer], SelectEntity):
         dashboard_id = self._shown.dashboard_ids[option]
         if option != self._shown.chosen:
             await self._async_change(dashboardId=dashboard_id)
+        elif origin_of(context) == "person":
+            self._studio.running_rules.end_all(self._device_id, "chosen")
         await self._async_send(dashboard_id, context, force=False)

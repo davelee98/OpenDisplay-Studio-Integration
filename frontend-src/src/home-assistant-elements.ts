@@ -16,13 +16,15 @@ interface PanelResolver extends HTMLElement {
 
 const RESOLVER = "partial-panel-resolver";
 const PAGE = "lovelace";
+/** The last one opens the sidebar, and it is on every page while that is hidden. */
+const NEEDED = ["ha-form", "ha-menu-button"];
 
 /** Loads what is missing. It never fails: without it the panel is as Home Assistant left it. */
 export const loadHomeAssistantElements = async (
   elements: Pick<CustomElementRegistry, "get" | "whenDefined">,
   create: (name: string) => HTMLElement
 ): Promise<void> => {
-  if (elements.get("ha-form")) return;
+  if (NEEDED.every((name) => elements.get(name))) return;
   await elements.whenDefined(RESOLVER);
   try {
     const resolver: PanelResolver = create(RESOLVER);

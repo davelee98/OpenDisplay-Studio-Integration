@@ -34,6 +34,19 @@ export const isTypingTarget = (event: Event): boolean =>
         (target.matches("input, textarea, select") || target.isContentEditable)
     );
 
+/**
+ * True for a search field with a text. The browser empties it on Escape, so the key means
+ * nothing else there.
+ */
+export const isFilledSearch = (event: Event): boolean => {
+  const [target] = event.composedPath();
+  return (
+    target instanceof HTMLInputElement &&
+    target.type === "search" &&
+    target.value !== ""
+  );
+};
+
 const POPUPS = [
   "dialog",
   "[role='dialog']",
@@ -142,6 +155,16 @@ export const focusOnce = (element: HTMLElement): void => {
   element.focus({ preventScroll: true });
 };
 
+/** Puts the focus on a panel. A host without a box of its own cannot have it. */
+export const focusPanelOf = (host: HTMLElement): void => {
+  const parts = [...(host.shadowRoot?.children ?? [])];
+  const shown = parts.find(
+    (part): part is HTMLElement =>
+      part instanceof HTMLElement && part.getClientRects().length > 0
+  );
+  focusOnce(shown ?? host);
+};
+
 /** The topmost element at a point of the window, also inside of web components. */
 export const elementAt = (x: number, y: number): Element | undefined => {
   let element = document.elementFromPoint(x, y);
@@ -160,6 +183,19 @@ export const focusedElement = (): HTMLElement | undefined => {
     focused = focused.shadowRoot.activeElement;
   }
   return focused instanceof HTMLElement ? focused : undefined;
+};
+
+/** Whether an element is shown in another one, also as the content of a web component. */
+export const isInside = (container: Element, element: Element): boolean => {
+  let shown: Element | null = element;
+  while (shown && shown !== container) {
+    const root: Node = shown.getRootNode();
+    shown =
+      shown.assignedSlot ??
+      shown.parentElement ??
+      (root instanceof ShadowRoot ? root.host : null);
+  }
+  return shown !== null;
 };
 
 /** The field that has the focus, and what is in it. */

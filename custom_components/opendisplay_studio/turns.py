@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from datetime import timedelta
+from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
@@ -18,10 +19,14 @@ if TYPE_CHECKING:
 
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
+# How long one that is in a hurry waits for another one that is.
+HURRIED_LIMIT: Final = timedelta(minutes=1)
+
 
 @dataclass(eq=False, slots=True)
 class _Turn:
     begun_at: datetime
+    is_hurried: bool = False
     # None only in the step in which it starts.
     task: asyncio.Task[None] | None = None
 
@@ -55,9 +60,26 @@ class Turns:
         busy = [begun_at for begun_at in begun if not is_stuck(now, begun_at)]
         return max(busy) + SENDING_LIMIT if busy else None
 
-    def begin(self, send: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
+    def taken_from_hurried_until(self) -> datetime | None:
+        """
+        Return until when a send in a hurry has to wait, or None if it does not.
+
+        It waits only for others in a hurry, and not for long.
+        """
+        now = dt_util.utcnow()
+        begun = [turn.begun_at for turn in self._turns if turn.is_hurried]
+        busy = [begun_at for begun_at in begun if abs(now - begun_at) < HURRIED_LIMIT]
+        return max(busy) + HURRIED_LIMIT if busy else None
+
+    def begin(
+        self,
+        send: Coroutine[Any, Any, None],
+        name: str,
+        *,
+        is_hurried: bool = False,
+    ) -> asyncio.Task[None]:
         """Take the turn, which ends with `send`. It starts in this step."""
-        turn = _Turn(dt_util.utcnow())
+        turn = _Turn(dt_util.utcnow(), is_hurried)
         self._turns.append(turn)
         turn.task = task = self._hass.async_create_background_task(send, name)
 

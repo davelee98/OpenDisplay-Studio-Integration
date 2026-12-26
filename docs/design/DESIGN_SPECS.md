@@ -348,10 +348,16 @@ They should not be merged into one overloaded screen.
 
 - The Dashboards card grid reduces columns as space narrows.
 - The creation modal keeps its actions visible while its body scrolls.
-- The editor is desktop-first. The user can fold the side panels of Advanced to rails. In a
-  small window the canvas matters more than the panels. Below 900 px the properties are hidden,
-  and in Advanced the library and the tree too. A bar at the bottom that opens them is planned
-  ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
+- The editor is desktop-first. The user can fold the side panels of Advanced to rails. On a small
+  screen the canvas matters more than the panels. When Studio itself is narrower than 900 px,
+  whatever the width of the window, the canvas has the full width and a bar 48 px high at the
+  bottom has the tabs `Add`, `Elements` and `Properties`, in Basic `Layout`, `Widgets` and
+  `Properties`. A tab opens a sheet above the bar with the same panel as in the wide editor. The
+  tab, the X or `Escape` closes it. Only adding or renaming an element opens a panel by itself;
+  selecting one never does. In Basic a line under `Layout` or `Widgets` marks the step while the
+  sheet is closed, and `Properties` goes with `Widgets` ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
+- Every page has the menu button of Home Assistant at the left of its header. It shows only where
+  Home Assistant hides its sidebar.
 - Define consistent loading, empty, validation, disabled, and error states using
   Home Assistant patterns. Avoid layout shifts when those states change.
 

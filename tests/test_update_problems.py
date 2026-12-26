@@ -694,7 +694,7 @@ async def test_a_display_that_is_held_back_is_seldom_written(
         written.append(data())
         return written[-1]
 
-    monkeypatch.setattr(times, "_data", count)
+    monkeypatch.setattr(times._save, "_get_data", count)
     await problems.kept.show(await problems.kept.save())
     problems.set_loaded(False)
     await problems.until(3 * HOUR)

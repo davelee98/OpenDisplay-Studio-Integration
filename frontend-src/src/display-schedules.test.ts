@@ -61,6 +61,7 @@ const displayWith = (
   },
   margins: { top: 0, right: 0, bottom: 0, left: 0 },
   pending: null,
+  running: null,
   pause: null,
   ...values,
 });
@@ -424,6 +425,18 @@ describe("the dashboard that comes back", () => {
     const isOff = displayWith({ automatic: false });
     expect(returningDashboard(isOff, "day")).toBeUndefined();
     expect(returningDashboard(displayWith(null), "day")).toBeUndefined();
+  });
+
+  it("is not told while a rule shows another one", () => {
+    const rule = { kind: "rule", ruleId: "r" } as const;
+    const isLaundry = { running: { ...rule, dashboardId: "laundry" } };
+    expect(
+      returningDashboard(displayWith({}, isLaundry), "day")
+    ).toBeUndefined();
+    const isUsual = { running: { ...rule, dashboardId: "weather" } };
+    expect(returningDashboard(displayWith({}, isUsual), "day")).toBe(
+      "The weather"
+    );
   });
 
   it.each(["draft", "broken", "other_size", "deleted"] as const)(

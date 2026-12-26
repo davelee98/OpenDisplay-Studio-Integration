@@ -69,7 +69,11 @@ import {
   type Offset,
   type Placed,
 } from "./tree";
-import { isFinger, trackPointerGesture } from "./pointer-gesture";
+import {
+  gesturesEnded,
+  isFinger,
+  trackPointerGesture,
+} from "./pointer-gesture";
 import {
   canAddPoint,
   editablePoints,
@@ -854,10 +858,17 @@ export class OdsCanvas extends LitElement {
           inset: calc(-12px * var(--ui, 1)) calc(-12px * var(--ui, 1)) 0;
         }
       }
-      @media (max-width: 900px) {
-        .workspace-meta {
-          gap: 8px;
-          padding: 0 8px;
+      .workspace.narrow .workspace-meta {
+        gap: 8px;
+        padding: 0 8px;
+      }
+      .workspace.narrow .canvas-stage {
+        container: stage / size;
+      }
+      /* Over a phone's sheet the bar would cover the display, which is fitted there anyway. */
+      @container stage (max-height: 180px) {
+        ods-zoom-bar {
+          display: none;
         }
       }
     `,
@@ -870,6 +881,8 @@ export class OdsCanvas extends LitElement {
   @property() public displayName = "";
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
+  /** Whether Studio is narrow. A panel then takes its room from the canvas, and gives it back. */
+  @property({ type: Boolean }) public narrow = false;
   @property() public selectedItemId = "";
   /** Every selected item; `selectedItemId` is the main one. */
   @property({ attribute: false }) public selectedItemIds: string[] = [];
@@ -927,6 +940,11 @@ export class OdsCanvas extends LitElement {
   @state() private spaceHeld = false;
   /** What the view was fitted to last. */
   private fittedArea?: ShownArea;
+  /** The room it was fitted to, and whether that was in a narrow Studio. */
+  private fittedStage?: { width: number; height: number; isNarrow: boolean };
+  private readonly stageObserver = new ResizeObserver(() =>
+    this.onStageResize()
+  );
   private stopGesture?: () => void;
   /** Ends a gesture that changes items and puts them back. */
   private cancelChange?: () => void;
@@ -935,7 +953,7 @@ export class OdsCanvas extends LitElement {
     pointAt: ({ clientX, clientY }) => this.stagePoint(clientX, clientY),
     viewport: () => this.viewport,
     setViewport: (viewport) => this.setViewport(viewport),
-    onLifted: () => this.keepFitted(),
+    onLifted: () => void this.catchUpFitted(),
   });
 
   connectedCallback(): void {
@@ -945,6 +963,11 @@ export class OdsCanvas extends LitElement {
     window.addEventListener("keydown", this.onSpaceDown);
     window.addEventListener("keyup", this.onSpaceUp);
     window.addEventListener("blur", this.releaseSpace);
+    if (this.stage) this.stageObserver.observe(this.stage);
+  }
+
+  protected firstUpdated(): void {
+    if (this.stage) this.stageObserver.observe(this.stage);
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
@@ -966,6 +989,7 @@ export class OdsCanvas extends LitElement {
     window.removeEventListener("keydown", this.onSpaceDown);
     window.removeEventListener("keyup", this.onSpaceUp);
     window.removeEventListener("blur", this.releaseSpace);
+    this.stageObserver.disconnect();
     this.stopGesture?.();
   }
 
@@ -1063,25 +1087,56 @@ export class OdsCanvas extends LitElement {
   /** Zoom so the whole display fits the stage with a margin. */
   public fitView(): void {
     const size = this.stageSize;
+    this.rememberFit();
+    if (size) this.setViewport(fitViewport(size, this.shownArea));
+  }
+
+  private rememberFit(): void {
+    const { stageSize: size, narrow: isNarrow } = this;
     this.fittedArea = this.shownArea;
-    if (size) this.setViewport(fitViewport(size, this.fittedArea));
+    this.fittedStage = size && { ...size, isNarrow };
   }
 
   /** Only the picture tells what the frame hides. A view that was fitted takes that in. */
-  private keepFitted(): void {
+  private keepFitted(stageBefore = this.stageSize): void {
     const { fittedArea: before, shownArea: area, stageSize: size } = this;
-    // A picture that arrives must not pull the view from under a finger.
-    if (!before || !size || this.touchView.isTouched) return;
-    const isSame = isFitted(fitViewport(size, before), size, area);
-    if (!isSame && isFitted(this.viewport, size, before)) this.fitView();
+    // Neither a picture that arrives nor the stage may pull the view from under a finger.
+    if (this.touchView.isTouched || !before || !stageBefore || !size) return;
+    const isSame = isFitted(fitViewport(stageBefore, before), size, area);
+    if (!isSame && isFitted(this.viewport, stageBefore, before)) this.fitView();
+  }
+
+  /**
+   * In a narrow Studio a view that was fitted follows the room that the sheet leaves, also when
+   * Studio gets wide again. In the wide editor the view stays, as when a panel is folded there.
+   */
+  private onStageResize(): void {
+    const { fittedStage, stageSize: size } = this;
+    if (!this.narrow && !fittedStage?.isNarrow) return;
+    if (fittedStage) this.keepFitted(fittedStage);
+    // The canvas was away for a while, and its view was fitted before.
+    else if (size && isFitted(this.viewport, size, this.shownArea)) {
+      this.rememberFit();
+    }
+  }
+
+  /**
+   * What `keepFitted` left out while a finger was down. The drag that ends with the finger is
+   * still measured in the view as it was, so the view waits for it.
+   */
+  private async catchUpFitted(): Promise<void> {
+    await gesturesEnded();
+    if (!this.isConnected) return;
+    this.onStageResize();
+    this.keepFitted();
   }
 
   /** The Fit button: fit, or back to 100 % when the display already fits. */
   private toggleFitView(): void {
     const size = this.stageSize;
     if (size) {
-      this.fittedArea = this.shownArea;
-      this.setViewport(toggleFit(this.viewport, size, this.fittedArea));
+      this.rememberFit();
+      this.setViewport(toggleFit(this.viewport, size, this.shownArea));
     }
   }
 
@@ -2928,6 +2983,7 @@ export class OdsCanvas extends LitElement {
         </div>
         <ods-zoom-bar
           .zoom=${zoom}
+          .narrow=${this.narrow}
           @zoom-change=${this.onZoomChange}
           @zoom-step=${this.onZoomStep}
           @zoom-reset=${this.onZoomReset}
@@ -2938,8 +2994,14 @@ export class OdsCanvas extends LitElement {
   }
 
   protected render(): TemplateResult {
+    const classes = classMap({
+      workspace: true,
+      basic: this.isBasic,
+      free: !this.isBasic,
+      narrow: this.narrow,
+    });
     return html`
-      <main class="workspace ${this.isBasic ? "basic" : "free"}">
+      <main class=${classes}>
         ${this.isBasic ? this.renderBasicToolbar() : this.renderToolbar()}
         ${this.isBasic ? nothing : this.renderArrangeBar()}
         ${this.renderStage()}

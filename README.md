@@ -998,6 +998,17 @@ On a touch screen:
 In Basic, on the *Widgets* tab, first tap a region and then drag its widget. To draw a box around
 several elements you need a mouse or a pen.
 
+### On a phone or a tablet
+
+When there is little room beside each other, the picture gets the full width and the panels move
+into a bar at the bottom. Tap **Add**, **Elements** or **Properties** to open one, in Basic **Layout**,
+**Widgets** or **Properties**, and tap it again to close it. After you add something, its properties
+open by themselves. The menu button at the top left opens the menu of Home Assistant.
+
+<p align="center">
+  <img src="docs/images/basic-phone.webp" alt="The editor on a phone: the dashboard above, and below it the list of widgets over a bar with the tabs Layout, Widgets and Properties" width="300">
+</p>
+
 ## Commands
 
 Every action is one command, and the toolbar buttons, the keyboard, the two context menus

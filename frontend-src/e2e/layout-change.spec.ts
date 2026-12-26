@@ -215,6 +215,7 @@ test("the selected region follows its widget, also after an undo", async ({
 test("a phone shows the whole question", async ({ page }) => {
   await openWithWidgets(page, "ABCD");
   await page.setViewportSize({ width: 360, height: 640 });
+  await page.getByRole("tab", { name: "Layout" }).click();
 
   await layout(page, "One region").click();
 
@@ -260,6 +261,7 @@ test("a low screen shows both buttons below a long list", async ({ page }) => {
   );
   await showStep(page, "Layout");
   await page.setViewportSize({ width: 740, height: 360 });
+  await page.getByRole("tab", { name: "Layout" }).click();
 
   await layout(page, "One region").click();
 

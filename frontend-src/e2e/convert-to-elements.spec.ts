@@ -518,3 +518,22 @@ test("the group still appears with its template, and the question says so", asyn
     "Its expression for “Visible” stays, so it can still appear and disappear."
   );
 });
+
+test("a phone shows the message and the question over an open panel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.getByRole("tab", { name: "Elements" }).click();
+  await onCommand(page, CONVERT, "hold");
+  await convert(page, "living");
+  await expect(preparing(page)).toBeInViewport({ ratio: 1 });
+
+  await finishCommands(page, CONVERT);
+  for (const name of ["Convert", "Cancel"]) {
+    await expect(
+      dialog(page).getByRole("button", { name, exact: true })
+    ).toBeInViewport({ ratio: 1 });
+  }
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("ods-panel-sheet .sheet")).toBeVisible();
+});

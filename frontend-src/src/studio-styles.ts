@@ -95,6 +95,14 @@ export const chromeStyles = css`
     background: var(--studio-accent-soft);
     color: var(--studio-accent);
   }
+  /**
+   * Home Assistant shows it only while its sidebar is hidden. It is a large button, so the gap
+   * of the row beside it is left out, which is there without it too.
+   */
+  ha-menu-button {
+    flex: none;
+    margin-inline-end: calc(-1 * var(--menu-button-gap, 8px));
+  }
   .count {
     min-width: 22px;
     padding: 2px 6px;

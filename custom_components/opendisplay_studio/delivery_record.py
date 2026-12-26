@@ -91,6 +91,12 @@ class Delivery:
     cancel_timer: CALLBACK_TYPE | None = None
     stop_tracking: CALLBACK_TYPE | None = None
 
+    @property
+    def has_failed(self) -> bool:
+        """Return whether it is known not to be on the display, nor on its way."""
+        was_stopped = self.status == "unconfirmed" and self.counts_from is None
+        return was_stopped or self.status in ("failed", "dropped")
+
     def was_queued_at(self, moment: datetime) -> bool:
         """
         Return whether OpenDisplay queued this picture at a time it told later.

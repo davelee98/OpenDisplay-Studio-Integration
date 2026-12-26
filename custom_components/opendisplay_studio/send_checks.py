@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -17,7 +17,14 @@ from .devices import (
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from . import OpenDisplayStudioData
     from .dashboards import Dashboard, DashboardStore
+
+# Why a display cannot be kept up to date with a dashboard. That it is out of reach is
+# no reason: nobody knows whether the dashboard fits it.
+DASHBOARD_PROBLEMS: Final = frozenset(
+    {"dashboard_unknown", "dashboard_draft", "dashboard_broken", "display_size"}
+)
 
 
 def refusal(translation_key: str, **placeholders: str) -> ServiceValidationError:
@@ -125,3 +132,16 @@ def check_choice(hass: HomeAssistant, dashboard: Dashboard, device_id: str) -> N
     if is_fitting and display_name(hass, device_id) is not None:
         return
     check_display(hass, dashboard, device_id)
+
+
+def dashboard_problem(
+    hass: HomeAssistant, dashboard_id: str, device_id: str
+) -> str | None:
+    """Return why a display cannot show a saved dashboard, or None if it can."""
+    studio: OpenDisplayStudioData = hass.data[DOMAIN]
+    try:
+        check_choice(hass, ready_dashboard(studio.dashboards, dashboard_id), device_id)
+    except ServiceValidationError as err:
+        problem = str(err.translation_key)
+        return problem if problem in DASHBOARD_PROBLEMS else None
+    return None

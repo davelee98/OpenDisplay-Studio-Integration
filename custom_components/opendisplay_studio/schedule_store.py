@@ -68,6 +68,11 @@ class ScheduleStore(DisplayEntries[Schedule]):
             if schedule.is_automatic
         }
 
+    def normal_dashboard_id(self, device_id: str) -> str | None:
+        """Return the dashboard that a display shows if nothing takes its place."""
+        schedule = self.get(device_id)
+        return schedule.dashboard_id if schedule else None
+
     def minimum_interval(self, device_id: str) -> timedelta:
         """Return how long automatic sends to a display wait after a delivery."""
         schedule = self.get(device_id)
@@ -124,7 +129,7 @@ class ScheduleStore(DisplayEntries[Schedule]):
 
         def add(stored: object) -> dict[str, Any]:
             entry = _entry(stored)
-            if parse_schedule(name, entry).dashboard_id is None:
+            if self.normal_dashboard_id(device_id) is None:
                 message = f"{name}: choose the dashboard that it shows without a rule"
                 raise RuleRefusedError("no_normal_dashboard", message)
             rules = stored_rules(entry.get("rules"))

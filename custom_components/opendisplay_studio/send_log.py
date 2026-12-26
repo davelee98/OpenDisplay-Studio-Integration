@@ -109,6 +109,11 @@ class SendLog:
         history = self._histories.get(device_id)
         return history.last_confirmed if history else None
 
+    def last_shown(self, device_id: str) -> LoggedSend | None:
+        """Return the send whose picture a display shows, as far as Studio knows."""
+        shown = [send for send in self.sends(device_id) if send.was_shown]
+        return max(shown, key=lambda send: send.ended_at or send.at, default=None)
+
     def all_sends(self) -> list[LoggedSend]:
         """Return each send that is remembered, also one that only waits."""
         listed = (

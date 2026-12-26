@@ -541,10 +541,7 @@ for (const [language, importName, skipName, step] of [
       .locator("ods-import-dialog")
       .getByRole("button", { name: skipName, exact: true })
       .click();
-    await page
-      .locator("ods-basic-steps")
-      .getByRole("button", { name: step })
-      .click();
+    await page.getByRole("tab", { name: step }).click();
     const line = page.locator("ods-divider-layer .divider.columns").first();
     const piece = await boxOf(line.locator(".piece").first());
     const x = (piece.left + piece.right) / 2;
