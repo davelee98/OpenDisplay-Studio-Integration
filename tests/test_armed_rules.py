@@ -30,7 +30,10 @@ from custom_components.opendisplay_studio import (
 from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
 from custom_components.opendisplay_studio.rule_checks import RuleChecks
 from custom_components.opendisplay_studio.rule_triggers import CAN_ARM_BEFORE_THE_START
-from custom_components.opendisplay_studio.running_rules import RUNNING_KEY
+from custom_components.opendisplay_studio.running_rules import (
+    RUNNING_KEY,
+    RunningRules,
+)
 
 from . import test_running_rules as rules
 from .test_paced_sends import at
@@ -75,6 +78,12 @@ BROKEN = {"trigger": "event", "event_type": "broken"}
 def at_time(*minutes: float) -> list[dict[str, Any]]:
     """Return a trigger for times of the day, in minutes after ten."""
     return [{"trigger": "time", "at": [at(one).strftime("%H:%M") for one in minutes]}]
+
+
+def go_to(wall: Wall, minute: float) -> None:
+    """Set the clock, before any timer that is due by then."""
+    wall.home.clock.move_to(at(minute))
+    wall.kept.minute = minute
 
 
 async def wash(wall: Wall, *, is_on: bool = True) -> None:
@@ -583,29 +592,153 @@ class TestTooOften:
         assert wall.times[-2:] == [(29, "X"), (65, "H")]
 
     @pytest.mark.usefixtures("door", "uploads")
-    @pytest.mark.parametrize("change", ["off", "changed", "chosen", "ended", "reload"])
-    async def test_what_the_user_did_since_counts_more(
-        self, wall: Wall, change: str
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            # Turned on again it waits for its trigger.
+            [{"is_enabled": False}, {"is_enabled": True}],
+            [{"triggers": at_time(FOUR_HOURS)}],
+            [{"for_minutes": 60}],
+            [{}],
+        ],
+        ids=["off", "triggers", "end", "deleted"],
+    )
+    async def test_it_is_another_rule_since(
+        self, wall: Wall, changes: list[dict[str, Any]]
     ) -> None:
         await wall.until(40)
-        if change == "off":
-            # Turned on again it waits for its trigger.
-            await wall.change("H", is_enabled=False)
-            await wall.change("H", is_enabled=True)
-            wall.rules["H"] = replace(wall.rules["H"], is_enabled=True)
-        elif change == "changed":
-            await wall.change("H", is_urgent=False)
-        elif change == "chosen":
-            await wall.choose("N")
-        elif change == "ended":
-            wall.studio.running_rules.end_all(wall.hall)
-        else:
-            wall.studio.auto_refresh.stop()
-            assert not wall.studio.running_rules._ignored_starts
-            wall.studio.auto_refresh.start()
+        for fields in changes:
+            await wall.change("H", **fields)
         await wall.until(2 * HOUR)
 
-        assert wall.target == ("N" if change in ("chosen", "ended") else "G")
+        assert (wall.target, wall.times[-1]) == ("G", (28, "G"))
+
+    @pytest.mark.usefixtures("door", "uploads")
+    async def test_it_is_the_same_rule_with_another_name(self, wall: Wall) -> None:
+        await wall.until(40)
+        renamed = replace(wall.rules["H"], name="The door is closed")
+        await wall.studio.schedules.async_replace_rule(
+            wall.hall, "Hall", renamed.id, renamed
+        )
+        await wall.until(2 * HOUR)
+
+        assert (wall.target, wall.times[-1]) == ("H", (65, "H"))
+
+    @pytest.mark.usefixtures("door", "uploads")
+    async def test_the_rule_counts_as_it_is_by_then(self, wall: Wall) -> None:
+        """It shows another dashboard now, and it may wait for the next look."""
+        wall.dashboards["Z"] = await wall.kept.save("Z")
+        await wall.until(40)
+        shown = wall.dashboards["Z"]["id"]
+        await wall.change("H", dashboard_id=shown, is_urgent=False)
+        await wall.until(70)
+
+        assert (wall.target, wall.times[-1]) == ("Z", (65.5, "Z"))
+
+    @pytest.mark.usefixtures("door", "uploads")
+    @pytest.mark.parametrize(("how", "minute"), [("chosen", 40.5), ("ended", 40)])
+    async def test_the_user_wants_the_normal_one_since(
+        self, wall: Wall, how: str, minute: float
+    ) -> None:
+        await wall.until(40)
+        if how == "chosen":
+            await wall.choose("N")
+        else:
+            wall.studio.running_rules.end_all(wall.hall)
+        await wall.until(2 * HOUR)
+
+        assert (wall.target, wall.times[-1]) == ("N", (minute, "N"))
+
+    @pytest.mark.usefixtures("door", "uploads")
+    async def test_studio_is_loaded_again_meanwhile(self, wall: Wall) -> None:
+        await wall.until(40)
+        wall.studio.auto_refresh.stop()
+        assert not wall.studio.running_rules._ignored_starts
+        wall.studio.auto_refresh.start()
+        await wall.until(2 * HOUR)
+
+        assert (wall.target, wall.times[-1]) == ("G", (28, "G"))
+
+    @pytest.mark.usefixtures("door", "uploads")
+    async def test_the_clock_goes_back_meanwhile(self, wall: Wall) -> None:
+        """Else what began since would seem to be older than the ignored start."""
+        await wall.add("K", 90)
+        await wall.until(35)
+        go_to(wall, 15)
+        await wall.until(16)
+        await wall.fire("K")
+        # The limit is over by then, and H waits below K.
+        await wall.until(105)
+        assert (wall.target, wall.times[-1]) == ("K", (16, "K"))
+        await wall.until(2 * HOUR)
+
+        assert (wall.target, wall.times[-1]) == ("H", (106, "H"))
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_another_one_that_ran_meanwhile_is_over(
+        self, wall: Wall, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """L was shown when G fired, so G did not only last longer."""
+        monkeypatch.setattr(rule_limit, "MOST_CHANGES", 1)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("G", is_urgent=True)
+        await wall.add("L", 20)
+        await wall.until(10)
+        await wall.fire("G")
+        await wall.until(20)
+        await wall.fire("L")
+        await wall.until(25)
+        await wall.send("X")
+        await wall.until(30)
+        await wall.fire("G")
+        await wall.until(2 * HOUR)
+
+        assert wall.times[-3:] == [(20, "L"), (25, "X"), (70, "G")]
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_another_one_ends_late_when_it_is_ignored(
+        self, wall: Wall, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Its timer finds nothing to end by then, so nobody else would say so."""
+        monkeypatch.setattr(rule_limit, "MOST_CHANGES", 1)
+        await wall.add("K", 5)
+        await wall.add("L", 10)
+        await wall.until(20)
+        await wall.fire("K")
+        await wall.until(30)
+        await wall.fire("L")
+        await wall.until(35)
+        go_to(wall, 45)
+        await wall.fire("K")
+        await wall.until(60)
+
+        assert wall.times[-2:] == [(30, "L"), (45, "N")]
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_another_one_ends_late_when_the_limit_does(
+        self, wall: Wall, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(rule_limit, "MOST_CHANGES", 1)
+        await wall.add("K", 2)
+        await wall.add("L", 10)
+        await wall.until(10)
+        await wall.fire("K")
+        await wall.until(20)
+        await wall.fire("K")
+        await wall.until(65)
+        await wall.fire("L")
+        await wall.until(69)
+        # Both are due now, and the timer of the limit comes first.
+        go_to(wall, 77)
+        limit = wall.studio.running_rules.limit
+        source = (wall.hall, wall.rules["K"].id)
+        limit._timers.pop(source)()
+        del limit._ignored[source]
+        limit._listeners.tell(wall.hall)
+        await wall.home.settle()
+        await wall.until(90)
+
+        assert wall.times[-2:] == [(65, "L"), (77, "N")]
 
     @pytest.mark.usefixtures("door", "uploads")
     async def test_its_button_was_pressed_since(self, wall: Wall) -> None:
@@ -1199,6 +1332,69 @@ class TestWhatWasMissed:
 
         stored = hass_storage[RUNNING_KEY]["data"]["displays"][wall.hall]
         assert stored == {"checkedAt": (at(20) - timedelta(seconds=2)).isoformat()}
+
+
+class TestSomeTriggersAreStillTried:
+    """Until then the times are made up for that were missed."""
+
+    @pytest.fixture(autouse=True)
+    async def _not_watched(
+        self,
+        wall: Wall,
+        uploads: Uploads,
+        problems: Problems,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Run M, which comes at 10:20 and 10:30, and be off from 10:25 to 10:35."""
+        await wall.show_normal(quietHours=QUIET, longestMinutes=1440)
+        assert uploads.displays == [wall.hall]
+        wall.dashboards["X"] = await wall.kept.save("X")
+        triggers = [*rules.triggers_of("M"), *at_time(20, 30)]
+        await wall.add("M", 50, triggers=triggers)
+        await wall.until(22)
+        await wall.send("X")
+        monkeypatch.setattr(RunningRules, "note_watched", lambda *_, **__: None)
+        await be_off(wall, problems, 25, 35)
+        await wall.until(40)
+        # M only lasts longer.
+        assert wall.times == [(0.1, "N"), (20.1, "M"), (22, "X")]
+        assert wall.target == "M"
+        assert wall.studio.running_rules._ran[wall.hall]
+
+    async def test_the_user_ends_it_and_it_fires(self, wall: Wall) -> None:
+        """What ran before that does not matter then."""
+        wall.studio.running_rules.end_all(wall.hall)
+        await wall.home.settle()
+        await wall.send("X")
+        await wall.until(41)
+        await wall.fire("M")
+
+        assert wall.times[-3:] == [(40, "N"), (40, "X"), (41, "M")]
+        assert wall.hall not in wall.studio.running_rules._ran
+
+    async def test_it_is_turned_off_and_on(self, wall: Wall) -> None:
+        """A rule that would run now starts then, and that is a new start."""
+        await wall.change("M", is_enabled=False)
+        assert wall.times[-1] == (22, "X")
+        await wall.change("M", is_enabled=True)
+
+        assert wall.times[-1] == (40, "M")
+        [running] = wall.studio.running_rules._running[wall.hall]
+        assert running.shown_since == at(30)
+
+    async def test_the_display_is_removed(self, wall: Wall) -> None:
+        dr.async_get(wall.hass).async_remove_device(wall.hall)
+        await wall.home.settle()
+
+        assert not wall.studio.running_rules._ran
+
+    async def test_all_were_tried(
+        self, wall: Wall, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.undo()
+        wall.studio.running_rules.note_watched(wall.hall, is_watched=True)
+
+        assert not wall.studio.running_rules._ran
 
 
 @pytest.mark.usefixtures("uploads")

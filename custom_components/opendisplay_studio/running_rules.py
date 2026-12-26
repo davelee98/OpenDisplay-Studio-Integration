@@ -74,7 +74,9 @@ LATENESS: Final = timedelta(seconds=2)
 class _IgnoredStart(NamedTuple):
     """The start of a rule without an end that fired too often."""
 
-    rule: Rule
+    rule_id: str
+    # Another rule since then if the user gave it others.
+    triggers: list[dict[str, Any]]
     at: datetime
     # What somebody asked for after this number is newer.
     asked: int
@@ -114,8 +116,9 @@ class RunningRules:
         self._drawn_change: dict[str, int] = {}
         # Which dashboard of Studio got to a display last.
         self._arrived: dict[str, str] = {}
-        # What ran when Studio was loaded, until all missed times are made up for.
-        self._ran: dict[str, tuple[Running, ...]] = {}
+        # What ran when Studio was loaded, with the rules of then. It is needed until
+        # all missed times are made up for.
+        self._ran: dict[str, list[tuple[Running, Rule]]] = {}
         self.limit = RuleLimit(hass)
         # The last start on each display that the limit kept back.
         self._ignored_starts: dict[str, _IgnoredStart] = {}
@@ -201,7 +204,14 @@ class RunningRules:
                 dr.EVENT_DEVICE_REGISTRY_UPDATED, self._note_device
             ),
         ]
-        self._ran = dict(self._running)
+        self._ran = {
+            owner: [
+                (one, rule)
+                for one in running
+                if (rule := self._find_rule(owner, one.rule_id)) is not None
+            ]
+            for owner, running in self._running.items()
+        }
         self.look_at_all()
 
     @callback
@@ -342,18 +352,23 @@ class RunningRules:
         rule = self._find_rule(owner, rule_id)
         if not self.is_open or rule is None or display_name(self._hass, owner) is None:
             return False
-        # What is over by now ends first, also if its timer comes later.
-        self.look_again(owner)
-        if not is_press and not self._is_new_start(owner, rule, at, context):
-            return False
-        wanted = _change_by(
-            rule,
-            self._number(),
-            is_press=is_press,
-            has_fired=at is None,
-            context=context,
-        )
-        return self._begin(owner, rule, at or dt_util.utcnow(), wanted)
+        # What is over by now ends first, also if its timer comes later. That is told
+        # after the start, so that nothing is drawn in between.
+        has_news = self.look_again(owner)
+        if is_press or self._is_new_start(owner, rule, at, context):
+            wanted = _change_by(
+                rule,
+                self._number(),
+                is_press=is_press,
+                has_fired=at is None,
+                context=context,
+            )
+            has_change = self._begin(owner, rule, at or dt_util.utcnow(), wanted)
+        else:
+            has_change = False
+        if has_news:
+            self._listeners.tell(owner)
+        return has_change
 
     def _is_new_start(
         self, owner: str, rule: Rule, at: datetime | None, context: Context | None
@@ -363,7 +378,7 @@ class RunningRules:
             running = self._running.get(owner, ())
             if any(one.rule_id == rule.id and one.started_at >= at for one in running):
                 return False
-            return not self._goes_on(owner, rule.id, at)
+            return not self._goes_on(owner, rule.id, at, self._ran.get(owner, ()))
         now = dt_util.utcnow()
         if self._goes_on(owner, rule.id, now):
             change = self._changes.get(owner)
@@ -373,19 +388,27 @@ class RunningRules:
         if not self.limit.ignores((owner, rule.id), rule.name):
             return True
         if not rule.has_end:
-            ignored = _IgnoredStart(rule, now, self._number(), context)
-            self._ignored_starts[owner] = ignored
+            self._ignored_starts[owner] = _IgnoredStart(
+                rule.id, rule.triggers, now, self._number(), context
+            )
         return False
 
-    def _goes_on(self, owner: str, rule_id: str, moment: datetime) -> bool:
+    def _goes_on(
+        self,
+        owner: str,
+        rule_id: str,
+        moment: datetime,
+        ran_before: Iterable[tuple[Running, Rule]] = (),
+    ) -> bool:
         """
         Let a rule last longer that was shown already when it fired.
 
-        Returns false if it was not, or if it would be over by now.
+        `ran_before` is what else may have run at that moment. Returns false if the rule
+        was not shown, or if it would be over by now.
         """
         ran = {
             one.rule_id: one
-            for one in (*self._ran.get(owner, ()), *self._running.get(owner, ()))
+            for one in (*(one for one, _ in ran_before), *self._running.get(owner, ()))
             if one.started_at <= moment
         }
         by_start = sorted(ran.values(), key=lambda one: one.started_at)
@@ -403,6 +426,7 @@ class RunningRules:
             longer,
             lambda one: self._find_rule(owner, one),
         )
+        self._forget_ignored_start(owner, rule_id)
         self._look(owner)
         self._plan_save()
         self._listeners.tell(owner)
@@ -414,6 +438,7 @@ class RunningRules:
         new = Running(rule.id, started_at, asked=wanted.since)
         if not self._not_over(owner, (new,)):
             return False
+        self._forget_ignored_start(owner, rule.id)
         shown, was_waiting = self._targets.get(owner), owner in self._changes
         self._look(owner, started=(new, wanted))
         self._plan_save()
@@ -431,24 +456,50 @@ class RunningRules:
         counts from when the rule fired, so whatever was started or sent since then is
         newer.
         """
-        # The rule may have been changed meanwhile.
-        self.look_again(owner)
+        has_news = self.look_again(owner)
+        self._make_up(owner)
+        if has_news:
+            self._listeners.tell(owner)
+
+    def _make_up(self, owner: str) -> None:
         ignored = self._ignored_starts.get(owner)
         if ignored is None:
             return
-        rule, at, asked, context = ignored
-        if self.limit.ignored_until((owner, rule.id)) is not None:
+        rule = self._find_rule(owner, ignored.rule_id)
+        if rule is None or self.limit.ignored_until((owner, rule.id)) is not None:
             return
-        del self._ignored_starts[owner]
-        if not self._is_new_start(owner, rule, at, context):
+        wanted = _change_by(rule, ignored.asked, context=ignored.context)
+        self._begin(owner, rule, ignored.at, wanted)
+
+    def _forget_ignored_start(self, owner: str, started_id: str) -> None:
+        """Forget it if a rule starts that takes its place, or that is the same one."""
+        rule = self._find_rule(owner, started_id)
+        if rule is not None and not rule.has_end:
+            self._ignored_starts.pop(owner, None)
+
+    def _forget_changed(self, owner: str, now: datetime) -> None:
+        """Forget earlier starts of a rule that the user has made another one since."""
+        if owner in self._ran:
+            self._ran[owner] = [
+                (one, rule)
+                for one, rule in self._ran[owner]
+                if self._find_rule(owner, one.rule_id) == rule
+            ]
+        ignored = self._ignored_starts.get(owner)
+        if ignored is None:
             return
-        wanted = _change_by(rule, asked, context=context)
-        self._begin(owner, rule, at, wanted)
+        rule = self._find_rule(owner, ignored.rule_id)
+        if rule is None or rule.has_end or rule.triggers != ignored.triggers:
+            del self._ignored_starts[owner]
+        elif ignored.at > now:
+            # The clock went back, and what runs has started now too.
+            self._ignored_starts[owner] = ignored._replace(at=now)
 
     @callback
     def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
         """End what runs, because the user wants the normal dashboard."""
         self._ignored_starts.pop(owner, None)
+        self._ran.pop(owner, None)
         had_unknown = self._forget_unknown(owner)
         if not self._running.get(owner):
             if had_unknown:
@@ -482,6 +533,7 @@ class RunningRules:
         self._changes.pop(owner, None)
         self._checked_at.pop(owner, None)
         self._ignored_starts.pop(owner, None)
+        self._ran.pop(owner, None)
         if self._running.pop(owner, None):
             self._plan_save()
 
@@ -595,12 +647,10 @@ class RunningRules:
         `started` is what begins now and how it wants to be shown. With `ended_for` the
         user ends everything.
         """
-        ignored = self._ignored_starts.get(owner)
-        if ignored and self._find_rule(owner, ignored.rule.id) != ignored.rule:
-            # The user has changed it since, so it waits for its trigger.
-            del self._ignored_starts[owner]
+        now = dt_util.utcnow()
+        self._forget_changed(owner, now)
         before = self._running.get(owner, ())
-        left = () if ended_for else self._not_over(owner, before)
+        left = () if ended_for else self._not_over(owner, before, now)
         ids = {one.rule_id for one in left}
         ended = [one for one in before if one.rule_id not in ids]
         running = left

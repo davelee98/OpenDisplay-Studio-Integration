@@ -296,8 +296,10 @@ a fixed time that is made up for never count, and what only lasts longer is no c
 this is stored. Of the starts that were ignored on a display, the last one of a rule without an end
 is made up for when its hour is over. Else the display would say for good that a door is open. It
 counts from when the rule fired: another rule or a picture that came later is newer, and a rule
-with an end that still runs stays on top. It is forgotten if the user changes the rule or ends what
-runs.
+with an end that still runs stays on top. The rule counts as it is by then. The start is forgotten
+if the rule is deleted or turned off, gets other triggers or an end, if another rule without an end
+starts, and if the user ends what runs. If the clock goes back, a start that lies ahead becomes the
+present, for what runs and for this one alike, and the order in which they came stays.
 
 **Fixed times that were missed.** `rule_clock.py` is pure and knows the fixed times of the `time`
 triggers. It knows none for a helper, a sensor or a template. `checkedAt` in the file below is up to

@@ -150,7 +150,8 @@ def with_started(
     because nobody could get back to them.
     """
     others = [one for one in running if one.rule_id != new.rule_id]
-    started = sorted([*others, new], key=lambda one: one.started_at)
+    # After the clock went back, several may have started at the same moment.
+    started = sorted([*others, new], key=lambda one: (one.started_at, one.asked))
     # A start that was missed may be older than what runs.
     newest = [one for one in started if _stays(one, find_rule)][-1:]
     return tuple(one for one in started if one in newest or not _stays(one, find_rule))
