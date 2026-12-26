@@ -1406,7 +1406,13 @@ const installUpload = (message: Record<string, unknown>) => {
 const removePackage = ({ folder, force }: Record<string, unknown>) => {
   const usedBy = dashboardsWithWidget(String(folder).replaceAll("_", "-"));
   if (usedBy.length > 0 && force !== true) {
-    const details = { usedBy, templates: [], widgets: [] };
+    const integration = packages.uploads.successorOf(String(folder));
+    const details = {
+      usedBy,
+      templates: [],
+      widgets: [],
+      ...(integration && { integration, takesOver: true }),
+    };
     throw refusal("package_in_use", "it is needed", details);
   }
   packages.remove(String(folder));

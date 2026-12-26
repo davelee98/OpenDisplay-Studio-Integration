@@ -118,6 +118,11 @@ export class MockUploads {
     return true;
   }
 
+  /** Which integration brings the Inklet of a package that is installed. */
+  public successorOf(folder: string): string | undefined {
+    return this.find(folder.replaceAll("_", "-"))?.upload.comesWith;
+  }
+
   public load(): void {
     this.packages.loaded = this.packages.installed;
   }

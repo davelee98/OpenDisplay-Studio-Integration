@@ -198,13 +198,22 @@ async def _async_check_unused(
     # that takes over, and in the event loop nobody could stop a migration that hangs.
     data: OpenDisplayStudioData = hass.data[DOMAIN]
     catalog = data.widgets.without(widget_id)
-    package = package_folder(widget_id)
-    if widget_id in catalog.widget_types:
-        package = f"{package} of {catalog.package(widget_id).origin.integration}"
-    job = partial(_losses_without, data, catalog, widget_id)
-    details = await _async_in_time(hass, job, package, "Nothing was removed")
-    if any(details.values()) and not force:
-        message = f"{widget_id} is needed by {_names(details)}"
+    folder = package_folder(widget_id)
+    # As long as an integration brings it, it cannot be added again.
+    integration = data.widget_platforms.names_by_folder(hass).get(folder)
+    takes_over = widget_id in catalog.widget_types
+    losses = await _async_in_time(
+        hass,
+        partial(_losses_without, data, catalog, widget_id),
+        f"{folder} of {integration}" if takes_over else folder,
+        "Nothing was removed",
+        {"integration": integration} if takes_over else None,
+    )
+    if any(losses.values()) and not force:
+        message = f"{widget_id} is needed by {_names(losses)}"
+        details: dict[str, Any] = dict(losses)
+        if integration is not None:
+            details |= {"integration": integration, "takesOver": takes_over}
         raise PackageError("package_in_use", message, details)
 
 
@@ -255,7 +264,11 @@ async def _async_try(
 
 
 async def _async_in_time[Answer](
-    hass: HomeAssistant, job: Callable[[], Answer], package: str, result: str
+    hass: HomeAssistant,
+    job: Callable[[], Answer],
+    package: str,
+    result: str,
+    details: dict[str, Any] | None = None,
 ) -> Answer:
     """Run code of a package in a thread, or give up and say what the `result` is."""
     try:
@@ -274,7 +287,7 @@ async def _async_in_time[Answer](
             f"{package} did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. "
             f"{result}. Its code goes on until it ends or Home Assistant is restarted"
         )
-        raise PackageError("load_failed", message) from err
+        raise PackageError("load_failed", message, details) from err
 
 
 def _try(data: OpenDisplayStudioData, directory: Path) -> tuple[WidgetRegistry, Losses]:

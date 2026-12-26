@@ -3,7 +3,7 @@ import type { GuideNews } from "./guide-session";
 import { applyLanguage } from "./i18n";
 import { plainText } from "./package-results";
 import { PackageWork } from "./package-work";
-import { reviewText } from "./package-texts";
+import { questionText, reviewText } from "./package-texts";
 import { strings } from "./strings";
 import type {
   HomeAssistant,
@@ -11,6 +11,7 @@ import type {
   PackageReplaced,
   PackageReview,
   WidgetCatalog,
+  WidgetDefinition,
 } from "./types";
 
 type Message = Record<string, unknown> & { type: string };
@@ -367,6 +368,72 @@ describe("removing a package", () => {
       [REMOVE, "washing_machine", true],
     ]);
     expect(said(work)).toContain("“Washing machine” is removed.");
+  });
+});
+
+describe("removing one that an integration brings too", () => {
+  const texts = () => strings.settings.widgets.packages;
+  const inUse = (takesOver: boolean) =>
+    refuses("package_in_use", {
+      usedBy: [{ id: "k", name: "Kitchen" }],
+      templates: [],
+      widgets: [],
+      integration: "Acme Solar",
+      takesOver,
+    });
+
+  it.each([true, false])(
+    "does not promise that it can be added again, whether it loads or not: %s",
+    async (takesOver) => {
+      const { work } = panel(inUse(takesOver));
+      work.askToRemove(PACKAGE);
+      await work.confirm();
+
+      const { question } = work.state;
+      expect(question).toBeDefined();
+      const note = question ? questionText(question).note : undefined;
+      const text = takesOver ? texts().inUseTakenOver : texts().inUseBlocked;
+      expect(note).toBe(text("Acme Solar"));
+      expect(note).toContain("cannot add the package again");
+      expect(note).not.toContain("until you add");
+    }
+  );
+
+  it("says that the one of the integration takes its place", async () => {
+    const widget = {
+      id: "washing-machine",
+      origin: "acme_solar",
+      originName: "Acme Solar",
+    } as WidgetDefinition;
+    const { work } = panel(() => catalog({ widgets: [widget] }));
+    work.askToRemove(PACKAGE);
+    await work.confirm();
+
+    expect(work.state.result?.type).toBe("success");
+    expect(work.state.result?.details).toEqual([
+      texts().takenOver("Acme Solar"),
+    ]);
+  });
+
+  it("names the way out when the other one hangs", async () => {
+    const { work } = panel(
+      refuses("load_failed", { integration: "Acme Solar" }),
+      refuses("load_failed")
+    );
+    const said = [];
+    for (let time = 0; time < 2; time += 1) {
+      work.askToRemove(PACKAGE);
+      await work.confirm();
+      expect(work.state.result?.type).toBe("error");
+      expect(work.state.result?.reason).toBe("in the words of the backend");
+      said.push(work.state.result?.details.join());
+    }
+
+    expect(said).toEqual([
+      texts().successorHangs("Acme Solar"),
+      texts().removalNotChecked,
+    ]);
+    expect(said[0]).toContain("Disable the integration");
   });
 });
 

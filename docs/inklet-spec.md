@@ -1396,8 +1396,12 @@ from YAML offers them until the restart. Items keep their settings, and stored d
 
 **Loaded once.** A package that loaded stays as it is until Home Assistant is restarted, also when an
 update changed its files, because the old code of the integration runs until then too. So do its
-`states.yml` and the list of the packages. What failed is tried again only when somebody asks for a
-reload. An integration that arrives and an installation do not wait for that.
+`states.yml` and the list of the packages. A package that failed is tried again only when somebody
+asks for a reload. An integration that arrives and an installation do not wait for that. So is a
+function that failed. Studio also asks it again when an entry of the integration gets ready, three
+times at most, because it can need what only a loaded entry has. Three mistakes last until Home
+Assistant is restarted, and the message says so: the file cannot be imported, it has no such function,
+or an `async` function did not return in time.
 
 **What goes wrong** is one entry in `widgetErrors` and one warning in the log, each with the name of
 the integration. The warning comes once, and not again at each reload. Nobody else is affected.
@@ -1510,7 +1514,9 @@ dashboards keep their settings and show the placeholder of a missing Inklet. Wit
 first names what needs the package: dashboards, group templates, and other Inklets that use its
 provider, with the dashboards and templates that have those. If an integration brings an Inklet with
 the same `id`, that one takes over. Then only dashboards and templates that cannot be used with it are
-named, such as one with an option that it does not have.
+named, such as one with an option that it does not have. As long as the integration is active, the
+package cannot be added again (`provided_id`), also when the Inklet of the integration does not load.
+The panel says so before it removes a package that something needs.
 
 - **Stored dashboards and templates are never written** by any of this.
 - **A link** in the place of a package is replaced and removed as a link. Its target stays. So do the
@@ -1538,10 +1544,10 @@ named, such as one with an option that it does not have.
 | `changed_upload` | `data` is not the file with this `digest` | |
 | `changed_installed` | What is in the place of the package is not what the review saw. Review again | |
 | `is_checkout` | The installed folder itself has a `.git`. `force` and `accept_broken` do not change this | |
-| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader. For a removal: a migration of the Inklet that would take over did not finish. Nothing was removed | |
+| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader. For a removal: a migration of the Inklet that would take over did not finish. Nothing was removed. Disabling the integration helps | Only for such a removal: `integration`, its name |
 | `dashboards_would_break` | See step 4. Also when only templates or other Inklets are concerned | `dashboards`, `templates` and `widgets`, each a list of `id` and `name`. `dashboards` and `templates` hold those that cannot be used, and those that lose an Inklet in `widgets`. Without those that are broken already |
 | `write_failed` | The disk is full, a right is missing, or `installing/` and `widgets/` are on different disks. What was installed is still in its place, or comes back at the next start, installation or removal | |
-| `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too |
+| `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too. If an integration brings the Inklet as well: its name as `integration`, and `takesOver`, which is `false` if its Inklet did not load |
 | `not_found` | There is no such package of the user. A folder without a `widget.yml` is none | |
 | `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder`, `path` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
 

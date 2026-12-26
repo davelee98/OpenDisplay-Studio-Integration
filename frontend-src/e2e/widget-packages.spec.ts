@@ -311,6 +311,22 @@ test("a package in use names the dashboards, which keep their settings", async (
   });
 });
 
+test("a package that an integration brings too cannot come back", async ({
+  page,
+}) => {
+  await openPackages(page);
+  await copyByHand(page, washing({ comesWith: "Acme Solar" }));
+  await useInKitchen(page);
+  await page.getByRole("button", { name: "Remove Washing machine" }).click();
+  await press(page, "Remove");
+
+  const dialog = packageDialog(page);
+  await expect(dialog).toContainText("The integration “Acme Solar” brings");
+  await expect(dialog).toContainText("cannot add the package again");
+  await expect(dialog).not.toContainText("until you add");
+  await expect(dialog.getByRole("listitem")).toHaveText(["Kitchen display"]);
+});
+
 test("a package that did not load can be removed", async ({ page }) => {
   await openPackages(page);
   await page.evaluate(() => window.__ODS_E2E__.installPackage("broken"));

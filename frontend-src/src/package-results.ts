@@ -5,7 +5,7 @@ import {
   messageFrom,
 } from "./error-message";
 import type { GuideNews } from "./guide-session";
-import { pathOf } from "./installed-packages";
+import { folderOf, pathOf } from "./installed-packages";
 import type { NamedSentence } from "./named-sentence";
 import { strings } from "./strings";
 import type { InstalledCatalog, PackageReview, WidgetCatalog } from "./types";
@@ -57,10 +57,10 @@ const meaningOf = (error: unknown): string | undefined => {
 const refused = (
   text: NamedSentence,
   name: string,
-  error: unknown
+  error: unknown,
+  known = meaningOf(error)
 ): PackageResult => {
   const code = codeFrom(error) ?? "";
-  const known = meaningOf(error);
   if (known === undefined) {
     return { type: "error", text, name, details: [], reason: reasonOf(error) };
   }
@@ -110,6 +110,19 @@ const isRefusal = (action: PackageAction, error: unknown): boolean =>
   meaningOf(error) !== undefined &&
   !(action === "remove" && codeFrom(error) === "write_failed");
 
+/**
+ * What a refusal means for a removal. What does not load there is not the package of the user
+ * but the one of an integration that would take its place.
+ */
+const meaningForRemoval = (error: unknown): string | undefined => {
+  if (codeFrom(error) !== "load_failed") return meaningOf(error);
+  const { successorHangs, removalNotChecked } = texts();
+  const integration = detailsOf(error).get("integration");
+  return integration === undefined
+    ? removalNotChecked
+    : successorHangs(integration);
+};
+
 /** Nobody knows whether it was done. */
 const unsure = (
   action: PackageAction,
@@ -144,7 +157,9 @@ export const notDone = (
       reason: reasonOf(error),
     });
   }
-  return refused(isRemoval ? text.notRemoved : text.notInstalled, name, error);
+  return isRemoval
+    ? refused(text.notRemoved, name, error, meaningForRemoval(error))
+    : refused(text.notInstalled, name, error);
 };
 
 /** What does not work any more and did before. */
@@ -200,11 +215,16 @@ export const installedResult = (
 };
 
 export const removedResult = (
-  name: string,
+  { folder, name }: { folder: string; name: string },
   before: PackageLists,
-  after: PackageLists
-): PackageResult =>
-  done(texts().isRemoved, name, [], lossesBetween(before, after));
+  after: WidgetCatalog
+): PackageResult => {
+  const { isRemoved, takenOver } = texts();
+  const successor = after.widgets.find(({ id }) => folderOf(id) === folder);
+  const integration = successor?.originName;
+  const details = integration === undefined ? [] : [takenOver(integration)];
+  return done(isRemoved, name, details, lossesBetween(before, after));
+};
 
 /** The same in one text, for a place that has no room for more. */
 export const plainText = ({

@@ -20,11 +20,12 @@ import threading
 from collections.abc import Awaitable, Callable, Iterator
 from concurrent.futures import CancelledError as ThreadCancelledError
 from contextlib import contextmanager, suppress
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
-from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryState
 from homeassistant.const import EVENT_COMPONENT_LOADED
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -58,6 +59,9 @@ FUNCTION: Final = "async_get_widget_folder"
 # After this time, what an integration has not done yet is given up. It is one limit for
 # all of it, because the start of Home Assistant waits.
 LOAD_LIMIT_SECONDS: Final = 30
+# How often an integration is asked again because an entry of it got ready. A function
+# that reloads its own entry and then fails would otherwise be asked for ever.
+MAX_ASKED_AGAIN: Final = 3
 
 
 class _GaveUpError(WidgetPackageError):
@@ -167,6 +171,8 @@ class _Provider:
         self.name = shown_text(integration.name, MAX_NAME_SHOWN) or self.domain
         self._origin = Origin(self.domain, self.name)
         self._had_entry = False
+        self._loaded_entries: set[str] = set()
+        self._asks_left = MAX_ASKED_AGAIN
         # The problem stays until the restart.
         self._is_given_up = False
         self._directories: list[Path] = []
@@ -205,29 +211,57 @@ class _Provider:
         self.is_offered = self.offers(hass)
         return self.is_offered != was_offered
 
-    async def async_load(self, hass: HomeAssistant) -> None:
+    def note_ready(self, entry: ConfigEntry) -> bool:
         """
-        Load what is not loaded yet, and never raise or wait for long.
+        Note whether an entry is loaded, and return whether to ask again because of it.
 
-        The packages are loaded beside each other. So one that hangs takes no time from
-        the others, and each that hangs is named.
+        The function can need what only a loaded entry has. One that is asked right now
+        may have begun too early.
         """
+        if entry.state is not ConfigEntryState.LOADED:
+            self._loaded_entries.discard(entry.entry_id)
+            return False
+        is_new = entry.entry_id not in self._loaded_entries
+        self._loaded_entries.add(entry.entry_id)
+        has_failed = self.problem is not None or not self.is_ready
+        return is_new and has_failed and self.is_offered
+
+    async def async_load(self, hass: HomeAssistant) -> None:
+        """Load what is not loaded yet, and never raise or wait for long."""
         async with self._lock:
-            if self._is_given_up:
-                return
-            deadline = hass.loop.time() + LOAD_LIMIT_SECONDS
-            if not self._directories:
-                await self._async_find(hass, deadline)
-            missing = [
-                directory
-                for directory in self._directories
-                if not isinstance(self._packages.get(directory.name), WidgetPackage)
-            ]
-            loaded = await asyncio.gather(
-                *(self._async_load_one(hass, place, deadline) for place in missing)
-            )
-            for directory, package in zip(missing, loaded, strict=True):
-                self._packages[directory.name] = package
+            await self._async_load_missing(hass)
+
+    async def async_ask_again(self, hass: HomeAssistant) -> bool:
+        """Ask for the folder if that failed, and return whether this changed it."""
+        async with self._lock:
+            before = self.problem
+            if before is None or self._asks_left == 0:
+                return False
+            self._asks_left -= 1
+            await self._async_load_missing(hass)
+            return self.problem != before
+
+    async def _async_load_missing(self, hass: HomeAssistant) -> None:
+        """
+        Load the packages beside each other.
+
+        So one that hangs takes no time from the others, and each that hangs is named.
+        """
+        if self._is_given_up:
+            return
+        deadline = hass.loop.time() + LOAD_LIMIT_SECONDS
+        if not self._directories:
+            await self._async_find(hass, deadline)
+        missing = [
+            directory
+            for directory in self._directories
+            if not isinstance(self._packages.get(directory.name), WidgetPackage)
+        ]
+        loaded = await asyncio.gather(
+            *(self._async_load_one(hass, place, deadline) for place in missing)
+        )
+        for directory, package in zip(missing, loaded, strict=True):
+            self._packages[directory.name] = package
 
     async def _async_find(self, hass: HomeAssistant, deadline: float) -> None:
         try:
@@ -239,7 +273,11 @@ class _Provider:
         except asyncio.CancelledError:
             raise
         except BaseException as err:  # noqa: BLE001 - it can be anything, also an exit
-            self.problem = load_error(self.domain, err, self._origin)
+            problem = load_error(self.domain, err, self._origin)
+            if self._is_given_up and not isinstance(err, _GaveUpError):
+                advice = "Restart Home Assistant after repairing it"
+                problem = replace(problem, message=f"{problem.message}. {advice}")
+            self.problem = problem
         else:
             self.problem = None
 
@@ -357,8 +395,16 @@ class WidgetPlatforms:
         @callback
         def note_entry(_change: ConfigEntryChange, entry: ConfigEntry) -> None:
             provider = self._providers.get(entry.domain)
-            if provider is not None and provider.note_entries(hass):
+            if provider is None:
+                return
+            is_ready = provider.note_ready(entry)
+            if provider.note_entries(hass):
                 self._bring(hass, provider)
+            elif is_ready:
+                hass.async_create_task(
+                    self._async_ask_again(hass, provider),
+                    f"Ask {provider.domain} for its widgets again",
+                )
 
         hass.bus.async_listen(EVENT_COMPONENT_LOADED, note_loaded)
         async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, note_entry)
@@ -402,6 +448,13 @@ class WidgetPlatforms:
             provider.is_ready = True
         elif not provider.is_ready:
             return
+        await self._async_reload(hass)
+
+    async def _async_ask_again(self, hass: HomeAssistant, provider: _Provider) -> None:
+        if await provider.async_ask_again(hass):
+            await self._async_reload(hass)
+
+    async def _async_reload(self, hass: HomeAssistant) -> None:
         # Whoever reloads has written into the log what went wrong.
         with suppress(HomeAssistantError):
             await hass.data[DOMAIN].widget_reloads.async_reload(hass)

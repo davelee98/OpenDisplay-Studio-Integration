@@ -29,6 +29,7 @@ from custom_components.opendisplay_studio.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.opendisplay_studio.widget_reload import (
+    WidgetReloads,
     async_reload_widgets,
     installed_widgets_path,
 )
@@ -66,6 +67,8 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 ACME = "acme_solar"
+# Enough for a good package on a busy machine.
+SHORT_LIMIT = 2
 ZETA = "zeta"
 GOOD = {FOLDER: usable()}
 BRINGS_ACME = f"Load the widgets of {ACME}"
@@ -103,7 +106,7 @@ def pause(tmp_path: Path) -> Iterator[Pause]:
 
 @pytest.fixture
 def short_limit(others: OtherIntegrations, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(f"{MODULE}.LOAD_LIMIT_SECONDS", 0.5)
+    monkeypatch.setattr(f"{MODULE}.LOAD_LIMIT_SECONDS", SHORT_LIMIT)
 
 
 @pytest.fixture
@@ -158,6 +161,15 @@ def hanging_migration(pause: Pause) -> str:
 
 def times_loaded(folder: Path) -> int:
     return len((folder / "count").read_text())
+
+
+async def reload_until(
+    studio: OpenDisplayStudioData, hass: HomeAssistant, expected: dict[str, str]
+) -> None:
+    """Ask for a reload until a thread that was let go has ended."""
+    async with asyncio.timeout(20):
+        while origins(studio) != expected:
+            await async_reload_widgets(hass)
 
 
 async def add_dashboard(
@@ -288,16 +300,27 @@ class TestArriving:
         assert len(loads) == 1
 
     async def test_two_that_come_while_one_runs_share_the_next(
-        self, others: OtherIntegrations, loads: list[None]
+        self,
+        others: OtherIntegrations,
+        loads: list[None],
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         others.add(ACME, GOOD)
         others.add(ZETA, another("other"))
         studio = await others.set_up_studio()
+        asked: list[None] = []
+        reload = WidgetReloads.async_reload
+
+        async def count(*arguments: Any) -> WidgetRegistry:
+            asked.append(None)
+            return await reload(*arguments)
+
+        monkeypatch.setattr(WidgetReloads, "async_reload", count)
 
         async with studio.widget_reloads.lock:
             for domain in (ACME, ZETA):
                 assert await async_setup_component(others.hass, domain, {})
-            await asyncio.sleep(0.3)
+            await until(lambda: len(asked) == 2)
             assert len(loads) == 1
         await others.hass.async_block_till_done()
 
@@ -406,6 +429,21 @@ BROKEN_HOOKS = {
 }
 
 
+NEEDS_ENTRY = HOOK.replace(
+    "    return",
+    "    entries = hass.config_entries.async_loaded_entries('acme_solar')\n"
+    "    is_ready = bool(entries)\n"
+    "    if not is_ready:\n        raise KeyError('not ready')\n    return",
+)
+NEEDS_RESTART = {
+    "no function",
+    "import",
+    "syntax",
+    "import exits",
+    "import is cancelled",
+}
+
+
 class TestBroken:
     @pytest.mark.parametrize("kind", BROKEN_HOOKS)
     async def test_a_wrong_hook_is_told_once_and_harms_nobody(
@@ -432,6 +470,8 @@ class TestBroken:
 
         # Whoever asks for a reload gets one, also when it fails again.
         await async_reload_widgets(others.hass)
+        needs_restart = "Restart Home Assistant after repairing it" in error["message"]
+        assert needs_restart == (kind in NEEDS_RESTART)
         assert origins(studio) == {WIDGET_ID: ZETA}
         assert errors(studio) == [error]
 
@@ -453,7 +493,7 @@ class TestBroken:
         await others.set_up(ZETA)
 
         [error] = errors(studio)
-        assert "did not finish within 0.5 seconds" in error["message"]
+        assert "did not finish within 2 seconds" in error["message"]
         assert origins(studio) == {"other": ZETA}
         await async_reload_widgets(hass)
         assert hass.data["asked"] == 1
@@ -461,8 +501,13 @@ class TestBroken:
     @pytest.mark.usefixtures("short_limit")
     @pytest.mark.parametrize("module", ["renderer", "provider", "migrations"])
     async def test_a_package_that_hangs_harms_no_other(
-        self, hass: HomeAssistant, others: OtherIntegrations, pause: Pause, module: str
+        self,
+        others: OtherIntegrations,
+        pause: Pause,
+        monkeypatch: pytest.MonkeyPatch,
+        module: str,
     ) -> None:
+        hass = others.hass
         code = {
             "renderer": DRAWS,
             "provider": PROVIDES,
@@ -478,17 +523,16 @@ class TestBroken:
         assert origins(studio) == {"zebra": ACME}
         [error] = errors(studio)
         assert error["folder"] == FOLDER
-        assert "did not finish within 0.5 seconds" in error["message"]
+        assert "did not finish within 2 seconds" in error["message"]
         # A reload does not wait for it again.
-        async with asyncio.timeout(0.4):
+        monkeypatch.setattr(f"{MODULE}.LOAD_LIMIT_SECONDS", 60)
+        async with asyncio.timeout(20):
             await async_reload_widgets(hass)
         assert [error["folder"] for error in errors(studio)] == [FOLDER]
 
         # It was only slow, so a reload after its end can use it.
         pause.end()
-        await asyncio.sleep(0.1)
-        await async_reload_widgets(hass)
-        assert origins(studio) == {WIDGET_ID: ACME, "zebra": ACME}
+        await reload_until(studio, hass, {WIDGET_ID: ACME, "zebra": ACME})
 
     @pytest.mark.usefixtures("short_limit")
     async def test_a_migration_that_hangs_does_not_stop_home_assistant(
@@ -503,7 +547,7 @@ class TestBroken:
         await others.set_up(ACME)
 
         [error] = errors(studio)
-        assert "did not finish within 0.5 seconds" in error["message"]
+        assert "did not finish within 2 seconds" in error["message"]
         assert origins(studio) == {"zebra": ACME}
         assert studio.dashboards.broken() == []
 
@@ -540,9 +584,7 @@ class TestBroken:
         assert "did not finish within" in errors(studio)[0]["message"]
 
         pause.end()
-        await asyncio.sleep(0.1)
-        await async_reload_widgets(hass)
-        assert origins(studio) == {WIDGET_ID: ACME, "other": ZETA}
+        await reload_until(studio, hass, {WIDGET_ID: ACME, "other": ZETA})
 
     async def test_a_package_that_exits_is_named_beside_a_good_one(
         self, others: OtherIntegrations
@@ -559,10 +601,9 @@ class TestBroken:
         assert error["message"].startswith("From Acme Solar: SystemExit")
 
     @pytest.mark.usefixtures("short_limit")
-    async def test_packages_that_hang_do_not_add_up(
+    async def test_each_package_that_hangs_is_named(
         self, others: OtherIntegrations, pause: Pause
     ) -> None:
-        """The start of Home Assistant waits for them."""
         names = [f"hangs-{number}" for number in range(6)]
         hanging = pause.code() + DRAWS
         packages = {
@@ -573,18 +614,46 @@ class TestBroken:
         others.add(ACME, {**packages, **GOOD})
         studio = await others.set_up_studio()
 
-        begun = time.monotonic()
         await others.set_up(ACME)
 
-        assert time.monotonic() - begun < 1.2
         assert [error["folder"] for error in errors(studio)] == sorted(packages)
         assert origins(studio) == {WIDGET_ID: ACME}
+
+    async def test_the_packages_are_loaded_beside_each_other(
+        self, others: OtherIntegrations, tmp_path: Path
+    ) -> None:
+        """So those that hang do not add up. Here each waits for all others."""
+        meeting = tmp_path / "meeting"
+        meeting.mkdir()
+        waits = (
+            "import time\nfrom pathlib import Path\n"
+            f"meeting = Path({str(meeting)!r})\n"
+            "(meeting / __file__.replace('/', '-')).touch()\n"
+            "end = time.monotonic() + 15\n"
+            "while len(list(meeting.iterdir())) < 6:\n"
+            "    assert time.monotonic() < end, 'nobody else came'\n"
+            "    time.sleep(0.005)\n"
+        )
+        packages = {
+            folder: files
+            for number in range(6)
+            for folder, files in another(
+                f"meets-{number}", renderer=waits + DRAWS
+            ).items()
+        }
+        others.add(ACME, packages)
+        studio = await others.set_up_studio()
+
+        await others.set_up(ACME)
+
+        assert errors(studio) == []
+        assert len(origins(studio)) == 6
 
     @pytest.mark.usefixtures("short_limit")
     async def test_the_steps_and_the_integrations_do_not_add_up(
         self, hass: HomeAssistant, others: OtherIntegrations, pause: Pause
     ) -> None:
-        slow = "import time\ntime.sleep(0.4)\n" + HOOK
+        slow = "import time\ntime.sleep(1.6)\n" + HOOK
         hanging = {FOLDER: usable(renderer=pause.code() + DRAWS)}
         domains = ["first", "second", "third"]
         for domain in domains:
@@ -595,7 +664,7 @@ class TestBroken:
         begun = time.monotonic()
         await hass.async_block_till_done()
 
-        assert time.monotonic() - begun < 0.8
+        assert time.monotonic() - begun < 3
         named = [error["origin"] for error in errors(hass.data[DOMAIN])]
         assert named == domains
 
@@ -609,7 +678,7 @@ class TestBroken:
         free = threading.Event()
         assert await async_setup_component(hass, ACME, {})
         busy = [hass.loop.run_in_executor(None, free.wait) for _ in range(70)]
-        await asyncio.sleep(1)
+        await asyncio.sleep(SHORT_LIMIT + 0.5)
         free.set()
         await asyncio.gather(*busy)
         await hass.async_block_till_done()
@@ -618,6 +687,85 @@ class TestBroken:
         await async_reload_widgets(hass)
 
         assert origins(studio) == {WIDGET_ID: ACME}
+
+    async def test_an_entry_that_is_ready_later_brings_them(
+        self, hass: HomeAssistant, others: OtherIntegrations
+    ) -> None:
+        """Its function can need what only a loaded entry has."""
+        others.add(ACME, GOOD, NEEDS_ENTRY)
+        studio = await others.set_up_studio()
+        entry = await others.set_up(ACME, fails=True)
+        assert entry.state is ConfigEntryState.SETUP_ERROR
+        assert "not ready" in errors(studio)[0]["message"]
+
+        hass.config_entries.async_update_entry(entry, data={})
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert origins(studio) == {WIDGET_ID: ACME}
+        assert errors(studio) == []
+
+    async def test_an_entry_that_is_ready_while_it_is_asked_brings_them(
+        self, hass: HomeAssistant, others: OtherIntegrations
+    ) -> None:
+        hook = NEEDS_ENTRY.replace("def async_get", "async def async_get").replace(
+            "    if not is_ready:\n",
+            "    if 'answer' in hass.data:\n        await hass.data.pop('answer')\n"
+            "    if not is_ready:\n",
+        )
+        hass.data["answer"] = answer = hass.loop.create_future()
+        others.add(ACME, GOOD, hook)
+        studio = await others.set_up_studio()
+        entry = MockConfigEntry(domain=ACME, data={"fails": True})
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await until(lambda: "answer" not in hass.data)
+
+        hass.config_entries.async_update_entry(entry, data={})
+        await hass.config_entries.async_reload(entry.entry_id)
+        answer.set_result(None)
+        await hass.async_block_till_done()
+
+        assert origins(studio) == {WIDGET_ID: ACME}
+
+    @pytest.mark.parametrize(
+        ("changes_entry", "asked"),
+        [
+            # A change of a loaded entry does not make it ready once more.
+            ("hass.config_entries.async_update_entry(entry, title=str(asked))", 2),
+            (
+                (
+                    "hass.async_create_task("
+                    "hass.config_entries.async_reload(entry.entry_id))"
+                ),
+                4,
+            ),
+        ],
+    )
+    async def test_a_function_that_changes_its_entry_is_not_asked_for_ever(
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        loads: list[None],
+        changes_entry: str,
+        asked: int,
+    ) -> None:
+        hook = (
+            "def async_get_widget_folder(hass):\n"
+            "    asked = hass.data['asked'] = hass.data.get('asked', 0) + 1\n"
+            f"    for entry in hass.config_entries.async_entries({ACME!r}):\n"
+            f"        if asked < 50:\n            {changes_entry}\n"
+            "    raise RuntimeError('never')\n"
+        )
+        others.add(ACME, GOOD, hook)
+        studio = await others.set_up_studio()
+
+        await others.set_up(ACME)
+
+        assert "never" in errors(studio)[0]["message"]
+        assert hass.data["asked"] == asked
+        # That of the start, and one for the problem.
+        assert len(loads) == 2
 
     async def test_only_who_asks_for_a_reload_tries_again_what_failed(
         self, hass: HomeAssistant, others: OtherIntegrations, tmp_path: Path
@@ -967,8 +1115,9 @@ class TestEntries:
 
         assert origins(studio) == {WIDGET_ID: ACME}
 
+    @pytest.mark.parametrize("fails", [False, True])
     async def test_one_that_is_still_set_up_is_asked_again_after_that(
-        self, hass: HomeAssistant, others: OtherIntegrations
+        self, hass: HomeAssistant, others: OtherIntegrations, *, fails: bool
     ) -> None:
         """Studio can be added while another integration waits for its device."""
         needs_data = HOOK.replace("    return", "    hass.data['x']\n    return")
@@ -978,7 +1127,7 @@ class TestEntries:
         )
         (folder.parent / "__init__.py").write_text(code)
         hass.data["gate"] = hass.loop.create_future()
-        setup = asyncio.create_task(others.set_up(ACME))
+        setup = asyncio.create_task(others.set_up(ACME, fails=fails))
         await until(lambda: ACME in hass.config.components)
         assert await async_setup_component(hass, DOMAIN, {})
         studio = hass.data[DOMAIN]
@@ -1162,6 +1311,8 @@ class TestInstallingBesideAnIntegration:
             "usedBy": [{"id": hall["id"], "name": "Hall"}],
             "templates": [{"id": "one", "name": "Laundry"}],
             "widgets": [],
+            "integration": "Acme Solar",
+            "takesOver": True,
         }
         assert origins(studio) == {WIDGET_ID: "user"}
 
@@ -1185,7 +1336,7 @@ class TestInstallingBesideAnIntegration:
         studio = hass.data[DOMAIN]
         package = usable(version("2.0.0"), migrations=hanging_migration(pause))
         others.add(ACME, {FOLDER: package})
-        await others.set_up(ACME)
+        entry = await others.set_up(ACME)
         # Nothing had to be converted when the integration came.
         assert [error["origin"] for error in errors(studio)] == [ACME]
         assert "already used" in errors(studio)[0]["message"]
@@ -1197,10 +1348,39 @@ class TestInstallingBesideAnIntegration:
             message = removal["error"]["message"]
             assert message.startswith("washing_machine of Acme Solar did not finish")
             assert "Nothing was removed" in message
+            details = removal["error"]["translation_placeholders"]
+            assert details == {"integration": "Acme Solar"}
         assert origins(studio) == {WIDGET_ID: "user"}
         assert (installed_widgets_path(hass) / FOLDER).is_dir()
         async with asyncio.timeout(5):
             await async_reload_widgets(hass)
+
+        # The way out that the panel names.
+        await hass.config_entries.async_set_disabled_by(
+            entry.entry_id, ConfigEntryDisabler.USER
+        )
+        await hass.async_block_till_done()
+        removal = await call("remove_widget_package", folder=FOLDER, force=True)
+        assert removal["success"]
+        assert origins(studio) == {}
+
+    async def test_a_removal_tells_of_one_that_did_not_load(
+        self, hass: HomeAssistant, others: OtherIntegrations, call: Call
+    ) -> None:
+        """It takes no place, but the package cannot be added again."""
+        await copy_by_hand(hass, GOOD)
+        studio = await others.set_up_studio()
+        await add_dashboard(studio)
+        others.add(ACME, {FOLDER: usable(renderer="RENDERER = nothing\n")})
+        await others.set_up(ACME)
+
+        removal = await call("remove_widget_package", folder=FOLDER)
+
+        assert removal["error"]["code"] == "package_in_use"
+        details = removal["error"]["translation_placeholders"]
+        assert details["integration"] == "Acme Solar"
+        assert details["takesOver"] is False
+        assert [entry["name"] for entry in details["usedBy"]] == ["Hall"]
 
     async def test_a_removal_asks_when_the_other_one_lacks_the_provider(
         self, hass: HomeAssistant, others: OtherIntegrations, call: Call
