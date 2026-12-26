@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CANVAS_MENU,
   EMPTY_CANVAS_MENU,
+  TEMPLATE_MENU,
   TREE_MENU,
   commandById,
   commandForKey,
@@ -39,6 +40,10 @@ const actions = (): CommandActions => ({
   nudge: vi.fn(),
   showShortcuts: vi.fn(),
   convertWidget: vi.fn(),
+  saveTemplate: vi.fn(),
+  renameTemplate: vi.fn(),
+  exportTemplate: vi.fn(),
+  deleteTemplate: vi.fn(),
   exportGroup: vi.fn(),
   insertGroup: vi.fn(),
 });
@@ -313,6 +318,58 @@ describe("a group as a file", () => {
 
     expect(effects.exportGroup).toHaveBeenCalledWith("block");
     expect(effects.insertGroup).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a group as a template", () => {
+  const block = containerItem("block", [], { grouped: true });
+  const context: CommandContext = { ...idle, item: block, targets: [block] };
+  const saved = { id: "one", name: "Header", width: 80, height: 40 };
+  const idsOf = (about: CommandContext) =>
+    menuEntries(TEMPLATE_MENU, about, false).map(({ id }) => id);
+
+  it.each([
+    { place: "canvas", menu: CANVAS_MENU },
+    { place: "list of elements", menu: TREE_MENU },
+  ])("is saved from the menu of a group on the $place", ({ menu }) => {
+    const isInMenu = (about: CommandContext): boolean =>
+      menuEntries(menu, about, false).some(({ id }) => id === "save-template");
+    const circle = circleItem();
+    const effects = actions();
+    commandById("save-template").run(context, effects);
+
+    expect(effects.saveTemplate).toHaveBeenCalledWith("block");
+    expect(isInMenu(context)).toBe(true);
+    expect(isInMenu({ ...idle, item: circle, targets: [circle] })).toBe(false);
+    expect(isInMenu({ ...context, basic: true })).toBe(false);
+  });
+
+  it("is renamed, exported and deleted from its own menu", () => {
+    const about = { ...idle, template: saved };
+    const effects = actions();
+    for (const id of idsOf(about)) commandById(id).run(about, effects);
+
+    expect(idsOf(about)).toEqual([
+      "rename-template",
+      "export-template",
+      "delete-template",
+    ]);
+    expect(effects.renameTemplate).toHaveBeenCalledWith(saved);
+    expect(effects.exportTemplate).toHaveBeenCalledWith(saved);
+    expect(effects.deleteTemplate).toHaveBeenCalledWith(saved);
+  });
+
+  it("has no new name while it is broken", () => {
+    const template = { id: "one", name: "Header", error: "no group" };
+
+    expect(idsOf({ ...idle, template })).toEqual([
+      "export-template",
+      "delete-template",
+    ]);
+  });
+
+  it("offers nothing without a template", () => {
+    expect(idsOf(context)).toEqual([]);
   });
 });
 

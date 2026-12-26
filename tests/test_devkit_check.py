@@ -11,10 +11,14 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from custom_components.opendisplay_studio import widgets
-from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTORY
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    WidgetRegistry,
+)
 from scripts.widget_devkit.__main__ import main
 from scripts.widget_devkit.check import (
     Finding,
+    Packages,
     Place,
     Trouble,
     check_widget,
@@ -24,7 +28,12 @@ from scripts.widget_devkit.check import (
     sizes_to_check,
 )
 from scripts.widget_devkit.known_defects import KNOWN_DEFECTS, defect, is_known
-from scripts.widget_devkit.scenario import load_states, widget_folder, with_options
+from scripts.widget_devkit.scenario import (
+    context_for,
+    load_states,
+    widget_folder,
+    with_options,
+)
 
 from .test_widgets import HELLO_MANIFEST, package
 
@@ -35,6 +44,7 @@ if TYPE_CHECKING:
 
 EXAMPLES = Path(__file__).parent.parent / "examples" / "widgets"
 BUILT_IN = load_packages(BUILTIN_WIDGET_DIRECTORY)
+TITLE = "section-title"
 LABELS = {"name": "Hello", "description": "Says hello."}
 
 STATES = """
@@ -627,6 +637,48 @@ async def test_built_in_inklets_lose_nothing(widget_id: str) -> None:
     report = await check_widget(BUILT_IN, widget_id, sample=True)
 
     assert report.problems == []
+
+
+def title_without_texts(root: Path, language: str) -> Packages:
+    """Return the built-in Section title without its texts in a language."""
+    folder = root / "section_title"
+    shutil.copytree(widget_folder(BUILTIN_WIDGET_DIRECTORY, TITLE), folder)
+    path = folder / "translations" / f"{language}.json"
+    texts = json.loads(path.read_text("utf-8"))
+    for key in ("name", "runtime.title"):
+        del texts[key]
+    path.write_text(json.dumps(texts), "utf-8")
+    return Packages(root, WidgetRegistry.from_directories(root), builtin=True)
+
+
+async def test_a_built_in_inklet_shows_english_for_a_missing_polish_text(
+    tmp_path: Path,
+) -> None:
+    packages = title_without_texts(tmp_path, "pl")
+    state = load_states(tmp_path / "section_title")["with-icon"]
+    state |= {"language": "pl", "options": {**state["options"], "text": ""}}
+    context = context_for(packages.registry, TITLE, state, (200, 40))
+
+    shown = [
+        element["value"]
+        for element in packages.registry.renderer(TITLE)(context)
+        if element["type"] == "text"
+    ]
+
+    assert packages.registry.definitions("pl")[0]["name"] == "Section title"
+    assert shown == ["Title"]
+    assert (await check_widget(packages, TITLE, sample=True)).problems == []
+
+
+async def test_a_built_in_inklet_needs_every_german_text(tmp_path: Path) -> None:
+    packages = title_without_texts(tmp_path, "de")
+
+    problems = (await check_widget(packages, TITLE, sample=True)).problems
+
+    assert [problem.text for problem in problems] == [
+        "translations/de.json has no text for name",
+        "translations/de.json has no text for runtime.title",
+    ]
 
 
 def test_a_known_defect_covers_its_state_axis_and_sizes_only(

@@ -65,6 +65,14 @@ export class OdsImportDialog extends LitElement {
         font-size: 13px;
         line-height: 1.5;
       }
+      .also-template {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .also-template input {
+        margin: 0;
+      }
       .body p {
         margin: 0;
         color: var(--studio-muted);
@@ -90,6 +98,10 @@ export class OdsImportDialog extends LitElement {
   @property({ type: Boolean }) public forStarter = false;
   /** The group that it asks about, when one is added to the open dashboard. */
   @property({ attribute: false }) public group?: GroupPlan;
+  /** The group is a template, not a file. */
+  @property({ type: Boolean }) public isTemplate = false;
+  /** The group of the file can be saved as a template at the same time. */
+  @property({ type: Boolean }) public offersTemplate = false;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   @property({ type: Boolean }) public adjusted = false;
   /** The display of the open dashboard; a new one brings its own and maps no colors. */
@@ -104,6 +116,7 @@ export class OdsImportDialog extends LitElement {
   /** The user's own for the entities of the file, and for its slots. */
   @state() private chosen: EntityChoices = { entities: {}, slots: {} };
   @state() private step: Step = "report";
+  @state() private alsoTemplate = false;
   /** What there is to ask about the elements that are not left out. */
   @state() private questions?: EntityQuestions;
 
@@ -176,6 +189,7 @@ export class OdsImportDialog extends LitElement {
     const leaveOut = [...this.leftOut];
     emit(this, "import-confirm", {
       choices: { colorMap: this.mapping, leaveOut, ...chosen },
+      alsoTemplate: this.offersTemplate && this.alsoTemplate,
     });
   }
 
@@ -285,6 +299,30 @@ export class OdsImportDialog extends LitElement {
     `;
   }
 
+  private onAlsoTemplate(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    this.alsoTemplate = event.target.checked;
+  }
+
+  /** Whether the group is inserted from this step. */
+  private get isLastStep(): boolean {
+    return this.step === "entities" || !this.asksForEntities;
+  }
+
+  private renderTemplateChoice(): TemplateResult | typeof nothing {
+    if (!this.offersTemplate || !this.isLastStep) return nothing;
+    return html`
+      <label class="also-template">
+        <input
+          type="checkbox"
+          .checked=${this.alsoTemplate}
+          @change=${this.onAlsoTemplate}
+        />
+        <span>${strings.templates.alsoSave}</span>
+      </label>
+    `;
+  }
+
   private renderButton(
     label: string,
     appearance: "plain" | "filled",
@@ -304,7 +342,7 @@ export class OdsImportDialog extends LitElement {
   /** The buttons after `Cancel`. */
   private renderActions(): TemplateResult {
     const text = strings.importDialog;
-    if (this.step === "report" && this.asksForEntities) {
+    if (!this.isLastStep) {
       return this.renderButton(text.entities.next, "filled", () =>
         this.showStep("entities")
       );
@@ -341,6 +379,7 @@ export class OdsImportDialog extends LitElement {
   private get eyebrow(): string {
     if (this.reviewsYaml) return strings.yaml.title;
     if (this.forStarter) return strings.newDashboard.title;
+    if (this.isTemplate) return strings.templates.title;
     if (this.group) return strings.groupFile.eyebrow;
     return strings.importDialog.eyebrow;
   }
@@ -374,6 +413,7 @@ export class OdsImportDialog extends LitElement {
           </header>
           <div class="body">
             ${this.step === "report" ? this.renderReport() : this.renderEntities()}
+            ${this.renderTemplateChoice()}
           </div>
           <slot></slot>
           <footer>

@@ -7,6 +7,7 @@ import {
   type Places,
 } from "./automatic-children";
 import { boundingBox } from "./container-ops";
+import { freeName } from "./dashboards";
 import { itemBounds, keepInReach, translateItem } from "./geometry";
 import { createId } from "./ids";
 import { defaultItemName, itemType } from "./item-names";
@@ -43,6 +44,8 @@ export interface ClipboardData {
    * display. `withPlaces` finds that out, and only an absolute container needs it.
    */
   source?: Dashboard;
+  /** The copies are called as the items, as a template or a file is known by its name. */
+  keepsNames?: boolean;
 }
 
 /** The selected items that are not inside another selected item, in drawing order. */
@@ -76,9 +79,10 @@ export const copyItems = (
 
 /** The clipboard with its elements where they were on the display they were taken from. */
 export const withPlaces = (
-  { items, source }: ClipboardData,
+  { items, source, keepsNames }: ClipboardData,
   places: Places
 ): ClipboardData => ({
+  keepsNames,
   items: source
     ? items.flatMap(({ id }) => itemOnDisplay(source.items, id, places) ?? [])
     : items,
@@ -94,11 +98,25 @@ const renew = (item: StudioItem, pool: StudioItem[]): void => {
   }
 };
 
+/** Prepares a copy for its new dashboard: with its name, or the one of a copy, or a new one. */
+const settle = (
+  copy: StudioItem,
+  pool: StudioItem[],
+  { language }: Dashboard,
+  keepsNames = false
+): void => {
+  const name = keepsNames ? freeName(copy, pool, language) : undefined;
+  renew(copy, pool);
+  if (name !== undefined) copy.name = name;
+};
+
 /** Where a paste goes: into a container, or next to an element, or at the top level. */
 export interface PasteTarget {
   parentId?: string;
   /** Put the copies directly after this element. */
   afterId?: string;
+  /** Put the copies directly before this element. */
+  beforeId?: string;
 }
 
 /**
@@ -128,7 +146,12 @@ const listOf = (
 };
 
 /** Where the copies go in the list of the target. */
-const indexFor = (list: StudioItem[], { afterId }: PasteTarget): number => {
+const indexFor = (
+  list: StudioItem[],
+  { afterId, beforeId }: PasteTarget
+): number => {
+  const before = list.findIndex(({ id }) => id === beforeId);
+  if (before >= 0) return before;
   const after = list.findIndex(({ id }) => id === afterId);
   return after >= 0 ? after + 1 : list.length;
 };
@@ -147,6 +170,26 @@ export const pasteNeedsPlaces = (
 
 /** How far the copies are moved, or where on the display their box starts. */
 export type PastePlacement = { delta: Offset } | { anchor: Offset };
+
+/**
+ * How far something that comes to a place of its own is moved, so that it does not cover
+ * exactly what is there: the same template can be inserted several times.
+ */
+export const besideOthers = (
+  dashboard: Dashboard,
+  item: StudioItem
+): Offset => {
+  const { x, y } = itemBounds(item);
+  const taken = new Set(
+    dashboard.items.map((other) => {
+      const place = itemBounds(other);
+      return `${place.x},${place.y}`;
+    })
+  );
+  let by = 0;
+  while (taken.has(`${x + by},${y + by}`)) by += COPY_OFFSET;
+  return { x: by, y: by };
+};
 
 /** The box around everything on the clipboard, on the display. */
 export const clipboardBox = (data: ClipboardData): ItemBounds | undefined =>
@@ -180,7 +223,7 @@ export const pasteItems = (
     translateItem(copy, delta.x - origin.x, delta.y - origin.y);
     // Each on its own, as in the tree: one that a layout has pushed far out moves alone.
     keepInReach(copy, dashboard.display, definitions);
-    renew(copy, pool);
+    settle(copy, pool, dashboard, data.keepsNames);
     return copy;
   });
   const list = listOf(dashboard, target.parentId);
@@ -195,7 +238,7 @@ export const pasteItems = (
  */
 export const pasteIntoLayout = (
   dashboard: Dashboard,
-  { items, source }: ClipboardData,
+  { items, source, keepsNames }: ClipboardData,
   target: PasteTarget,
   definitions: PrimitiveDefinition[]
 ): string[] => {
@@ -203,7 +246,7 @@ export const pasteIntoLayout = (
   const pool = allItems(dashboard.items);
   const arrivals = items.map((original) => {
     const item = structuredClone(original);
-    renew(item, pool);
+    settle(item, pool, dashboard, keepsNames);
     return arrivalFrom(source?.items ?? [], original.id, item);
   });
   const index = indexFor(listOf(dashboard, target.parentId), target);

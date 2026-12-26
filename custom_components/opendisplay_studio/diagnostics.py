@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .group_templates import GroupTemplates
     from .kept_pictures import KeptPictures
     from .send_log import SendLog
 
@@ -97,6 +98,7 @@ async def async_get_config_entry_diagnostics(
     broken = _contained(partial(_broken_dashboards, studio.dashboards))
     sends = _contained(partial(_sends, studio.send_log))
     pictures = _contained(partial(_kept_pictures, studio.kept_pictures))
+    templates = _contained(partial(_group_templates, studio.group_templates))
     registry = studio.widgets
 
     def report() -> dict[str, Any]:
@@ -115,6 +117,7 @@ async def async_get_config_entry_diagnostics(
             "brokenDashboards": _contained(
                 partial(_broken_part, broken, outliner, registry)
             ),
+            "groupTemplates": templates,
         }
 
     return await hass.async_add_executor_job(report)
@@ -323,6 +326,16 @@ def _kept_pictures(pictures: KeptPictures) -> dict[str, int]:
     """Tell how much memory the pictures of the last sends take, and nothing else."""
     count, size = pictures.usage()
     return {"count": count, "bytes": size}
+
+
+def _group_templates(templates: GroupTemplates) -> dict[str, Any]:
+    """Count the groups that the user saved, and tell nothing of what is in them."""
+    entries = templates.list()
+    return {
+        "count": len(entries),
+        "broken": sum("error" in entry for entry in entries),
+        "readable": templates.is_readable,
+    }
 
 
 def _usable_dashboards(store: DashboardStore) -> list[dict[str, Any]]:

@@ -8,7 +8,9 @@ import type { DropPlace } from "./drop-place";
 import type { AskedSize } from "./layout-resize";
 import type { CellRectangle } from "./grid-layout";
 import type { GuideAction } from "./guide";
+import type { CanvasRoom } from "./hint-place";
 import type { SendTarget } from "./send-targets";
+import type { SheetHeight } from "./sheet-heights";
 import type { ContainerLayout } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
@@ -157,7 +159,8 @@ export interface OdsEventMap {
   "delivery-status-close": undefined;
   "dashboard-export": { format: DashboardFileFormat };
   "dashboard-import": undefined;
-  "import-confirm": { choices: ImportChoices };
+  /** `alsoTemplate`: the group of the file is saved as a template too. */
+  "import-confirm": { choices: ImportChoices; alsoTemplate?: boolean };
   "import-leave-out": { ids: string[]; leaveOut: boolean };
   /** The user's entity for one of the file; `undefined` keeps that of the file. */
   "import-entity-choose": { id: string; chosen: string | undefined };
@@ -174,6 +177,9 @@ export interface OdsEventMap {
   // the bar of a narrow Studio
   /** Shows a panel in place of the one that is open; without one the sheet closes. */
   "panel-open": { panel?: PanelTabId };
+  "panel-height-change": { height: SheetHeight };
+  /** The sheet, or another size of the window, leaves the canvas more or less room. */
+  "canvas-room-change": CanvasRoom;
   // library
   "library-collapse": { collapsed: boolean };
   "catalog-add": { value: string };
@@ -182,6 +188,12 @@ export interface OdsEventMap {
     | { active: false }
     | { active: true; value: string; clientX: number; clientY: number };
   "catalog-drop": { value: string; clientX: number; clientY: number };
+  /** Opens the menu of a template there. */
+  "template-menu": { templateId: string; clientX: number; clientY: number };
+  /** Asks why a broken template cannot be used. */
+  "template-explain": { templateId: string };
+  "template-dialog-confirm": { name: string };
+  "template-dialog-close": undefined;
   // canvas
   /** `additive` (Shift) adds the item to the selection, or takes it out again. */
   "item-select": { itemId: string; additive?: boolean };

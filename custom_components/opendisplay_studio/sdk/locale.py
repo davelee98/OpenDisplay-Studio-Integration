@@ -2,7 +2,7 @@
 Names of days and months, date patterns and state words, read from `locales/`.
 
 Nothing language specific lives in Python: a language is one JSON file in
-`locales/`, and a language without a file is shown in English.
+`locales/`, and what a language has no words for is shown in English.
 """
 
 from __future__ import annotations
@@ -29,7 +29,20 @@ def dashboard_languages() -> list[str]:
 def _read(code: str) -> dict[str, Any]:
     path = LOCALE_DIRECTORY / f"{code}.json"
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return data
+    return data if code == DEFAULT_LANGUAGE else _over(_read(DEFAULT_LANGUAGE), data)
+
+
+def _over(english: dict[str, Any], own: dict[str, Any]) -> dict[str, Any]:
+    """Return the words of a language, and the English ones that it lacks."""
+    return {
+        **english,
+        **{
+            key: _over(english.get(key, {}), value)
+            if isinstance(value, dict)
+            else value
+            for key, value in own.items()
+        },
+    }
 
 
 def locale(language: str) -> dict[str, Any]:

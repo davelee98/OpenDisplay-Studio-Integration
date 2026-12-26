@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  besideOthers,
   COPY_OFFSET,
   copyItems,
   duplicateItems,
@@ -667,5 +668,97 @@ describe("nudgeItems", () => {
     expect(
       nudgeItems(dashboard, ["a"], 1, 1, area, anyone, primitiveDefinitions)
     ).toBe(false);
+  });
+});
+
+describe("an element that keeps its name", () => {
+  const header = containerItem("header", [textItem("a")]);
+  header.name = "Header";
+  const data = { items: [header], keepsNames: true };
+  const namesOf = (dashboard: Dashboard, pasted: string[]) => {
+    const item = locate(dashboard.items, pasted[0])?.item;
+    return item?.kind === "container"
+      ? [item.name, ...item.children.map(({ name }) => name)]
+      : [];
+  };
+  const paste = (dashboard: Dashboard) =>
+    pasteItems(
+      dashboard,
+      data,
+      {},
+      { delta: { x: 0, y: 0 } },
+      primitiveDefinitions
+    );
+
+  it("has it in the dashboard, and only what is in it is named anew", () => {
+    const dashboard = dashboardWith([]);
+
+    expect(namesOf(dashboard, paste(dashboard))).toEqual(["Header", "text_1"]);
+  });
+
+  it("gets the name of a copy when another element has it", () => {
+    const dashboard = dashboardWith([]);
+    paste(dashboard);
+
+    expect(namesOf(dashboard, paste(dashboard))[0]).toBe("Header copy");
+    expect(namesOf(dashboard, paste(dashboard))[0]).toBe("Header copy 2");
+  });
+
+  it("keeps it in a container that arranges its elements", () => {
+    const row = containerItem("row", [], {
+      layoutRules: { display: "flex", gap: 4 },
+    });
+    const dashboard = dashboardWith([row]);
+    const pasted = pasteIntoLayout(
+      dashboard,
+      data,
+      { parentId: "row" },
+      primitiveDefinitions
+    );
+
+    expect(namesOf(dashboard, pasted)).toEqual(["Header", "text_1"]);
+  });
+});
+
+describe("a template that comes to the dashboard", () => {
+  const panelAt = (id: string, x: number, y: number) =>
+    containerItem(id, [], { x, y });
+
+  it("keeps the place it had when nothing starts there", () => {
+    const dashboard = dashboardWith([panelAt("one", 10, 20)]);
+
+    expect(besideOthers(dashboard, panelAt("new", 10, 21))).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it("goes beside the copies that are there already", () => {
+    const dashboard = dashboardWith([
+      panelAt("one", 10, 20),
+      panelAt("two", 10 + COPY_OFFSET, 20 + COPY_OFFSET),
+    ]);
+
+    expect(besideOthers(dashboard, panelAt("new", 10, 20))).toEqual({
+      x: 2 * COPY_OFFSET,
+      y: 2 * COPY_OFFSET,
+    });
+  });
+
+  it("goes before the element it was dropped before", () => {
+    const dashboard = dashboardWith([textItem("a"), textItem("b")]);
+    const [pasted] = pasteItems(
+      dashboard,
+      { items: [panelAt("new", 0, 0)] },
+      { beforeId: "b" },
+      { anchor: { x: 30, y: 40 } },
+      primitiveDefinitions
+    );
+
+    expect(ids(dashboard.items)).toEqual(["a", pasted, "b"]);
+    expect(locate(dashboard.items, pasted)?.item).toMatchObject({
+      x: 30,
+      y: 40,
+    });
   });
 });

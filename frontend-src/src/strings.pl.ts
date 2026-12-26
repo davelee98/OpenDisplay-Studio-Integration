@@ -42,6 +42,9 @@ export const polish: StringsOverride = {
     enterGroup: "Wejdź do grupy",
     exitGroup: "Wyjdź z grupy",
     convertWidget: "Zamień na elementy…",
+    saveTemplate: "Zapisz jako szablon…",
+    renameTemplate: "Zmień nazwę…",
+    deleteTemplate: "Usuń…",
     exportGroup: "Eksportuj jako plik",
     insertGroup: "Wstaw z pliku…",
     deselect: "Odznacz",
@@ -958,6 +961,8 @@ export const polish: StringsOverride = {
     add: "Dodaj",
     properties: "Właściwości",
     close: "Zamknij panel",
+    height: "Wysokość panelu",
+    edit: "Edytuj",
   },
 
   library: {
@@ -1034,6 +1039,62 @@ export const polish: StringsOverride = {
     widget: "Widżet",
     reorderTitle: "Zmień kolejność warstwy",
     reorder: (name: string): string => `Zmień kolejność: ${name}`,
+  },
+
+  templates: {
+    title: "Szablony",
+    unnamed: "Szablon bez nazwy",
+    name: "Nazwa",
+    empty:
+      "Nie ma jeszcze szablonów. Wybierz „Zapisz jako szablon…” w menu kontekstowym grupy.",
+    unreadable:
+      "Nie można odczytać szablonów. Plik pozostaje bez zmian, więc nie można zapisać " +
+      "żadnego, dopóki plik nie zostanie naprawiony lub przywrócony z kopii zapasowej.",
+    hint: (name, size) =>
+      `${name}, ${size}. Kliknij lub przeciągnij, aby dodać kopię.`,
+    actionsFor: (name) => `Działania dla szablonu „${name}”`,
+    brokenTile: "Nie można użyć",
+    brokenHint: (name) =>
+      `Szablonu „${name}” nie można użyć. Kliknij, aby zobaczyć powód.`,
+    broken: (name, reason) =>
+      `Szablonu „${name}” nie można użyć: ${reason}. ` +
+      "W jego menu możesz go wyeksportować jako plik lub usunąć.",
+    save: {
+      heading: "Zapisz jako szablon",
+      body:
+        "Kopia grupy trafi do biblioteki, dla każdego dashboardu. " +
+        "Późniejsze zmiany w jednej nie zmienią drugiej.",
+      confirm: "Zapisz",
+    },
+    rename: {
+      heading: "Zmień nazwę szablonu",
+      body: "Grupy, które są już na dashboardzie, zachowają swoją nazwę.",
+      confirm: "Zmień nazwę",
+    },
+    delete: {
+      heading: (name) => `Usunąć szablon „${name}”?`,
+      body: "Tego nie można cofnąć. Dashboardy z jego kopią pozostaną bez zmian.",
+      confirm: "Usuń",
+    },
+    saved: (name) => `Zapisano szablon „${name}”`,
+    alsoSave: "Zapisz też jako szablon",
+    alsoFailed: (reason) =>
+      `Grupa została wstawiona, ale nie zapisano jej jako szablonu. ${reason}`,
+    placeUnknown:
+      "Szablon nie został zapisany, ponieważ Studio nie mogło ustalić, jak kontener " +
+      "rozmieszcza grupę. Spróbuj ponownie za chwilę.",
+    stopped:
+      "Szablon nie został wstawiony, ponieważ zajmujesz się już czymś innym. " +
+      "Możesz dodać go ponownie.",
+    failures: {
+      gone: "Ten szablon już nie istnieje.",
+      nameExists: "Istnieje już szablon o tej nazwie. Wybierz inną.",
+      nameMissing: "Wpisz nazwę, która nie jest za długa.",
+      tooMany: (limit) =>
+        `Może być najwyżej ${limit} szablonów. Najpierw usuń jeden.`,
+      tooLarge:
+        "Ta grupa jest za duża na szablon. Możesz wyeksportować ją jako plik.",
+    },
   },
 
   groupFile: {

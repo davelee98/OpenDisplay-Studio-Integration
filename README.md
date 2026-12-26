@@ -668,6 +668,21 @@ The file of a group cannot be imported as a dashboard, and a dashboard file cann
 group. Studio says where the file belongs. A dashboard can have at most 256 elements, so a group
 that does not fit in is refused.
 
+### Keep a group as a template
+
+To use a group again and again, right-click it in an Advanced dashboard and choose **Save as
+template…**. It then is under **Templates** in the library of every Advanced dashboard. Click or
+tap it to add a copy where the group was, or drag it to a place with a mouse. If a container that arranges its elements is
+selected, a click adds the copy to it. One undo removes it.
+
+The copy has the same entities as the group, and Studio does not ask for them again. A change of the
+copy does not change the template, and a deleted template leaves your dashboards as they are. Under
+**⋮** you can rename a template, export it as a file, or delete it. When Studio shows the questions
+of **Insert from file…**, you can also tick **Also save as template**.
+
+Studio keeps up to 100 templates in Home Assistant, so they are in its backups. A template that
+cannot be used any more stays in the list and says why when you click it.
+
 ## Keep a display up to date
 
 Give each display its usual dashboard, and Studio sends it again when something in it changes, such as
@@ -1029,6 +1044,12 @@ into a bar at the bottom. Tap **Add**, **Elements** or **Properties** to open on
 **Widgets** or **Properties**, and tap it again to close it. After you add something, its properties
 open by themselves. The menu button at the top left opens the menu of Home Assistant.
 
+Drag the short line at the top of a panel to make it higher, or fling it down to close the panel. A
+tap on the line changes the height too. While no panel is open, a bar under the picture shows what
+you selected: **Edit** opens its properties, **Delete** asks and then deletes it, and **×** lets go of
+it. In the lists, move one finger to scroll and tap an element to add or select it. To drag one out
+of a list, use a mouse.
+
 <p align="center">
   <img src="docs/images/basic-phone.webp" alt="The editor on a phone: the dashboard above, and below it the list of widgets over a bar with the tabs Layout, Widgets and Properties" width="300">
 </p>
@@ -1051,6 +1072,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Hide, Lock | tree buttons, context menu of the tree | Hide an element from the picture, or keep it from being moved |
 | Make group, Ungroup | <kbd>Ctrl</kbd> + <kbd>G</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Turn the selection into a group, or dissolve one |
 | Convert to elements… | context menus of a widget, not in Basic | Turn a widget into a group of the elements that it draws now, after asking. You can then edit each of them, but they no longer get new values |
+| Save as template… | context menus of a group or a container, not in Basic | Keep a copy in the [library](#keep-a-group-as-a-template) |
 | Export as file | context menus of a group or a container, not in Basic | Save it as a file for [another dashboard](#move-only-a-group) |
 | Insert from file… | library, under Containers, not in Basic | Put such a file in the dashboard |
 | Enter group, Exit group | <kbd>Enter</kbd> or double-click, <kbd>Esc</kbd> | Select the members of a group one by one |
@@ -1182,6 +1204,7 @@ It contains, under `data`:
 - the size and colors of each display
 - how many of the last sends ended in which way, for all displays together, and how much memory
   their pictures take. The pictures themselves are not in it.
+- how many group templates there are, and how many of them cannot be used
 - the structure of each dashboard: its size, language, time format and Draft or Ready status,
   the kinds of
   elements, where they are, their layout rules, and which fields have a template. For a widget,

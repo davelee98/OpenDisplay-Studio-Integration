@@ -26,6 +26,7 @@ import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
 import { framedAnswer, framedPicture } from "./dev-margins";
 import { refusal } from "./dev-refusal";
+import { MockTemplates } from "./dev-group-templates";
 import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
@@ -1548,9 +1549,11 @@ const drawnOnDisplay = (dashboard: Dashboard) => {
   return { imageUrl: framedPicture(imageUrl, display, framed.fit), ...framed };
 };
 const lastSends = new MockSends();
+const templates = new MockTemplates();
 const subscriptions = new Map([
   ["opendisplay_studio/subscribe_displays", displays.subscribe],
   ["opendisplay_studio/subscribe_sends", lastSends.subscribe],
+  ["opendisplay_studio/subscribe_group_templates", templates.subscribe],
 ]);
 const subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] = (
   callback,
@@ -1949,6 +1952,8 @@ const hass: HomeAssistant = {
       removeStored(String(message.dashboard_id));
       return {} as T;
     }
+    const answer = templates.answer(message);
+    if (answer) return answer as T;
     throw new Error(`Unsupported command ${String(message.type)}`);
   },
 };
@@ -2014,6 +2019,8 @@ declare global {
         MockDisplays,
         "change" | "loseSchedules" | "refuse" | "listening"
       >;
+      /** The group templates that are stored. */
+      templates: Pick<MockTemplates, "set" | "lose" | "listening">;
       /** What the backend remembers of the last sends to each display. */
       lastSends: Pick<
         MockSends,
@@ -2082,6 +2089,7 @@ window.__ODS_E2E__ = {
   },
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,
+  templates,
   lastSends,
 };
 

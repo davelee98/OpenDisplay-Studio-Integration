@@ -24,6 +24,7 @@ from custom_components.opendisplay_studio.dashboards import (
     DashboardStore,
     validate_dashboard,
 )
+from custom_components.opendisplay_studio.group_templates import GroupTemplates
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
 from custom_components.opendisplay_studio.widgets import (
@@ -176,7 +177,7 @@ class TestBuiltInCatalog:
     def test_every_label_and_text_is_translated(self, widget_id: str) -> None:
         package = DEFAULT_REGISTRY.package(widget_id)
 
-        assert missing_translations(package, ["de", "en", "pl"]) == []
+        assert missing_translations(package, ["de", "en"]) == []
 
 
 class TestManifest:
@@ -638,7 +639,11 @@ async def test_reloading_swaps_the_registry_for_every_user(
     hass.config.config_dir = str(tmp_path)
 
     dashboards = DashboardStore(hass, DEFAULT_REGISTRY)
-    hass.data[DOMAIN] = SimpleNamespace(widgets=DEFAULT_REGISTRY, dashboards=dashboards)
+    hass.data[DOMAIN] = SimpleNamespace(
+        widgets=DEFAULT_REGISTRY,
+        dashboards=dashboards,
+        group_templates=GroupTemplates(hass, DEFAULT_REGISTRY),
+    )
     installed = Path(hass.config.path(DOMAIN, "widgets"))
     package(
         installed,

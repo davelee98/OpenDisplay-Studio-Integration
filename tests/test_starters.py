@@ -80,14 +80,19 @@ def english_texts(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+ENGLISH = {entry["id"]: english_texts(entry) for entry in INDEX}
+# What the file of each language holds.
+TRANSLATED = {
+    language: json.loads(
+        (STARTER_DIRECTORY / "translations" / f"{language}.json").read_text("utf-8")
+    )
+    for language in ("de", "pl")
+}
+# What is shown. Polish may lack a starter, which is in English then.
 TEXTS = {
-    "en": {entry["id"]: english_texts(entry) for entry in INDEX},
-    **{
-        language: json.loads(
-            (STARTER_DIRECTORY / "translations" / f"{language}.json").read_text("utf-8")
-        )
-        for language in ("de", "pl")
-    },
+    "en": ENGLISH,
+    "de": TRANSLATED["de"],
+    "pl": ENGLISH | TRANSLATED["pl"],
 }
 
 # `frontend-src/src/display-profiles.test.ts` keeps these the sizes of the displays the
@@ -268,7 +273,7 @@ class TestTexts:
     # The same word in the other language.
     SAME_AS_ENGLISH: ClassVar = {"de": {"Agenda"}, "pl": {"Agenda"}}
 
-    def flat(self, language: str) -> dict[tuple[str, ...], str]:
+    def flat(self, texts: dict[str, Any]) -> dict[tuple[str, ...], str]:
         found = {}
 
         def collect(part: Any, path: tuple[str, ...]) -> None:
@@ -278,15 +283,19 @@ class TestTexts:
             for key, value in part.items():
                 collect(value, (*path, key))
 
-        collect(TEXTS[language], ())
+        collect(texts, ())
         return found
 
+    def test_german_has_every_starter(self) -> None:
+        assert TRANSLATED["de"].keys() == ENGLISH.keys()
+
     @pytest.mark.parametrize("language", ["de", "pl"])
-    def test_a_language_has_every_text_and_nothing_in_english(
+    def test_a_translated_starter_has_every_text_and_nothing_in_english(
         self, language: str
     ) -> None:
-        english = self.flat("en")
-        own = self.flat(language)
+        translated = TRANSLATED[language]
+        english = self.flat({one: ENGLISH[one] for one in translated})
+        own = self.flat(translated)
 
         assert own.keys() == english.keys()
         same = {text for path, text in own.items() if text == english[path]}
@@ -728,6 +737,19 @@ class TestLoading:
                 TEXTS[texts][starter_id]["name"] for starter_id in STARTER_IDS
             ]
         assert caplog.text.count("Cannot read") == 1
+
+    def test_a_starter_without_polish_texts_is_in_english(
+        self, folder: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        texts = deepcopy(TRANSLATED["pl"])
+        del texts["bins"]
+        (folder / "translations" / "pl.json").write_text(json.dumps(texts))
+
+        polish = self.offered(folder, "pl")
+
+        assert polish["bins"]["name"] == ENGLISH["bins"]["name"]
+        assert polish["my-day"]["name"] == TEXTS["pl"]["my-day"]["name"]
+        assert "Cannot read" not in caplog.text
 
     @pytest.mark.parametrize(
         ("place", "wrong"),
