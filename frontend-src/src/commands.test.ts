@@ -46,6 +46,7 @@ const actions = (): CommandActions => ({
   nudge: vi.fn(),
   showShortcuts: vi.fn(),
   split: vi.fn(),
+  convertWidget: vi.fn(),
 });
 
 const key = (

@@ -41,6 +41,7 @@ export const polish: StringsOverride = {
     ungroup: "Rozgrupuj",
     enterGroup: "Wejdź do grupy",
     exitGroup: "Wyjdź z grupy",
+    convertWidget: "Zamień na elementy…",
     deselect: "Odznacz",
     copy: "Kopiuj",
     cut: "Wytnij",
@@ -1013,6 +1014,78 @@ export const polish: StringsOverride = {
     widget: "Widżet",
     reorderTitle: "Zmień kolejność warstwy",
     reorder: (name: string): string => `Zmień kolejność: ${name}`,
+  },
+
+  conversion: {
+    title: (name: string): string => `Zamienić „${name}” na elementy?`,
+    becomes: (count: number): string =>
+      count === 1
+        ? "Powstanie grupa z jednym elementem, który można edytować."
+        : `Powstanie grupa z ${count} elementami, które można edytować osobno.`,
+    curve: "Krzywa zmieni się w wiele krótkich linii.",
+    values: "Wartości pozostaną takie, jakie są teraz.",
+    valuesWithImage:
+      "Wartości pozostaną takie, jakie są teraz. " +
+      "Zmienić może się jeszcze tylko obraz wczytywany z adresu.",
+    keepsTemplate:
+      "Wyrażenie pola „Widoczność” pozostanie, " +
+      "więc grupa nadal może się pojawiać i znikać.",
+    canUndo: "Możesz to cofnąć.",
+    convert: "Zamień",
+    preparing: "Przygotowywanie elementów…",
+    noAnswer: (name: string): string =>
+      `Nie było odpowiedzi, więc „${name}” pozostaje bez zmian. ` +
+      "Spróbuj ponownie, gdy Home Assistant znów będzie dostępny.",
+    stopped: (name: string): string =>
+      `„${name}” pozostaje bez zmian, ponieważ w międzyczasie zajęto się czymś innym. ` +
+      "Możesz spróbować ponownie.",
+    failed: (name: string): string => `Nie udało się zamienić „${name}”`,
+    changed: (name: string): string =>
+      `Dashboard zmienił się w międzyczasie, więc „${name}” pozostaje bez zmian. ` +
+      "Spróbuj ponownie.",
+    sourcesMissing: (name: string): string =>
+      `Najpierw wybierz źródła dla „${name}”. Na razie nie ma czego zamieniać.`,
+    sourcesGone: (name: string, sources: string): string =>
+      `Nie można zamienić „${name}”, ponieważ w Home Assistant nie ma: ${sources}. ` +
+      "Najpierw wybierz inne źródła.",
+    oneSourceGone: (name: string): string =>
+      `Nie można zamienić „${name}”, ponieważ brakuje jednego ze źródeł. ` +
+      "Najpierw wybierz inne.",
+    nothing: (name: string): string =>
+      `„${name}” nic teraz nie rysuje, więc nie ma czego zamieniać.`,
+    tooMany: (name: string, count: string, room: string): string =>
+      `Liczba elementów w „${name}”: ${count}. ` +
+      `W tym dashboardzie zmieści się jeszcze: ${room}.`,
+    tooSlow: (name: string, seconds: string): string =>
+      `Nie zamieniono „${name}”, ponieważ trwa to dłużej niż ${seconds} s.`,
+    notStorable: (name: string, reason: string): string =>
+      `Nie można zamienić „${name}”. ${reason}`,
+    reasons: {
+      outOfRange: (
+        type: string,
+        field: string,
+        value: string,
+        minimum: string,
+        maximum: string
+      ): string =>
+        `Pole „${field}” elementu typu „${type}” miałoby wartość ${value}. ` +
+        `Dozwolony zakres: od ${minimum} do ${maximum}.`,
+      invalidField: (type: string, field: string): string =>
+        `Element typu „${type}” nie może zapisać pola „${field}”.`,
+      unknownType: (type: string): string => `Nie ma elementu typu „${type}”.`,
+      looksDifferent: "Elementy wyglądałyby inaczej.",
+      elementLooksDifferent: (type: string): string =>
+        `Element typu „${type}” wyglądałby inaczej.`,
+      cannotBeDrawn: (type: string): string =>
+        `Elementu typu „${type}” nie można narysować osobno.`,
+      liveData: "Wykres nadal pokazywałby nowe dane.",
+      template:
+        "Wyrażenie pola „Widoczność” musi być jednym {{ … }}, bo grupa może mieć tylko takie.",
+      tooDeep: (most: string): string =>
+        `Największa liczba poziomów kontenerów to ${most}.`,
+      otherLayout: "Kontener wokół inaczej ułożyłby wtedy swoje elementy.",
+      invalidDashboard: "Dashboard z tymi elementami byłby nieprawidłowy.",
+    },
   },
 
   inspector: {

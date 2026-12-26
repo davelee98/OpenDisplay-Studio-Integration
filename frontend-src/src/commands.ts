@@ -27,6 +27,7 @@ export type CommandId =
   | "ungroup"
   | "enter-group"
   | "exit-group"
+  | "convert-widget"
   | "deselect"
   | "copy"
   | "cut"
@@ -68,6 +69,8 @@ export interface CommandContext {
   /** Whether the item is a group that can be entered, and whether one is entered now. */
   canEnter?: boolean;
   entered?: boolean;
+  /** Whether the item is an Inklet that is installed and has the sources it needs. */
+  canConvert?: boolean;
   /** What aligning and spacing out measure against: the selection, or the parent. */
   alignTo?: AlignTarget;
   /** Whether something is on the clipboard. */
@@ -92,6 +95,8 @@ export interface CommandActions {
   ungroup(itemId: string): void;
   enterGroup(itemId: string): void;
   exitGroup(): void;
+  /** Asks whether an Inklet may become the elements that it draws now. */
+  convertWidget(itemId: string): void;
   deselect(): void;
   copy(itemIds: string[]): void;
   cut(itemIds: string[]): void;
@@ -185,6 +190,11 @@ const canAlign = (context: CommandContext): boolean => {
 const canDistribute = (context: CommandContext): boolean =>
   movableCount(context) >=
   MINIMUM_ITEMS.distribute[context.alignTo ?? "selection"];
+
+const isOneAdvancedWidget = (context: CommandContext): boolean =>
+  !context.basic &&
+  context.item?.kind === "widget" &&
+  targetsOf(context).length === 1;
 
 /** Runs `run` with the ids of the targets, unless there are none. */
 const withTargets = (
@@ -503,6 +513,19 @@ const EDITOR_COMMANDS: Command[] = [
     run: (_context, actions) => actions.exitGroup(),
   },
   {
+    id: "convert-widget",
+    group: "group",
+    label: () => strings.commands.convertWidget,
+    icon: () => "mdi:puzzle-remove-outline",
+    shortcuts: [],
+    isEnabled: (context) =>
+      isOneAdvancedWidget(context) && Boolean(context.canConvert),
+    isRelevant: isOneAdvancedWidget,
+    run: ({ item }, actions) => {
+      if (item) actions.convertWidget(item.id);
+    },
+  },
+  {
     id: "deselect",
     group: "edit",
     label: () => strings.commands.deselect,
@@ -728,7 +751,7 @@ export const CANVAS_MENU: MenuLayout = [
   ["copy", "cut", "paste", "duplicate"],
   ["delete-item"],
   ["bring-to-front", "send-to-back"],
-  ["group", "ungroup", "enter-group", "exit-group"],
+  ["group", "ungroup", "enter-group", "exit-group", "convert-widget"],
 ];
 
 export const TREE_MENU: MenuLayout = [
@@ -737,7 +760,7 @@ export const TREE_MENU: MenuLayout = [
   ["toggle-hidden", "toggle-locked"],
   ["delete-item"],
   ["rename"],
-  ["group", "ungroup", "enter-group", "exit-group"],
+  ["group", "ungroup", "enter-group", "exit-group", "convert-widget"],
 ];
 
 export const EMPTY_CANVAS_MENU: MenuLayout = [["paste", "paste-here"]];

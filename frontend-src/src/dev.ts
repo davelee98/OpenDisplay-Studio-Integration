@@ -48,7 +48,8 @@ import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { createPrimitive } from "./primitives";
-import { allItems, findItem, isAutomatic } from "./tree";
+import { allItems, findItem, isAutomatic, locate } from "./tree";
+import { mockConvertedWidget } from "./dev-conversion";
 import { optionDefaults, widgetsAwaitingSources } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
@@ -1812,6 +1813,17 @@ const hass: HomeAssistant = {
       if (container?.kind !== "container") throw notFound();
       const bounds = itemBounds(dashboard);
       return mockFreedContainer(container, bounds, storedBounds) as T;
+    }
+    if (message.type === "opendisplay_studio/convert_widget") {
+      const { items } = message.dashboard as Dashboard;
+      const item = findItem(items, String(message.item_id));
+      if (item?.kind !== "widget") throw notFound();
+      const bounds = itemBounds(message.dashboard as Dashboard)[item.id];
+      const { x, y } = locate(items, item.id)?.offset ?? { x: 0, y: 0 };
+      const frame = { ...bounds, x: bounds.x - x, y: bounds.y - y };
+      return {
+        container: mockConvertedWidget(item, frame, primitiveDefinitions),
+      } as T;
     }
     if (message.type === "opendisplay_studio/create_dashboard") {
       const sent = message.dashboard as Dashboard;
