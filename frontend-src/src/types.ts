@@ -493,12 +493,12 @@ export interface WidgetFieldDefinition {
   optional?: boolean;
   /** The one option that this one depends on, with the values it is shown for. */
   showWhen?: Record<string, WidgetValue[]>;
+  /** The data provider that reads what a source or a field of a pick holds. */
+  data?: string;
 }
 export interface WidgetSourceDefinition extends WidgetFieldDefinition {
   required: boolean;
   max: number;
-  /** The data provider that resolves the picks on the backend. */
-  data?: string;
   perSource: WidgetFieldDefinition[];
 }
 export interface WidgetOptionSection {

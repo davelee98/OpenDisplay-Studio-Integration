@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Compare your rooms in a table. The new widget Table has a row for each room or thing, with a name
+  and up to four values, such as the temperature, the humidity and the battery. Name the columns, add
+  icons, and let it add up a column, such as the power of all rooms. When space is short, a number is
+  never cut: names get shorter first, then the columns on the right go.
+- Change an entity of an Inklet and keep its settings. A new entity in the place of another one takes
+  over the name, the icon, the color and the other columns of a table. Before, they were lost.
 - Show an attribute of an entity, such as the target temperature of a thermostat. Sensor card, Sensor
   list, Gauge and Thermometer have the new field "Attribute" for each entity, with Home Assistant's
   own list. The value has Home Assistant's word for it, or the usual unit, where Studio knows it. Web
@@ -46,6 +52,8 @@
   shows the settings of the view you chose, and History chart asks for hours only when it shows
   hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
   with `showWhen` in `widget.yml`.
+- For authors of Inklets: a field of a pick can hold an entity whose data your Inklet gets too. Give
+  the field `data` in `widget.yml`. The docs for authors tell how.
 - See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
   and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
   nothing to pick.

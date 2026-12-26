@@ -114,13 +114,31 @@ FIELD_SCHEMA: Final[dict[Any, Any]] = {
     vol.Required("selector"): _selector,
 }
 
+
+def check_pick_field(value: object) -> object:
+    """Refuse a field of a pick that reads data of several things at once."""
+    if isinstance(value, dict) and "data" in value:
+        config = next(iter(value["selector"].values()))
+        if isinstance(config, dict) and "multiple" in config:
+            message = "a field with data cannot pick several"
+            raise vol.Invalid(message, path=["selector"])
+    return value
+
+
+# With `data`, the provider reads what the field holds, as it does for the pick itself.
+PICK_FIELD_SCHEMA: Final = vol.Schema(
+    {**FIELD_SCHEMA, vol.Optional("data"): vol.All(str, vol.Length(min=1))}
+)
+
 SOURCE_SCHEMA: Final = vol.Schema(
     {
         **FIELD_SCHEMA,
         vol.Optional("required", default=False): bool,
         vol.Optional("max", default=10): vol.All(int, vol.Range(min=1, max=100)),
         vol.Optional("data"): vol.All(str, vol.Length(min=1)),
-        vol.Optional("perSource", default=list): [FIELD_SCHEMA],
+        vol.Optional("perSource", default=list): [
+            vol.All(PICK_FIELD_SCHEMA, check_pick_field)
+        ],
     }
 )
 
@@ -341,6 +359,13 @@ def _check_conditions(manifest: dict[str, Any], folder: str) -> None:
         if problem := _condition_problem(key, fields):
             message = f"{folder}/widget.yml: {place}: {problem}"
             raise ManifestError(message, place)
+
+
+def fields_with_data(source: dict[str, Any]) -> dict[str, str]:
+    """Return the fields of a pick whose entity is read, with their provider."""
+    return {
+        field["key"]: field["data"] for field in source["perSource"] if "data" in field
+    }
 
 
 def is_awaiting_source(manifest: dict[str, Any], picks: dict[str, Any]) -> bool:

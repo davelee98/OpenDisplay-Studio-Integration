@@ -27,7 +27,7 @@ display can fetch.
 - **Your own fonts.** Open Settings in the list of dashboards, drop in any `.ttf` or `.otf`
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
-- **Live widgets** include Sensor card, Sensor list, Status list, Sensor chart, History chart,
+- **Live widgets** include Sensor card, Sensor list, Table, Status list, Sensor chart, History chart,
   Gauge, Thermometer, Calendar, Agenda, Room status, Countdown, To-do list, School timetable,
   Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart.
   They read your entities, recorded history, calendars, tasks and forecasts.
@@ -388,6 +388,14 @@ The widgets that come with Studio:
       <b>Energy overview</b><br>
       Solar, grid, battery and home, now and today, from the energy dashboard of Home Assistant.
     </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="docs/widgets/images/table-1.png" alt="Table" width="360"><br>
+      <b>Table</b><br>
+      One row for each room or thing, with up to four values side by side, column titles and a total.
+    </td>
+    <td width="50%" valign="top" align="center"></td>
   </tr>
 </table>
 

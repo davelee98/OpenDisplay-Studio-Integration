@@ -131,6 +131,7 @@ class TestBuiltInCatalog:
             "sensor-chart",
             "history-chart",
             "sensor-list",
+            "table",
             "agenda",
             "weather",
             "school-timetable",

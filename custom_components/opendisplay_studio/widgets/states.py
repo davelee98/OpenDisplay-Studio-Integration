@@ -12,6 +12,7 @@ from typing import Any
 import yaml  # type: ignore[import-untyped]
 
 from custom_components.opendisplay_studio.data_providers.resolver import provider_params
+from custom_components.opendisplay_studio.widgets.manifest import fields_with_data
 from custom_components.opendisplay_studio.widgets.options import option_defaults
 
 LOGGER = logging.getLogger(__name__)
@@ -59,6 +60,24 @@ def with_datetimes(value: Any) -> Any:
 type State = dict[str, Any]
 
 
+def field_data_of(state: State, manifest: State) -> dict[str, list[State]]:
+    """Return the data of the entities in the fields of each pick, all of them."""
+    given = state.get("field_data", {})
+    found: dict[str, list[State]] = {}
+    for source in manifest["sources"]:
+        key = source["key"]
+        fields = fields_with_data(source)
+        if not fields:
+            continue
+        picks = state["sources"].get(key, [])
+        found[key] = given.get(key, [{} for _ in picks])
+        named = [{field for field in fields if pick.get(field)} for pick in picks]
+        if [set(values) for values in found[key]] != named:
+            message = f"field_data.{key} must have the data of every field of each pick"
+            raise ValueError(message)
+    return found
+
+
 def _filled(state: State, manifest: State) -> bool:
     """Use only complete scenarios. Never fetch data for an example pick."""
     if not isinstance(state["now"], datetime):
@@ -83,6 +102,7 @@ def _filled(state: State, manifest: State) -> bool:
             and (not isinstance(data[key], list) or len(data[key]) != len(picks))
         ):
             raise ValueError("unmatched data")
+    field_data_of(state, manifest)
     return True
 
 

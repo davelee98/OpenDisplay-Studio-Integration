@@ -6970,7 +6970,13 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 }, Il = (e) => Object.values(e.selector).some((e) => typeof e == "object" && !!e && "multiple" in e), Ll = (e, t) => {
 	let n = t.map((e) => e.id);
 	return Il(e) ? n : n[0] ?? "";
-}, Rl = (e, t) => (Array.isArray(t) ? t : [t]).filter((e) => typeof e == "string" && e !== "").map((t) => e.find((e) => e.id === t) ?? { id: t }), zl = (e, t, n, r) => {
+}, Rl = (e, t, n) => {
+	let r = (Array.isArray(n) ? n : [n]).filter((e) => typeof e == "string" && e !== ""), i = t.filter((e, t) => e.id !== r[t]), a = r.length === t.length && i.length === 1 ? i[0] : void 0, o = e.perSource.filter(El).map((e) => e.key), s = Object.fromEntries(Object.entries(a ?? {}).filter(([e]) => !o.includes(e)));
+	return r.map((e) => t.find((t) => t.id === e) ?? {
+		...s,
+		id: e
+	});
+}, zl = (e, t, n, r) => {
 	let i = new Set(r.perSource.map((e) => e.key));
 	return e.map((e) => {
 		if (e.id !== t) return e;
@@ -30222,7 +30228,7 @@ var qk = 340, Jk = 560, Yk = () => ({
 		let r = n.widget.sources[t.key] ?? [], i = e.detail.value[t.key];
 		H(this, "widget-picks-change", {
 			sourceKey: t.key,
-			picks: Rl(r, i)
+			picks: Rl(t, r, i)
 		});
 	}
 	reloadWidgets() {
@@ -30533,11 +30539,11 @@ var qk = 340, Jk = 560, Yk = () => ({
 			picks: zl(a, n, { [r]: i }, t)
 		});
 	}
-	renderPickFields(e, t, n) {
-		let r = typeof n.label == "string" && n.label ? n.label : n.id;
+	renderPickFields(e, t, n, r) {
+		let i = r === 0 && t.perSource.some((e) => e.data !== void 0), a = typeof n.label == "string" && n.label ? n.label : n.id;
 		return N`
-      <details class="pick-fields" data-pick=${n.id}>
-        <summary>${r}</summary>
+      <details class="pick-fields" data-pick=${n.id} ?open=${i}>
+        <summary>${a}</summary>
         <div class="value-fields">
           ${t.perSource.map((r) => this.renderWidgetField(r, n[r.key], (r, i) => this.setPickField(e, t, n.id, r, i), n.id))}
         </div>
@@ -30555,7 +30561,7 @@ var qk = 340, Jk = 560, Yk = () => ({
           .computeLabel=${$k}
           @value-changed=${(n) => this.onPicksChange(n, t, e)}
         ></ha-form>
-        ${t.perSource.length > 0 ? n.map((n) => this.renderPickFields(e, t, n)) : P}
+        ${t.perSource.length > 0 ? n.map((n, r) => this.renderPickFields(e, t, n, r)) : P}
       </div>
     `;
 	}

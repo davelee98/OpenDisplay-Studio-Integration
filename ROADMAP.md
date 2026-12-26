@@ -927,7 +927,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   (4.7).
 
   - [x] **9.13a** Agenda says how many events it leaves out.
-  - [ ] **9.13b** Table: rows with a name and up to four entities, column titles, a
+  - [x] **9.13b** Table: rows with a name and up to four entities, column titles, a
     total.
   - [ ] **9.13c** Sensor card: a second line and colors by state.
   - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.

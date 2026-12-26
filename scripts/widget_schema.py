@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     VERSION_PATTERN,
     WIDGET_API,
     WIDGET_ID_PATTERN,
+    check_pick_field,
 )
 
 OUTPUT = Path("examples/widgets/hello_world/widget.schema.json")
@@ -46,6 +47,8 @@ LEAF_RULES: dict[Any, dict[str, Any]] = {
         "minProperties": 1,
         "maxProperties": 1,
     },
+    # Not a rule that an editor can check: it depends on two keys.
+    check_pick_field: {},
     OPTION_SCHEMA.schema[SHOW_WHEN]: {
         "type": "object",
         "propertyNames": {"type": "string", "pattern": KEY_PATTERN.pattern},
