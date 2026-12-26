@@ -538,6 +538,13 @@ not drop the request of an automation that waits with newer data for the same da
 `Delivery` has the name of the dashboard but no ID. A `resent` entry is never put together with
 another one.
 
+In the panel, `ods-last-sends` opens `ods-sent-picture`, which needs only `hass`, the display and the
+send. It loads the picture when it is opened, turns it back by `rotation` and sends it with the
+`digest` of what is on the screen. `sent-picture.ts` is pure and has the problems and what can be done
+then. What became of the picture comes from a `DeliveryWatch` of its own, and what follows it from
+`afterSendText`, as after a send from the editor. The row that was opened stays in the list until the
+focus leaves it, although newer sends push it out.
+
 ### A display that cannot be updated
 
 `update_problems.py` (`UpdateProblems`) has a repair issue `cannot_update_<device ID>` for each

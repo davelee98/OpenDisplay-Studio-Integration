@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { newestFirst, sendRow } from "./last-sends";
+import { newestFirst, sendRow, type SendRow } from "./last-sends";
 import { clockOf, type Clock } from "./moment-text";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
@@ -11,6 +11,7 @@ import type {
   ScheduledDisplay,
   SendsNews,
 } from "./types";
+import "./ods-sent-picture";
 
 /** How many are there before the user asks for all. */
 const FIRST = 5;
@@ -73,6 +74,11 @@ export class OdsLastSends extends LitElement {
       time {
         flex: none;
       }
+      li:focus-visible,
+      h3:focus-visible {
+        outline: 2px solid var(--studio-accent);
+        outline-offset: 2px;
+      }
       .text-button {
         padding: 6px 0;
         cursor: pointer;
@@ -88,6 +94,37 @@ export class OdsLastSends extends LitElement {
   @property({ type: Boolean }) public isRefused = false;
 
   @state() private isShowingAll = false;
+  /** The send whose picture is shown, as it was told last. */
+  @state() private opened?: LastSend;
+  /** The row that the focus is in, or comes back to. It stays although newer ones push it out. */
+  @state() private heldId = "";
+
+  @query("li.held") private heldRow?: HTMLElement;
+  @query("h3") private heading?: HTMLElement;
+
+  protected willUpdate(): void {
+    const { opened, news } = this;
+    if (!opened) return;
+    this.opened = news?.sends.find(({ id }) => id === opened.id) ?? opened;
+  }
+
+  private open(send: LastSend): void {
+    this.heldId = send.id;
+    this.opened = send;
+  }
+
+  /** The focus goes back to the button by itself, unless that is gone meanwhile. */
+  private async closePicture(): Promise<void> {
+    this.opened = undefined;
+    await this.updateComplete;
+    if (this.shadowRoot?.activeElement) return;
+    (this.heldRow ?? this.heading)?.focus();
+  }
+
+  private onRowBlur(): void {
+    // The dialog has the focus then, and gives it back.
+    if (!this.opened) this.heldId = "";
+  }
 
   private onToggle(): void {
     this.isShowingAll = !this.isShowingAll;
@@ -97,10 +134,45 @@ export class OdsLastSends extends LitElement {
     this.requestUpdate();
   }
 
+  private renderPictureButton(
+    send: LastSend,
+    { dashboard, time }: SendRow
+  ): TemplateResult | typeof nothing {
+    if (send.picture !== "kept") return nothing;
+    const { show } = strings.displays.sentPicture;
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        aria-haspopup="dialog"
+        aria-label=${`${show}: ${dashboard}, ${time}`}
+        @click=${() => this.open(send)}
+      >
+        ${show}
+      </button>
+    `;
+  }
+
+  private renderPicture(): TemplateResult | typeof nothing {
+    if (!this.opened) return nothing;
+    return html`
+      <ods-sent-picture
+        .hass=${this.hass}
+        .display=${this.display}
+        .send=${this.opened}
+        @sent-picture-close=${this.closePicture}
+      ></ods-sent-picture>
+    `;
+  }
+
   private renderSend(send: LastSend, clock: Clock): TemplateResult {
     const row = sendRow(send, this.hass.states, clock);
     return html`
-      <li>
+      <li
+        class=${send.id === this.heldId ? "held" : ""}
+        tabindex="-1"
+        @focusout=${this.onRowBlur}
+      >
         <p class="what">
           <span class="dashboard">${row.dashboard}</span>
           <time datetime=${send.endedAt ?? send.at}>${row.time}</time>
@@ -113,6 +185,7 @@ export class OdsLastSends extends LitElement {
               `
             : nothing
         }
+        ${this.renderPictureButton(send, row)}
       </li>
     `;
   }
@@ -144,7 +217,10 @@ export class OdsLastSends extends LitElement {
     }
     const clock = clockOf(this.hass);
     const ordered = newestFirst(sends);
-    const shown = this.isShowingAll ? ordered : ordered.slice(0, FIRST);
+    const shown = ordered.filter(
+      ({ id }, index) =>
+        this.isShowingAll || index < FIRST || id === this.heldId
+    );
     return html`
       <ul>
         ${repeat(
@@ -168,10 +244,10 @@ export class OdsLastSends extends LitElement {
     const { news } = this;
     return html`
       <header>
-        <h3>${strings.displays.sends.title}</h3>
+        <h3 tabindex="-1">${strings.displays.sends.title}</h3>
         <p class="note" role="status">${this.stateText()}</p>
       </header>
-      ${news ? this.renderSends(news.sends) : nothing}
+      ${news ? this.renderSends(news.sends) : nothing} ${this.renderPicture()}
     `;
   }
 }

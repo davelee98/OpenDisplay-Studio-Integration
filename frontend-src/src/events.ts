@@ -90,6 +90,7 @@ export interface OdsEventMap {
   "schedule-change": { changes: Partial<DisplaySchedule> };
   "quiet-hours-change": { hours: QuietHours | null };
   "margins-save": { margins: Margins };
+  "sent-picture-close": undefined;
   "pause-change": { change: PauseChange };
   "update-offer-close": undefined;
   // settings of the open dashboard

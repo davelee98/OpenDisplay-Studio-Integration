@@ -1,4 +1,5 @@
 import { momentText, type Clock } from "./moment-text";
+import { goneText } from "./sent-picture";
 import { strings } from "./strings";
 import type { HomeAssistant, LastSend } from "./types";
 
@@ -12,7 +13,7 @@ export interface SendRow {
   dashboard: string;
   /** What became of it, and for an update why. */
   sentence: string;
-  /** Why something was tried that had no effect, how often, and when it began. */
+  /** Why something was tried that had no effect, how often, when it began, a lost picture. */
   note: string;
 }
 
@@ -90,7 +91,7 @@ const TELLS_WHY = new Set<string>([
   "unconfirmed",
 ]);
 
-const noteOf = (send: LastSend, clock: Clock, why?: string): string => {
+const historyOf = (send: LastSend, clock: Clock, why?: string): string => {
   const { count, at, endedAt, result } = send;
   const text = strings.displays.sends;
   if (count > 1) {
@@ -105,6 +106,11 @@ const noteOf = (send: LastSend, clock: Clock, why?: string): string => {
     ...(isWhyOpen ? [because(text.tried, why)] : []),
   ].join(". ");
 };
+
+const noteOf = (send: LastSend, clock: Clock, why?: string): string =>
+  [historyOf(send, clock, why), goneText(send.picture)]
+    .filter(Boolean)
+    .join(". ");
 
 /** What was sent, with the name that it had then. */
 const dashboardOf = ({ dashboardId, dashboardName }: LastSend): string => {

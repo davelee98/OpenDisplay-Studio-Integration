@@ -395,6 +395,32 @@ export const german: StringsOverride = {
       save_unconfirmed:
         "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist.",
     },
+    sentPicture: {
+      show: "Bild ansehen",
+      of: (time: string, display: string): string =>
+        `Bild von ${time} für ${display}`,
+      picture: "Das Bild, wie es gesendet wurde",
+      loading: "Das Bild wird geladen…",
+      loadFailed: "Das Bild konnte nicht geladen werden.",
+      tryAgain: "Erneut versuchen",
+      resend: "Noch einmal senden",
+      exact: (display: string, time: string): string =>
+        `${display} bekommt genau dieses Bild, mit den Daten von ${time}.`,
+      returns: (name: string): string =>
+        `„${name}“ kommt mit der nächsten Aktualisierung zurück.`,
+      unreachable:
+        "Home Assistant muss das Display erst erreichen, bevor du etwas senden kannst.",
+      gone: "Das Bild ist nicht mehr da.",
+      noRoom: "Das Bild ist nicht mehr da. Studio behält nur die neuesten.",
+      restarted:
+        "Das Bild ist nicht mehr da. Studio behält Bilder nur, bis Home Assistant neu startet.",
+      changed:
+        "Das wurde inzwischen erneut versucht, und es gibt ein neueres Bild. Sieh es dir an, bevor du es sendest.",
+      showNewer: "Neueres Bild ansehen",
+      noAnswer:
+        "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das Bild gesendet wurde. Sobald Home Assistant wieder da ist, steht es unter „Zuletzt gesendet“.",
+      failed: "Das Bild konnte nicht gesendet werden.",
+    },
     sends: {
       title: "Zuletzt gesendet",
       loading: "Die letzten Sendungen werden geladen…",

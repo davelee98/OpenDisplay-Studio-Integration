@@ -19,6 +19,7 @@ import type {
   SendingPreview,
   SendsNews,
   SentDashboard,
+  SentPicture,
   SentToDisplays,
   IconCatalog,
   GridLayout,
@@ -308,6 +309,32 @@ export const subscribeSends = (
     { type: "opendisplay_studio/subscribe_sends", device_id: deviceId },
     { resubscribe: false }
   );
+
+/** The picture of one of the last sends to a display, as the display got it. */
+export const sentPicture = (
+  hass: HomeAssistant,
+  deviceId: string,
+  sendId: string
+): Promise<SentPicture> =>
+  hass.callWS<SentPicture>({
+    type: "opendisplay_studio/sent_picture",
+    device_id: deviceId,
+    send_id: sendId,
+  });
+
+/** Sends that picture to the same display again. `digest` is that of the one on the screen. */
+export const resendPicture = (
+  hass: HomeAssistant,
+  deviceId: string,
+  sendId: string,
+  digest: string
+): Promise<Pick<SentDashboard, "delivery" | "isReplaced">> =>
+  hass.callWS({
+    type: "opendisplay_studio/resend_picture",
+    device_id: deviceId,
+    send_id: sendId,
+    digest,
+  });
 
 /** Changes what a display shows by itself. What is left out stays as it is. */
 export const setDisplaySchedule = async (

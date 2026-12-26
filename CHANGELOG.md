@@ -34,10 +34,11 @@
 - Send the open dashboard to several displays at once. When other displays have the same size, a
   small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
   result for each. A dashboard without a display can be sent this way too.
-- Studio now remembers the pictures that it sent last, so that you can send one again exactly as it
-  was. The button for that follows in the panel. The pictures stay in the memory of Home Assistant
-  until it restarts, and Studio never writes them to a file. "Last sends" also keeps the last update
-  that is known to have reached the display, however many failed since.
+- Look at the pictures that Studio sent last, and send one again exactly as it was, with the data of
+  then. "Show the picture" is in the last sends of each display, in the settings under Displays. The
+  pictures stay in the memory of Home Assistant until it restarts, and Studio never writes them to a
+  file. "Last sends" also keeps the last update that is known to have reached the display, however
+  many failed since.
 - Studio can tell the condition of each display: battery, signal, last contact, whether it can be
   reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
   as a warning. The page that shows it follows in the panel.

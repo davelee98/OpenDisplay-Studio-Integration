@@ -399,6 +399,34 @@ export const strings = {
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
     /** The list of the last sends in the card. */
+    /** The picture of one of the last sends. */
+    sentPicture: {
+      show: "Show the picture",
+      of: (time: string, display: string): string =>
+        `Picture of ${time} for ${display}`,
+      picture: "The picture as it was sent",
+      loading: "Loading the picture…",
+      loadFailed: "The picture could not be loaded.",
+      tryAgain: "Try again",
+      resend: "Send again",
+      exact: (display: string, time: string): string =>
+        `${display} gets exactly this picture, with the data of ${time}.`,
+      returns: (name: string): string =>
+        `“${name}” returns with the next update.`,
+      unreachable:
+        "Home Assistant has to reach the display before you can send to it.",
+      gone: "The picture is no longer there.",
+      noRoom:
+        "The picture is no longer there. Studio keeps only the latest ones.",
+      restarted:
+        "The picture is no longer there. Studio keeps pictures only until Home Assistant restarts.",
+      changed:
+        "This send was tried again meanwhile and has a newer picture now. Look at it before you send it.",
+      showNewer: "Show the newer picture",
+      noAnswer:
+        "No answer came, so Studio does not know whether the picture was sent. The last sends show it once Home Assistant is back.",
+      failed: "The picture could not be sent.",
+    },
     sends: {
       title: "Last sends",
       loading: "Loading the last sends…",
