@@ -662,7 +662,14 @@ this on, and nothing turns on by itself:
 **Displays** has a card for each display. It has the switch **Keep up to date**, and shows when the last
 picture arrived, what waits and why. **Last sends** answers why a display changed, or why it did not:
 each of the last 20 sends of Studio has a sentence such as "Updated because Outside temperature
-changed" or "Not sent: the picture is the same". Under **More** you find:
+changed" or "Not sent: the picture is the same".
+
+**Show the picture** in the last sends opens what was sent then, and **Send again** sends exactly this
+picture to the same display, with the data of then. If the display is kept up to date, its usual
+dashboard returns with the next update. Studio keeps these pictures in the memory of Home Assistant
+only, 16 MB for all displays together. After a restart they are gone, and the row says so.
+
+Under **More** you find:
 
 | Setting | At first | What it does |
 |---|---|---|
@@ -690,7 +697,8 @@ Good to know:
 - **A low battery shows in the picture.** When the battery of a display has 15 % or less, a small
   battery appears in the top right corner, over the dashboard. It goes away once the battery has 20 %
   again. Both come with the next update, at the latest after the longest interval. The editor shows
-  the mark for the display of the dashboard. It is not in your dashboard or in exported files.
+  the mark for the display of the dashboard. It is not in your dashboard or in exported files. To turn
+  it off for a display, open **More** on its card and turn off **Show when the battery is low**.
 - **A Status strip updates the display at every check.** Its time is always new, so the picture is
   never the same. Choose a longer longest interval if the display runs on a battery.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
@@ -901,9 +909,9 @@ even with `force` or with **Send now**. After the pause Studio goes on. If somet
 meanwhile, the display then gets one picture with the data of now. The shortest interval and quiet
 hours still count.
 
-- **What you send yourself still goes out at once**: from the editor, and with **Dashboard** or
-  **Send now** in Home Assistant. The pause goes on, and the editor says that the picture stays until
-  it ends.
+- **What you send yourself still goes out at once**: from the editor, with **Send again** in the last
+  sends, and with **Dashboard** or **Send now** in Home Assistant. The pause goes on. The editor, or
+  the dialog with the picture, says that the picture stays until it ends.
 - **Automations get the answer `paused`** from the action `opendisplay_studio.send_dashboard`. It is
   no error, and what they asked for is not sent later. Last sends shows "Not sent: the display is
   paused". The action still fails if OpenDisplay has not loaded the display, or if the dashboard has

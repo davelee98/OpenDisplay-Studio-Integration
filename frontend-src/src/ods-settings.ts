@@ -189,7 +189,7 @@ export class OdsSettings extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
-  @property({ attribute: false }) public marginsSaved?: (
+  @property({ attribute: false }) public picturesOutdated?: (
     deviceId: string
   ) => void;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
@@ -275,7 +275,7 @@ export class OdsSettings extends LitElement {
           .hass=${this.hass}
           .dashboards=${this.dashboards}
           .tell=${this.tell}
-          .marginsSaved=${this.marginsSaved}
+          .picturesOutdated=${this.picturesOutdated}
         ></ods-settings-displays>
       `;
     }

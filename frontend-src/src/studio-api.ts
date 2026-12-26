@@ -20,6 +20,7 @@ import type {
   SendingPreview,
   SendsNews,
   SentDashboard,
+  SentPicture,
   SentToDisplays,
   IconCatalog,
   GridLayout,
@@ -325,6 +326,32 @@ export const subscribeSends = (
     { resubscribe: false }
   );
 
+/** The picture of one of the last sends to a display, as the display got it. */
+export const sentPicture = (
+  hass: HomeAssistant,
+  deviceId: string,
+  sendId: string
+): Promise<SentPicture> =>
+  hass.callWS<SentPicture>({
+    type: "opendisplay_studio/sent_picture",
+    device_id: deviceId,
+    send_id: sendId,
+  });
+
+/** Sends that picture to the same display again. `digest` is that of the one on the screen. */
+export const resendPicture = (
+  hass: HomeAssistant,
+  deviceId: string,
+  sendId: string,
+  digest: string
+): Promise<Pick<SentDashboard, "delivery" | "isReplaced">> =>
+  hass.callWS({
+    type: "opendisplay_studio/resend_picture",
+    device_id: deviceId,
+    send_id: sendId,
+    digest,
+  });
+
 /** Changes what a display shows by itself. What is left out stays as it is. */
 export const setDisplaySchedule = async (
   hass: HomeAssistant,
@@ -348,6 +375,19 @@ export const setDisplayMargins = async (
     type: "opendisplay_studio/set_display_margins",
     device_id: deviceId,
     margins,
+  });
+};
+
+/** Chooses whether the pictures for a display show that its battery is low. */
+export const setDisplayBatteryMark = async (
+  hass: HomeAssistant,
+  deviceId: string,
+  shown: boolean
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/set_display_battery_mark",
+    device_id: deviceId,
+    shown,
   });
 };
 

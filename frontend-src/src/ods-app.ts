@@ -2040,7 +2040,17 @@ export class OdsApp extends LitElement {
   }
 
   private get deviceName(): string {
-    const deviceId = this.current?.display.deviceId;
+    return this.nameOf(this.current);
+  }
+
+  /** The display that the picture was drawn for. The dashboard may have another one by now. */
+  private get pictureDeviceName(): string {
+    return this.nameOf(this.preview?.composedFrom);
+  }
+
+  /** The name of the display of a dashboard, if it is known. */
+  private nameOf(dashboard: Dashboard | undefined): string {
+    const deviceId = dashboard?.display.deviceId;
     const { devices } = this.knownDisplays;
     return devices.find(({ id }) => id === deviceId)?.name ?? "";
   }
@@ -2848,7 +2858,7 @@ export class OdsApp extends LitElement {
     }
   }
   /** The open dashboard gets a new picture. Nothing in it changes, so it stays saved. */
-  private readonly drawBesideMargins = (deviceId: string): void => {
+  private readonly drawAgainFor = (deviceId: string): void => {
     if (this.current?.display.deviceId === deviceId) void this.composePreview();
   };
   private changeTab(tab: EditorTab): void {
@@ -4797,7 +4807,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .dashboards=${this.dashboards}
         .tell=${this.tellNews}
-        .marginsSaved=${this.drawBesideMargins}
+        .picturesOutdated=${this.drawAgainFor}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         @settings-close=${this.showGallery}
@@ -4836,7 +4846,7 @@ export class OdsApp extends LitElement {
     return html`
       <ods-canvas
         .dashboard=${dashboard}
-        .displayName=${this.deviceName}
+        .displayName=${this.pictureDeviceName}
         .preview=${this.preview}
         .policy=${this.policy}
         .widgets=${this.widgets}
@@ -4885,6 +4895,7 @@ export class OdsApp extends LitElement {
         .widgetDefinition=${this.selectedDefinition}
         .primitives=${this.primitives}
         .preview=${this.preview}
+        .displayName=${this.pictureDeviceName}
         .policy=${this.policy}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}

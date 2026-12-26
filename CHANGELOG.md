@@ -6,6 +6,12 @@
   into a group of texts, icons and shapes that look the same, with the values of that moment. They
   no longer get new values. Studio asks first, and one undo brings the Inklet back. If it cannot be
   done, Studio tells the reason. Only in Advanced dashboards.
+- Move small elements on the canvas. Drag a selected icon, a short text or a thin rectangle by its
+  middle and it moves, at every zoom and also with a finger. Before, it often became larger instead.
+  The squares that change the size now stand further out on a small element. A short line and a small
+  polygon keep their points, so with a mouse drag them beside the points.
+- The frame, the handles and the guides on the canvas have the colors of your Home Assistant theme.
+  Beside the main color is a black or white line, so that the frame shows on every picture.
 - Show a value as a bar. The Gauge has the new style "Bar", lying or standing, with its minimum and
   maximum and the colors of its ranges. A Sensor list can show a bar beside each value with "Show
   bars", all on one scale, to compare the temperatures of rooms. Gauges and lists you already have do
@@ -43,17 +49,19 @@
 - Send the open dashboard to several displays at once. When other displays have the same size, a
   small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
   result for each. A dashboard without a display can be sent this way too.
-- Studio now remembers the pictures that it sent last, so that you can send one again exactly as it
-  was. The button for that follows in the panel. The pictures stay in the memory of Home Assistant
-  until it restarts, and Studio never writes them to a file. "Last sends" also keeps the last update
-  that is known to have reached the display, however many failed since.
+- Look at the pictures that Studio sent last, and send one again exactly as it was, with the data of
+  then. "Show the picture" is in the last sends of each display, in the settings under Displays. The
+  pictures stay in the memory of Home Assistant until it restarts, and Studio never writes them to a
+  file. "Last sends" also keeps the last update that is known to have reached the display, however
+  many failed since.
 - Studio can tell the condition of each display: battery, signal, last contact, whether it can be
   reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
   as a warning. The page that shows it follows in the panel.
 - See on the display itself that its battery is low. From 15 % on, a small battery appears in the top
   right corner of the picture, until the battery has 20 % again. It comes with the next update, so it
-  costs one more picture when the battery gets low and one after charging. A switch for each display
-  follows in the panel.
+  costs one more picture when the battery gets low and one after charging. You can turn it off for
+  each display, in the settings under Displays, where the card also says when the battery is low. The
+  editor says whose battery it is.
 <!-- Do not release this entry before roadmap step 18.3b: until then a display with a Status strip
      gets a new picture at every check. Then remove the bold part, what follows it and this note. -->
 - See on the display when its picture was made, with the battery and signal of that display. The new

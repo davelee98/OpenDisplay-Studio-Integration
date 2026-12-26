@@ -13,6 +13,7 @@ import {
 } from "./display-schedules";
 import { inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
+import type { GuideNews } from "./guide-session";
 import type { DisplaySave } from "./display-saves";
 import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
@@ -69,6 +70,19 @@ export class OdsDisplayCard extends LitElement {
         color: var(--studio-muted);
         font-size: 12px;
       }
+      header .battery-low {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--studio-text);
+        font-weight: 700;
+      }
+      .battery-low ha-icon {
+        --mdc-icon-size: 16px;
+        width: 16px;
+        height: 16px;
+        color: var(--warning-color);
+      }
       dl {
         display: grid;
         gap: 8px;
@@ -114,8 +128,13 @@ export class OdsDisplayCard extends LitElement {
   /** Why the last change was not stored. */
   @property() public failure = "";
   @property({ attribute: false }) public marginSave!: DisplaySave;
+  /** Why the last choice about the mark of a low battery was not stored. */
+  @property() public markFailure = "";
   /** There is none if Studio cannot read the pauses. */
   @property({ attribute: false }) public pauseSave?: DisplaySave;
+
+  /** Says in the page why a picture was not sent after its dialog was closed. */
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
   private readonly sends = new LiveWatch<SendsNews>(this, (connection, tell) =>
     api.subscribeSends(connection, this.display.deviceId, tell)
@@ -144,6 +163,12 @@ export class OdsDisplayCard extends LitElement {
     emit(this, "schedule-change", { changes: { [key]: minutes } });
   }
 
+  private onBatteryMark(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    const shown = Boolean(event.detail.value);
+    emit(this, "battery-mark-change", { shown });
+  }
+
   private onQuietHours(event: OdsEvent<"quiet-hours-change">): void {
     event.stopPropagation();
     const quietHours = event.detail.hours;
@@ -160,7 +185,19 @@ export class OdsDisplayCard extends LitElement {
       <header>
         <h2>${name}</h2>
         <p>${[...facts, strings.displays.power[power]].join(" · ")}</p>
+        ${this.renderLowBattery()}
       </header>
+    `;
+  }
+
+  private renderLowBattery(): TemplateResult | typeof nothing {
+    const { battery } = this.display;
+    if (!battery?.isLow) return nothing;
+    return html`
+      <p class="battery-low">
+        <ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>
+        ${strings.displays.battery.low(battery.level)}
+      </p>
     `;
   }
 
@@ -199,7 +236,7 @@ export class OdsDisplayCard extends LitElement {
         display.marginsError
           ? html`
               <ha-alert alert-type="warning">
-                ${strings.displays.marginsUnusable(display.isLoaded)}
+                ${strings.displays.pictureSettingsDamaged(display)}
               </ha-alert>
             `
           : nothing
@@ -350,6 +387,35 @@ export class OdsDisplayCard extends LitElement {
     `;
   }
 
+  private renderBatteryMark(): TemplateResult | typeof nothing {
+    const { battery } = this.display;
+    if (!battery) return nothing;
+    const { markLabel, markHelp } = strings.displays.battery;
+    const field: PrimitiveField = {
+      key: "batteryMark",
+      label: markLabel,
+      shape: "boolean",
+      section: "layout",
+    };
+    return html`
+      <div class="battery-mark">
+        <ods-value-field
+          .field=${field}
+          .value=${battery.isMarkShown}
+          @primitive-field-change=${this.onBatteryMark}
+        ></ods-value-field>
+        <p class="field-help">${markHelp}</p>
+        ${
+          this.markFailure
+            ? html`
+                <ha-alert alert-type="error">${this.markFailure}</ha-alert>
+              `
+            : nothing
+        }
+      </div>
+    `;
+  }
+
   private renderMore(): TemplateResult {
     const text = strings.displays;
     return html`
@@ -365,6 +431,7 @@ export class OdsDisplayCard extends LitElement {
             <span class="only">${text.studioOnly}</span>
             ${text.studioOnlyHelp}
           </p>
+          ${this.renderBatteryMark()}
           <ods-display-margins
             .display=${this.display}
             .dashboards=${this.dashboards}
@@ -382,6 +449,7 @@ export class OdsDisplayCard extends LitElement {
         .display=${this.display}
         .news=${this.sends.news}
         .isRefused=${this.sends.isRefused}
+        .tell=${this.tell}
       ></ods-last-sends>
     `;
   }

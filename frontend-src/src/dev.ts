@@ -23,6 +23,7 @@ import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
 import { framedAnswer, framedPicture } from "./dev-margins";
+import { refusal } from "./dev-refusal";
 import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
@@ -74,6 +75,7 @@ import type {
   RenderWarning,
   SavedDashboard,
   StarterRequest,
+  SentDashboard,
   SentToDisplays,
 } from "./types";
 
@@ -1541,6 +1543,26 @@ const sentTo = (dashboard: Dashboard, deviceIds: string[]): SentToDisplays => ({
   ).map((item) => item.name),
 });
 
+/** What the backend answers when the picture of an earlier send is sent again. */
+const resend = (
+  message: Record<string, unknown>
+): Pick<SentDashboard, "delivery" | "isReplaced"> => {
+  const deviceId = String(message.device_id);
+  if (refusesSend(deviceId)) throw refusal("send_failed", REFUSED);
+  const { dashboardName } = lastSends.resend(
+    deviceId,
+    String(message.send_id),
+    String(message.digest)
+  );
+  // An old picture does not make the display up to date with its dashboard.
+  displays.change(deviceId, { lastDashboardId: undefined });
+  const delivery = deliveries.send(deviceId, {
+    dashboardId: "",
+    dashboardName,
+  });
+  return { delivery, isReplaced: false };
+};
+
 const hass: HomeAssistant = {
   language,
   connection: {
@@ -1637,6 +1659,15 @@ const hass: HomeAssistant = {
       if (error) return refuse("send_failed", error);
       return { sourcePrompts, delivery, isReplaced } as T;
     }
+    if (message.type === "opendisplay_studio/sent_picture") {
+      return lastSends.picture(
+        String(message.device_id),
+        String(message.send_id)
+      ) as T;
+    }
+    if (message.type === "opendisplay_studio/resend_picture") {
+      return resend(message) as T;
+    }
     if (message.type === "opendisplay_studio/send_to_displays") {
       return sentTo(
         message.dashboard as Dashboard,
@@ -1704,6 +1735,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_margins") {
       return displays.setMargins(message) as T;
     }
+    if (message.type === "opendisplay_studio/set_display_battery_mark") {
+      return displays.setBatteryMark(message) as T;
+    }
     if (
       message.type === "opendisplay_studio/pause_display" ||
       message.type === "opendisplay_studio/resume_display"
@@ -1745,6 +1779,9 @@ const hass: HomeAssistant = {
         .join("\n");
       return {
         ...drawnOnDisplay(dashboard),
+        ...(displays.needsBatteryMark(dashboard.display.deviceId) && {
+          batteryMark: true,
+        }),
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         exampleItems: widgetsAwaitingSources(
@@ -1921,7 +1958,10 @@ declare global {
         "change" | "loseSchedules" | "refuse" | "listening"
       >;
       /** What the backend remembers of the last sends to each display. */
-      lastSends: Pick<MockSends, "set" | "refuse" | "beLate" | "listening">;
+      lastSends: Pick<
+        MockSends,
+        "set" | "setPicture" | "refuse" | "beLate" | "listening"
+      >;
     };
   }
 }

@@ -18,6 +18,8 @@ interface Start {
   language?: string;
   tab?: string;
   settings?: string;
+  /** More for the address of the page. */
+  address?: string;
   card?: string;
 }
 
@@ -35,12 +37,13 @@ export const openDisplays = async (
     language = "en",
     tab = "Displays",
     settings = "Open settings",
+    address = "",
   }: Start = {}
 ) => {
   await page.clock.setFixedTime(NOW);
   await openWithDashboards(page, dashboards, {
     devices,
-    address: `/?lang=${language}`,
+    address: `/?lang=${language}${address}`,
   });
   await page.getByRole("button", { name: settings }).click();
   await page.getByRole("tab", { name: tab }).click();
