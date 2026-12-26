@@ -57,8 +57,9 @@ export const isHardOnBattery = (display: ScheduledDisplay): boolean =>
 
 /**
  * What to store for a change of the user, so that the settings fit together:
- * the first dashboard turns the updates on, and the longest interval is never the shorter
- * one. The backend starts from the defaults if it cannot use what is stored.
+ * the first dashboard turns the updates on, but not one that takes the place of a list, and
+ * the longest interval is never the shorter one. The backend starts from the defaults if it
+ * cannot use what is stored.
  */
 export const changesToStore = (
   display: ScheduledDisplay,
@@ -66,7 +67,8 @@ export const changesToStore = (
 ): Partial<DisplaySchedule> => {
   const before = scheduleOf(display);
   const changes = { ...change };
-  if (change.dashboardId && before.dashboardId === null) {
+  const hadNone = before.dashboardId === null && !before.list?.length;
+  if (change.dashboardId && hadNone) {
     changes.automatic = true;
   }
   const { minimumMinutes } = change;

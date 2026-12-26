@@ -27,7 +27,7 @@ from .margins import MOST_HIDDEN
 from .rule_checks import RuleChecks
 from .rules import RuleRefusedError
 from .schedule_changes import async_change_schedule
-from .schedule_store import default_minimum
+from .schedule_store import TurnTooShortError, default_minimum
 from .schedules import LONGEST_INTERVAL, LONGEST_MINUTES, MINIMUM_MINUTES
 from .send_checks import check_choice, known_name, ready_dashboard, refusal
 from .send_rules import MINIMUM_INTERVALS
@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 # What a user can change of a schedule. Its values are checked where they are stored.
 SCHEDULE_KEYS: Final = (
     "dashboardId",
+    "list",
     "automatic",
     "minimumMinutes",
     "longestMinutes",
@@ -153,6 +154,7 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
         "schedule": schedule and schedule.as_dict(),
         **({"error": error} if error else {}),
         "dashboard": _usual_dashboard(hass, device_id),
+        **studio.running_rules.places.describe(device_id),
         "defaults": {
             "minimumMinutes": _minutes(default_minimum(hass, device_id)),
             "longestMinutes": _minutes(LONGEST_INTERVAL),
@@ -187,6 +189,8 @@ def answered_errors(
         connection.send_error(msg["id"], str(err.translation_key), str(err))
     except RuleRefusedError as err:
         connection.send_error(msg["id"], err.code, str(err))
+    except TurnTooShortError as err:
+        connection.send_error(msg["id"], "turn_too_short", str(err))
     except DashboardValidationError as err:
         connection.send_error(msg["id"], invalid, str(err))
     except SaveUnconfirmedError as err:
@@ -260,6 +264,7 @@ def websocket_subscribe_displays(
         studio.dashboards.notify_on_change(tell),
         studio.auto_refresh.async_listen(tell),
         studio.running_rules.async_listen(tell),
+        studio.running_rules.places.async_listen(tell),
         studio.running_rules.limit.async_listen(tell),
         studio.armed_rules.async_listen(tell),
         studio.pending_sends.async_listen(tell),
@@ -297,8 +302,8 @@ async def websocket_set_display_schedule(
     """
     Change what a display shows by itself. What is left out stays as it is.
 
-    The first dashboard that is chosen turns the refreshing on, unless `automatic` says
-    otherwise.
+    The first dashboard or list that is chosen turns the refreshing on, unless
+    `automatic` says otherwise. A `list` is in use while there is no `dashboardId`.
     """
     device_id = msg["device_id"]
     changes: dict[str, Any] = {key: msg[key] for key in SCHEDULE_KEYS if key in msg}

@@ -166,6 +166,7 @@ class SentPictures:
         self._other_listeners: Listeners[()] = Listeners(
             "Could not tell of another sender"
         )
+        self._sender_listeners = Listeners[str]("Could not tell who sends to a display")
         self._request_count = 0
 
     @callback
@@ -182,6 +183,11 @@ class SentPictures:
     def async_listen_to_others(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
         """Call `listener` when something else sends to a display."""
         return self._other_listeners.add(listener)
+
+    @callback
+    def async_listen_to_senders(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
+        """Call `listener` with a display when `is_busy` may say something else."""
+        return self._sender_listeners.add(listener)
 
     def changed_by_others_at(self, device_id: str) -> datetime | None:
         """
@@ -265,16 +271,29 @@ class SentPictures:
         display = self._displays.get(device_id)
         return bool(display and display.open_uploads)
 
+    def is_busy(self, device_id: str) -> bool:
+        """Return whether a picture for this display is drawn or uploaded now."""
+        display = self._displays.get(device_id)
+        if display is None:
+            return False
+        # An upload goes on if whoever asked for it is stopped.
+        uploads = (upload.delivery.started_at for upload in display.open_uploads)
+        begun = (*uploads, *(begun_at for _, begun_at in display.senders))
+        now = dt_util.utcnow()
+        return any(not is_stuck(now, begun_at) for begun_at in begun)
+
     @contextmanager
     def sending(self, device_id: str, origin: Origin) -> Iterator[None]:
         """Note that somebody sends to a display, from the request to its end."""
         display = self._displays[device_id]
         sender = (origin, dt_util.utcnow())
         display.senders.append(sender)
+        self._sender_listeners.tell(device_id)
         try:
             yield
         finally:
             display.senders.remove(sender)
+            self._sender_listeners.tell(device_id)
 
     def sending_since(self, device_id: str, origin: Origin) -> datetime | None:
         """
@@ -421,6 +440,7 @@ class SentPictures:
             for older in replaced:
                 self.settle(older, "dropped", reason="replaced")
         self._tell(delivery)
+        self._sender_listeners.tell(delivery.device_id)
 
     def _note_shown(
         self,

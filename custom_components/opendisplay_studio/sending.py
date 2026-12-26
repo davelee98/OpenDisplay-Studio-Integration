@@ -153,6 +153,8 @@ class SendRequest(NamedTuple):
     is_for_usual: bool = False
     # Asked if the send is stopped before its upload: whether it begins again later.
     waits_again: Callable[[], bool] | None = None
+    # Called for each display once nothing more goes to it. The others may take longer.
+    note_end: Callable[[str], None] | None = None
     # Why Studio refreshes the display, for the log. Others are their own cause.
     cause: Cause | None = None
     # Whether somebody pressed a button that started a rule.
@@ -416,20 +418,23 @@ def _logged(
 @contextmanager
 def _noted_sending(
     hass: HomeAssistant, device_ids: list[str], origin: Origin
-) -> Iterator[None]:
+) -> Iterator[Callable[[str], None]]:
     """
     Keep those who go later away from displays to which somebody sends.
 
     They have to wait from the first moment on. Else one that begins while the picture
-    is drawn would come later, and that picture would never be sent.
+    is drawn would come later, and that picture would never be sent. What this gives
+    ends that for one display before the others.
     """
     sent_pictures = _sent_pictures(hass)
+    ends: dict[str, ExitStack] = {device_id: ExitStack() for device_id in device_ids}
     with ExitStack() as noted:
         # They end the other way round, so that the first one may go on first.
-        for device_id in reversed(device_ids):
-            noted.callback(_studio(hass).pending_sends.look_again, device_id)
-            noted.enter_context(sent_pictures.sending(device_id, origin))
-        yield
+        for device_id, end in reversed(ends.items()):
+            noted.push(end)
+            end.callback(_studio(hass).pending_sends.look_again, device_id)
+            end.enter_context(sent_pictures.sending(device_id, origin))
+        yield lambda device_id: ends[device_id].close()
 
 
 async def async_send_dashboard(
@@ -459,7 +464,8 @@ async def async_send_dashboard(
     far as the installed one offers that.
     """
     device_ids = list(device_ids)
-    with _noted_sending(hass, device_ids, request.origin):
+    with _noted_sending(hass, device_ids, request.origin) as note_end:
+        request = request._replace(note_end=note_end)
         return await _async_send(hass, dashboard, device_ids, request)
 
 
@@ -479,6 +485,8 @@ async def _async_send(
             outcome, (HomeAssistantError, Paused)
         ):
             log_refused(hass, device_id, outcome, dashboard)
+        if request.note_end is not None:
+            request.note_end(device_id)
     due = [device_id for device_id in device_ids if device_id not in outcomes]
     if not due:
         return SentDashboard(None, outcomes)
@@ -556,6 +564,8 @@ async def _async_send_due(
             begun_at,
             outcomes[device_id],
         )
+        if request.note_end is not None:
+            request.note_end(device_id)
     return rendered
 
 

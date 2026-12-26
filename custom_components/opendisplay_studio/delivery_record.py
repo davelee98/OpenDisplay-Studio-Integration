@@ -21,6 +21,9 @@ type DropReason = Literal["expired", "not_delivered", "replaced", "lost"]
 
 # OpenDisplay tells one time as a number and as text, which rounds it.
 SAME_MOMENT: Final = timedelta(microseconds=2)
+# Nothing of Studio happened before that, so an earlier time is damaged. Times near the
+# end of the calendar cannot be told in every time zone.
+YEARS: Final = range(2000, 9999)
 
 
 def as_moment(value: object) -> datetime | None:
@@ -35,6 +38,12 @@ def as_moment(value: object) -> datetime | None:
     except OverflowError, OSError, ValueError:
         return None
     return moment if moment.tzinfo else None
+
+
+def stored_time(value: object) -> datetime | None:
+    """Return a time that Studio stored, or None if it is damaged."""
+    moment = as_moment(value) if isinstance(value, str) else None
+    return moment if moment and moment.year in YEARS else None
 
 
 def is_same_moment(one: datetime | None, other: datetime | None) -> bool:

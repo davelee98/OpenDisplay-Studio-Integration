@@ -197,12 +197,16 @@ class UpdateProblems:
 
     @callback
     def _note_choice(self, device_id: str) -> None:
-        """Begin again for another dashboard, or with the refreshing or its end."""
+        """
+        Begin again for other dashboards, or with the refreshing or its end.
+
+        The next turn of a list is no choice of anybody.
+        """
         old = self._schedules.get(device_id, Schedule())
         new = self._studio.schedules.get(device_id) or Schedule()
         self._schedules[device_id] = new
         was_switched = old.is_automatic != new.is_automatic
-        if was_switched or old.dashboard_id != new.dashboard_id:
+        if was_switched or old.normal_dashboards != new.normal_dashboards:
             self._forget(device_id)
 
     @callback

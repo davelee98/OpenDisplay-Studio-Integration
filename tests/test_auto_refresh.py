@@ -955,6 +955,47 @@ class TestASleepingDisplay:
         await kept.until(1.3)
         assert len(displays.uploads) == 2
 
+    @pytest.mark.parametrize("what", ["choice", "switch"])
+    async def test_a_choice_does_not_wait_for_an_earlier_failure(
+        self, kept: Kept, displays: SleepingDisplays, what: str
+    ) -> None:
+        """All dashboards of a display share its failures, but the user wants it now."""
+        first, second = await kept.save(), await kept.save("Y")
+        displays.error = HomeAssistantError("BLE timeout")
+        await kept.show(first)
+        await kept.every_half_minute_until(30)
+        assert (kept.waits() or ("",))[0] == "retry"
+        displays.error = None
+        tries = len(displays.uploads)
+
+        if what == "choice":
+            await kept.show(second)
+        else:
+            await kept.show(first, automatic=False)
+            await kept.show(first, automatic=True)
+
+        assert kept.drawn[-1] == ("Y" if what == "choice" else "X")
+        assert len(displays.uploads) == tries + 1
+        assert kept.waits() is None
+
+    async def test_the_picture_of_a_person_is_no_reason_to_try_earlier(
+        self, kept: Kept, displays: SleepingDisplays, call: Call
+    ) -> None:
+        """That is only so for a list. Here no turn could be lost."""
+        x, y = await kept.save(), await kept.save("Y")
+        displays.error = HomeAssistantError("BLE timeout")
+        await kept.show(x)
+        await kept.every_half_minute_until(30)
+        waits = kept.waits()
+        assert waits is not None
+        displays.error = None
+
+        assert (await call("send_to_device", dashboard=y))["success"]
+        displays.wake(kept.home.hall)
+        await kept.settle()
+
+        assert kept.waits() == waits
+
     async def test_the_picture_of_another_sender_stays(
         self, hass: HomeAssistant, kept: Kept, displays: SleepingDisplays
     ) -> None:

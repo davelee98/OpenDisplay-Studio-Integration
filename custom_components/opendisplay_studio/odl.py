@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Final
 
+# Marks the elements with their item while elements are added and left out.
+ITEM_MARK: Final = "_studio_item"
+
 # The line breaks of a time format. `%%` comes first, because `%%n` is a plain "%n".
 LINE_BREAKS: Final = re.compile(r"%%|%n|\r?\n")
 

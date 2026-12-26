@@ -40,9 +40,9 @@ def hanging_rotation(hass: HomeAssistant, device_id: str) -> int:
 
 def _shown_dashboards(studio: OpenDisplayStudioData, device_id: str) -> Iterator[str]:
     """Go through what a display should show and what it showed, the newest first."""
-    schedule = studio.schedules.get(device_id)
-    if schedule is not None and schedule.dashboard_id is not None:
-        yield schedule.dashboard_id
+    normal_id = studio.schedules.normal_dashboard_id(device_id)
+    if normal_id is not None:
+        yield normal_id
     for send in studio.send_log.sends(device_id):
         if send.result in SHOWN:
             yield send.dashboard_id
