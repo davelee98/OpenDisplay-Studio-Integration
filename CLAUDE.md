@@ -35,7 +35,7 @@ Use `studio_v2` for this work in each checkout. Check the remote and branch befo
 Change reusable layout rules and their fixtures in `odl-layout`. Its `LAYOUT.md` defines
 the engine. Studio consumes the public Python API and keeps its own YAML validation and
 TypeScript types aligned. L0.2a is the approved pixel baseline for Studio integration.
-The native engine moves to `odl-taffy` under L0.2c. Raise Studio's pin only after wheel coverage
+The native engine is in `odl-taffy` since L0.2c. Raise Studio's pin only after wheel coverage
 passes L0.2c and L6.1. Record revisions and integration results here in the Studio repository.
 Each repository releases independently. Check installed versions and Studio's manifest
 before relying on a library change. The branch name alone does not select a dependency.
@@ -43,15 +43,17 @@ before relying on a library change. The branch name alone does not select a depe
 ## Always
 
 - **Standing approval for work branches.** Commit and push authorized changes to the assigned
-  work branch without asking again. Verify the remote and destination branch before pushing.
-  Never push to `main` or force-push. Update `studio_v2` through reviewed pull requests only.
+  work branch without asking again. In coordinated work the implementer commits and the
+  coordinator pushes. Verify the remote and destination branch before pushing. Never push to
+  `main` or force-push. Update `studio_v2` through reviewed pull requests only.
 - **Ask before** bumping versions, tagging or releasing.
 - **Easy for a beginner comes first** (V2). The Advanced editor follows the reference LVGL designer
   in `docs/design/`. Where the roadmap is silent, do the same as it does. If ODL makes that
   impossible, or it would be hard for a beginner, ask the user and record the answer under
   "Deviations from LVGL" in the roadmap.
-- **One change = one roadmap step.** Follow the order of the open phases in the roadmap, start a
-  phase only when the phases it depends on are done, and tick the step in the same change.
+- **One change = one roadmap step.** Prefer the order of the open phases in the roadmap. Start a
+  later step earlier only when everything it depends on is merged. Tick the step in the same
+  change.
 - **Log known limits.** Append each limit or defect that is known and accepted to the end of
   [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) in the same change. Do not read that file unless asked to.
 - **No Liquid, TRMNL, HTML or browser rendering.** Everything on a display is ODL drawn by
