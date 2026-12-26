@@ -40,6 +40,7 @@ from .panel import async_register_panel
 from .pauses import Pauses
 from .pending_sends import PendingSends, async_pace_sends
 from .rendering import OdlRenderService
+from .running_rules import RunningRules
 from .schedule_store import ScheduleStore
 from .send_action import async_register_send_action
 from .send_log import SendLog
@@ -65,6 +66,7 @@ class OpenDisplayStudioData:
     schedules: ScheduleStore
     display_settings: DisplaySettingsStore
     pauses: Pauses
+    running_rules: RunningRules
     display_batteries: DisplayBatteries
     bluetooth_contacts: BluetoothContacts
     auto_refresh: AutoRefresh
@@ -110,6 +112,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     await display_settings.async_load()
     pauses = Pauses(hass)
     await pauses.async_load()
+    running_rules = RunningRules(hass)
+    await running_rules.async_load()
     hass.data[DOMAIN] = OpenDisplayStudioData(
         cache=RenderCache(
             ttl_seconds=RENDER_CACHE_TTL_SECONDS,
@@ -124,6 +128,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         schedules=schedules,
         display_settings=display_settings,
         pauses=pauses,
+        running_rules=running_rules,
         display_batteries=DisplayBatteries(hass),
         bluetooth_contacts=BluetoothContacts(hass),
         auto_refresh=AutoRefresh(hass),

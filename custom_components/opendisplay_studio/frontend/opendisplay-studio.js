@@ -5269,6 +5269,8 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 			lastBecause: (e, t) => `${e}, last because ${t}`,
 			entityChanged: (e) => `${e} changed`,
 			anEntityChanged: "an entity changed",
+			ruleStarted: (e) => `the rule “${e}” started`,
+			ruleEnded: (e) => `the rule “${e}” was over`,
 			resent: (e) => e ? `somebody sent the picture of ${e} again` : "somebody sent an earlier picture again",
 			causes: {
 				person: "somebody asked for it",
@@ -5283,7 +5285,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 				chosen: `this dashboard was chosen or “${Jo}” was turned on`,
 				returned: "the display showed another picture before",
 				retry: "the last try did not work",
-				margins: "the margins of the display were changed"
+				margins: "the margins of the display were changed",
+				rule: "a rule started",
+				rule_ended: "what it showed for a while was over"
 			},
 			failures: {
 				dashboard_broken: "the dashboard is broken",
@@ -7858,6 +7862,8 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 			lastBecause: (e, t) => `${e}, zuletzt, weil ${t}`,
 			entityChanged: (e) => `sich ${e} geändert hat`,
 			anEntityChanged: "sich eine Entität geändert hat",
+			ruleStarted: (e) => `die Regel „${e}“ begonnen hat`,
+			ruleEnded: (e) => `die Regel „${e}“ zu Ende war`,
 			resent: (e) => e ? `jemand das Bild von ${e} erneut gesendet hat` : "jemand ein früheres Bild erneut gesendet hat",
 			causes: {
 				person: "jemand das wollte",
@@ -7872,7 +7878,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 				chosen: `dieses Dashboard gewählt oder „${pd}“ eingeschaltet wurde`,
 				returned: "das Display vorher ein anderes Bild gezeigt hat",
 				retry: "der letzte Versuch fehlgeschlagen ist",
-				margins: "die Ränder des Displays geändert wurden"
+				margins: "die Ränder des Displays geändert wurden",
+				rule: "eine Regel begonnen hat",
+				rule_ended: "zu Ende war, was es vorübergehend gezeigt hat"
 			},
 			failures: {
 				dashboard_broken: "Das Dashboard ist defekt",
@@ -9249,6 +9257,8 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 			lastBecause: (e, t) => `${e}, ostatnio dlatego, że ${t}`,
 			entityChanged: (e) => `zmieniła się encja ${e}`,
 			anEntityChanged: "zmieniła się encja",
+			ruleStarted: (e) => `rozpoczęła się reguła „${e}”`,
+			ruleEnded: (e) => `zakończyła się reguła „${e}”`,
 			resent: (e) => e ? `ktoś ponownie wysłał obraz z ${e}` : "ktoś ponownie wysłał wcześniejszy obraz",
 			causes: {
 				person: "ktoś o to poprosił",
@@ -9263,7 +9273,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 				chosen: `wybrano ten dashboard lub włączono „${gd}”`,
 				returned: "wyświetlacz pokazywał wcześniej inny obraz",
 				retry: "ostatnia próba się nie powiodła",
-				margins: "zmieniono marginesy wyświetlacza"
+				margins: "zmieniono marginesy wyświetlacza",
+				rule: "rozpoczęła się reguła",
+				rule_ended: "zakończyło się to, co pokazywał tymczasowo"
 			},
 			failures: {
 				dashboard_broken: "dashboard jest uszkodzony",
@@ -14326,8 +14338,10 @@ var xm = {
 		VS(r.reason, OS(o, n.language))
 	].join(" ");
 }, WS = (e, t) => {
-	let { dashboard: n, lastDashboardId: r } = e, i = n?.id === r;
-	if (!(n?.state !== "ready" || i)) return SS(e).automatic ? PS(e, t) : void 0;
+	let { dashboard: n, lastDashboardId: r, running: i } = e;
+	if (i && i.dashboardId !== n?.id) return;
+	let a = n?.id === r;
+	if (!(n?.state !== "ready" || a)) return SS(e).automatic ? PS(e, t) : void 0;
 }, GS = (e, t) => {
 	let n = SS(e);
 	return n.automatic && n.dashboardId === t;
@@ -27092,12 +27106,14 @@ var EA = {
 		}, e);
 	}
 }, LA = 3e5, RA = (e, t) => t !== null && Object.hasOwn(e, t) ? e[t] : void 0, zA = ({ cause: e, detail: t }, n, r) => {
-	let { causes: i, entityChanged: a, anEntityChanged: o, resent: s } = k.displays.sends;
-	if (e === "resent") return s(wx(t ?? "", r));
-	if (e !== "entity") return RA(i, e);
-	if (!t) return o;
+	let i = k.displays.sends, { causes: a, entityChanged: o, anEntityChanged: s } = i;
+	if (e === "resent") return i.resent(wx(t ?? "", r));
+	if (e === "rule" && t) return i.ruleStarted(t);
+	if (e === "rule_ended" && t) return i.ruleEnded(t);
+	if (e !== "entity") return RA(a, e);
+	if (!t) return s;
 	let c = n?.[t]?.attributes?.friendly_name;
-	return a(typeof c == "string" && c ? c : t);
+	return o(typeof c == "string" && c ? c : t);
 }, BA = (e, t) => t ? k.displays.sends.because(e, t) : e, VA = ({ reason: e, words: t }) => {
 	let { failures: n, saidWords: r, unknownReason: i } = k.displays.sends;
 	return e === "display_failed" && t ? r(t) : RA(n, e) ?? i;

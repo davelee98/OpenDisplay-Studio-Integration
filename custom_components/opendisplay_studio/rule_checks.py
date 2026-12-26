@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.core import CoreState, callback
-from homeassistant.exceptions import ServiceValidationError
 
 from .const import DOMAIN
 from .rule_triggers import (
@@ -16,7 +15,7 @@ from .rule_triggers import (
     uses_something_missing,
 )
 from .rules import DamagedRule, Rule, RuleRefusedError
-from .send_checks import check_choice, ready_dashboard
+from .send_checks import dashboard_problem
 
 if TYPE_CHECKING:
     from asyncio import Task
@@ -28,12 +27,6 @@ if TYPE_CHECKING:
 
     type RuleKey = tuple[str, str]
     type Triggers = list[dict[str, Any]]
-
-# What can be wrong with the dashboard of a rule. A display that is out of reach is no
-# reason: nobody knows whether the dashboard fits it.
-DASHBOARD_PROBLEMS: Final = frozenset(
-    {"dashboard_unknown", "dashboard_draft", "dashboard_broken", "display_size"}
-)
 
 
 class RuleChecks:
@@ -135,14 +128,6 @@ class RuleChecks:
 
     def _dashboard_problem(self, device_id: str, rule: Rule) -> str | None:
         if rule.dashboard_id is None:
-            schedule = self._studio.schedules.get(device_id)
-            has_normal_one = schedule is not None and schedule.dashboard_id is not None
-            return None if has_normal_one else "no_normal_dashboard"
-        dashboards = self._studio.dashboards
-        try:
-            dashboard = ready_dashboard(dashboards, rule.dashboard_id)
-            check_choice(self._hass, dashboard, device_id)
-        except ServiceValidationError as err:
-            problem = str(err.translation_key)
-            return problem if problem in DASHBOARD_PROBLEMS else None
-        return None
+            normal_id = self._studio.schedules.normal_dashboard_id(device_id)
+            return None if normal_id else "no_normal_dashboard"
+        return dashboard_problem(self._hass, rule.dashboard_id, device_id)

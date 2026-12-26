@@ -38,6 +38,10 @@ type CauseKind = Literal[
     "chosen",
     # The display showed another picture of Studio before.
     "returned",
+    # A rule of the display started, or what it shows is over. Its name of then is the
+    # detail.
+    "rule",
+    "rule_ended",
     # The last attempt failed.
     "retry",
     # A person sent the picture of an earlier send again. When that was made is the
@@ -65,6 +69,8 @@ type LostPicture = Literal["no_room", "restarted"]
 CAUSES: Final[frozenset[str]] = frozenset(get_args(CauseKind.__value__))
 RESULTS: Final[frozenset[str]] = frozenset(get_args(Result.__value__))
 PICTURES: Final = frozenset({"kept", *get_args(LostPicture.__value__)})
+# These a person or an automation asked for. All others are of Studio itself.
+ASKED_FOR: Final = frozenset({"person", "orientation_card", "automation", "resent"})
 OPEN_RESULTS: Final = frozenset({"sending", "queued"})
 # With one of these the display shows what it showed before. Such sends in a row become
 # one, or a busy sensor would push out everything else.
@@ -118,7 +124,8 @@ class Cause(NamedTuple):
     """Why something was sent."""
 
     kind: CauseKind
-    # The ID of the entity that changed, or the time of a picture that is sent again.
+    # The ID of the entity that changed, the time of a picture that is sent again, or
+    # the name of a rule.
     detail: str | None = None
 
 
@@ -159,6 +166,18 @@ class LoggedSend:
     def picture(self) -> str | None:
         """Return whether the picture can be sent again, or why not, for the panel."""
         return "kept" if self.kept else self.lost_picture
+
+    @property
+    def was_shown(self) -> bool:
+        """Return whether the display had the picture then, as far as anybody told."""
+        if self.result == "unchanged":
+            return self.reason is None
+        return self.result in ("delivered", "unconfirmed")
+
+    @property
+    def is_of_studio(self) -> bool:
+        """Return whether Studio itself sent it, and nobody asked for it."""
+        return self.cause.kind not in ASKED_FOR
 
     @property
     def was_drawn(self) -> bool:

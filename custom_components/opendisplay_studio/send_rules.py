@@ -17,9 +17,10 @@ if TYPE_CHECKING:
 
 # Who wants to send. The caller says so, and it is never guessed later. A person is
 # somebody who presses a button in Studio, or uses its entities, see `origin_of`; the
-# action of Studio is an automation; a refresh is Studio itself, which keeps the display
-# up to date.
-type Origin = Literal["person", "automation", "refresh"]
+# action of Studio is an automation. The others are Studio itself: a refresh keeps the
+# display up to date. A rule that stays goes out as `rule`. One with an end or in a
+# hurry goes out as `switch`, and so does the return to the dashboard before it.
+type Origin = Literal["person", "automation", "refresh", "rule", "switch"]
 type WaitReason = Literal[
     "minimum_interval", "uploading", "queued_picture", "automation", "quiet_hours"
 ]
@@ -32,12 +33,20 @@ MINIMUM_INTERVALS: Final[dict[Power, timedelta]] = {
     "unknown": timedelta(minutes=15),
 }
 
+# Those of Studio itself. Nobody keeps their requests: the display stays due, and is
+# drawn anew when it may be updated.
+OWN: Final[frozenset[Origin]] = frozenset(["refresh", "rule", "switch"])
+OTHERS: Final[frozenset[Origin]] = frozenset(["person", "automation"])
+
 # Whose sends an origin lets go first: it waits while they draw, and while OpenDisplay
 # keeps their picture for a sleeping display.
 GOES_AFTER: Final[dict[Origin, frozenset[Origin]]] = {
     "person": frozenset(),
     "automation": frozenset(["person"]),
-    "refresh": frozenset(["person", "automation"]),
+    "refresh": OTHERS,
+    # What an automation asked for before the rule is void, see `RunningRules.start`.
+    "rule": frozenset(["person"]),
+    "switch": frozenset(["person"]),
 }
 
 # An upload or a drawing that takes longer is taken for one that never ends. It must not
@@ -81,14 +90,16 @@ class DisplayState(NamedTuple):
     # Set while a picture of somebody who goes first waits for the display to wake up:
     # the time by which that ends, as far as the clock goes right.
     queued_picture_until: datetime | None
-    # When the request of an automation that waits goes out. A refresh lets it go first.
+    # When the request of an automation that waits goes out. Studio lets it go first.
     automation_at: datetime | None = None
-    # When OpenDisplay got the picture of a refresh that waits for the display.
+    # When OpenDisplay got the picture of Studio itself that waits for the display.
     refresh_queued_at: datetime | None = None
     # They hold only a refresh, in this time zone.
     quiet_hours: QuietHours | None = None
     zone: tzinfo = UTC
     pause: Paused | None = None
+    # Whether somebody pressed a button for it. That replaces the picture that waits.
+    is_press: bool = False
 
 
 class Send(NamedTuple):
@@ -120,12 +131,25 @@ def decide(
         return Send()
     if display.pause is not None:
         return display.pause
+    if origin == "switch":
+        return _decide_switch(now, display)
     decision = _decide_pace(now, display)
     if origin != "refresh" or display.quiet_hours is None:
         return decision
     earliest = decision.until if isinstance(decision, Wait) else now
     quiet_until = display.quiet_hours.end_after(earliest, display.zone)
     return decision if quiet_until is None else Wait(quiet_until, "quiet_hours")
+
+
+def _decide_switch(now: datetime, display: DisplayState) -> Send | Wait:
+    """Decide without any interval. Only a person goes first."""
+    since = display.sending_since
+    if since is not None and not is_stuck(now, since):
+        return Wait(since + SENDING_LIMIT, "uploading")
+    kept_until = display.queued_picture_until
+    if kept_until is not None and not display.is_press:
+        return Wait(max(kept_until, now + LATE_NEWS_TIME), "queued_picture")
+    return Send()
 
 
 def _decide_pace(now: datetime, display: DisplayState) -> Send | Wait:
