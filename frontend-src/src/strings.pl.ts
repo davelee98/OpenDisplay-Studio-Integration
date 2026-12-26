@@ -407,6 +407,35 @@ export const polish: StringsOverride = {
       save_unconfirmed:
         "Studio nie mogło sprawdzić, czy to zostało zapisane. Odśwież stronę, aby zobaczyć, co jest zapisane.",
     },
+    sentPicture: {
+      show: "Pokaż obraz",
+      of: (time: string, display: string): string =>
+        `Obraz z ${time} dla: ${display}`,
+      picture: "Obraz w wysłanej postaci",
+      loading: "Wczytywanie obrazu…",
+      loadFailed: "Nie udało się wczytać obrazu.",
+      tryAgain: "Spróbuj ponownie",
+      resend: "Wyślij ponownie",
+      exact: (display: string, time: string): string =>
+        `${display} dostanie dokładnie ten obraz, z danymi z ${time}.`,
+      returns: (name: string): string =>
+        `„${name}” wróci przy następnej aktualizacji.`,
+      unreachable:
+        "Home Assistant musi najpierw połączyć się z wyświetlaczem, zanim coś wyślesz.",
+      gone: "Tego obrazu już nie ma.",
+      noRoom: "Tego obrazu już nie ma. Studio zachowuje tylko najnowsze.",
+      restarted:
+        "Tego obrazu już nie ma. Studio zachowuje obrazy tylko do ponownego uruchomienia Home Assistant.",
+      changed:
+        "W międzyczasie ponowiono próbę i jest nowszy obraz. Obejrzyj go, zanim go wyślesz.",
+      notSent:
+        "Nic nie wysłano. W międzyczasie ponowiono próbę i jest nowszy obraz.",
+      about: (picture: string, text: string): string => `${picture}: ${text}`,
+      showNewer: "Pokaż nowszy obraz",
+      noAnswer:
+        "Nie było odpowiedzi, więc Studio nie wie, czy obraz został wysłany. Gdy Home Assistant znów będzie dostępny, zobaczysz to w części „Ostatnio wysłane”.",
+      failed: "Nie udało się wysłać obrazu.",
+    },
     sends: {
       title: "Ostatnio wysłane",
       loading: "Wczytywanie ostatnio wysłanych…",

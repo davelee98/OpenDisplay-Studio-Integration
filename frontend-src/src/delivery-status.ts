@@ -232,10 +232,24 @@ export const afterClose = (state: DeliveryState): DeliveryState => {
     : { ...state, ended: undefined, closed };
 };
 
-const textsFor = (delivery: Delivery, dashboardId: string) => {
+/** A picture of no dashboard is this one only if it is what was sent from here. */
+const isOwn = (
+  delivery: Delivery,
+  { sent }: DeliveryState,
+  { dashboardId }: MessageContext
+): boolean =>
+  dashboardId
+    ? delivery.dashboardId === dashboardId
+    : !sent?.isReplaced && isSameUpload(delivery, sent?.delivery);
+
+const textsFor = (
+  delivery: Delivery,
+  state: DeliveryState,
+  context: MessageContext
+) => {
   const text = strings.delivery;
   if (!delivery.dashboardName) return text.card;
-  return delivery.dashboardId === dashboardId
+  return isOwn(delivery, state, context)
     ? text.own
     : text.other(delivery.dashboardName);
 };
@@ -243,9 +257,10 @@ const textsFor = (delivery: Delivery, dashboardId: string) => {
 /** What became of a picture that has waited. */
 const endMessage = (
   delivery: Delivery,
+  state: DeliveryState,
   context: MessageContext
 ): DeliveryMessage => {
-  const texts = textsFor(delivery, context.dashboardId);
+  const texts = textsFor(delivery, state, context);
   switch (delivery.status) {
     case "delivered": {
       const time = momentText(delivery.settledAt, context);
@@ -267,15 +282,15 @@ const baseMessage = (
 ): DeliveryMessage => {
   const text = strings.delivery;
   if (state.answer?.isReplaced) {
-    const { replaced } = textsFor(delivery, context.dashboardId);
+    const { replaced } = textsFor(delivery, state, context);
     return { type: "info", text: replaced };
   }
   if (delivery.status === "queued") {
     const until = momentText(delivery.expiresAt, context);
-    const { waiting } = textsFor(delivery, context.dashboardId);
+    const { waiting } = textsFor(delivery, state, context);
     return { type: "info", text: waiting(until) };
   }
-  if (!state.answer) return endMessage(delivery, context);
+  if (!state.answer) return endMessage(delivery, state, context);
   return delivery.status === "delivered"
     ? { type: "success", text: text.delivered }
     : { type: "info", text: text.unconfirmed };

@@ -2446,7 +2446,7 @@ the same display.
   - Test cancellation, an incompatible dashboard in a rule and a successful copy. Edit the
     copy and check after a restart that only the destination follows the new times.
 
-- [ ] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
+- [x] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
   the original picture, its time and the destination. `Resend` sends the same PNG with the
   original delivery settings, even if the dashboard or its data has changed. Never draw it
   again. Keep recent pictures in memory with a total byte limit. If a picture has expired or
@@ -2458,7 +2458,8 @@ the same display.
   - [x] **15.16a** The backend: the pictures of the last 20 sends of each display, 16 MiB together.
     The last one of each display that is known to have arrived goes last. Two commands for the panel
     show a picture and send it again. A display that needs another size now is refused.
-  - [ ] **15.16b** Picture and "Send again" in the last sends of the panel.
+  - [x] **15.16b** Picture and "Send again" in the last sends of the panel. The dialog shows the
+    picture upright and says of when it is, what became of it and what the display shows after it.
 
 Steps 15.7–15.9 and 15.11–15.16 each bring their own tests with simulated time.
 

@@ -15,6 +15,7 @@ import * as api from "./studio-api";
 import type {
   Dashboard,
   DeliveryNews,
+  Display,
   HomeAssistant,
   SentDashboard,
 } from "./types";
@@ -27,6 +28,9 @@ interface Subject {
   dashboardId: string;
   deviceId: string;
 }
+
+/** What the pictures belong to: the open dashboard, or none with an empty ID. */
+type Followed = Pick<Dashboard, "id"> & { display: Pick<Display, "deviceId"> };
 
 /** A send from this page, whose end may come when something else is open. */
 export interface PendingSend {
@@ -60,7 +64,7 @@ export class DeliveryWatch {
   /** Takes the open dashboard as it is now, and listens to the news about its display. */
   public follow(
     hass?: HomeAssistant,
-    dashboard?: Dashboard,
+    dashboard?: Followed,
     deviceId = dashboard?.display.deviceId
   ): void {
     const subject =
