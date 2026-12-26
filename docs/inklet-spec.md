@@ -107,8 +107,8 @@ parameters under `data`.
 | `displayData` | map | No | `{}` | Name to provider. See [Data about the display](#data-about-the-display) |
 | `options` | list of sections | No | `[]` | See [Options](#options) |
 | `data` | map | No | `{}` | Provider name to parameters. See below |
-| `renderer` | string | No | `renderer.py` | File that exports `RENDERER` |
-| `provider` | string | No | none | File that exports `PROVIDER`. Without this key a `provider.py` is ignored *(tested)* |
+| `renderer` | string | No | `renderer.py` | File that exports `RENDERER`. A path inside the folder of the package, also in a subfolder, written with `/`. An absolute path, `..` or a backslash is an error of the manifest |
+| `provider` | string | No | none | File that exports `PROVIDER`. Without this key a `provider.py` is ignored *(tested)*. A path like that of `renderer` |
 
 `minSize` is not compared with `defaultSize`.
 
@@ -1284,11 +1284,29 @@ Packages load at setup and on each of these:
 | Trigger | Access | Result |
 |---|---|---|
 | **Reload widgets** in the Library, in Settings, and on an Inklet that is not installed | Admin | Calls the command below, updates the catalog, shows a notice and refreshes the preview |
-| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}]}` |
-| Action `opendisplay_studio.reload_widgets`, no fields | Whoever may call actions | Nothing. An open panel is not told |
+| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}], "widgetsRevision"}`. The error `reload_failed` if nothing could be loaded |
+| Action `opendisplay_studio.reload_widgets`, no fields | Whoever may call actions | Nothing. It fails with a reason if nothing could be loaded |
 
 All use `async_reload_widgets`, which builds a new registry in the executor and then swaps it in.
 Reloading the config entry does not reload packages.
+
+**Only one reload runs at a time.** Whoever asks while one runs waits for one more run, together with
+all others who ask by then. So everybody gets the files as they were when they asked, or later. A
+run goes on when the one who asked has gone. One that fails changes nothing, and neither does one
+that takes longer than 60 seconds, for example because the code of a package hangs. The next one then
+runs as usual.
+
+**Every open panel hears of a reload**, wherever it was started:
+
+| Command | Access | Result |
+|---|---|---|
+| `opendisplay_studio/subscribe_widgets` | Admin | The event `{"widgetsRevision"}`, now and after each reload |
+| `opendisplay_studio/list_widgets`, optional `language` (default `en`) | Admin | The same answer as `reload_widgets`, without loading anything |
+
+`widgetsRevision` names the loaded packages. It is another one after each reload and each restart of
+Home Assistant. `bootstrap` has it too. A panel that has another one asks for the list, also after the
+connection was lost. It first waits until the user has ended a drag, closed a dialog or menu, and left
+a field in which something was typed. It shows no notice.
 
 **Per package**, in order: read `widget.yml`, check the manifest, check the folder name, load the
 renderer, load the provider, load translations, read `preview.png`, load `migrations.py`, check that
@@ -1304,8 +1322,8 @@ changed Python code only after a restart.
 broken and keeps its stored record. One that validates again returns by itself. Items from an older
 version are [converted](#migrations) in memory. A reload never writes a dashboard.
 
-**The open editor** gets the new form right after a reload that was started in the same panel. The
-panel sends the items of another version than the catalog to
+**The open editor** gets the new form right after a reload, also after one from elsewhere. The panel
+sends the items of another version than the catalog to
 `opendisplay_studio/migrate_widgets`, and puts the answers into the open dashboard and all its undo
 and redo steps when they arrive. The command runs the same check as for a stored dashboard and
 stores nothing.
@@ -1378,7 +1396,7 @@ read. A download of a whole repository may have one.
 | `several_packages` | There is more than one `widget.yml` |
 | `needs_newer_studio` | `minStudioVersion` is newer than this Studio. Checked before the rest of the manifest |
 | `reserved_id` | The `id` belongs to a built-in |
-| `invalid_package` | Also when the file is no ZIP file or a damaged one, the manifest is wrong, or the renderer, the provider or `translations/en.json` is missing. `renderer` and `provider` must be paths in the package. The loader does not ask for that yet |
+| `invalid_package` | Also when the file is no ZIP file or a damaged one, the manifest is wrong, or the renderer, the provider or `translations/en.json` is missing |
 
 Reviews run in the executor, one at a time.
 

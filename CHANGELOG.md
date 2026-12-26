@@ -343,6 +343,13 @@
 - For authors of Inklets: `sdk.text` draws several lines for a text with line breaks or one that is
   wider than its `max_width`. Before, a long name or state replaced the whole Inklet by an error. An
   older Studio still does that.
+- Reload the widgets in one window, or with the action, and every open window of Studio has the new
+  ones. An open dashboard goes on with its unsaved changes and undo steps. Studio waits until you
+  have ended a drag, closed a dialog or left a field you typed in. Several reloads at the same time
+  no longer lose a widget that was just added.
+- For authors of Inklets: `renderer` and `provider` in `widget.yml` have to be paths inside the folder
+  of the package, without `..`. A package that ran a file outside its folder is no longer loaded, and
+  Studio lists it with the reason.
 
 ## 0.3.0
 

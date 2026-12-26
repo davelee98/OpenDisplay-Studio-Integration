@@ -424,7 +424,15 @@ of all times it is told. A widget without any of this works as before.
 Copy the folder to `/config/opendisplay_studio/widgets/`, then press **Reload widgets**
 in the Library (or call the action `opendisplay_studio.reload_widgets`). The widget
 appears under its category with a *user* badge. A package that fails to load is listed
-with the reason under the Library's warning; the others keep working.
+with the reason under the Library's warning; the others keep working. Other windows of
+Studio get the reloaded widgets by themselves.
+
+The code of a package stays in its folder. `renderer` and `provider` in `widget.yml` are paths inside
+it, written with `/`, such as `renderer.py` or `code/draw.py`. If one is absolute or has `..` or a
+backslash, nothing of the package runs. The warning then says
+`my_widget/widget.yml: renderer: must be a path inside the folder of the package, written with /`,
+and items on a dashboard keep their settings and show the placeholder of a missing widget. Copy the
+file into the folder, correct the path and reload.
 
 ### Change an option later
 
@@ -461,7 +469,7 @@ you can rename a source the same way. Edit it and return it.
 Studio converts a copy. The stored dashboard changes when the user saves it, and Studio then keeps
 the original as an earlier version. If a migration fails, only the dashboards that need it are shown
 as broken, with the reason. Nothing is lost: repair the package and reload the widgets. A dashboard
-that is open while you press **Reload widgets** is converted too, with its undo steps. The exact
+that is open while the widgets are reloaded is converted too, with its undo steps. The exact
 rules are in the [Inklet specification](inklet-spec.md#migrations).
 
 ### Read an attribute of an entity
