@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Make a container as large as the display. Turn on "Full width", "Full height" or both in the
+  properties of a container that is directly on the display. It then follows when you turn the
+  display, choose another one or change the outer padding, also in "Try another display". A row,
+  column or grid in which the elements have a size in percent or "Fill the rest" adapts as a whole.
 - Compare your rooms in a table. The new widget Table has a row for each room or thing, with a name
   and up to four values, such as the temperature, the humidity and the battery. Name the columns, add
   icons, and let it add up a column, such as the power of all rooms. When space is short, a number is
