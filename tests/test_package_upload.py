@@ -23,8 +23,8 @@ from custom_components.opendisplay_studio.package_upload import (
     MAX_ZIP_BYTES,
     PackageError,
     read_upload,
-    shown_text,
 )
+from custom_components.opendisplay_studio.strangers_text import shown_text
 
 from .uploaded_packages import (
     FOLDER,

@@ -1,8 +1,9 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { emit } from "./events";
 import { loadFonts } from "./font-catalog";
 import type { GuideNews } from "./guide-session";
+import { NO_PACKAGE_WORK, type PackageState } from "./package-work";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
@@ -18,34 +19,27 @@ import "./ods-settings-widgets";
 
 export type SettingsTab = "overview" | "displays" | "fonts" | "widgets";
 
-/** Something a tab lets you do; `soon` for what is shown but cannot be done yet. */
-interface Ability {
-  label: string;
-  soon?: boolean;
-}
-
 /** What each tab is for and what can be done there. */
 const about = (): Record<
   SettingsTab,
-  { text: string; abilities: Ability[] }
+  { text: string; abilities: string[] }
 > => ({
   overview: { text: strings.settings.about.overview, abilities: [] },
   displays: { text: strings.settings.about.displays, abilities: [] },
   fonts: {
     text: strings.settings.about.fonts,
     abilities: [
-      { label: strings.settings.abilities.install },
-      { label: strings.settings.abilities.preview },
-      { label: strings.settings.abilities.remove },
+      strings.settings.abilities.install,
+      strings.settings.abilities.preview,
+      strings.settings.abilities.remove,
     ],
   },
   widgets: {
     text: strings.settings.about.widgets,
     abilities: [
-      { label: strings.settings.abilities.reload },
-      { label: strings.settings.abilities.add, soon: true },
-      { label: strings.settings.abilities.remove, soon: true },
-      { label: strings.settings.abilities.switch, soon: true },
+      strings.settings.abilities.add,
+      strings.settings.abilities.remove,
+      strings.settings.abilities.reload,
     ],
   },
 });
@@ -174,16 +168,6 @@ export class OdsSettings extends LitElement {
         height: 14px;
         --mdc-icon-size: 14px;
       }
-      .about li.soon {
-        background: var(--secondary-background-color, #eef1f2);
-        color: var(--studio-muted);
-      }
-      .about li small {
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-      }
     `,
   ];
 
@@ -195,6 +179,8 @@ export class OdsSettings extends LitElement {
   ) => void;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
+  @property({ attribute: false }) public packages: PackageState =
+    NO_PACKAGE_WORK;
 
   /** Which tab is open. Another part of Studio can choose it, and a display with it. */
   @property({ attribute: false }) public tab: SettingsTab = "overview";
@@ -259,20 +245,11 @@ export class OdsSettings extends LitElement {
     `;
   }
 
-  private renderAbility(ability: Ability): TemplateResult {
+  private renderAbility(ability: string): TemplateResult {
     return html`
-      <li class=${ability.soon ? "soon" : ""}>
-        <ha-icon
-          icon=${ability.soon ? "mdi:clock-outline" : "mdi:check"}
-        ></ha-icon>
-        ${ability.label}
-        ${
-          ability.soon
-            ? html`
-                <small>${strings.settings.soon}</small>
-              `
-            : nothing
-        }
+      <li>
+        <ha-icon icon="mdi:check"></ha-icon>
+        ${ability}
       </li>
     `;
   }
@@ -312,6 +289,7 @@ export class OdsSettings extends LitElement {
         <ods-settings-widgets
           .widgets=${this.widgets}
           .errors=${this.widgetErrors}
+          .packages=${this.packages}
         ></ods-settings-widgets>
       `;
     }

@@ -1,4 +1,5 @@
 import { css, type LitElement, type ReactiveController } from "lit";
+import { focusWhenDrawn } from "./dom";
 import { rememberFocus } from "./focus-source";
 
 /** The look of the `<dialog class="scrim">` around a dialog, which covers the whole page. */
@@ -66,7 +67,8 @@ export const isDialogOpen = (): boolean => openDialogs.size > 0;
  * Shows the `<dialog>` of an element as a modal for as long as the element is on the page.
  * The browser keeps the focus out of the page behind it. Escape and a click beside the
  * dialog call `onCancel`, unless it stays on such a click. Whoever renders the element
- * decides whether it goes away. Then the focus returns to where it was.
+ * decides whether it goes away. Then the focus returns to where it was. It begins at the top
+ * of the dialog, or at what `start` gives.
  */
 export class ModalDialog implements ReactiveController {
   private dialog?: HTMLDialogElement;
@@ -74,15 +76,23 @@ export class ModalDialog implements ReactiveController {
   private readonly host: LitElement;
   private readonly onCancel: () => void;
   private readonly staysOnClickBeside: boolean;
+  private readonly start?: () => HTMLElement | undefined;
 
   public constructor(
     host: LitElement,
     onCancel: () => void,
-    { staysOnClickBeside = false } = {}
+    {
+      staysOnClickBeside = false,
+      start,
+    }: {
+      staysOnClickBeside?: boolean;
+      start?: () => HTMLElement | undefined;
+    } = {}
   ) {
     this.host = host;
     this.onCancel = onCancel;
     this.staysOnClickBeside = staysOnClickBeside;
+    this.start = start;
     host.addController(this);
   }
 
@@ -109,9 +119,11 @@ export class ModalDialog implements ReactiveController {
     this.focus();
   }
 
-  /** Starts at the top of the dialog again, for when the element with the focus went away. */
+  /** Starts again where the dialog began, for when the element with the focus went away. */
   public focus(): void {
     this.dialog?.focus();
+    const start = this.start?.();
+    if (start) void focusWhenDrawn(start);
   }
 
   public hostDisconnected(): void {

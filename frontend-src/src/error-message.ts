@@ -1,3 +1,4 @@
+import { pathOf } from "./installed-packages";
 import { strings } from "./strings";
 
 const textOf = (value: unknown): string | undefined =>
@@ -27,7 +28,7 @@ const reloadFailure = (error: unknown): string => {
   const folder = details.get("folder");
   const { reloadFailed, reloadHangs } = strings.library;
   if (folder === undefined) return reloadFailed;
-  return reloadHangs(folder, details.get("seconds") ?? "60");
+  return reloadHangs(folder, details.get("seconds") ?? "60", pathOf(folder));
 };
 
 /** The failures that every action on a dashboard can have, in the user's language. */

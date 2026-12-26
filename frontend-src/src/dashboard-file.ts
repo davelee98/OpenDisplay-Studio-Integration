@@ -3,7 +3,7 @@
 import { readYaml, writeYaml } from "./dashboard-yaml";
 import { isNameTooLong, MAX_DEPTH, MAX_ITEMS } from "./stored-limits";
 import { codeFrom, messageFrom } from "./error-message";
-import { fileSizeLabel } from "./font-file";
+import { fileSizeLabel } from "./upload-file";
 import { strings } from "./strings";
 import { isRecord } from "./widget-fields";
 

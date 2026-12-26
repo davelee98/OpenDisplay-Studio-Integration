@@ -14,6 +14,7 @@ import type {
   DisplaysNews,
   FontInfo,
   HomeAssistant,
+  InstalledCatalog,
   Margins,
   PauseChange,
   SavedDashboard,
@@ -30,6 +31,7 @@ import type {
   ImportPlan,
   LayoutFrames,
   MigratedWidget,
+  PackageReview,
   Starter,
   StarterRequest,
   StoredDashboard,
@@ -71,6 +73,45 @@ export const reloadWidgets = (hass: HomeAssistant): Promise<WidgetCatalog> =>
 export const listWidgets = (hass: HomeAssistant): Promise<WidgetCatalog> =>
   hass.callWS<WidgetCatalog>({
     type: "opendisplay_studio/list_widgets",
+    language: hass.language,
+  });
+
+/** Tells what a ZIP file in base64 holds and what it would replace. Nothing of it runs. */
+export const reviewWidgetPackage = (
+  hass: HomeAssistant,
+  data: string
+): Promise<PackageReview> =>
+  hass.callWS<PackageReview>({
+    type: "opendisplay_studio/review_widget_package",
+    data,
+  });
+
+/** Installs exactly the file that was reviewed, and loads the widgets again. */
+export const installWidgetPackage = (
+  hass: HomeAssistant,
+  confirmed: {
+    data: string;
+    digest: string;
+    replaces: string | null;
+    accept_broken: boolean;
+  }
+): Promise<InstalledCatalog> =>
+  hass.callWS<InstalledCatalog>({
+    type: "opendisplay_studio/install_widget_package",
+    ...confirmed,
+    language: hass.language,
+  });
+
+/** Removes a package of the user, and loads the widgets again. */
+export const removeWidgetPackage = (
+  hass: HomeAssistant,
+  folder: string,
+  force: boolean
+): Promise<WidgetCatalog> =>
+  hass.callWS<WidgetCatalog>({
+    type: "opendisplay_studio/remove_widget_package",
+    folder,
+    force,
     language: hass.language,
   });
 
