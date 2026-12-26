@@ -320,7 +320,8 @@ Inklet that is in one, run `python -m scripts.starter_pictures`.
 
 Add primitives, widgets and containers from the library. The canvas and searchable structure
 tree share selection. Properties follow the selection. The browser overlays handles, guides,
-outlines and drop targets on the backend image using measured item bounds.
+outlines and drop targets on the backend image using measured item bounds. The handles leave the
+middle of an element free, however small it is, so that dragging it there moves it.
 
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
   step. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns

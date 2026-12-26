@@ -142,6 +142,7 @@ Every completed gesture is one step with a semantic label (`moved button`,
 ## 10. What we keep different
 
 - Grid step is the dashboard's `snapSize` (configurable), not a fixed 5 px.
-- Guide colours use theme tokens except the magenta guides, which stay fixed for
-  contrast on any canvas colour.
+- The outline, the handles and the guides use theme tokens. The outline and the handles
+  have a second line in the colour of the surface, for contrast on any canvas colour. The
+  guides are pink (`--pink-color`).
 - Sizes are ODL element sizes; `auto` comes from `odl-renderer` measurement.

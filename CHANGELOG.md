@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Move small elements on the canvas. Drag a selected icon, a short text or a thin line by its middle
+  and it moves, at every zoom and also with a finger. Before, it often became larger instead. The
+  squares that change the size now stand further out on a small element.
+- The frame, the handles and the guides on the canvas have the colors of your Home Assistant theme.
 - Make a container as large as the display. Turn on "Full width", "Full height" or both in the
   properties of a container that is directly on the display. It then follows when you turn the
   display, choose another one or change the outer padding, also in "Try another display". A row,

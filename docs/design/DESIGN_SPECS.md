@@ -203,7 +203,8 @@ editing an element never moves the canvas viewport.
   dashboard. The hatch belongs to the overlay and cannot be selected.
 - Design preview is generated from the same dashboard model used for output.
   Selection handles and editor guides are an interaction overlay and never
-  become part of rendered media.
+  become part of rendered media. Their lines have the primary color with a line of the card
+  background beside them, because the picture below can have any color.
 - Existing interaction requirements remain: pan, zoom, fit/reset controls,
   snap-size alignment, stable pointer-relative drag/drop, element movement,
   eight directional resize handles, a live size badge, and `Shift` to preserve
