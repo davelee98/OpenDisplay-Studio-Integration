@@ -1279,8 +1279,9 @@ npm run test:e2e
 ```
 
 `npm run test:e2e` builds the test page in `frontend-src/dist-e2e/` on every run and
-serves it on `127.0.0.1:4173` for four Playwright workers. For manual testing with live
-updates, use `npm run dev:e2e` and stop it before running the browser tests.
+serves it on `127.0.0.1:4173` for four Playwright workers. Each worker runs a separate
+headless Chromium process with its own clipboard. For manual testing with live updates,
+use `npm run dev:e2e` and stop it before running the browser tests.
 
 After adding, renaming or removing a Python file of the integration, also of an Inklet, run
 `python -m scripts.shipped_files`. The problem report names only the files on that list.

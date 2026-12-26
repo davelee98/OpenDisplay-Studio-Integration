@@ -1610,15 +1610,6 @@ const fetchMockFile = async (path: string): Promise<Response> => {
   return fetch(font.file);
 };
 
-// Keep YAML copies local to each built test page. Manual development uses the system clipboard.
-if (import.meta.env.PROD) {
-  let text = "";
-  navigator.clipboard.writeText = async (value) => {
-    text = value;
-  };
-  navigator.clipboard.readText = async () => text;
-}
-
 /** With `?asleep` every display sleeps until a test, or somebody in the console, wakes it. */
 const harness = new URLSearchParams(window.location.search);
 const deliveries = new MockDeliveries(

@@ -18,6 +18,7 @@ export default defineConfig({
     reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    permissions: ["clipboard-read", "clipboard-write"],
   },
   expect: {
     toHaveScreenshot: {
@@ -43,8 +44,9 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run preview:e2e",
-    url: "http://127.0.0.1:4173",
-    reuseExistingServer: false,
+    env: { NODE_ENV: "production" },
+    // A URL check could accept another server that took the port during the build.
+    wait: { stdout: /Local:\s+http:\/\/127\.0\.0\.1:4173\// },
     timeout: 120_000,
   },
 });
