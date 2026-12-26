@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   libraryItem,
   openDashboard,
@@ -8,51 +8,42 @@ import {
   storedDashboard,
 } from "./helpers";
 import {
+  anySheet,
+  boxOf,
+  freeStage,
+  middleOf,
+  PHONE,
+  PHONE_HELD_SIDEWAYS,
+  selectionBar,
+  settle,
+  tab,
+} from "./narrow-helpers";
+import {
   dragWithFinger,
   fingersOn,
   moveFingers,
   tap,
   type Point,
 } from "./touch-helpers";
-import type { ItemBounds } from "../src/types";
 
 /** Fingers on a phone, where the panels are in a sheet that takes its room from the canvas. */
 
 test.use({ hasTouch: true });
 
-const PHONE = { width: 360, height: 740 };
 const TURNED = { width: 740, height: 460 };
 
-const tab = (page: Page, name: string) =>
-  page.locator("ods-panel-sheet").getByRole("tab", { name, exact: true });
-const anySheet = (page: Page) => page.locator("ods-panel-sheet .sheet");
 const undo = (page: Page) =>
   page.getByRole("button", { name: "Undo", exact: true });
 const rows = (page: Page) => page.locator("ods-structure [role=treeitem]");
 const element = (page: Page, id: string) =>
   page.locator(`ods-canvas [data-item-id="${id}"]`).first();
 
-const boxOf = async (part: Locator): Promise<ItemBounds> => {
-  const box = await part.boundingBox();
-  if (!box) throw new Error("It is not visible");
-  return box;
-};
-const middleOf = ({ x, y, width, height }: ItemBounds): Point => ({
-  x: x + width / 2,
-  y: y + height / 2,
-});
 const canvasBox = (page: Page) => boxOf(page.locator("ods-canvas .canvas"));
-const stageBox = (page: Page) =>
-  boxOf(page.locator("ods-canvas .canvas-stage"));
-
-/** The view follows a new size of the stage a moment later. */
-const settle = (page: Page) => page.waitForTimeout(200);
-
-/** Whether the display is whole in the middle of the stage, and fills it one way. */
+/** Whether the display is whole in the middle of what the bars leave, and fills it one way. */
 const expectFitted = async (page: Page) => {
   await settle(page);
   const shown = await canvasBox(page);
-  const room = await stageBox(page);
+  const room = await freeStage(page);
   const share = Math.max(shown.width / room.width, shown.height / room.height);
   expect(share).toBeGreaterThan(0.8);
   expect(share).toBeLessThan(0.96);
@@ -62,7 +53,7 @@ const expectFitted = async (page: Page) => {
 
 /** A place on the stage beside the display. */
 const besideDisplay = async (page: Page): Promise<Point> => {
-  const { x, y, width } = await stageBox(page);
+  const { x, y, width } = await freeStage(page);
   return { x: x + width / 2, y: y + 12 };
 };
 
@@ -118,7 +109,7 @@ test.describe("the stage changes while a finger is down", () => {
     const after = await canvasBox(page);
     expect(after.width).toBeCloseTo(before.width, 0);
     expect(middleOf(after).x).toBeCloseTo(
-      middleOf(await stageBox(page)).x + 60,
+      middleOf(await freeStage(page)).x + 60,
       -0.5
     );
   });
@@ -189,38 +180,65 @@ test.describe("a finger on the sheet", () => {
     await expect(undo(page)).toBeDisabled();
   });
 
-  test("adds a tile where it lets go of it", async ({ page }) => {
+  test("scrolls the library over its tiles and adds nothing, and a tap adds", async ({
+    page,
+  }) => {
     await tap(page, middleOf(await boxOf(tab(page, "Add"))));
     await settle(page);
     const count = await rows(page).count();
-    const tile = middleOf(await boxOf(libraryItem(page, "Text")));
-    const display = await canvasBox(page);
-    const place = middleOf(display);
-    await dragWithFinger(page, tile, place.x - tile.x, place.y - tile.y);
-    await expect(rows(page)).toHaveCount(count + 1);
-    expect(await canvasBox(page)).toEqual(display);
-    await undo(page).click();
+    const list = page.locator("ods-library .catalog-scroll");
+    const tile = middleOf(await boxOf(libraryItem(page, "Container")));
+    await dragWithFinger(page, tile, 0, -120);
+    await expect
+      .poll(() => list.evaluate((part) => part.scrollTop))
+      .toBeGreaterThan(40);
+    await expect(page.locator("ods-library .catalog-drag-ghost")).toHaveCount(
+      0
+    );
+    // Sideways, and onto the canvas, it adds nothing either.
+    await dragWithFinger(page, tile, 60, -300);
+    await settle(page);
     await expect(rows(page)).toHaveCount(count);
     await expect(undo(page)).toBeDisabled();
+
+    // The first tap after scrolling can stop it, so it waits.
+    await page.waitForTimeout(500);
+    await list.evaluate((part) => part.scrollTo(0, 0));
+    await tap(page, middleOf(await boxOf(libraryItem(page, "Container"))));
+    await expect(rows(page)).toHaveCount(count + 1);
   });
 
-  test("lets go of a tile when another finger comes", async ({ page }) => {
-    await tap(page, middleOf(await boxOf(tab(page, "Add"))));
+  test("scrolls the tree over its rows, selects with a tap and moves no row", async ({
+    page,
+  }) => {
+    for (let added = 0; added < 12; added += 1) {
+      await tab(page, "Add").click();
+      await libraryItem(page, "Rectangle").click();
+    }
+    await tab(page, "Elements").click();
     await settle(page);
-    const count = await rows(page).count();
-    const tile = middleOf(await boxOf(libraryItem(page, "Text")));
-    const place = middleOf(await canvasBox(page));
-    const touch = await fingersOn(page);
-    await touch("touchStart", tile);
-    await moveFingers(touch, [tile], [place]);
-    const ghost = page.locator("ods-library .catalog-drag-ghost");
-    await expect(ghost).toBeVisible();
-    await touch("touchStart", place, await besideDisplay(page));
-    await expect(ghost).toHaveCount(0);
-    await touch("touchEnd");
-    await settle(page);
-    await expect(rows(page)).toHaveCount(count);
-    await expect(undo(page)).toBeDisabled();
+    const order = () =>
+      rows(page).evaluateAll((all) =>
+        all.map((row) => (row as HTMLElement).dataset.itemId)
+      );
+    const before = await order();
+    const list = page.locator("ods-structure .layer-list");
+    await list.evaluate((part) => part.scrollTo(0, 0));
+    const at = middleOf(await boxOf(rows(page).nth(4)));
+    await dragWithFinger(page, at, 0, -90);
+    await expect
+      .poll(() => list.evaluate((part) => part.scrollTop))
+      .toBeGreaterThan(40);
+    // The list ends here, and a finger that goes on still moves no row.
+    await list.evaluate((part) => part.scrollTo(0, 5000));
+    await dragWithFinger(page, at, 0, -60);
+    expect(await order()).toEqual(before);
+    await expect(page.locator(".drop-before, .drop-after")).toHaveCount(0);
+
+    await page.waitForTimeout(500);
+    const row = rows(page).last();
+    await tap(page, middleOf(await boxOf(row)));
+    await expect(row).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -242,6 +260,69 @@ test("tapping Properties leaves the Layout step, so two taps join nothing", asyn
     page.locator("ods-inspector").getByRole("heading", { level: 2 }).first()
   ).toHaveText("sensor-card_2");
   await expect(slots).toHaveCount(4);
+});
+
+test.describe("a view that was lost over a low canvas", () => {
+  const fit = (page: Page) =>
+    page
+      .locator("ods-zoom-bar")
+      .getByRole("button", { name: "Fit", exact: true });
+  const pinch = async (page: Page) => {
+    const { x, y } = middleOf(await canvasBox(page));
+    const pair = (half: number): Point[] => [
+      { x: x - half, y },
+      { x: x + half, y },
+    ];
+    const touch = await fingersOn(page);
+    await touch("touchStart", ...pair(20));
+    await moveFingers(touch, pair(20), pair(70));
+    await touch("touchEnd");
+  };
+
+  test("comes back with Fit over an open panel", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await openKitchen(page);
+    await tab(page, "Elements").click();
+    await expectFitted(page);
+    const before = await canvasBox(page);
+    await expect(page.locator("ods-zoom-bar")).toHaveCount(0);
+
+    await pinch(page);
+    await expect(page.locator("ods-zoom-bar").getByRole("button")).toHaveCount(
+      1
+    );
+    expect((await canvasBox(page)).width).toBeGreaterThan(before.width * 2);
+    await fit(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(fit(page)).toHaveCount(0);
+    expect(await canvasBox(page)).toEqual(before);
+    await expect(page.locator(".canvas-stage")).toBeFocused();
+  });
+
+  test("Fit makes room for the bar of the selection and for hints", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE_HELD_SIDEWAYS);
+    await page.goto("/?asleep");
+    await page.locator(".dashboard-card-open").first().click();
+    await expectFitted(page);
+    const before = await canvasBox(page);
+    await element(page, "temperature").click();
+    await expect(selectionBar(page)).toBeVisible();
+    await pinch(page);
+    expect((await canvasBox(page)).width).toBeGreaterThan(before.width * 2);
+    await expect(fit(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(fit(page)).toBeVisible();
+
+    await page.getByRole("button", { name: "Send to device" }).click();
+    const hint = page.locator("ods-delivery-status ha-alert");
+    // Nothing of the button is over the hint, so its own button can be pressed.
+    await hint.getByRole("button", { name: "Dismiss alert" }).click();
+    await expect(hint).toHaveCount(0);
+    await fit(page).click();
+    await expect.poll(() => canvasBox(page)).toEqual(before);
+  });
 });
 
 test("two fingers zoom from a fit below 25 % without a jump", async ({

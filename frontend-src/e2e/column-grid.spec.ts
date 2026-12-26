@@ -16,6 +16,16 @@ import {
   placeOf,
   row,
 } from "./layout-helpers";
+import {
+  anySheet,
+  boxOf,
+  expectApart,
+  PHONE,
+  PHONE_HELD_SIDEWAYS,
+  selectionBar,
+  settle,
+  tab,
+} from "./narrow-helpers";
 import { dragWithFinger } from "./touch-helpers";
 import type { ItemBounds, PrimitiveItem, StudioItem } from "../src/types";
 
@@ -333,3 +343,41 @@ test("the columns turn with the display", async ({ page }) => {
   await expect(grid(page).locator(".column")).toHaveCount(4);
   await expect(grid(page).locator(".row")).toHaveCount(6);
 });
+
+for (const size of [PHONE, PHONE_HELD_SIDEWAYS]) {
+  test(`columns are set and used on a phone: ${size.width} x ${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await openDashboard(page, "Plain");
+    await tab(page, "Properties").click();
+    await button(page, "Columns").click();
+    const sheet = await boxOf(anySheet(page));
+    for (const key of ["columns", "rows", "margin", "gap"]) {
+      await field(page, key).scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await boxOf(field(page, key));
+      expect(width).toBeGreaterThan(40);
+      expect(x + width).toBeLessThanOrEqual(size.width);
+      expect(y).toBeGreaterThanOrEqual(sheet.y);
+      expect(y + height).toBeLessThanOrEqual(sheet.y + sheet.height);
+    }
+    for (const [key, value] of Object.entries(COLUMN_GRID)) {
+      await field(page, key).fill(String(value));
+      await field(page, key).press("Enter");
+    }
+
+    await tab(page, "Properties").click();
+    await settle(page);
+    const display = await boxOf(page.locator("ods-canvas .canvas"));
+    expect(await boxOf(grid(page))).toEqual(display);
+    await outline(page, "one").click();
+    expectApart(display, await boxOf(selectionBar(page)));
+    // From 45 to about 70, so the column that begins at 75 is the closest.
+    const share = display.width / 400;
+    await dragWithFinger(page, await middleOf(page, "one"), 25 * share, 0);
+    await expect
+      .poll(async () => (await placeOf(outline(page, "one")))[0])
+      .toBe(75);
+    expect(await boxOf(page.locator("ods-canvas .canvas"))).toEqual(display);
+  });
+}

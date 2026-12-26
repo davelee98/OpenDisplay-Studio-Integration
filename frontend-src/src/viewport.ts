@@ -107,6 +107,14 @@ interface Size {
   height: number;
 }
 
+/** The room for the display, and what a fitted view leaves of it to the bars. */
+export interface Stage extends Size {
+  /** At the lower end. */
+  below?: number;
+  /** At each of the two sides, at least. */
+  beside?: number;
+}
+
 /** What is shown, and how far its middle is from the middle of the display. */
 export interface ShownArea extends Size {
   offsetX?: number;
@@ -116,15 +124,25 @@ export interface ShownArea extends Size {
 const fitLength = (length: number): number =>
   length - Math.min(FIT_MARGIN, FIT_MARGIN_SHARE * length);
 
-/** Zoom so the display fills 95 % of the stage less a margin, centred. */
-export const fitViewport = (stage: Size, area: ShownArea): Viewport => {
+/** Zoom so the display fills 95 % of the stage less a margin, centred above the bars. */
+export const fitViewport = (stage: Stage, area: ShownArea): Viewport => {
+  const { below = 0, beside = 0 } = stage;
   const { width, height, offsetX = 0, offsetY = 0 } = area;
   const share = Math.min(
     fitLength(stage.width) / width,
-    fitLength(stage.height) / height
+    fitLength(Math.max(0, stage.height - below)) / height
   );
-  const zoom = clamp(FIT_SHARE * share, MIN_FIT_ZOOM, MAX_ZOOM);
-  return { zoom, panX: 0 - zoom * offsetX, panY: 0 - zoom * offsetY };
+  const between = (stage.width - 2 * beside) / width;
+  const zoom = clamp(
+    Math.min(FIT_SHARE * share, between),
+    MIN_FIT_ZOOM,
+    MAX_ZOOM
+  );
+  return {
+    zoom,
+    panX: 0 - zoom * offsetX,
+    panY: 0 - zoom * offsetY - below / 2,
+  };
 };
 
 const sameView = (first: Viewport, second: Viewport): boolean =>
@@ -134,14 +152,14 @@ const sameView = (first: Viewport, second: Viewport): boolean =>
 
 export const isFitted = (
   viewport: Viewport,
-  stage: Size,
+  stage: Stage,
   area: ShownArea
 ): boolean => sameView(viewport, fitViewport(stage, area));
 
 /** `Fit`: fit the display, or go back to 100 % when it is already fitted. */
 export const toggleFit = (
   viewport: Viewport,
-  stage: Size,
+  stage: Stage,
   area: ShownArea
 ): Viewport =>
   isFitted(viewport, stage, area) ? DEFAULT_VIEWPORT : fitViewport(stage, area);

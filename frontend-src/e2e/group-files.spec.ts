@@ -28,6 +28,16 @@ import {
   row,
   text,
 } from "./layout-helpers";
+import {
+  anySheet,
+  boxOf,
+  expectApart,
+  PHONE,
+  PHONE_HELD_SIDEWAYS,
+  selectionBar,
+  settle,
+  tab,
+} from "./narrow-helpers";
 import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
 /** A group or a container is exported as a file and inserted in another dashboard. */
@@ -554,15 +564,13 @@ test("the entry says the same in German and Polish", async ({ page }) => {
 test("a phone reaches both entries, and shows the inserted group", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize(PHONE);
   await go(page, "Source");
-  const tab = (name: string) =>
-    page.locator("ods-panel-sheet").getByRole("tab", { name, exact: true });
-  await tab("Elements").click();
+  await tab(page, "Elements").click();
   const { content } = await exported(page, "block");
 
   await go(page, "Target");
-  await tab("Add").click();
+  await tab(page, "Add").click();
   await insertButton(page).scrollIntoViewIfNeeded();
   await expect(insertButton(page)).toBeInViewport({ ratio: 1 });
   await insert(page, content);
@@ -570,6 +578,38 @@ test("a phone reaches both entries, and shows the inserted group", async ({
   const selected = page.locator("ods-canvas .selection.selected");
   await expect(selected).toBeInViewport({ ratio: 0.99 });
 });
+
+for (const size of [PHONE, PHONE_HELD_SIDEWAYS]) {
+  test(`the review and what follows it fit a phone: ${size.width} x ${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await go(page, "Small");
+    await settle(page);
+    const display = await boxOf(page.locator("ods-canvas .canvas"));
+    await tab(page, "Add").click();
+    await insert(page, fileOf(block));
+    await expect(confirm(page)).toBeInViewport({ ratio: 1 });
+    await confirm(page).click();
+
+    await expect(anySheet(page)).toBeHidden();
+    await expect(selectionBar(page)).toContainText("container_1");
+    await settle(page);
+    expect(await boxOf(page.locator("ods-canvas .canvas"))).toEqual(display);
+    expectApart(display, await boxOf(selectionBar(page)));
+
+    await tab(page, "Add").click();
+    await insert(page, "{}");
+    const refusal = page.getByText("This is not the file of a group");
+    await expect(refusal).toBeVisible();
+    await tab(page, "Add").click();
+    await expect(selectionBar(page)).toBeVisible();
+    const hints = await boxOf(page.locator(".hints"));
+    expectApart(hints, await boxOf(selectionBar(page)));
+    const { y, height } = await boxOf(refusal);
+    expect(y + height).toBeLessThanOrEqual(size.height);
+  });
+}
 
 test("the choices of the review reach the group", async ({ page }) => {
   await go(page, "Target");

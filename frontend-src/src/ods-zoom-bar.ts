@@ -63,6 +63,9 @@ export class OdsZoomBar extends LitElement {
   /** Whether Studio is narrow, so that there is room only for the steps used most. */
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
+  /** Whether only the way back to the whole display is there. */
+  @property({ type: Boolean }) public onlyFit = false;
+
   private zoomTo(zoom: number): void {
     emit(this, "zoom-change", { zoom });
   }
@@ -71,7 +74,23 @@ export class OdsZoomBar extends LitElement {
     emit(this, "zoom-step", { direction });
   }
 
+  private renderFit(): TemplateResult {
+    return html`
+      <button
+        aria-label=${strings.zoom.fit}
+        @click=${() => emit(this, "zoom-fit")}
+      >
+        ${strings.zoom.fit}
+      </button>
+    `;
+  }
+
   protected render(): TemplateResult {
+    if (this.onlyFit) {
+      return html`
+        <div class="zoom-controls">${this.renderFit()}</div>
+      `;
+    }
     return html`
       <div class="zoom-controls">
         <button aria-label=${strings.zoom.out} @click=${() => this.step(-1)}>
@@ -97,12 +116,7 @@ export class OdsZoomBar extends LitElement {
         >
           ${strings.zoom.reset}
         </button>
-        <button
-          aria-label=${strings.zoom.fit}
-          @click=${() => emit(this, "zoom-fit")}
-        >
-          ${strings.zoom.fit}
-        </button>
+        ${this.renderFit()}
       </div>
     `;
   }

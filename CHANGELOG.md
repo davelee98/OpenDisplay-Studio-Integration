@@ -24,6 +24,12 @@
   is little room, the picture has the full width, and a bar at the bottom opens Add, Elements and
   Properties, in Basic Layout, Widgets and Properties. Before, the properties could not be opened
   there at all. A new button at the top left opens the menu of Home Assistant where it is hidden.
+  Drag the line at the top of an open panel to change its height. While no panel is open, a bar below
+  the picture edits, deletes or lets go of what is selected.
+- Scroll the list of elements to add and the tree with a finger, also over their entries. A tap adds
+  or selects. A finger no longer drags an entry out of a list; a mouse still does.
+- Fix the letters of the regions in the Layout step of Basic, which were hard to read in a dark
+  theme, and the large text above the properties of an Inklet with example data.
 - Change what an Inklet draws, piece by piece. "Convert to elements…" in its context menu turns it
   into a group of texts, icons and shapes that look the same, with the values of that moment. They
   no longer get new values. Studio asks first, and one undo brings the Inklet back. If it cannot be

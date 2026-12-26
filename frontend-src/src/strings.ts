@@ -984,6 +984,8 @@ export const strings = {
     add: "Add",
     properties: "Properties",
     close: "Close panel",
+    height: "Panel height",
+    edit: "Edit",
   },
 
   library: {

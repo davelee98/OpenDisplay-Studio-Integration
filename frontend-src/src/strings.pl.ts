@@ -958,6 +958,8 @@ export const polish: StringsOverride = {
     add: "Dodaj",
     properties: "Właściwości",
     close: "Zamknij panel",
+    height: "Wysokość panelu",
+    edit: "Edytuj",
   },
 
   library: {

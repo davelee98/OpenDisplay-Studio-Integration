@@ -1537,7 +1537,11 @@ test.describe("a container that starts or stops arranging its elements", () => {
       bottom = box.y + box.height;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(360);
+    }
+    for (const hint of [sent, names, warning]) {
+      // Three long ones have to scroll above the bars of a phone.
       const close = hint.getByRole("button");
+      await close.scrollIntoViewIfNeeded();
       await expect(close).toBeInViewport({ ratio: 1 });
       // Nothing lies over it.
       await close.click({ trial: true });

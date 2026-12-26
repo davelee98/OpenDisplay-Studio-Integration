@@ -524,9 +524,19 @@ test("a phone shows the message and the question over an open panel", async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.getByRole("tab", { name: "Elements" }).click();
+  const places = () =>
+    Promise.all(
+      ["Undo", "Redo", "Try another display"].map((name) =>
+        button(page, name).boundingBox()
+      )
+    );
+  const before = await places();
+  expect(before[1]!.x + before[1]!.width).toBeLessThanOrEqual(360);
   await onCommand(page, CONVERT, "hold");
   await convert(page, "living");
   await expect(preparing(page)).toBeInViewport({ ratio: 1 });
+  // What the user may be about to press stays where it is.
+  expect(await places()).toEqual(before);
 
   await finishCommands(page, CONVERT);
   for (const name of ["Convert", "Cancel"]) {
