@@ -82,7 +82,7 @@ jobs:
           --odl-taffy build/libraries/odl-taffy
           --odl-layout build/libraries/odl-layout
           --odl-renderer build/libraries/odl-renderer
-      - name: Choose the Home Assistant versions
+      - name: Choose the Home Assistant version
         id: home-assistant
         run: python -m scripts.integration.home_assistant >> "$GITHUB_OUTPUT"
       - name: Record the machine
@@ -96,14 +96,10 @@ jobs:
           retention-days: 30
 
   checks:
-    name: Checks (Home Assistant ${{ matrix.home-assistant }})
+    name: Checks
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        home-assistant: ${{ fromJSON(needs.build.outputs.tested) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -119,23 +115,17 @@ jobs:
       - name: Install the wheels in a clean environment
         id: install
         env:
-          HOME_ASSISTANT: ${{ matrix.home-assistant }}
+          HOME_ASSISTANT: ${{ needs.build.outputs.tested }}
         run: |
           python -m scripts.integration.environment build/environment \
             --home-assistant "$HOME_ASSISTANT" --wheels build/wheels
           echo "$PWD/build/environment/bin" >> "$GITHUB_PATH"
       # Every check runs, also after another one failed.
       - run: ruff check .
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && strategy.job-index == 0 }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: ruff format --check .
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && strategy.job-index == 0 }}
-      - name: Check types
-        # Home Assistant now has its own version of voluptuous, whose types do not match
-        # those of the voluptuous that Studio uses. The first job, for the oldest Home
-        # Assistant, checks the types of the schemas too.
-        run: >-
-          mypy ${{ strategy.job-index > 0 && '--disable-error-code=dict-item' || '' }}
-          custom_components/opendisplay_studio scripts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: mypy custom_components/opendisplay_studio scripts
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - name: Check the layout schema
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -157,7 +147,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: checks-home-assistant-${{ matrix.home-assistant }}
+          name: checks
           # The pictures show golden images that failed: expected, drawn and marked.
           path: |
             build/results

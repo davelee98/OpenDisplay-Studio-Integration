@@ -1,6 +1,9 @@
 # Text files are stored and checked out with LF on every platform.
 * text=auto eol=lf
 
+# Keep both entries when two branches append known issues.
+KNOWN-ISSUES.md merge=union
+
 # Windows scripts keep CRLF.
 *.bat text eol=crlf
 *.cmd text eol=crlf

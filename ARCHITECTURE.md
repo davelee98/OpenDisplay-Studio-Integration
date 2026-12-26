@@ -1,5 +1,7 @@
 # OpenDisplay Studio architecture
 
+[`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) lists accepted limits and defects that users may encounter.
+
 The dashboard document is the only source of truth for what is drawn. It contains the
 display settings and a tree of containers, widgets and ODL primitives, and in Basic also
 the grid of regions. The order of the items is the order in which they are drawn. Items

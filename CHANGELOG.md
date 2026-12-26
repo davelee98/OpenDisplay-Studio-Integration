@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- This version needs Home Assistant 2026.10 or newer. HACS offers it only then.
 - Select everything with Ctrl+A or "Select all" in the menu of the canvas. In a group that you
   opened, it selects what is in the group. "Same width" and "Same height" beside the align buttons
   give all selected elements the size of the one you selected first. It has a stronger frame, and

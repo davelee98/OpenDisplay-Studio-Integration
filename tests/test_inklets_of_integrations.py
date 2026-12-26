@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import threading
 from collections import Counter
 from contextlib import suppress
@@ -43,9 +44,11 @@ from .test_install_package import (
     FOLDER,
     PLAIN,
     PROVIDES,
+    SAFETY_SECONDS,
     WITH_OPTION,
     Installer,
     Pause,
+    give_up_once,
     store_template,
     until,
     usable,
@@ -70,12 +73,9 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 ACME = "acme_solar"
-# Enough for a good package on a busy machine.
-SHORT_LIMIT = 2
 ZETA = "zeta"
 GOOD = {FOLDER: usable()}
 BRINGS_ACME = f"Load the widgets of {ACME}"
-MODULE = "custom_components.opendisplay_studio.widget_platforms"
 OTHER_DRAWING = DRAWS.replace("black", "white")
 USES_PROVIDER = (
     PLAIN + "sources:\n"
@@ -107,9 +107,32 @@ def pause(tmp_path: Path) -> Iterator[Pause]:
     created.end()
 
 
-@pytest.fixture
-def short_limit(others: OtherIntegrations, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(f"{MODULE}.LOAD_LIMIT_SECONDS", SHORT_LIMIT)
+def give_up_those_that_hang(
+    began: Callable[[], bool], monkeypatch: pytest.MonkeyPatch, count: int = 1
+) -> None:
+    """
+    Let the time be over for `count` steps that hang, once no other one is under way.
+
+    With a short time instead, a good package may not be ready on a busy computer.
+    """
+    wait = widget_platforms._async_in_time
+    under_way: set[asyncio.Future[Any]] = set()
+    given_up: list[asyncio.Future[Any]] = []
+
+    async def in_time(future: asyncio.Future[Any], end: float) -> Any:
+        under_way.add(future)
+        future.add_done_callback(under_way.discard)
+        while not future.done() and asyncio.get_running_loop().time() < end:
+            if began() and len(given_up) + len(under_way) <= count:
+                assert math.isfinite(end), "there is no limit"
+                under_way.discard(future)
+                given_up.append(future)
+                end = 0
+            else:
+                await asyncio.wait({future}, timeout=0.005)
+        return await wait(future, end)
+
+    monkeypatch.setattr(widget_platforms, "_async_in_time", in_time)
 
 
 @pytest.fixture
@@ -535,15 +558,18 @@ class TestBroken:
         assert origins(studio) == {WIDGET_ID: ZETA}
         assert errors(studio) == [error]
 
-    @pytest.mark.usefixtures("short_limit")
     async def test_a_function_that_hangs_is_given_up(
-        self, hass: HomeAssistant, others: OtherIntegrations
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        give_up_those_that_hang(lambda: "asked" in hass.data, monkeypatch)
         hook = (
             "import asyncio\n"
             "async def async_get_widget_folder(hass):\n"
             "    hass.data['asked'] = hass.data.get('asked', 0) + 1\n"
-            "    await asyncio.Event().wait()\n"
+            f"    await asyncio.wait_for(asyncio.Event().wait(), {SAFETY_SECONDS})\n"
         )
         others.add(ACME, GOOD, hook)
         others.add(ZETA, another("other"), name="Zeta")
@@ -553,12 +579,11 @@ class TestBroken:
         await others.set_up(ZETA)
 
         [error] = errors(studio)
-        assert "did not finish within 2 seconds" in error["message"]
+        assert "did not finish within 30 seconds" in error["message"]
         assert origins(studio) == {"other": ZETA}
         await async_reload_widgets(hass)
         assert hass.data["asked"] == 1
 
-    @pytest.mark.usefixtures("short_limit")
     @pytest.mark.parametrize("module", ["renderer", "provider", "migrations"])
     async def test_a_package_that_hangs_harms_no_other(
         self,
@@ -567,6 +592,7 @@ class TestBroken:
         monkeypatch: pytest.MonkeyPatch,
         module: str,
     ) -> None:
+        give_up_those_that_hang(pause.has_begun, monkeypatch)
         hass = others.hass
         code = {
             "renderer": DRAWS,
@@ -583,9 +609,8 @@ class TestBroken:
         assert origins(studio) == {"zebra": ACME}
         [error] = errors(studio)
         assert error["folder"] == FOLDER
-        assert "did not finish within 2 seconds" in error["message"]
+        assert "did not finish within 30 seconds" in error["message"]
         # A reload does not wait for it again.
-        monkeypatch.setattr(f"{MODULE}.LOAD_LIMIT_SECONDS", 60)
         async with asyncio.timeout(20):
             await async_reload_widgets(hass)
         assert [error["folder"] for error in errors(studio)] == [FOLDER]
@@ -594,11 +619,14 @@ class TestBroken:
         pause.end()
         await reload_until(studio, hass, {WIDGET_ID: ACME, "zebra": ACME})
 
-    @pytest.mark.usefixtures("short_limit")
     async def test_a_migration_that_hangs_does_not_stop_home_assistant(
-        self, others: OtherIntegrations, pause: Pause
+        self,
+        others: OtherIntegrations,
+        pause: Pause,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Without this it would hang in the event loop, at every start."""
+        give_up_those_that_hang(pause.has_begun, monkeypatch)
         package = usable(version("2.0.0"), migrations=hanging_migration(pause))
         others.add(ACME, {FOLDER: package, **another("zebra")})
         studio = await others.set_up_studio()
@@ -607,7 +635,7 @@ class TestBroken:
         await others.set_up(ACME)
 
         [error] = errors(studio)
-        assert "did not finish within 2 seconds" in error["message"]
+        assert "did not finish within 30 seconds" in error["message"]
         assert origins(studio) == {"zebra": ACME}
         assert studio.dashboards.broken() == []
 
@@ -629,10 +657,14 @@ class TestBroken:
 
         assert origins(studio) == {WIDGET_ID: ACME, "other": ZETA}
 
-    @pytest.mark.usefixtures("short_limit")
     async def test_a_file_that_hangs_harms_no_other_integration(
-        self, hass: HomeAssistant, others: OtherIntegrations, pause: Pause
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        pause: Pause,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        give_up_those_that_hang(pause.has_begun, monkeypatch)
         others.add(ACME, GOOD, pause.code() + HOOK)
         others.add(ZETA, another("other"), name="Zeta")
         for domain in (ACME, ZETA):
@@ -660,11 +692,14 @@ class TestBroken:
         assert (error["folder"], error["origin"]) == ("broken", ACME)
         assert error["message"].startswith("From Acme Solar: SystemExit")
 
-    @pytest.mark.usefixtures("short_limit")
     async def test_each_package_that_hangs_is_named(
-        self, others: OtherIntegrations, pause: Pause
+        self,
+        others: OtherIntegrations,
+        pause: Pause,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         names = [f"hangs-{number}" for number in range(6)]
+        give_up_those_that_hang(pause.has_begun, monkeypatch, count=len(names))
         hanging = pause.code() + DRAWS
         packages = {
             folder: files
@@ -676,7 +711,9 @@ class TestBroken:
 
         await others.set_up(ACME)
 
-        assert [error["folder"] for error in errors(studio)] == sorted(packages)
+        found = errors(studio)
+        assert [error["folder"] for error in found] == sorted(packages)
+        assert all("did not finish within" in error["message"] for error in found)
         assert origins(studio) == {WIDGET_ID: ACME}
 
     async def test_the_packages_are_loaded_beside_each_other(
@@ -708,6 +745,21 @@ class TestBroken:
 
         assert errors(studio) == []
         assert len(origins(studio)) == 6
+
+    async def test_good_work_that_is_not_done_yet_gets_its_time(self) -> None:
+        """The tests of those that hang wait for good work before Studio does."""
+        loop = asyncio.get_running_loop()
+        work = loop.create_future()
+        waiting = asyncio.create_task(
+            widget_platforms._async_in_time(work, loop.time() + SAFETY_SECONDS)
+        )
+        for _ in range(10):
+            await asyncio.sleep(0)
+        assert not waiting.done()
+
+        work.set_result("ready")
+
+        assert await waiting == "ready"
 
     async def test_the_steps_and_the_integrations_do_not_add_up(
         self,
@@ -746,14 +798,17 @@ class TestBroken:
         assert [error["origin"] for error in found] == domains
         assert all("did not finish within" in error["message"] for error in found)
 
-    @pytest.mark.usefixtures("short_limit")
     async def test_one_that_never_began_is_tried_again(
-        self, hass: HomeAssistant, others: OtherIntegrations
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """While Home Assistant is busy, there may be no thread for it."""
         others.add(ACME, GOOD)
         free = threading.Event()
         busy: list[asyncio.Future[bool]] = []
+        give_up_those_that_hang(lambda: bool(busy), monkeypatch)
 
         @callback
         def occupy_all_threads(event: Event[EventComponentLoaded]) -> None:
@@ -761,14 +816,19 @@ class TestBroken:
             if event.data[ATTR_COMPONENT] != ACME:
                 return
             most: int = vars(vars(hass.loop)["_default_executor"])["_max_workers"]
-            busy.extend(hass.loop.run_in_executor(None, free.wait) for _ in range(most))
+            busy.extend(
+                hass.loop.run_in_executor(None, free.wait, SAFETY_SECONDS)
+                for _ in range(most)
+            )
 
         hass.bus.async_listen(EVENT_COMPONENT_LOADED, occupy_all_threads)
         studio = await others.set_up_studio()
-        assert await async_setup_component(hass, ACME, {})
-        # The import was given up. The reload after it waits for a thread too.
-        await until(studio.widget_reloads.lock.locked)
-        free.set()
+        try:
+            assert await async_setup_component(hass, ACME, {})
+            # The import was given up. The reload after it waits for a thread too.
+            await until(studio.widget_reloads.lock.locked)
+        finally:
+            free.set()
         await asyncio.gather(*busy)
         await hass.async_block_till_done()
         assert origins(studio) == {}
@@ -1354,7 +1414,6 @@ class TestInstallingBesideAnIntegration:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """The package of the first one is broken. So the second one takes over."""
-        monkeypatch.setattr(package_installation, "TRIAL_LIMIT_SECONDS", 0.5)
         others.add(ACME, {FOLDER: usable(renderer="RENDERER = nothing\n")})
         later = usable(version("2.0.0"), migrations=hanging_migration(pause))
         others.add(ZETA, {FOLDER: later}, name="Zeta")
@@ -1370,7 +1429,9 @@ class TestInstallingBesideAnIntegration:
         await async_reload_widgets(hass)
         await add_dashboard(hass.data[DOMAIN], greeting="Hello")
 
-        hangs = await call("remove_widget_package", folder=FOLDER)
+        with monkeypatch.context() as patch:
+            give_up_once(pause.has_begun, package_installation, patch)
+            hangs = await call("remove_widget_package", folder=FOLDER)
         assert hangs["error"]["code"] == "load_failed"
         assert "washing_machine of Zeta did not" in hangs["error"]["message"]
         details = hangs["error"]["translation_placeholders"]
@@ -1457,7 +1518,6 @@ class TestInstallingBesideAnIntegration:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Else it would hang in the event loop, right after the removal."""
-        monkeypatch.setattr(package_installation, "TRIAL_LIMIT_SECONDS", 0.5)
         await copy_by_hand(hass, GOOD)
         await async_reload_widgets(hass)
         studio = hass.data[DOMAIN]
@@ -1470,7 +1530,11 @@ class TestInstallingBesideAnIntegration:
         await add_dashboard(studio)
 
         for force in (False, True):
-            removal = await call("remove_widget_package", folder=FOLDER, force=force)
+            with monkeypatch.context() as patch:
+                give_up_once(pause.began_again, package_installation, patch)
+                removal = await call(
+                    "remove_widget_package", folder=FOLDER, force=force
+                )
             assert removal["error"]["code"] == "load_failed"
             message = removal["error"]["message"]
             assert message.startswith("washing_machine of Acme Solar did not finish")

@@ -1,9 +1,9 @@
-homeassistant==2026.8.2
+homeassistant==2026.10.4
 # Home Assistant's pytest plugin needs the habluetooth that Home Assistant ships, but pip would
 # install a newer one that breaks it. Change it together with the Home Assistant version, to the
 # one in its package_constraints.txt.
-habluetooth==6.26.5
-home-assistant-frontend==20260729.7
+habluetooth==7.1.2
+home-assistant-frontend==20260930.5
 mypy
 pytest
 pytest-aiohttp
@@ -11,7 +11,7 @@ pytest-cov
 pytest-homeassistant-custom-component
 # The library that Home Assistant's OpenDisplay integration uploads with. The tests run its image
 # code. Change it together with the Home Assistant version, to the one in the integration's manifest.
-py-opendisplay==7.15.0
+py-opendisplay==7.18.1
 odl-layout==0.1.1
 odl-renderer==0.5.13
 ruff

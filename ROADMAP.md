@@ -1239,7 +1239,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
   L0.2c supersedes the packaging choice; the wheel requirement still applies.
   - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
-    today) and the latest stable release here, in L0.3 and in L6.1.
+    then) and the latest stable release here, in L0.3 and in L6.1.
+    - **Changed by the maintainer on 2026-12-26:** test on one version only, the current
+      one. For the test suite, `mypy` and Ruff that is the newest stable version that
+      `pytest-homeassistant-custom-component` supports. What needs no plugin runs on the
+      latest stable release. This also holds for L0.3 and L6.1.
+    - **Also decided on 2026-12-26:** the oldest supported version is 2026.10.0, and
+      `hacs.json` names it. Code that only older versions need is still there.
   - Require wheels for supported Home Assistant Python versions on Linux amd64 and
     aarch64, both glibc and musl. Target Windows x64 and Apple Silicon macOS for
     development. Use the stable ABI where supported.
@@ -1416,6 +1422,9 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
       sets Studio up, stores a dashboard and draws it. WebSocket commands and the Media
       Source are untested there. The workflow warns about the gap and closes it by itself
       once a newer plugin is out.
+    - **One Home Assistant since 2026-12-26 (G33).** The suite no longer runs on the version
+      in `hacs.json`. The workflow chooses the one version, and `requirements_test.txt` has
+      the same one for developers.
     - The 50 golden images that changed are the ones L0.2a lists, all only in icons. There
       is one set of golden images, drawn on Linux. It never matched the text Windows draws,
       so there is no Windows set to update. L0.2a compared Windows.
@@ -1935,6 +1944,7 @@ a real Home Assistant.
     environments. Test Studio alone, Studio loading first and OpenDisplay loading first
     in separate processes. Verify loaded capabilities, installed versions and rendering
     without source builds. Repeat after dependency upgrades and a Home Assistant restart.
+    Use the one version of Home Assistant that G33 names since 2026-12-26.
     Confirm recovery from an incompatible module with dashboard contents and statuses
     unchanged. Record startup order, integration versions, package versions, source
     revisions, platforms and results in Studio.
