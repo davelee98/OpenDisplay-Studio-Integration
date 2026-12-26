@@ -98,3 +98,30 @@ test("a second entity gives the card a second line", async ({ page }) => {
       secondary: [{ id: "sensor.kitchen_temperature" }],
     });
 });
+
+test("another entity on the card keeps the colors and brings its own states", async ({
+  page,
+}) => {
+  await page.locator("details.pick-fields summary").click();
+  await page.getByLabel("Label", { exact: true }).fill("Upstairs");
+  await page.getByLabel("Attribute", { exact: true }).fill("hvac_action");
+  await openSection(page, SECTION);
+  await howMany(page).selectOption("1");
+  await state(page, 1).fill("heating");
+
+  await pick(page, "Entity", "sensor.kitchen_temperature");
+
+  // The label says what the place is for. The attribute was the other entity's.
+  await expect
+    .poll(async () => (await cardOf(page))?.sources.entities)
+    .toEqual([{ id: "sensor.kitchen_temperature", label: "Upstairs" }]);
+  await expect(state(page, 1)).toHaveAttribute(
+    "data-entity",
+    "sensor.kitchen_temperature"
+  );
+  await expect(state(page, 1)).not.toHaveAttribute("data-attribute");
+  expect((await cardOf(page))?.options).toMatchObject({
+    coloredStates: "1",
+    state1: "heating",
+  });
+});
