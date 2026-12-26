@@ -117,4 +117,6 @@ command `opendisplay_studio/reload_widgets`, or the action
 `opendisplay_studio.reload_widgets`) loads them again without restarting Home Assistant.
 
 Packages are Python code that runs inside Home Assistant. Only files an administrator
-places in the config folder are loaded; nothing is uploaded or downloaded from the panel.
+places in the config folder are loaded; the panel can neither upload nor download one. The backend
+can already [review an upload](docs/inklet-spec.md#review-of-an-upload): it reads the package as data,
+and runs and installs nothing.
