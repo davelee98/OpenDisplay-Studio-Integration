@@ -1572,8 +1572,10 @@ def test_every_text_is_there() -> None:
         COMPONENT / "strings.json",
         *sorted((COMPONENT / "translations").glob("*.json")),
     ]
-    issues = [json.loads(file.read_text(encoding="utf-8"))["issues"] for file in files]
-    assert len(issues) == 4
+    issues = {
+        file.stem: json.loads(file.read_text("utf-8"))["issues"] for file in files
+    }
+    assert issues.keys() == {"strings", "en", "de", "pl"}
     kinds = {
         "cannot_update_failed",
         "cannot_update_no_dashboard",
@@ -1583,8 +1585,9 @@ def test_every_text_is_there() -> None:
         "cannot_update_unknown",
         "cannot_update_wrong_size",
     }
-    for texts in issues:
-        assert texts.keys() == kinds
+    for language, texts in issues.items():
+        # Home Assistant shows English for what Polish lacks.
+        assert texts.keys() <= kinds if language == "pl" else texts.keys() == kinds
         for kind, text in texts.items():
             names = set(re.findall(r"\{(\w+)\}", text["title"] + text["description"]))
             words = {"words"} if kind == "cannot_update_failed" else set()

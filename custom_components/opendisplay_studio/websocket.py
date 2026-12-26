@@ -13,7 +13,7 @@ from .basic_layout import LAYOUT_LIMITS
 from .compiler import CompiledDashboard
 from .const import DOMAIN, INTEGRATION_VERSION, RENDER_HTTP_PATH, SCHEMA_VERSION
 from .dashboard_files import DashboardFileError, export_file, export_group_file
-from .dashboard_import import Choices, prepare_group, prepare_import, prepare_new
+from .dashboard_import import prepare_group, prepare_import, prepare_new
 from .dashboards import (
     MODES,
     Dashboard,
@@ -24,10 +24,7 @@ from .dashboards import (
 )
 from .delivery import PictureTraits, RenderedDashboard, async_render_dashboard
 from .devices import is_damaged, list_display_devices, list_unavailable_displays
-from .display_change import Installation, change_display
-from .entity_choices import MAX_ENTITIES
-from .entity_places import entity_configs
-from .home_entities import HomeEntities, checked_config
+from .display_change import change_display
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
@@ -36,11 +33,9 @@ from .sdk.locale import dashboard_languages
 from .send_checks import known_name, refusal
 from .send_history import Cause
 from .sending import log_refused
-from .source_slots import MAX_SLOTS
 from .stored_file import SaveUnconfirmedError
 from .upload_settings import async_offered_choices
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
-from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_automatic import async_register_automatic_commands
 from .websocket_basic import async_register_basic_commands
 from .websocket_delivery import (
@@ -51,12 +46,14 @@ from .websocket_delivery import (
 )
 from .websocket_displays import async_register_display_commands
 from .websocket_failures import report_failed_drawing
+from .websocket_files import FILE_CHOICES, async_installation, choices_from
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_health import async_register_health_commands
 from .websocket_orientation import async_register_orientation_commands
 from .websocket_rules import async_register_rule_commands
 from .websocket_sends import async_register_send_commands
 from .websocket_starters import async_register_starter_commands
+from .websocket_templates import async_register_template_commands
 from .websocket_thumbnails import async_register_thumbnail_commands
 from .websocket_widgets import async_register_widget_commands
 from .widget_reload import async_reload_widgets
@@ -109,45 +106,11 @@ DISPLAY: Final = vol.Schema(
 # Which color of the palette each color that it lacks becomes.
 COLOR_MAP: Final = {str: str}
 
-# The answers every import can give to the report of a file.
-FILE_CHOICES: Final = {
-    vol.Optional("leaveOut", default=list): vol.All(
-        [str], vol.Length(max=MAX_WEB_ADDRESSES)
-    ),
-    vol.Optional("entities", default=dict): vol.All(
-        {str: str}, vol.Length(max=MAX_ENTITIES)
-    ),
-    vol.Optional("slots", default=dict): vol.All(
-        {str: vol.All([str], vol.Length(max=MAX_ENTITIES))}, vol.Length(max=MAX_SLOTS)
-    ),
-}
 # The same with the colors, for what comes into the open dashboard.
 CHOICES_FOR_OPEN: Final = {
     vol.Optional("colorMap", default=dict): COLOR_MAP,
     **FILE_CHOICES,
 }
-
-
-def _choices(raw: dict[str, Any]) -> Choices:
-    return Choices(
-        color_map=raw.get("colorMap", {}),
-        leave_out=frozenset(raw["leaveOut"]),
-        entities=raw["entities"],
-        slots=raw["slots"],
-    )
-
-
-async def _async_installation(hass: HomeAssistant) -> Installation:
-    widgets = _widgets(hass)
-
-    def read_files() -> set[str]:
-        for config in entity_configs(widgets):
-            checked_config(config)
-        names: set[str] = hass.data[DOMAIN].fonts.names()
-        return names
-
-    fonts = await hass.async_add_executor_job(read_files)
-    return Installation(widgets, DEFAULT_PRIMITIVES, fonts, HomeEntities(hass))
 
 
 def _error(
@@ -701,13 +664,13 @@ async def websocket_prepare_import(
     msg: dict[str, Any],
 ) -> None:
     """Check a dashboard file against the open dashboard and bring its colors over."""
-    installation = await _async_installation(hass)
+    installation = await async_installation(hass)
     try:
         result = prepare_import(
             msg["file"],
             msg["mode"],
             msg["display"],
-            _choices(msg["choices"]),
+            choices_from(msg["choices"]),
             installation,
         )
     except (DashboardFileError, DashboardValidationError) as err:
@@ -760,10 +723,10 @@ async def websocket_prepare_group(
     msg: dict[str, Any],
 ) -> None:
     """Return the group of a file, ready to be put in the open dashboard."""
-    installation = await _async_installation(hass)
+    installation = await async_installation(hass)
     try:
         result = prepare_group(
-            msg["file"], msg["display"], _choices(msg["choices"]), installation
+            msg["file"], msg["display"], choices_from(msg["choices"]), installation
         )
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
@@ -792,7 +755,7 @@ async def websocket_change_display(
     Only the result is validated: a layout that no longer fits the display it has may
     be the reason to choose a larger one.
     """
-    installation = await _async_installation(hass)
+    installation = await async_installation(hass)
     try:
         result = change_display(
             msg["dashboard"], msg["display"], msg["colorMap"], installation
@@ -820,12 +783,12 @@ async def websocket_read_dashboard_file(
     msg: dict[str, Any],
 ) -> None:
     """Return the whole design of a file, new or of the open one; nothing is saved."""
-    installation = await _async_installation(hass)
+    installation = await async_installation(hass)
     try:
         result = prepare_new(
             msg["file"],
             installation,
-            _choices(msg["choices"]),
+            choices_from(msg["choices"]),
             open_mode=msg.get("mode"),
         )
     except (DashboardFileError, DashboardValidationError) as err:
@@ -845,6 +808,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_orientation_commands(hass)
     async_register_rule_commands(hass)
     async_register_send_commands(hass)
+    async_register_template_commands(hass)
     async_register_thumbnail_commands(hass)
     async_register_widget_commands(hass)
     websocket_api.async_register_command(hass, websocket_export_dashboard)

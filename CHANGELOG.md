@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
+  copy under Templates in the Library, for every Advanced dashboard. Click or tap it to add it,
+  or drag it to the display with a mouse. It has the entities it had. You can rename, export and
+  delete each template, and your dashboards stay as they are. Studio keeps up to 100 of them.
 - Line up your elements on columns. With nothing selected, choose "Columns" under "Snap to" in the
   properties. The canvas then shows 12 columns and 8 rows, and what you move or resize is pulled to
   their edges, also with a finger. A new element goes to a column that is close. Change the number of

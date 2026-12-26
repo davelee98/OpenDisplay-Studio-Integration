@@ -47,6 +47,10 @@ const actions = (): CommandActions => ({
   showShortcuts: vi.fn(),
   split: vi.fn(),
   convertWidget: vi.fn(),
+  saveTemplate: vi.fn(),
+  renameTemplate: vi.fn(),
+  exportTemplate: vi.fn(),
+  deleteTemplate: vi.fn(),
   exportGroup: vi.fn(),
   insertGroup: vi.fn(),
 });

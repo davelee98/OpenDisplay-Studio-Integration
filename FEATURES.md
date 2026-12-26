@@ -89,7 +89,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Inklet size in an automatic layout | The layout uses the package default for dimensions left open. If the package is removed, its placeholder uses the saved default, or 100 px per open dimension in older files | Keep |
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
-| Reusable compositions | Copy and paste, or duplicate a group. In an Advanced dashboard, "Export as file" in the menu of a group or a container saves it as a JSON file, and "Insert from file…" in the Library puts it in another dashboard, after the same questions as an import. A group made for a larger display is scaled down to fit; none is made larger | Save a group as a template and drop it from the library (R 9.13g) |
+| Reusable compositions | Copy and paste, or duplicate a group. In an Advanced dashboard, "Export as file" in the menu of a group or a container saves it as a JSON file, and "Insert from file…" in the Library puts it in another dashboard, after the same questions as an import. A group made for a larger display is scaled down to fit; none is made larger. "Save as template…" in the same menu keeps up to 100 groups in the Library, for every Advanced dashboard. A click or a tap, or a drag with the mouse, adds a copy, and each template can be renamed, exported and deleted | Keep |
 | Editing beyond the options | "Convert to elements…" in the menu of an Inklet in an Advanced dashboard turns it into a group of elements that look the same, with the values of that moment. Studio asks first, and one undo brings the Inklet back. Its package stays unchanged | Keep this for every new kind of output of the SDK ([backlog](LAYOUT_BACKLOG.md#convert-an-inklet-to-elements)) |
 | **Inklet packages** | | |
 | Installing | Copy a folder to `/config`, then reload without a restart | Manage packages in Settings (R 10.4). Upload and installation ship together with the confirmation in R 20.1. |
@@ -156,9 +156,9 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Narrow screens | When Studio is narrower than 900 px, a bar at the bottom has a tab for each panel, which opens from there, in both editors. A handle sets the height of an open panel. A bar over the canvas edits, deletes or lets go of the selection. The lists scroll by finger. A button opens the Home Assistant menu | Keep |
 | ODL tab | Read-only ODL YAML with absolute coordinates. With an automatic layout, a notice says that the positions reflect the current layout | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
 | Dashboard YAML | Dashboard files can be exported and imported as YAML. The YAML tab edits the complete dashboard, unsaved changes included. Apply validates it, asks about new web addresses and updates Design in one undo step. Cancel discards the draft, and leaving with changes asks first. Reloading the page asks too, but the Home Assistant sidebar does not. A mistake is shown with its line, or its element and field, and an unknown setting is refused | Keep. Preserve settings the inspector does not show in visual layout editing (L 5) |
-| Languages | Panel in English, German and Polish. Dashboard settings let you change the language of the Inklets at any time | Keep |
+| Languages | Panel in English, German and Polish. A text without a Polish translation is shown in English. Dashboard settings let you change the language of the Inklets at any time | Keep |
 | Time format | Choose 12 or 24 hours once for all Inklets. A new dashboard follows the Home Assistant profile. An older one keeps its individual switches until you choose | Keep |
-| Languages of Inklets | English, German and Polish | More languages (R 20.5) |
+| Languages of Inklets | English, German and Polish. A text without a Polish translation is shown in English | More languages (R 20.5) |
 
 ## Studio refresh and pause
 

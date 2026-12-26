@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.basic_layout import without_region
 from custom_components.opendisplay_studio.dashboard_files import (
     DashboardFile,
     DashboardFileError,
+    export_group_file,
     read_file,
     read_group_file,
 )
@@ -292,6 +293,46 @@ def _for_open(
     }
 
 
+def read_group(
+    raw_file: object, installation: Installation
+) -> tuple[DashboardFile, dict[str, Any]]:
+    """
+    Return the file of a group, and its design validated on the display it is made for.
+
+    That display says which values the group may have. The group is the only element.
+    """
+    try:
+        file = read_group_file(raw_file)
+        in_region = _in_region(file.design["items"])
+        if in_region is not None:
+            fail(f"{in_region}.region belongs to a basic dashboard")
+        return file, validated_design(file.design, installation)
+    except DashboardValidationError as err:
+        raise _invalid_group(err) from err
+
+
+def _invalid_group(err: DashboardValidationError) -> DashboardFileError:
+    return DashboardFileError("invalid_group", str(err))
+
+
+def reviewed_group_file(
+    raw_file: object, choices: Choices, installation: Installation
+) -> dict[str, Any]:
+    """
+    Return the file of a group with what the user chose in its review.
+
+    The group stays on the display it was made for, so it keeps its size and its colors.
+    """
+    file, design = read_group(raw_file, installation)
+    questions = _questions(file, design["items"], installation)
+    try:
+        return export_group_file(
+            _with_choices(design, questions, choices, installation)
+        )
+    except DashboardValidationError as err:
+        raise _invalid_group(err) from err
+
+
 def prepare_group(
     raw_file: object,
     display: dict[str, Any],
@@ -305,21 +346,15 @@ def prepare_group(
     the display is scaled down as a whole. `templated` and `minimum` name the elements
     that did not get smaller with it, or not as much.
     """
+    file, made = read_group(raw_file, installation)
+    [group] = made["items"]
     try:
-        file = read_group_file(raw_file)
-        in_region = _in_region(file.design["items"])
-        if in_region is not None:
-            fail(f"{in_region}.region belongs to a basic dashboard")
-        # Its own display says which values it may have, before any of them is scaled.
-        made = validated_design(file.design, installation)
-        [group] = made["items"]
         area = checked_area(display)
         placed = group_on_display(group, made["display"], area, installation.primitives)
         on_display = replace(file, design={**made, "items": [placed.group]})
         design, review = _for_open(on_display, display, choices, installation)
     except DashboardValidationError as err:
-        code = "invalid_group"
-        raise DashboardFileError(code, str(err)) from err
+        raise _invalid_group(err) from err
     [group_here] = design["items"]
     return {
         "group": group_here,

@@ -85,7 +85,8 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
 - **Stored state (HA `Store`) is only** the dashboards with their earlier versions, and for each
   display the schedule, the rules that run now, the settings, a pause and its end, the time of the
   last update, the last sends and since when its updates fail. Later also the user's own looks
-  (19.9). `localStorage` is only for conveniences such as panel widths, in a try/catch.
+  (19.9) and the group templates the user saved (9.13g). `localStorage` is only for conveniences
+  such as panel widths, in a try/catch.
 - **The Code view is clean, flat ODL**: valid fields and absolute coordinates, no editor metadata.
 - `custom_components/opendisplay_studio/frontend/` is build output. Never edit it by hand.
 
@@ -136,8 +137,9 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
 - A broken package is reported and skipped. A missing one keeps its item and draws a placeholder.
 - Rename, remove or limit an option or source of a released widget only with a new version and a
   migration in `migrations.py`. Never reuse an old key for another meaning.
-- Every built-in has `states.yml` (with a `missing-sources` state), `preview.yml` and English,
-  German and Polish translations. After changing one, run `python -m scripts.widget_docs`.
+- Every built-in has `states.yml` (with a `missing-sources` state), `preview.yml` and English
+  and German translations. Existing Polish translations stay, but new texts do not need one. After
+  changing one, run `python -m scripts.widget_docs`.
 
 ## Editor
 

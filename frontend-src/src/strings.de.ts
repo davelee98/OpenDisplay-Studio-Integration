@@ -26,6 +26,9 @@ export const german: StringsOverride = {
     enterGroup: "Gruppe betreten",
     exitGroup: "Gruppe verlassen",
     convertWidget: "In Elemente umwandeln…",
+    saveTemplate: "Als Vorlage speichern…",
+    renameTemplate: "Umbenennen…",
+    deleteTemplate: "Löschen…",
     exportGroup: "Als Datei exportieren",
     insertGroup: "Aus Datei einfügen…",
     deselect: "Auswahl aufheben",
@@ -1047,6 +1050,65 @@ export const german: StringsOverride = {
     widget: "Widget",
     reorderTitle: "Ebene neu anordnen",
     reorder: (name: string): string => `${name} neu anordnen`,
+  },
+
+  templates: {
+    title: "Vorlagen",
+    unnamed: "Vorlage ohne Namen",
+    name: "Name",
+    empty:
+      "Noch keine Vorlagen. Wähle „Als Vorlage speichern…“ im Kontextmenü einer Gruppe.",
+    unreadable:
+      "Die Vorlagen lassen sich nicht lesen. Die Datei bleibt, wie sie ist. Es lässt sich " +
+      "keine speichern, bis sie repariert oder aus einer Sicherung wiederhergestellt ist.",
+    hint: (name, size) =>
+      `${name}, ${size}. Klicken oder ziehen, um eine Kopie hinzuzufügen.`,
+    actionsFor: (name) => `Aktionen für die Vorlage „${name}“`,
+    brokenTile: "Nicht verwendbar",
+    brokenHint: (name) =>
+      `„${name}“ lässt sich nicht verwenden. Klicken, um den Grund zu sehen.`,
+    broken: (name, reason) =>
+      `Die Vorlage „${name}“ lässt sich nicht verwenden: ${reason}. ` +
+      "In ihrem Menü kannst du sie als Datei exportieren oder löschen.",
+    save: {
+      heading: "Als Vorlage speichern",
+      body:
+        "Eine Kopie der Gruppe kommt in die Bibliothek, für jedes Dashboard. " +
+        "Spätere Änderungen an der einen ändern die andere nicht.",
+      confirm: "Speichern",
+    },
+    rename: {
+      heading: "Vorlage umbenennen",
+      body: "Gruppen, die schon auf einem Dashboard sind, behalten ihren Namen.",
+      confirm: "Umbenennen",
+    },
+    delete: {
+      heading: (name) => `Vorlage „${name}“ löschen?`,
+      body:
+        "Das lässt sich nicht rückgängig machen. Dashboards mit einer Kopie davon bleiben, " +
+        "wie sie sind.",
+      confirm: "Löschen",
+    },
+    saved: (name) => `Vorlage „${name}“ gespeichert`,
+    alsoSave: "Auch als Vorlage speichern",
+    alsoFailed: (reason) =>
+      `Die Gruppe wurde eingefügt, aber nicht als Vorlage gespeichert. ${reason}`,
+    placeUnknown:
+      "Die Vorlage wurde nicht gespeichert, weil Studio nicht herausfinden konnte, wie der " +
+      "Container die Gruppe anordnet. Versuche es gleich noch einmal.",
+    stopped:
+      "Die Vorlage wurde nicht eingefügt, weil du mit etwas anderem weitergemacht hast. " +
+      "Du kannst sie noch einmal hinzufügen.",
+    failures: {
+      gone: "Diese Vorlage gibt es nicht mehr.",
+      nameExists:
+        "Es gibt schon eine Vorlage mit diesem Namen. Wähle einen anderen.",
+      nameMissing: "Gib einen Namen ein, der nicht zu lang ist.",
+      tooMany: (limit) =>
+        `Es sind höchstens ${limit} Vorlagen möglich. Lösche zuerst eine.`,
+      tooLarge:
+        "Diese Gruppe ist zu groß für eine Vorlage. Du kannst sie als Datei exportieren.",
+    },
   },
 
   groupFile: {

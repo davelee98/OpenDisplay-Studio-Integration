@@ -38,6 +38,10 @@ export class OdsConfirmDialog extends LitElement {
         font-size: 13px;
         line-height: 1.5;
       }
+      .content > ha-alert {
+        display: block;
+        margin: 0 20px 18px;
+      }
       .names {
         display: grid;
         gap: 6px;
@@ -59,9 +63,15 @@ export class OdsConfirmDialog extends LitElement {
   /** What the action is about, one line each. */
   @property({ attribute: false }) public names: string[] = [];
 
+  /** The action is on its way, so there is nothing to choose. */
+  @property({ type: Boolean }) public busy = false;
+  /** Why the action failed; the question stays. */
+  @property() public error = "";
+
   protected readonly modal = new ModalDialog(this, () => this.cancel());
 
   private cancel(): void {
+    if (this.busy) return;
     emit(this, "confirm-cancel");
   }
 
@@ -76,9 +86,21 @@ export class OdsConfirmDialog extends LitElement {
   private renderDiscard(): TemplateResult | typeof nothing {
     if (!this.discardLabel) return nothing;
     return html`
-      <ha-button variant="danger" appearance="plain" @click=${this.discard}>
+      <ha-button
+        variant="danger"
+        appearance="plain"
+        .disabled=${this.busy}
+        @click=${this.discard}
+      >
         ${this.discardLabel}
       </ha-button>
+    `;
+  }
+
+  private renderError(): TemplateResult | typeof nothing {
+    if (!this.error) return nothing;
+    return html`
+      <ha-alert alert-type="error" role="alert">${this.error}</ha-alert>
     `;
   }
 
@@ -119,16 +141,21 @@ export class OdsConfirmDialog extends LitElement {
           </header>
           <div id="confirm-content" class="content">
             <p>${this.body}</p>
-            ${this.renderNames()}
+            ${this.renderNames()} ${this.renderError()}
           </div>
           <footer>
-            <ha-button appearance="plain" @click=${this.cancel}>
+            <ha-button
+              appearance="plain"
+              .disabled=${this.busy}
+              @click=${this.cancel}
+            >
               ${this.cancelLabel || strings.common.cancel}
             </ha-button>
             ${this.renderDiscard()}
             <ha-button
               variant=${this.discardLabel ? "brand" : "danger"}
               appearance="filled"
+              .disabled=${this.busy}
               @click=${this.accept}
             >
               ${this.confirmLabel}
