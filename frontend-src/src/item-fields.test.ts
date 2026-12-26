@@ -285,6 +285,30 @@ describe("fieldFormSchema", () => {
     }
   );
 
+  it("shows the unit of each number of an element", () => {
+    const unitsOf = (type: "arc" | "rectangle_pattern") => {
+      const { grid } = layoutFields(
+        primitiveItem(type, type),
+        dashboard,
+        primitiveDefinitions
+      );
+      return Object.fromEntries(grid.map(({ key, unit }) => [key, unit]));
+    };
+
+    expect(unitsOf("arc")).toEqual({
+      x: "px",
+      y: "px",
+      radius: "px",
+      start_angle: "°",
+      end_angle: "°",
+    });
+    // How often it is repeated is a count.
+    expect(unitsOf("rectangle_pattern")).toMatchObject({
+      x_size: "px",
+      x_repeat: "",
+    });
+  });
+
   it.each(["yaxis", "xaxis"])(
     "calls the renderer's `lines` grid of %s Solid",
     (key) => {

@@ -42,7 +42,7 @@ export const nextDashboard = (display: ScheduledDisplay): string | undefined =>
     : returningDashboard({ ...display, lastDashboardId: undefined }, "");
 
 /** Why the picture of a send is no longer there. Empty if it is, or if there was none. */
-export const goneText = (picture: SentPictureState | null): string => {
+const goneText = (picture: SentPictureState | null): string => {
   const { noRoom, restarted } = strings.displays.sentPicture;
   if (picture === "no_room") return noRoom;
   return picture === "restarted" ? restarted : "";

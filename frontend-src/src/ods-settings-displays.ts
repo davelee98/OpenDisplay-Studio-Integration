@@ -1,37 +1,58 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BatteryMarkSaves } from "./battery-mark-saves";
 import { DisplayWatch } from "./display-watch";
+import { focusedElement, focusOnce } from "./dom";
 import type { OdsEvent } from "./events";
+import { hasNoFocus } from "./floating-part";
 import type { GuideNews } from "./guide-session";
 import { INTEGRATIONS_PAGE } from "./integrations-page";
 import { MarginSaves } from "./margin-saves";
-import "./ods-display-card";
+import "./ods-display-details";
+import "./ods-display-overview";
 import { PauseSaves } from "./pause-saves";
 import { ScheduleChanges } from "./schedule-changes";
 import { strings } from "./strings";
-import { baseStyles } from "./studio-styles";
-import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
+import { baseStyles, settingsStyles } from "./studio-styles";
+import type {
+  Dashboard,
+  DisplaysNews,
+  HomeAssistant,
+  ScheduledDisplay,
+} from "./types";
 
-/** Every display with the dashboard that Studio keeps up to date on it. */
+/** A list of all displays, and everything about the one that is open. */
 @customElement("ods-settings-displays")
 export class OdsSettingsDisplays extends LitElement {
   static styles = [
     baseStyles,
+    settingsStyles,
     css`
       :host {
         display: grid;
         gap: 14px;
       }
-      .grid {
+      .list {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-        align-items: start;
-        gap: 14px;
+        gap: 10px;
+        max-width: 720px;
         margin: 0;
         padding: 0;
         list-style: none;
+      }
+      .notice:focus {
+        outline: 0;
+      }
+      .back {
+        display: inline-flex;
+        align-items: center;
+        justify-self: start;
+        gap: 4px;
+        min-height: 34px;
+        padding: 0 8px 0 0;
+        font-size: 13px;
       }
       p {
         margin: 0;
@@ -51,6 +72,8 @@ export class OdsSettingsDisplays extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
+  /** The display that is open at first, if any. A later change of it does nothing. */
+  @property({ attribute: false }) public firstDeviceId = "";
   /** Says in the page what became of a change after the tab was left. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
@@ -59,11 +82,39 @@ export class OdsSettingsDisplays extends LitElement {
     deviceId: string
   ) => void;
 
+  /** The display whose details are open instead of the list. */
+  @state() private openedId = "";
+  /** What happened to the display that was open, if it went away by itself. */
+  @state() private notice = "";
+  @query("ods-display-details")
+  private details?: HTMLElementTagNameMap["ods-display-details"];
+
+  /** With a single display its details are all there is, until another one was there. */
+  private hasList = false;
+  private openedName = "";
+  /** The display that was open last. Its row gets the focus. */
+  private lastId = "";
+  /** The parts of the open details with input that would be lost. */
+  private readonly unsaved = new Set<string>();
+  /** The user went to the other level, so the focus has to follow. */
+  private hasMoved = false;
+  private hadFocus = false;
+
   private readonly watch = new DisplayWatch(this);
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
   private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
   private readonly markSaves = new BatteryMarkSaves(() => this.requestUpdate());
   private readonly pauseSaves = new PauseSaves(() => this.requestUpdate());
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener("keydown", this.onKeyDown);
+  }
+
+  disconnectedCallback(): void {
+    window.removeEventListener("keydown", this.onKeyDown);
+    super.disconnectedCallback();
+  }
 
   protected willUpdate(): void {
     const displays = this.watch.news?.displays ?? [];
@@ -71,6 +122,121 @@ export class OdsSettingsDisplays extends LitElement {
     this.marginSaves.noteDisplays(displays);
     this.markSaves.noteDisplays(displays);
     this.pauseSaves.noteDisplays(displays);
+    if (!this.hasUpdated && this.firstDeviceId) this.enter(this.firstDeviceId);
+    if (this.watch.news) this.chooseLevel(this.watch.news);
+    this.hadFocus = Boolean(this.shadowRoot?.activeElement);
+  }
+
+  protected updated(): void {
+    const isLost = this.hadFocus && !this.shadowRoot?.activeElement;
+    if (!this.hasMoved && !isLost) return;
+    const target = this.focusTarget();
+    // The displays may not be there yet.
+    if (!target) return;
+    this.hasMoved = false;
+    void this.moveFocus(target);
+  }
+
+  /** Opens the only display, and leaves one that is gone. */
+  private chooseLevel({ displays, error }: DisplaysNews): void {
+    const opened = displays.find(({ deviceId }) => deviceId === this.openedId);
+    if (opened) this.openedName = opened.name;
+    if (error) {
+      this.noteLoss();
+      return;
+    }
+    this.hasList ||= displays.length > 1;
+    if (this.openedId && !opened) this.leaveGone();
+    const [first] = displays;
+    if (first && !this.hasList && !this.openedId) {
+      this.openedId = first.deviceId;
+      this.openedName = first.name;
+    }
+  }
+
+  /** The details are gone while the file cannot be read, and their input with them. */
+  private noteLoss(): void {
+    if (this.unsaved.size === 0) return;
+    this.unsaved.clear();
+    this.notice = strings.displays.lost(this.openedName);
+  }
+
+  private leaveGone(): void {
+    const { gone, goneUnsaved } = strings.displays;
+    const text = this.unsaved.size > 0 ? goneUnsaved : gone;
+    this.notice = this.openedName && text(this.openedName);
+    this.openedId = "";
+    this.openedName = "";
+    this.unsaved.clear();
+  }
+
+  private enter(deviceId: string): void {
+    this.notice = "";
+    this.openedId = deviceId;
+    this.lastId = deviceId;
+    this.hasMoved = true;
+  }
+
+  private onOpen(event: OdsEvent<"display-open">): void {
+    this.enter(event.detail.deviceId);
+  }
+
+  private onUnsaved(event: OdsEvent<"unsaved-input">): void {
+    const { part, isUnsaved } = event.detail;
+    if (isUnsaved) this.unsaved.add(part);
+    else this.unsaved.delete(part);
+  }
+
+  /** Whether the user can go somewhere else, or wants to although something is not saved. */
+  public mayLeave(): boolean {
+    if (this.unsaved.size === 0) return true;
+    return window.confirm(strings.displays.leave(this.openedName));
+  }
+
+  private goBack(): void {
+    if (!this.mayLeave()) return;
+    // It is about pixels that the user gave up.
+    this.marginSaves.forgetFailure(this.openedId);
+    this.unsaved.clear();
+    this.notice = "";
+    this.openedId = "";
+    this.hasMoved = true;
+  }
+
+  /** What is open inside keeps its Escape to itself. */
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const isHere = event.composedPath().includes(this) || hasNoFocus();
+    const isUnused = !event.defaultPrevented && !event.repeat;
+    if (event.key !== "Escape" || !isHere || !isUnused) return;
+    if (!this.openedId || !this.hasList) return;
+    // A field stores what was typed once it loses the focus.
+    const focused = focusedElement();
+    focused?.blur();
+    this.goBack();
+    if (this.openedId) focused?.focus();
+  };
+
+  /** The details, what happened to them, or the row that was open. */
+  private focusTarget(): LitElement | HTMLElement | undefined {
+    if (this.details) return this.details;
+    const root = this.shadowRoot;
+    const notice = root?.querySelector<HTMLElement>(".notice");
+    if (notice) return notice;
+    const rows = [...(root?.querySelectorAll("ods-display-overview") ?? [])];
+    const last = rows.find(({ display }) => display.deviceId === this.lastId);
+    return last ?? rows[0];
+  }
+
+  private async moveFocus(target: LitElement | HTMLElement): Promise<void> {
+    if (!(target instanceof LitElement)) {
+      focusOnce(target);
+      return;
+    }
+    await target.updateComplete;
+    // The way back is above the title.
+    const start = this.shadowRoot?.querySelector(".back") ?? target;
+    start.scrollIntoView({ block: "nearest" });
+    target.focus();
   }
 
   private async onChange(
@@ -80,7 +246,7 @@ export class OdsSettingsDisplays extends LitElement {
     const { hass, changes } = this;
     if (!hass) return;
     const failure = await changes.send(hass, display, event.detail.changes);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, changes);
   }
 
   private async onMarginsSave(
@@ -94,7 +260,7 @@ export class OdsSettingsDisplays extends LitElement {
     const failure = await marginSaves.send(hass, deviceId, margins);
     // Without an answer they may be stored, so the pictures may be old as well.
     this.picturesOutdated?.(deviceId);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, marginSaves);
   }
 
   private async onBatteryMarkChange(
@@ -106,7 +272,7 @@ export class OdsSettingsDisplays extends LitElement {
     const { deviceId } = display;
     const failure = await markSaves.send(hass, deviceId, event.detail.shown);
     this.picturesOutdated?.(deviceId);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, markSaves);
   }
 
   private async onPauseChange(
@@ -117,14 +283,20 @@ export class OdsSettingsDisplays extends LitElement {
     if (!hass) return;
     const { change } = event.detail;
     const failure = await pauseSaves.send(hass, display.deviceId, change);
-    this.tellIfLeft(display, failure);
+    this.tellIfLeft(display, failure, pauseSaves);
   }
 
-  /** The card says it as long as it is there. */
-  private tellIfLeft(display: ScheduledDisplay, failure: string): void {
-    if (!failure || this.isConnected) return;
+  /** The details say it as long as they are there. What the page told is not said there again. */
+  private tellIfLeft(
+    display: ScheduledDisplay,
+    failure: string,
+    saves: { forgetFailure: (deviceId: string) => void }
+  ): void {
+    const isOpen = this.isConnected && this.openedId === display.deviceId;
+    if (!failure || isOpen) return;
     const text = strings.displays.about(display.name, failure);
     this.tell?.({ type: "warning", text });
+    saves.forgetFailure(display.deviceId);
   }
 
   private renderRefused(): TemplateResult | typeof nothing {
@@ -143,31 +315,68 @@ export class OdsSettingsDisplays extends LitElement {
     `;
   }
 
-  private renderCard(display: ScheduledDisplay): TemplateResult {
-    const arePausesLost = Boolean(this.watch.news?.pausesError);
-    const pauseSave = this.pauseSaves.of(display.deviceId);
+  /** A display with the changes that are on their way. */
+  private asShown(display: ScheduledDisplay): ScheduledDisplay {
+    return this.markSaves.applyTo(this.changes.applyTo(display));
+  }
+
+  private renderNotice(): TemplateResult | typeof nothing {
+    if (!this.notice) return nothing;
+    return html`
+      <ha-alert class="notice" alert-type="warning">${this.notice}</ha-alert>
+    `;
+  }
+
+  private renderBack(): TemplateResult {
+    return html`
+      <button type="button" class="text-button back" @click=${this.goBack}>
+        <ha-icon icon="mdi:chevron-left"></ha-icon>
+        ${strings.displays.back}
+      </button>
+    `;
+  }
+
+  private renderRow(display: ScheduledDisplay): TemplateResult {
     return html`
       <li>
-        <ods-display-card
-          data-display=${display.deviceId}
+        <ods-display-overview
           .hass=${this.hass}
-          .display=${this.markSaves.applyTo(this.changes.applyTo(display))}
+          .display=${this.asShown(display)}
           .dashboards=${this.dashboards}
-          .tell=${this.tell}
-          .failure=${this.changes.failureOf(display.deviceId)}
-          .marginSave=${this.marginSaves.of(display.deviceId)}
-          .markFailure=${this.markSaves.of(display.deviceId).failure}
-          .pauseSave=${arePausesLost ? undefined : pauseSave}
-          @pause-change=${(event: OdsEvent<"pause-change">) =>
-            this.onPauseChange(display, event)}
-          @battery-mark-change=${(event: OdsEvent<"battery-mark-change">) =>
-            this.onBatteryMarkChange(display, event)}
-          @margins-save=${(event: OdsEvent<"margins-save">) =>
-            this.onMarginsSave(display, event)}
-          @schedule-change=${(event: OdsEvent<"schedule-change">) =>
-            this.onChange(display, event)}
-        ></ods-display-card>
+          @display-open=${this.onOpen}
+        ></ods-display-overview>
       </li>
+    `;
+  }
+
+  private renderDetails(display: ScheduledDisplay): TemplateResult {
+    const arePausesLost = Boolean(this.watch.news?.pausesError);
+    const pauseSave = this.pauseSaves.of(display.deviceId);
+    const details = html`
+      <ods-display-details
+        data-display=${display.deviceId}
+        .hass=${this.hass}
+        .display=${this.asShown(display)}
+        .dashboards=${this.dashboards}
+        .tell=${this.tell}
+        .failure=${this.changes.failureOf(display.deviceId)}
+        .marginSave=${this.marginSaves.of(display.deviceId)}
+        .markFailure=${this.markSaves.of(display.deviceId).failure}
+        .pauseSave=${arePausesLost ? undefined : pauseSave}
+        @unsaved-input=${this.onUnsaved}
+        @pause-change=${(event: OdsEvent<"pause-change">) =>
+          this.onPauseChange(display, event)}
+        @battery-mark-change=${(event: OdsEvent<"battery-mark-change">) =>
+          this.onBatteryMarkChange(display, event)}
+        @margins-save=${(event: OdsEvent<"margins-save">) =>
+          this.onMarginsSave(display, event)}
+        @schedule-change=${(event: OdsEvent<"schedule-change">) =>
+          this.onChange(display, event)}
+      ></ods-display-details>
+    `;
+    return html`
+      ${this.hasList ? this.renderBack() : nothing}
+      ${keyed(display.deviceId, details)}
     `;
   }
 
@@ -194,12 +403,16 @@ export class OdsSettingsDisplays extends LitElement {
       `;
     }
     if (news.displays.length === 0) return this.renderNone();
+    const opened = news.displays.find(
+      ({ deviceId }) => deviceId === this.openedId
+    );
+    if (opened) return this.renderDetails(opened);
     return html`
-      <ul class="grid">
+      <ul class="list">
         ${repeat(
           news.displays,
           ({ deviceId }) => deviceId,
-          (display) => this.renderCard(display)
+          (display) => this.renderRow(display)
         )}
       </ul>
     `;
@@ -207,7 +420,7 @@ export class OdsSettingsDisplays extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      ${this.renderRefused()} ${this.renderPausesLost()}
+      ${this.renderRefused()} ${this.renderPausesLost()} ${this.renderNotice()}
       ${this.renderDisplays()}
     `;
   }

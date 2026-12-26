@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { card, DAY, openDisplays } from "./displays-helpers";
+import { details, DAY, openDisplays } from "./displays-helpers";
 import {
   callCount,
   changeDisplay,
@@ -11,7 +11,7 @@ import {
   openWithDashboards,
 } from "./helpers";
 
-/** The mark of a low battery: its switch on the card, and what the editor says about it. */
+/** The mark of a low battery: its switch in the details, and what the editor says about it. */
 
 const SET = "opendisplay_studio/set_display_battery_mark";
 const COMPOSE = "opendisplay_studio/compose_preview";
@@ -19,19 +19,19 @@ const HELP =
   "A small battery in the top right corner of the picture, from 15 % down until it has 20 % again.";
 const NOTE =
   "The battery of Hallway display is low. Studio adds the mark at the top right. " +
-  "You can turn it off in the settings, under Displays: open More on its card.";
+  "You can turn it off in the settings, under Displays: open the display and then More.";
 const LOW = { level: 12, isLow: true, isMarkShown: true };
 const FULL = { level: 80, isLow: false, isMarkShown: true };
 
 const markSwitch = (page: Page, name = "Show when the battery is low") =>
-  card(page).getByRole("switch", { name });
+  details(page).getByRole("switch", { name });
 const note = (page: Page) => page.locator("ods-inspector .battery-note");
-const headerOf = (page: Page) => card(page).locator("header").first();
+const headerOf = (page: Page) => details(page).locator("header").first();
 
 const openMore = async (page: Page, battery: object | null = LOW) => {
   await openDisplays(page);
   await changeDisplay(page, "hallway", { battery });
-  await card(page).getByText("More", { exact: true }).click();
+  await details(page).getByText("More", { exact: true }).click();
 };
 
 const openLow = async (page: Page, battery: object = LOW) => {
@@ -41,11 +41,11 @@ const openLow = async (page: Page, battery: object = LOW) => {
   await expect(page.locator(".canvas > img")).toBeVisible();
 };
 
-test.describe("the card of a display", () => {
+test.describe("the details of a display", () => {
   test("turns the mark off and on again, each at once", async ({ page }) => {
     await openMore(page);
     await expect(markSwitch(page)).toBeChecked();
-    await expect(card(page)).toContainText(HELP);
+    await expect(details(page)).toContainText(HELP);
 
     await markSwitch(page).click();
     await expect(markSwitch(page)).not.toBeChecked();
@@ -85,7 +85,7 @@ test.describe("the card of a display", () => {
     await expect(markSwitch(page)).not.toBeChecked();
     await finishCommands(page);
 
-    await expect(card(page).getByRole("alert")).toHaveText(
+    await expect(details(page).getByRole("alert")).toHaveText(
       "OpenDisplay does not know this display any more."
     );
     await expect(markSwitch(page)).toBeChecked();
@@ -109,7 +109,7 @@ test.describe("the card of a display", () => {
   test("has no switch without a battery", async ({ page }) => {
     await openMore(page, null);
 
-    await expect(card(page).getByText("Hidden by the frame")).toBeVisible();
+    await expect(details(page).getByText("Hidden by the frame")).toBeVisible();
     await expect(markSwitch(page)).toHaveCount(0);
     await expect(headerOf(page)).not.toContainText("Battery low");
   });
@@ -135,7 +135,7 @@ test.describe("the card of a display", () => {
     await openMore(page);
     const marginsError = "Hall: lowBatteryMark must be true or false";
     await changeDisplay(page, "hallway", { marginsError });
-    const alert = card(page).getByRole("alert");
+    const alert = details(page).getByRole("alert");
     await expect(alert).toContainText(
       "Open More, check the pixels that the frame hides and whether a low battery is shown, and save."
     );
@@ -174,7 +174,7 @@ for (const [what, margins, isMarkShown] of [
     await expect(markSwitch(page)).toBeChecked({ checked: isMarkShown });
     await fields.getByRole("button", { name: "Save", exact: true }).click();
 
-    await expect(card(page).getByRole("alert")).toHaveCount(0);
+    await expect(details(page).getByRole("alert")).toHaveCount(0);
     expect(
       await lastCall(page, "opendisplay_studio/set_display_margins")
     ).toMatchObject({ margins });
@@ -216,7 +216,7 @@ for (const [language, settings, tab, more, name, low] of [
       battery: LOW,
       marginsError: "Hall: lowBatteryMark must be true or false",
     });
-    await card(page).getByText(more, { exact: true }).click();
+    await details(page).getByText(more, { exact: true }).click();
     await markSwitch(page, name).scrollIntoViewIfNeeded();
 
     await expect(markSwitch(page, name)).toBeInViewport({ ratio: 1 });
@@ -303,7 +303,7 @@ test.describe("the editor", () => {
     await page.getByRole("button", { name: "Dashboards", exact: true }).click();
     await page.getByRole("button", { name: "Open settings" }).click();
     await page.getByRole("tab", { name: "Displays" }).click();
-    await card(page).getByText("More", { exact: true }).click();
+    await details(page).getByText("More", { exact: true }).click();
     const drawnBefore = await callCount(page, COMPOSE);
     await markSwitch(page).click();
     await expect.poll(() => callCount(page, COMPOSE)).toBe(drawnBefore + 1);

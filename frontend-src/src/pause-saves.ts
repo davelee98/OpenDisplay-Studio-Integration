@@ -12,7 +12,7 @@ export class PauseSaves extends DisplaySaves<PauseChange> {
         store: api.changeDisplayPause,
         isStored: isChangedAs,
         failureText: pauseFailure,
-        noAnswerOnCard: () => strings.displays.noAnswerOnCard,
+        noAnswerHere: () => strings.displays.noAnswerHere,
         // An old error would contradict a pause that was changed or ended elsewhere.
         told: ({ pause }) => JSON.stringify(pause),
       },

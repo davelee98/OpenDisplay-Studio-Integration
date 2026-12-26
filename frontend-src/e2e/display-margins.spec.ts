@@ -13,7 +13,7 @@ import {
 } from "./helpers";
 import { fingersOn } from "./touch-helpers";
 
-/** What the frame of a display hides: the fields on its card, and the edges on the canvas. */
+/** What the frame of a display hides: the fields in its details, and the edges on the canvas. */
 
 const SET = "opendisplay_studio/set_display_margins";
 const COMPOSE = "opendisplay_studio/compose_preview";
@@ -60,7 +60,7 @@ interface Start {
   more?: string;
 }
 
-const openCard = async (
+const openMore = async (
   page: Page,
   {
     dashboards = [DAY],
@@ -76,7 +76,7 @@ const openCard = async (
   await page.getByRole("button", { name: settings }).click();
   await page.getByRole("tab", { name: tab }).click();
   await page
-    .locator("ods-display-card")
+    .locator("ods-display-details")
     .getByText(more, { exact: true })
     .click();
 };
@@ -96,7 +96,7 @@ test.describe("the pixels that the frame hides", () => {
   test("are typed at the edges, drawn at once and stored with the button", async ({
     page,
   }) => {
-    await openCard(page);
+    await openMore(page);
     const before = await boxOf(drawn(page));
     await expect(field(page, "Top")).toHaveValue("0");
     await expect(saveButton(page)).toBeDisabled();
@@ -121,7 +121,7 @@ test.describe("the pixels that the frame hides", () => {
   });
 
   test("are those of the display as it hangs", async ({ page }) => {
-    await openCard(page, { dashboards: [DAY, TALL] });
+    await openMore(page, { dashboards: [DAY, TALL] });
     await changeDisplay(page, "hallway", {
       schedule: { ...SCHEDULE, dashboardId: "tall", automatic: true },
       margins: { top: 0, right: 30, bottom: 0, left: 0 },
@@ -151,7 +151,7 @@ test.describe("the pixels that the frame hides", () => {
   });
 
   test("move with the drawing when it is turned", async ({ page }) => {
-    await openCard(page);
+    await openMore(page);
     await field(page, "Top").fill("100");
     await turn(page, "right");
 
@@ -170,7 +170,7 @@ test.describe("the pixels that the frame hides", () => {
   });
 
   test("are stored for the edges of the display itself", async ({ page }) => {
-    await openCard(page, { dashboards: [UNLINKED] });
+    await openMore(page, { dashboards: [UNLINKED] });
     await turn(page, "right");
     await field(page, "Top").fill("40");
     await saveButton(page).click();
@@ -184,10 +184,10 @@ test.describe("the pixels that the frame hides", () => {
     });
   });
 
-  test("leave half of the display free, and the card says how much is possible", async ({
+  test("leave half of the display free, and it says how much is possible", async ({
     page,
   }) => {
-    await openCard(page);
+    await openMore(page);
     await field(page, "Left").fill("300");
     await field(page, "Right").fill("101");
     await expect(fields(page)).toContainText(
@@ -206,7 +206,7 @@ test.describe("the pixels that the frame hides", () => {
   });
 
   test("can be entered with the keyboard alone", async ({ page }) => {
-    await openCard(page);
+    await openMore(page);
     await field(page, "Top").focus();
     await page.keyboard.type("12");
     await page.keyboard.press("Tab");
@@ -228,16 +228,16 @@ test.describe("the pixels that the frame hides", () => {
   });
 
   test("stay as they are typed while other news come", async ({ page }) => {
-    await openCard(page);
+    await openMore(page);
     await field(page, "Top").fill("15");
     await changeDisplay(page, "hallway", { power: "external" });
-    await expect(page.locator("ods-display-card")).toContainText("Cable");
+    await expect(page.locator("ods-display-details")).toContainText("Cable");
     await expect(field(page, "Top")).toHaveValue("15");
     await expect(saveButton(page)).toBeEnabled();
   });
 
   test("are kept in the fields when they were refused", async ({ page }) => {
-    await openCard(page);
+    await openMore(page);
     await onCommand(page, SET, { code: "invalid_margins" });
     await field(page, "Top").fill("15");
     await saveButton(page).click();
@@ -251,7 +251,7 @@ test.describe("the pixels that the frame hides", () => {
   test("are not in doubt any more once the display has them", async ({
     page,
   }) => {
-    await openCard(page);
+    await openMore(page);
     await onCommand(page, SET, "lose");
     await field(page, "Top").fill("15");
     await saveButton(page).click();
@@ -269,7 +269,7 @@ test.describe("the pixels that the frame hides", () => {
   test("stay in doubt while the display does not have them", async ({
     page,
   }) => {
-    await openCard(page);
+    await openMore(page);
     await onCommand(page, SET, "drop");
     await field(page, "Top").fill("15");
     await saveButton(page).click();
@@ -282,7 +282,7 @@ test.describe("the pixels that the frame hides", () => {
   });
 
   test("are told of in the page if the tab was left", async ({ page }) => {
-    await openCard(page);
+    await openMore(page);
     await onCommand(page, SET, "late-refusal");
     await field(page, "Top").fill("15");
     await saveButton(page).click();
@@ -297,7 +297,7 @@ test.describe("the pixels that the frame hides", () => {
   test("cannot be changed while the display is not loaded", async ({
     page,
   }) => {
-    await openCard(page);
+    await openMore(page);
     await changeDisplay(page, "hallway", {
       isLoaded: false,
       width: null,
@@ -315,11 +315,11 @@ test.describe("the pixels that the frame hides", () => {
   });
 
   test("can be stored again if Studio cannot use them", async ({ page }) => {
-    await openCard(page);
+    await openMore(page);
     await changeDisplay(page, "hallway", {
       marginsError: "Hall: margins.top must be a whole number",
     });
-    const warning = page.locator("ods-display-card ha-alert");
+    const warning = page.locator("ods-display-details ha-alert");
     await expect(warning).toContainText(
       "check the pixels that the frame hides"
     );
@@ -333,14 +333,14 @@ test.describe("the pixels that the frame hides", () => {
   test("have to wait for the display if Studio cannot use them", async ({
     page,
   }) => {
-    await openCard(page);
+    await openMore(page);
     await changeDisplay(page, "hallway", {
       isLoaded: false,
       width: null,
       height: null,
       marginsError: "Hall: margins.top must be a whole number",
     });
-    const warning = page.locator("ods-display-card ha-alert");
+    const warning = page.locator("ods-display-details ha-alert");
     await expect(warning).toContainText(
       "Once Home Assistant reaches the display, open More"
     );
@@ -348,7 +348,7 @@ test.describe("the pixels that the frame hides", () => {
 
   test("stay at their edge of the display while it turns", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await openCard(page);
+    await openMore(page);
     await field(page, "Left").fill("200");
     await field(page, "Top").fill("100");
     // How much of the area of the display is drawn as visible, and if that is ever outside.
@@ -386,18 +386,18 @@ for (const [language, settings, tab, more] of [
 ]) {
   test(`the fields fit a phone in ${language}`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await openCard(page, { language, settings, tab, more });
+    await openMore(page, { language, settings, tab, more });
     await fields(page).getByRole("spinbutton").first().fill("300");
     await expect(fields(page).locator("ha-alert")).toBeVisible();
     const body = page.locator("ods-settings .settings");
     expect(
       await body.evaluate((part) => part.scrollWidth - part.clientWidth)
     ).toBe(0);
-    const card = await boxOf(page.locator("ods-display-card"));
+    const whole = await boxOf(page.locator("ods-display-details"));
     for (const part of await fields(page).locator("label, button").all()) {
       const box = await boxOf(part);
-      expect(box.x).toBeGreaterThanOrEqual(card.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+      expect(box.x).toBeGreaterThanOrEqual(whole.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(whole.x + whole.width);
     }
   });
 }

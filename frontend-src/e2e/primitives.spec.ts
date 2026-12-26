@@ -406,6 +406,11 @@ test.describe("Text", () => {
 test("an arc keeps an angle with a fraction", async ({ page }) => {
   await libraryItem(page, "Arc").click();
   const angle = page.getByLabel("End angle", { exact: true });
+  const unit = page
+    .locator("ods-property-field")
+    .filter({ has: angle })
+    .locator(".unit");
+  await expect(unit).toHaveText("°");
   await angle.fill("22.5");
   await angle.press("Tab");
 

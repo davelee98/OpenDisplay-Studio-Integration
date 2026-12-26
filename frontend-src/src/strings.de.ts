@@ -25,6 +25,7 @@ export const german: StringsOverride = {
     ungroup: "Gruppierung aufheben",
     enterGroup: "Gruppe betreten",
     exitGroup: "Gruppe verlassen",
+    convertWidget: "In Elemente umwandeln…",
     deselect: "Auswahl aufheben",
     copy: "Kopieren",
     cut: "Ausschneiden",
@@ -246,6 +247,18 @@ export const german: StringsOverride = {
   displays: {
     none: "Studio hat kein Display gefunden. Füge deins in Home Assistant hinzu. Displays in der Nähe erscheinen dort von selbst. Es steht hier, sobald Home Assistant es einmal erreicht hat.",
     openIntegrations: "Integrationen öffnen",
+    /** From one display to the list. */
+    back: "Alle Displays",
+    /** Asked before input that is not saved goes away. */
+    leave: (display: string): string =>
+      `Etwas, das du für ${display} geändert hast, ist nicht gespeichert. Trotzdem verlassen?`,
+    gone: (display: string): string =>
+      `${display} gibt es in Home Assistant nicht mehr.`,
+    goneUnsaved: (display: string): string =>
+      `${display} gibt es in Home Assistant nicht mehr. ` +
+      "Was du dafür noch nicht gespeichert hattest, ist verloren.",
+    lost: (display: string): string =>
+      `Was du für ${display} noch nicht gespeichert hattest, ist verloren.`,
     loading: "Displays werden geladen…",
     loadFailed:
       "Home Assistant sagt Studio gerade nichts über die Displays. Studio fragt von selbst erneut.",
@@ -255,6 +268,8 @@ export const german: StringsOverride = {
       "Studio kann seine Datei mit den Pausen der Displays nicht lesen. Deshalb ist keins pausiert, und es lässt sich keins pausieren oder fortsetzen. Die Datei bleibt, wie sie ist. Stelle opendisplay_studio.pauses aus einem Backup wieder her und starte Home Assistant neu.",
     damaged:
       "Die gespeicherten Einstellungen dieses Displays sind unbrauchbar. Deshalb hält Studio es nicht aktuell. Wähle sie neu.",
+    /** In the list. The display itself says which ones and what to do. */
+    damagedInList: "Manche Einstellungen sind unbrauchbar",
     unreachable: "Gerade nicht erreichbar",
     power: {
       battery: "Batterie",
@@ -267,6 +282,9 @@ export const german: StringsOverride = {
       until: (time: string): string => `Pausiert bis ${time}`,
       untilResumed: "Pausiert, bis du fortsetzt",
       resume: "Fortsetzen",
+      change: "Ändern",
+      changePause: "Pause ändern",
+      fromNow: "Die Zeit zählt ab jetzt.",
       effect:
         "Das Display behält, was es zeigt. Von Hand kannst du weiter etwas senden.",
       mayArrive: "Ein Bild, das schon unterwegs ist, kann noch ankommen.",
@@ -287,6 +305,7 @@ export const german: StringsOverride = {
     },
     dashboard: "Übliches Dashboard",
     choose: "Dashboard wählen",
+    noUsual: "Kein übliches Dashboard",
     noneFits:
       "Noch passt kein Dashboard zu diesem Display. Erstelle eins dafür, markiere es als fertig und speichere es.",
     sizeUnknown:
@@ -424,6 +443,15 @@ export const german: StringsOverride = {
       noRoom: "Das Bild ist nicht mehr da. Studio behält nur die neuesten.",
       restarted:
         "Das Bild ist nicht mehr da. Studio behält Bilder nur, bis Home Assistant neu startet.",
+      /** Below the last sends, once for all of them. */
+      older: {
+        noRoom:
+          "Ältere Bilder sind nicht mehr da. Studio behält nur die neuesten.",
+        restarted:
+          "Ältere Bilder sind nicht mehr da. Studio behält Bilder nur, bis Home Assistant neu startet.",
+        noRoomOrRestarted:
+          "Ältere Bilder sind nicht mehr da. Studio behält nur die neuesten, und nur, bis Home Assistant neu startet.",
+      },
       changed:
         "Das wurde inzwischen erneut versucht, und es gibt ein neueres Bild. Sieh es dir an, bevor du es sendest.",
       notSent:
@@ -513,8 +541,8 @@ export const german: StringsOverride = {
       "Die Einstellungen des Displays konnten nicht geändert werden",
     noAnswer:
       "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Sobald Home Assistant wieder da ist, steht in den Einstellungen unter Displays, was gespeichert ist.",
-    noAnswerOnCard:
-      "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Diese Karte zeigt, was gespeichert ist, sobald Home Assistant wieder da ist.",
+    noAnswerHere:
+      "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Was gespeichert ist, steht hier, sobald Home Assistant wieder da ist.",
     about: (display: string, text: string): string =>
       `Einstellungen von ${display}: ${text}`,
     offer: {
@@ -998,10 +1026,85 @@ export const german: StringsOverride = {
     reorder: (name: string): string => `${name} neu anordnen`,
   },
 
+  conversion: {
+    title: (name: string): string => `„${name}“ in Elemente umwandeln?`,
+    becomes: (count: number): string =>
+      count === 1
+        ? "Daraus wird eine Gruppe mit einem Element, das du bearbeiten kannst."
+        : `Daraus wird eine Gruppe mit ${count} Elementen, die du einzeln bearbeiten kannst.`,
+    curve: "Aus der Kurve werden viele kurze Linien.",
+    values: "Die Werte bleiben so, wie sie jetzt sind.",
+    valuesWithImage:
+      "Die Werte bleiben so, wie sie jetzt sind. " +
+      "Nur ein Bild, das von einer Adresse geladen wird, kann sich noch ändern.",
+    keepsTemplate:
+      "Der Ausdruck für „Sichtbarkeit“ bleibt. " +
+      "Die Gruppe kann also weiterhin erscheinen und verschwinden.",
+    canUndo: "Du kannst das rückgängig machen.",
+    convert: "Umwandeln",
+    preparing: "Elemente werden vorbereitet…",
+    noAnswer: (name: string): string =>
+      `Es kam keine Antwort. Deshalb wurde „${name}“ nicht umgewandelt. ` +
+      "Versuche es noch einmal, sobald Home Assistant wieder da ist.",
+    stopped: (name: string): string =>
+      `„${name}“ wurde nicht umgewandelt, weil du mit etwas anderem weitergemacht hast. ` +
+      "Du kannst es erneut starten.",
+    failed: (name: string): string =>
+      `„${name}“ konnte nicht umgewandelt werden`,
+    changed: (name: string): string =>
+      "Das Dashboard wurde inzwischen geändert. " +
+      `Deshalb wurde „${name}“ nicht umgewandelt. Versuche es noch einmal.`,
+    sourcesMissing: (name: string): string =>
+      `Wähle zuerst die Quellen von „${name}“. Noch gibt es nichts umzuwandeln.`,
+    sourcesGone: (name: string, sources: string): string =>
+      `„${name}“ kann nicht umgewandelt werden. ` +
+      `Home Assistant kennt ${sources} nicht. ` +
+      "Wähle zuerst andere Quellen.",
+    oneSourceGone: (name: string): string =>
+      `„${name}“ kann nicht umgewandelt werden, weil es eine seiner Quellen nicht mehr gibt. ` +
+      "Wähle zuerst eine andere.",
+    nothing: (name: string): string =>
+      `„${name}“ zeichnet gerade nichts. Es gibt nichts umzuwandeln.`,
+    tooMany: (name: string, count: string, room: string): string =>
+      `„${name}“ hat ${count} Elemente. In diesem Dashboard ist Platz für ${room}.`,
+    tooSlow: (name: string, seconds: string): string =>
+      `„${name}“ wurde nicht umgewandelt, weil es länger als ${seconds} Sekunden dauert.`,
+    notStorable: (name: string, reason: string): string =>
+      `„${name}“ kann nicht umgewandelt werden. ${reason}`,
+    reasons: {
+      outOfRange: (
+        type: string,
+        field: string,
+        value: string,
+        minimum: string,
+        maximum: string
+      ): string =>
+        `„${field}“ eines Elements vom Typ „${type}“ wäre ${value}. ` +
+        `Möglich ist nur ${minimum} bis ${maximum}.`,
+      invalidField: (type: string, field: string): string =>
+        `Ein Element vom Typ „${type}“ kann sein Feld „${field}“ nicht speichern.`,
+      unknownType: (type: string): string =>
+        `Es gibt kein Element vom Typ „${type}“.`,
+      looksDifferent: "Die Elemente würden anders aussehen.",
+      elementLooksDifferent: (type: string): string =>
+        `Ein Element vom Typ „${type}“ würde anders aussehen.`,
+      cannotBeDrawn: (type: string): string =>
+        `Ein Element vom Typ „${type}“ lässt sich einzeln nicht zeichnen.`,
+      liveData: "Sein Diagramm würde neue Daten zeigen.",
+      template:
+        "Sein Ausdruck für „Sichtbarkeit“ muss ein einziges {{ … }} sein, denn nur das kann eine Gruppe haben.",
+      tooDeep: (most: string): string =>
+        `Container können höchstens ${most} Ebenen tief verschachtelt sein.`,
+      otherLayout:
+        "Der Container darum würde seine Elemente dann anders anordnen.",
+      invalidDashboard: "Das Dashboard wäre mit seinen Elementen nicht gültig.",
+    },
+  },
+
   inspector: {
     batteryMark: (display: string): string =>
       `Die Batterie von ${display || "diesem Display"} ist schwach. Studio setzt das Zeichen oben rechts ins Bild. ` +
-      "Ausschalten kannst du es in den Einstellungen unter Displays: Öffne „Mehr“ auf der Karte des Displays.",
+      "Ausschalten kannst du es in den Einstellungen unter Displays: Öffne dort das Display und dann „Mehr“.",
     background: "Hintergrund",
     backgroundEnabled: "Hintergrund",
     backgroundFill: "Füllung",

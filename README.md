@@ -659,15 +659,18 @@ this on, and nothing turns on by itself:
 - In Home Assistant, choose it with the entity **Dashboard** of the display. See
   [Control a display from Home Assistant](#control-a-display-from-home-assistant).
 
-**Displays** has a card for each display. It has the switch **Keep up to date**, and shows when the last
-picture arrived, what waits and why. **Last sends** answers why a display changed, or why it did not:
-each of the last 20 sends of Studio has a sentence such as "Updated because Outside temperature
-changed" or "Not sent: the picture is the same".
+**Displays** lists all your displays, each with its dashboard, its last update and what needs a look,
+such as a low battery. Choose one to see everything about it. A single display is open at once.
+
+The switch **Keep up to date** is there, and you see when the last picture arrived, what waits and
+why. **Last sends** answers why a display changed, or why it did not: each of the last 20 sends of
+Studio has a sentence such as "Updated because Outside temperature changed" or "Not sent: the picture
+is the same".
 
 **Show the picture** in the last sends opens what was sent then, and **Send again** sends exactly this
 picture to the same display, with the data of then. If the display is kept up to date, its usual
 dashboard returns with the next update. Studio keeps these pictures in the memory of Home Assistant
-only, 16 MB for all displays together. After a restart they are gone, and the row says so.
+only, 16 MB for all displays together. After a restart they are gone, and the list says so.
 
 Under **More** you find:
 
@@ -695,10 +698,11 @@ Good to know:
   as the shortest interval allows. Leave such entities out of the usual dashboard, or choose a longer
   shortest interval.
 - **A low battery shows in the picture.** When the battery of a display has 15 % or less, a small
-  battery appears in the top right corner, over the dashboard. It goes away once the battery has 20 %
-  again. Both come with the next update, at the latest after the longest interval. The editor shows
-  the mark for the display of the dashboard. It is not in your dashboard or in exported files. To turn
-  it off for a display, open **More** on its card and turn off **Show when the battery is low**.
+  battery appears in the top right corner, over the dashboard. It goes away once the battery has
+  20 % again. Both come with the next update, at the latest after the longest interval. The editor
+  shows the mark for the display of the dashboard. It is not in your dashboard or in exported files.
+  To turn it off for a display, choose the display under **Displays**, open **More** and turn off
+  **Show when the battery is low**.
 - **A Status strip updates the display at every check.** Its time is always new, so the picture is
   never the same. Choose a longer longest interval if the display runs on a battery.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
@@ -706,7 +710,7 @@ Good to know:
 ### Keep dashboards clear of the frame
 
 Many frames cover a few pixels at the edges of a display. In Studio's settings, under **Displays**,
-open **More** on the card of the display and enter the pixels at the edge where they are hidden. The
+choose the display, open **More** and enter the pixels at the edge where they are hidden. The
 drawing shows what stays visible. If the display hangs in another direction than the drawing, turn the
 drawing with the arrows first. Then select **Save**.
 
@@ -899,10 +903,11 @@ again and again, as often as the shortest interval allows, which costs battery.
 ### Pause a display
 
 Do you want the picture on a display to stay for a while? In Studio's settings, under **Displays**,
-choose **Pause updates** on the card of the display. It can last 1 hour, 4 hours, 1 day, 1 week or
-until you resume. The card then says until when the display is paused, and **Resume** ends the pause
-early. In Home Assistant the switch **Pause Studio updates** does the same: it pauses until you turn
-it off, it is also on during a pause that you began in Studio, and turning it off ends any pause.
+choose the display and then **Pause updates**. It can last 1 hour, 4 hours, 1 day, 1 week or until
+you resume. Studio then says until when the display is paused. **Change** gives the pause another
+length, counted from now, and **Resume** ends it early. In Home Assistant the switch **Pause Studio
+updates** does the same: it pauses until you turn it off, it is also on during a pause that you
+began in Studio, and turning it off ends any pause.
 
 Studio then sends nothing there by itself, and automations that use Studio cannot send either, not
 even with `force` or with **Send now**. After the pause Studio goes on. If something changed
@@ -1010,6 +1015,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Rename | <kbd>F2</kbd> | Rename a layer |
 | Hide, Lock | tree buttons, context menu of the tree | Hide an element from the picture, or keep it from being moved |
 | Make group, Ungroup | <kbd>Ctrl</kbd> + <kbd>G</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Turn the selection into a group, or dissolve one |
+| Convert to elements… | context menus of a widget, not in Basic | Turn a widget into a group of the elements that it draws now, after asking. You can then edit each of them, but they no longer get new values |
 | Enter group, Exit group | <kbd>Enter</kbd> or double-click, <kbd>Esc</kbd> | Select the members of a group one by one |
 | Bring to front, Send to back | arrange bar, context menus | Change the drawing order; the last element is on top. In a container that arranges its elements they are called Move to end and Move to start |
 | Move up, Move down | <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>, arrange bar, context menus | Move the element one row up or down in the tree |

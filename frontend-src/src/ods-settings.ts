@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { emit } from "./events";
 import { loadFonts } from "./font-catalog";
 import type { GuideNews } from "./guide-session";
@@ -16,7 +16,7 @@ import "./ods-settings-fonts";
 import "./ods-settings-overview";
 import "./ods-settings-widgets";
 
-type SettingsTab = "overview" | "displays" | "fonts" | "widgets";
+export type SettingsTab = "overview" | "displays" | "fonts" | "widgets";
 
 /** Something a tab lets you do; `soon` for what is shown but cannot be done yet. */
 interface Ability {
@@ -195,12 +195,26 @@ export class OdsSettings extends LitElement {
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
 
-  @state() private tab: SettingsTab = "overview";
+  /** Which tab is open. Another part of Studio can choose it, and a display with it. */
+  @property({ attribute: false }) public tab: SettingsTab = "overview";
+  /** The display that is open when the settings open. A later change of it does nothing. */
+  @property({ attribute: false }) public deviceId = "";
+
+  /** The display to open with its tab, until the user went on. */
+  private firstDeviceId = "";
+
+  @query("ods-settings-displays")
+  private displays?: HTMLElementTagNameMap["ods-settings-displays"];
+
   @state() private fontCount = 0;
 
   connectedCallback(): void {
     super.connectedCallback();
     void this.countFonts();
+  }
+
+  protected willUpdate(): void {
+    if (!this.hasUpdated) this.firstDeviceId = this.deviceId;
   }
 
   private async countFonts(): Promise<void> {
@@ -213,12 +227,19 @@ export class OdsSettings extends LitElement {
     }
   }
 
+  /** Asks first if a tab has input that is not saved. */
+  private mayLeave(): boolean {
+    return this.displays?.mayLeave() ?? true;
+  }
+
   private close(): void {
-    emit(this, "settings-close");
+    if (this.mayLeave()) emit(this, "settings-close");
   }
 
   private select(tab: SettingsTab): void {
+    if (tab === this.tab || !this.mayLeave()) return;
     this.tab = tab;
+    this.firstDeviceId = "";
     if (tab === "overview") void this.countFonts();
   }
 
@@ -274,6 +295,7 @@ export class OdsSettings extends LitElement {
         <ods-settings-displays
           .hass=${this.hass}
           .dashboards=${this.dashboards}
+          .firstDeviceId=${this.firstDeviceId}
           .tell=${this.tell}
           .picturesOutdated=${this.picturesOutdated}
         ></ods-settings-displays>

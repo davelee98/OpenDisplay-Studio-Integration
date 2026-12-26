@@ -157,7 +157,7 @@ export const onCommand = (
     | "lose"
     | "late"
     | "late-refusal"
-    | { code: string }
+    | { code: string; translation_placeholders?: Record<string, unknown> }
 ) =>
   page.evaluate(
     ([command, behaviour]) => {

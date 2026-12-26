@@ -50,6 +50,8 @@ const independentOfGeometry = new Set<Operation>([
   "toggle-locked",
   "enter-group",
   "exit-group",
+  // The group stands where the Inklet was, whatever arranges it.
+  "convert-widget",
   "undo",
   "redo",
   "deselect",
