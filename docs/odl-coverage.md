@@ -151,7 +151,10 @@ arrives, and to move an element smoothly during a drag.
   the same time, each for at most 10 s. An image that cannot be loaded or decoded is left
   out and reported as a warning; the renderer would fail the whole picture. It also fails
   for `cover` and `crop` when the image is smaller than its frame on both axes, so the
-  backend enlarges the middle of such an image to fill the frame.
+  backend enlarges the middle of such an image to fill the frame. The renderer ignores the EXIF
+  mark that says how a camera was held. The backend adds the turn it asks for to `rotate`, and
+  mirrors the picture itself for the four marks that need it. The ODL tab shows the `rotate` of
+  the element, so another program that draws this ODL can show such a photo on its side.
 - **`plot`.** The renderer asks a `DataProvider` for history while it draws.
   The backend (`history.py`) reads the recorder once per compile, for the longest
   span any plot asks for, and hands the renderer that history. A plot without

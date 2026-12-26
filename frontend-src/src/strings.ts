@@ -1028,6 +1028,10 @@ export const strings = {
       `The package “${folder}” did not finish loading within ${seconds} seconds. ` +
       `No widget was changed. Repair or delete the folder ${path} by hand, then ` +
       "reload the widgets.",
+    reloadBusy: (seconds: string): string =>
+      `The widgets were not loaded again within ${seconds} seconds. Home Assistant was ` +
+      "too busy or its disk too slow. No widget was changed. Try again, or restart " +
+      "Home Assistant if this does not help.",
     conversionFailed:
       "Could not bring the widgets to their new version. Nothing is lost: reload the widgets to try again.",
     noMatches: "No matching elements",
@@ -1844,6 +1848,14 @@ export const strings = {
         inUseTitle: (name: string): string => `Remove “${name}” anyway?`,
         inUseBody:
           "What is listed here still uses it. Dashboards and templates keep its settings and show a placeholder until you add the package again.",
+        inUseTakenOver: (integration: string): string =>
+          `The integration “${integration}” brings a widget with the same ID, which takes ` +
+          "its place. What is listed here does not work with it. Dashboards and templates keep their settings, " +
+          "but you cannot add the package again while the integration is active.",
+        inUseBlocked: (integration: string): string =>
+          `The integration “${integration}” brings a widget with the same ID, but that one ` +
+          "did not load. What is listed here stops working. Dashboards and templates keep their settings, " +
+          "but you cannot add the package again while the integration is active.",
         removeAnyway: "Remove anyway",
         losses: {
           dashboards: "Dashboards",
@@ -1861,6 +1873,13 @@ export const strings = {
         isOtherVersion: (name: string, version: string): string =>
           `“${name}” is installed in version ${version}.`,
         isRemoved: (name: string): string => `“${name}” is removed.`,
+        takenOver: (integration: string): string =>
+          `The widget of the integration “${integration}” takes its place now.`,
+        successorHangs: (integration: string): string =>
+          `The integration “${integration}” brings a widget with the same ID, which would ` +
+          "take its place, but it did not finish loading. Disable the integration, then remove the package.",
+        removalNotChecked:
+          "Studio could not find out in time what would stop working. Restart Home Assistant, then try again.",
         brokenNow: "Dashboards that cannot be shown now",
         failedNow: "Packages that do not load any more",
         installedNotLoaded: (name: string): string =>
@@ -1871,6 +1890,10 @@ export const strings = {
           `The package “${folder}” did not finish loading within ${seconds} seconds, so ` +
           `the widgets from before are still used. Repair or delete the folder ${path} ` +
           "by hand, then choose “Reload widgets”.",
+        tooBusy: (seconds: string): string =>
+          `Home Assistant was too busy or its disk too slow to load them within ${seconds} ` +
+          "seconds, so the widgets from before are still used. Choose “Reload widgets” " +
+          "to try again, or restart Home Assistant if this does not help.",
         oldStillUsed:
           "The widgets from before are still used. Choose “Reload widgets” to try again.",
         failsInPlace:
@@ -1891,6 +1914,8 @@ export const strings = {
           `Studio has a question about “${name}”. You find it in the settings, under Widgets.`,
         reason: "Reason:",
         noAnswer: "Home Assistant did not answer. Try again.",
+        comesWith: (integration: string): string =>
+          `Its widget comes with the integration “${integration}” and is updated with it.`,
         errors: {
           invalid_package:
             "The file is not a package that Studio can use. Its author can repair it.",

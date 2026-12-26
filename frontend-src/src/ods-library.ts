@@ -7,6 +7,7 @@ import { commandById, commandView, type CommandId } from "./commands";
 import { inputValue } from "./dom";
 import { emit } from "./events";
 import { findTemplates, templateName } from "./group-templates";
+import { belongsToUser } from "./installed-packages";
 import { strings } from "./strings";
 import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -589,7 +590,10 @@ export class OdsLibrary extends LitElement {
           <h4 class="catalog-category">${category}</h4>
           <div class="catalog-grid">
             ${members.map((widget) =>
-              this.renderEntry({ ...widget, user: !widget.builtin }, "widget")
+              this.renderEntry(
+                { ...widget, user: belongsToUser(widget) },
+                "widget"
+              )
             )}
           </div>
         `

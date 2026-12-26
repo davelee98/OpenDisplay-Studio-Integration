@@ -1,4 +1,4 @@
-import { codeFrom } from "./error-message";
+import { codeFrom, detailsOf } from "./error-message";
 import type { GuideNews } from "./guide-session";
 import {
   installedResult,
@@ -25,6 +25,13 @@ export interface PackageLosses {
   widgets: string[];
 }
 
+/** An integration that brings a widget with the same ID as a package of the user. */
+export interface Successor {
+  integration: string;
+  /** False if its widget did not load. */
+  takesOver: boolean;
+}
+
 /** An installed package. One that did not load has only the name of its folder. */
 export interface PackageReference {
   folder: string;
@@ -46,7 +53,11 @@ export type PackageQuestion =
     } & AboutUpload)
   | ({ kind: "breaks"; losses: PackageLosses } & AboutUpload)
   | ({ kind: "remove" } & PackageReference)
-  | ({ kind: "in-use"; losses: PackageLosses } & PackageReference);
+  | ({
+      kind: "in-use";
+      losses: PackageLosses;
+      successor?: Successor;
+    } & PackageReference);
 
 type InstallQuestion = Extract<PackageQuestion, { data: string }>;
 type RemoveQuestion = Exclude<PackageQuestion, InstallQuestion>;
@@ -113,6 +124,13 @@ const lossesIn = (error: unknown, dashboards: string): PackageLosses => ({
   templates: namesIn(error, "templates"),
   widgets: namesIn(error, "widgets"),
 });
+
+const successorIn = (error: unknown): Successor | undefined => {
+  const details = detailsOf(error);
+  const integration = details.get("integration");
+  if (integration === undefined) return undefined;
+  return { integration, takesOver: details.get("takesOver") === "true" };
+};
 
 /**
  * Adds, updates and removes the packages of the user, from the file to the result. It belongs
@@ -226,7 +244,7 @@ export class PackageWork {
     const after = await this.owner.load(() =>
       api.removeWidgetPackage(hass, folder, kind === "in-use")
     );
-    this.finish(removedResult(name, before, after));
+    this.finish(removedResult({ folder, name }, before, after));
   }
 
   /** Some refusals are another question, and the others are the end. */
@@ -250,7 +268,8 @@ export class PackageWork {
     } else if (code === "package_in_use") {
       const { folder, name } = question;
       const losses = lossesIn(error, "usedBy");
-      this.ask({ kind: "in-use", folder, name, losses });
+      const successor = successorIn(error);
+      this.ask({ kind: "in-use", folder, name, losses, successor });
       return;
     }
     this.finish(notDone(actionOf(question), nameIn(question), error));

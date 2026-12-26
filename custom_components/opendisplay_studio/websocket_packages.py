@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -11,7 +12,12 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 from .dashboard_usage import stored_dashboards_with_widgets
-from .installed_packages import change_by, read_installed, read_package_text
+from .installed_packages import (
+    change_by,
+    check_not_provided,
+    read_installed,
+    read_package_text,
+)
 from .package_installation import (
     ConfirmedUpload,
     async_install_package,
@@ -26,9 +32,12 @@ if TYPE_CHECKING:
     from . import OpenDisplayStudioData
 
 
-def _report(text: str, installed_root: Path) -> dict[str, Any]:
+def _report(
+    text: str, installed_root: Path, provided: Mapping[str, str]
+) -> dict[str, Any]:
     """Describe an uploaded package and what it would replace, without its users."""
     upload = read_package_text(text)
+    check_not_provided(upload, installed_root, provided)
     manifest = upload.manifest
     installed = read_installed(installed_root / upload.folder)
     replaces = installed and {
@@ -90,7 +99,10 @@ async def websocket_review_widget_package(
     try:
         async with data.package_reviews:
             report = await hass.async_add_executor_job(
-                _report, msg["data"], installed_widgets_path(hass)
+                _report,
+                msg["data"],
+                installed_widgets_path(hass),
+                data.widget_platforms.names_by_folder(hass),
             )
     except PackageError as err:
         _send_failure(connection, msg["id"], err)

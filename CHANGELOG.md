@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+- Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
+  now follows that note for every picture, wherever it comes from, also in your existing dashboards.
+  If you turned such a photo by hand in Studio, set "Rotate" back once.
 - Add widgets that other people made, without copying folders by hand. Open the settings, choose
   Widgets and Add package, or drop the ZIP file there. Studio shows what the file says about itself,
   and what it would replace, and installs it after you confirm. If dashboards would stop working, it
   names them and asks once more. The bin on a card removes a package again. Only install packages
   from people you trust: they are programs, and Studio cannot check what they do.
+- Get Inklets with other integrations. An integration for Home Assistant can bring its own, and they
+  are in the Library as soon as it is loaded. They go when you disable or remove it; your dashboards
+  keep their settings and show a placeholder until it is back.
 - Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
   copy under Templates in the Library, for every Advanced dashboard. Click or tap it to add it,
   or drag it to the display with a mouse. It has the entities it had. You can rename, export and

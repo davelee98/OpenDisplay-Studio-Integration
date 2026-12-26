@@ -5,7 +5,7 @@ import {
   messageFrom,
 } from "./error-message";
 import type { GuideNews } from "./guide-session";
-import { pathOf } from "./installed-packages";
+import { folderOf, pathOf } from "./installed-packages";
 import type { NamedSentence } from "./named-sentence";
 import { strings } from "./strings";
 import type { InstalledCatalog, PackageReview, WidgetCatalog } from "./types";
@@ -45,14 +45,22 @@ const HAS_REASON = new Set([
 const reasonOf = (error: unknown): string =>
   messageFrom(error, texts().noAnswer);
 
+/** What a code means. Without a sentence here, the panel does not know the code. */
+const meaningOf = (error: unknown): string | undefined => {
+  const { errors, comesWith } = texts();
+  const code = codeFrom(error) ?? "";
+  if (code !== "provided_id") return errors[code];
+  return comesWith(detailsOf(error).get("integration") ?? "");
+};
+
 /** The refusal of a file or a change. Nothing happened. */
 const refused = (
   text: NamedSentence,
   name: string,
-  error: unknown
+  error: unknown,
+  known = meaningOf(error)
 ): PackageResult => {
   const code = codeFrom(error) ?? "";
-  const known = texts().errors[code];
   if (known === undefined) {
     return { type: "error", text, name, details: [], reason: reasonOf(error) };
   }
@@ -79,14 +87,16 @@ const notReloaded = (
   error: unknown
 ): PackageResult => {
   const values = detailsOf(error);
-  const folder = values.get("folder") ?? "";
+  const folder = values.get("folder");
   const seconds = values.get("seconds");
   const result: PackageResult = { type: "warning", text, name, details: [] };
   if (seconds !== undefined) {
-    return {
-      ...result,
-      details: [texts().hangs(folder, seconds, pathOf(folder))],
-    };
+    const { hangs, tooBusy } = texts();
+    const detail =
+      folder === undefined
+        ? tooBusy(seconds)
+        : hangs(folder, seconds, pathOf(folder));
+    return { ...result, details: [detail] };
   }
   const reason = values.get("reason");
   return reason === undefined
@@ -98,9 +108,22 @@ const notReloaded = (
  * Whether the backend said that it changed nothing. Any other failure can have come after the
  * folder was exchanged, and a disk that fails can have lost a package that was to be removed.
  */
-const isRefusal = (action: PackageAction, code: string): boolean =>
-  texts().errors[code] !== undefined &&
-  !(action === "remove" && code === "write_failed");
+const isRefusal = (action: PackageAction, error: unknown): boolean =>
+  meaningOf(error) !== undefined &&
+  !(action === "remove" && codeFrom(error) === "write_failed");
+
+/**
+ * What a refusal means for a removal. What does not load there is not the package of the user
+ * but the one of an integration that would take its place.
+ */
+const meaningForRemoval = (error: unknown): string | undefined => {
+  if (codeFrom(error) !== "load_failed") return meaningOf(error);
+  const { successorHangs, removalNotChecked } = texts();
+  const integration = detailsOf(error).get("integration");
+  return integration === undefined
+    ? removalNotChecked
+    : successorHangs(integration);
+};
 
 /** Nobody knows whether it was done. */
 const unsure = (
@@ -123,21 +146,22 @@ export const notDone = (
   if (isUnanswered(error)) {
     return unsure(action, name, { details: [text.connectionLost] });
   }
-  const code = codeFrom(error) ?? "";
-  if (code === "not_reloaded") {
+  if (codeFrom(error) === "not_reloaded") {
     const sentence = isRemoval
       ? text.removedNotLoaded
       : text.installedNotLoaded;
     return notReloaded(sentence, name, error);
   }
-  if (!isRefusal(action, code)) {
-    const known = text.errors[code];
+  if (!isRefusal(action, error)) {
+    const known = meaningOf(error);
     return unsure(action, name, {
       details: known ? [known, text.lookAgain] : [text.lookAgain],
       reason: reasonOf(error),
     });
   }
-  return refused(isRemoval ? text.notRemoved : text.notInstalled, name, error);
+  return isRemoval
+    ? refused(text.notRemoved, name, error, meaningForRemoval(error))
+    : refused(text.notInstalled, name, error);
 };
 
 /** What does not work any more and did before. */
@@ -193,11 +217,16 @@ export const installedResult = (
 };
 
 export const removedResult = (
-  name: string,
+  { folder, name }: { folder: string; name: string },
   before: PackageLists,
-  after: PackageLists
-): PackageResult =>
-  done(texts().isRemoved, name, [], lossesBetween(before, after));
+  after: WidgetCatalog
+): PackageResult => {
+  const { isRemoved, takenOver } = texts();
+  const successor = after.widgets.find(({ id }) => folderOf(id) === folder);
+  const integration = successor?.originName;
+  const details = integration === undefined ? [] : [takenOver(integration)];
+  return done(isRemoved, name, details, lossesBetween(before, after));
+};
 
 /** The same in one text, for a place that has no room for more. */
 export const plainText = ({
