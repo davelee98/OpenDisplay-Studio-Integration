@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import asyncio
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
+from homeassistant.exceptions import HomeAssistantError
+
 from .const import DOMAIN, LOGGER
+from .listeners import Listeners
 from .widgets import BUILTIN_WIDGET_DIRECTORY, WidgetRegistry
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant, ServiceCall
+    from collections.abc import Callable
+
+    from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall
 
 SERVICE_RELOAD_WIDGETS: Final = "reload_widgets"
+# After this time a reload gives way to the next one. The code of a package can hang.
+LOAD_LIMIT_SECONDS: Final = 60
 
 
 def installed_widgets_path(hass: HomeAssistant) -> Path:
@@ -34,14 +42,62 @@ async def async_load_registry(hass: HomeAssistant) -> WidgetRegistry:
     return registry
 
 
+class WidgetReloads:
+    """
+    Loads the packages again, one run at a time, and tells of each new catalog.
+
+    Two runs at once could end in the other order, and then the older one would win.
+    """
+
+    def __init__(self) -> None:
+        """Begin with nobody who asks or listens."""
+        # Held while packages are read. Who changes their files has to hold it too.
+        self.lock = asyncio.Lock()
+        # The run that has not read anything yet. Everybody who asks by then shares it.
+        self._next: asyncio.Task[WidgetRegistry] | None = None
+        self._listeners = Listeners[()]("Could not tell of the reloaded widgets")
+
+    def async_listen(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call `listener` after each reload, and return what stops this."""
+        return self._listeners.add(listener)
+
+    async def async_reload(self, hass: HomeAssistant) -> WidgetRegistry:
+        """Return packages that were read after this call, or raise if it failed."""
+        if self._next is None:
+            self._next = hass.async_create_task(
+                self._run(hass), "Reload the widget packages", eager_start=False
+            )
+        # A caller that goes away does not end the run, which others may wait for.
+        return await asyncio.shield(self._next)
+
+    async def _run(self, hass: HomeAssistant) -> WidgetRegistry:
+        async with self.lock:
+            self._next = None
+            registry = await _load_in_time(hass)
+            data = hass.data[DOMAIN]
+            data.widgets = registry
+            data.dashboards.revalidate(registry)
+            data.group_templates.revalidate(registry)
+            self._listeners.tell()
+            return registry
+
+
+async def _load_in_time(hass: HomeAssistant) -> WidgetRegistry:
+    try:
+        async with asyncio.timeout(LOAD_LIMIT_SECONDS):
+            return await async_load_registry(hass)
+    # A timeout is one too. Its thread goes on, but nobody uses what it still loads.
+    except OSError as err:
+        LOGGER.warning("The widget packages were not loaded again: %r", err)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="reload_failed"
+        ) from err
+
+
 async def async_reload_widgets(hass: HomeAssistant) -> WidgetRegistry:
-    """Build a new registry, swap it in and check what is stored against it."""
-    registry = await async_load_registry(hass)
-    data = hass.data[DOMAIN]
-    data.widgets = registry
-    data.dashboards.revalidate(registry)
-    data.group_templates.revalidate(registry)
-    return registry
+    """Load the packages again, swap them in and check what is stored against them."""
+    reloads: WidgetReloads = hass.data[DOMAIN].widget_reloads
+    return await reloads.async_reload(hass)
 
 
 def async_register_reload_service(hass: HomeAssistant) -> None:

@@ -13,6 +13,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Final, cast
+from uuid import uuid4
 
 import voluptuous as vol
 import yaml  # type: ignore[import-untyped]
@@ -290,6 +291,9 @@ class WidgetRegistry:
     """All installed widgets, loaded independently so one bad package harms no other."""
 
     def __init__(self) -> None:
+        # Another one for each catalog, also after a restart. A panel knows by it what
+        # it has.
+        self.revision = uuid4().hex
         self._packages: dict[str, WidgetPackage] = {}
         self.errors: list[LoadError] = []
         self.failure_log = FailureLog()

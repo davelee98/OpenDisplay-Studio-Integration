@@ -37,6 +37,9 @@
     }
   },
   "exceptions": {
+    "reload_failed": {
+      "message": "The widgets could not be loaded again. The ones from before are still used. The log of Home Assistant says why."
+    },
     "dashboard_broken": {
       "message": "This dashboard is broken and cannot be shown. It is kept as it was. Open OpenDisplay Studio to see what is wrong and what you can do."
     },

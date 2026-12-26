@@ -883,7 +883,7 @@ class TestLoadingInStudio:
 
         assert [error["folder"] for error in result["widgetErrors"]] == ["bad"]
 
-    async def test_a_reload_that_is_cancelled_ends_and_changes_nothing(
+    async def test_a_reload_goes_on_without_the_one_who_asked(
         self,
         hass: HomeAssistant,
         monkeypatch: pytest.MonkeyPatch,
@@ -906,9 +906,10 @@ class TestLoadingInStudio:
         with pytest.raises(asyncio.CancelledError):
             await reload
 
+        assert hass.data[DOMAIN].widgets is before
         finish.set()
         await hass.async_block_till_done()
-        assert hass.data[DOMAIN].widgets is before
+        assert hass.data[DOMAIN].widgets is not before
 
 
 INTERRUPTING_ERROR = """
