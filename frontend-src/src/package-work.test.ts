@@ -532,6 +532,7 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
       { folder: "slow_one", seconds: 60 },
       ["/config/opendisplay_studio/widgets/slow_one", "60"],
     ],
+    [{ seconds: 60 }, ["Home Assistant", "60"]],
     [{ folder: "washing_machine", reason: "no such module" }, ["no such"]],
     [undefined, ["in the words of the backend"]],
   ])(

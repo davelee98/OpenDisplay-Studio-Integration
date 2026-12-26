@@ -122,6 +122,21 @@ class WidgetReloads:
         return registry
 
 
+def _was_busy() -> HomeAssistantError:
+    """Say why no package was read in time, which is the fault of none of them."""
+    LOGGER.warning(
+        "Loading the widget packages was given up after %s seconds, before any was "
+        "read. No widget was changed. Home Assistant was too busy or its disk too "
+        "slow. Reload again, or restart Home Assistant if this does not help",
+        LOAD_LIMIT_SECONDS,
+    )
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="reload_busy",
+        translation_placeholders={"seconds": str(LOAD_LIMIT_SECONDS)},
+    )
+
+
 async def _load_in_time(
     hass: HomeAssistant, provided: Sequence[LoadedPackage]
 ) -> WidgetRegistry:
@@ -131,7 +146,9 @@ async def _load_in_time(
             return await async_load_registry(hass, progress, provided)
     except TimeoutError as err:
         # Only one of the user or of Studio: those of integrations are loaded already.
-        folder = progress.folder or installed_widgets_path(hass)
+        folder = progress.folder
+        if folder is None:
+            raise _was_busy() from err
         # The thread goes on, but nobody uses what it still loads.
         LOGGER.warning(
             "Loading the widget packages was given up after %s seconds, while it read "

@@ -39,9 +39,10 @@ something (`user-activity.ts`). See
 
 `widget_platforms.py` finds the integrations that bring Inklets of their own, and offers them as long
 as an entry of theirs is not disabled. It loads each of their packages once, in a thread and with a
-limit of time, before the lock of the reloads is taken. A package that failed is tried again in the
-same way, and only when somebody asks for a reload. So is a function that failed, and also when an
-entry gets ready. A file that cannot be imported or has no such function, and an `async` function that
+limit of time, before the lock of the reloads is taken. What failed, a package or the function, is
+tried again in the same way when somebody asks for a reload, and when an entry of an integration that
+had none in use is enabled or added. A function that failed is also asked again when an entry gets
+ready. A file that cannot be imported or has no such function, and an `async` function that
 hung, wait for the restart. Each reload puts them after the packages of Studio and of
 the user. See
 [Inklets of other integrations](docs/inklet-spec.md#inklets-of-other-integrations).

@@ -1028,6 +1028,10 @@ export const strings = {
       `The package “${folder}” did not finish loading within ${seconds} seconds. ` +
       `No widget was changed. Repair or delete the folder ${path} by hand, then ` +
       "reload the widgets.",
+    reloadBusy: (seconds: string): string =>
+      `The widgets were not loaded again within ${seconds} seconds. Home Assistant was ` +
+      "too busy or its disk too slow. No widget was changed. Try again, or restart " +
+      "Home Assistant if this does not help.",
     conversionFailed:
       "Could not bring the widgets to their new version. Nothing is lost: reload the widgets to try again.",
     noMatches: "No matching elements",
@@ -1884,6 +1888,10 @@ export const strings = {
           `The package “${folder}” did not finish loading within ${seconds} seconds, so ` +
           `the widgets from before are still used. Repair or delete the folder ${path} ` +
           "by hand, then choose “Reload widgets”.",
+        tooBusy: (seconds: string): string =>
+          `Home Assistant was too busy or its disk too slow to load them within ${seconds} ` +
+          "seconds, so the widgets from before are still used. Choose “Reload widgets” " +
+          "to try again, or restart Home Assistant if this does not help.",
         oldStillUsed:
           "The widgets from before are still used. Choose “Reload widgets” to try again.",
         failsInPlace:

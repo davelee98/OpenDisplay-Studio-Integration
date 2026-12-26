@@ -1011,6 +1011,11 @@ export const german: StringsOverride = {
       `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
       `Kein Widget wurde geändert. Repariere oder lösche den Ordner ${path} von Hand ` +
       "und lade die Widgets dann neu.",
+    reloadBusy: (seconds: string): string =>
+      `Die Widgets wurden nicht innerhalb von ${seconds} Sekunden neu geladen. Home ` +
+      "Assistant war zu beschäftigt oder der Datenträger zu langsam. Kein Widget wurde " +
+      "geändert. Versuche es noch einmal, oder starte Home Assistant neu, wenn das " +
+      "nicht hilft.",
     conversionFailed:
       "Die Widgets konnten nicht auf ihre neue Version gebracht werden. Nichts ist verloren: Lade die Widgets neu, um es noch einmal zu versuchen.",
     noMatches: "Keine passenden Elemente",
@@ -1868,6 +1873,11 @@ export const german: StringsOverride = {
           `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
           "Deshalb werden noch die Widgets von vorher verwendet. Repariere oder lösche " +
           `den Ordner ${path} von Hand und wähle dann „Widgets neu laden“.`,
+        tooBusy: (seconds: string): string =>
+          "Home Assistant war zu beschäftigt oder der Datenträger zu langsam, um sie " +
+          `innerhalb von ${seconds} Sekunden zu laden. Deshalb werden noch die Widgets ` +
+          "von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu " +
+          "versuchen, oder starte Home Assistant neu, wenn das nicht hilft.",
         oldStillUsed:
           "Es werden noch die Widgets von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu versuchen.",
         failsInPlace:

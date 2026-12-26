@@ -48,6 +48,8 @@ if TYPE_CHECKING:
 
 # After this time a package on trial is given up. Its code can hang.
 TRIAL_LIMIT_SECONDS: Final = 30
+# How often a removal looks what would break, while integrations come and go.
+MAX_CHECKS: Final = 3
 
 # What a change would take away: lists of ids and names, by what they are.
 type Losses = dict[str, list[dict[str, str]]]
@@ -142,7 +144,7 @@ async def _remove(hass: HomeAssistant, folder: str, *, force: bool) -> None:
         needs_it = await run(_check_removable, folders.installed, folder)
         widget_id = widget_id_in(folder)
         if needs_it and widget_id is not None:
-            await _async_check_unused(hass, widget_id, force=force)
+            await _async_check_successor(hass, widget_id, force=force)
         await run(folders.room().take_away, folder)
         LOGGER.info("The widget package %s was removed", folder)
         await _async_reload(hass, "removed")
@@ -190,6 +192,27 @@ def _check_removable(installed_root: Path, folder: str) -> bool:
     return not is_built_in(folder)
 
 
+async def _async_check_successor(
+    hass: HomeAssistant, widget_id: str, *, force: bool
+) -> None:
+    """
+    Check a removal with the integrations that are there at the end of the check.
+
+    While it runs, one can go or arrive, and then another Inklet would take over.
+    """
+    data: OpenDisplayStudioData = hass.data[DOMAIN]
+    for _ in range(MAX_CHECKS):
+        await _async_check_unused(hass, widget_id, force=force)
+        if data.widgets.has_provided(data.widget_platforms.packages(hass)):
+            return
+        try:
+            await data.widget_reloads.async_load_locked(hass)
+        except HomeAssistantError as err:
+            raise PackageError("load_failed", f"Nothing was removed. {err}") from err
+    message = "Nothing was removed, because the integrations changed again and again"
+    raise PackageError("load_failed", message)
+
+
 async def _async_check_unused(
     hass: HomeAssistant, widget_id: str, *, force: bool
 ) -> None:
@@ -199,21 +222,21 @@ async def _async_check_unused(
     data: OpenDisplayStudioData = hass.data[DOMAIN]
     catalog = data.widgets.without(widget_id)
     folder = package_folder(widget_id)
-    # As long as an integration brings it, it cannot be added again.
-    integration = data.widget_platforms.names_by_folder(hass).get(folder)
-    takes_over = widget_id in catalog.widget_types
+    successor = catalog.integrations.get(folder)
+    # As long as one brings it, also one that did not load, it cannot be added again.
+    integration = successor or data.widget_platforms.names_by_folder(hass).get(folder)
     losses = await _async_in_time(
         hass,
         partial(_losses_without, data, catalog, widget_id),
-        f"{folder} of {integration}" if takes_over else folder,
+        f"{folder} of {successor}" if successor else folder,
         "Nothing was removed",
-        {"integration": integration} if takes_over else None,
+        {"integration": successor} if successor else None,
     )
     if any(losses.values()) and not force:
         message = f"{widget_id} is needed by {_names(losses)}"
         details: dict[str, Any] = dict(losses)
         if integration is not None:
-            details |= {"integration": integration, "takesOver": takes_over}
+            details |= {"integration": integration, "takesOver": successor is not None}
         raise PackageError("package_in_use", message, details)
 
 

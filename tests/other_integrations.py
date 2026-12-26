@@ -75,7 +75,7 @@ class OtherIntegrations:
         domain: str,
         inklets: Mapping[str, Files],
         hook: str | None = HOOK,
-        name: str = "Acme Solar",
+        name: Any = "Acme Solar",
     ) -> Path:
         """Write an integration, and return the folder with its Inklets."""
         manifest = {

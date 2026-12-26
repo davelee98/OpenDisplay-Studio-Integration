@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-import time
+from collections import Counter
 from contextlib import suppress
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
@@ -17,11 +17,13 @@ from homeassistant.config_entries import (
     OperationNotAllowed,
 )
 from homeassistant.const import EVENT_COMPONENT_LOADED
-from homeassistant.setup import async_setup_component
+from homeassistant.core import callback
+from homeassistant.loader import Integration
+from homeassistant.setup import ATTR_COMPONENT, async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.opendisplay_studio as studio_module
-from custom_components.opendisplay_studio import package_installation
+from custom_components.opendisplay_studio import package_installation, widget_platforms
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import STORAGE_KEY
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
@@ -54,10 +56,11 @@ from .test_review_package import as_text, widget
 from .uploaded_packages import WIDGET_ID, write_package, zipped
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterator
+    from collections.abc import Callable, Coroutine, Iterable, Iterator
     from pathlib import Path
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import Event, HomeAssistant
+    from homeassistant.setup import EventComponentLoaded
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
@@ -280,6 +283,63 @@ class TestArriving:
         assert good["originName"] == shown
         details = review["error"]["translation_placeholders"]
         assert details == {"integration": shown}
+
+    @pytest.mark.parametrize("name", [None, 7, ["Acme"], {}])
+    async def test_a_name_that_is_no_text_is_no_reason_to_leave_it_out(
+        self, others: OtherIntegrations, name: Any
+    ) -> None:
+        others.add(ACME, GOOD, name=name)
+        await others.set_up(ACME)
+
+        studio = await others.set_up_studio()
+
+        [entry] = [e for e in studio.widgets.definitions() if e["origin"] == ACME]
+        assert entry["originName"] == ACME
+
+    async def test_one_that_cannot_be_looked_at_harms_nobody(
+        self,
+        others: OtherIntegrations,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        look = Integration.platforms_exists
+
+        def fail(integration: Integration, names: Iterable[str]) -> list[str]:
+            if DOMAIN in names and integration.domain in {ACME, "later"}:
+                raise RuntimeError("nobody expects this")
+            return look(integration, names)
+
+        monkeypatch.setattr(Integration, "platforms_exists", fail)
+        others.add(ACME, GOOD)
+        others.add(ZETA, another("other"))
+        others.add("later", another("later"))
+        for domain in (ACME, ZETA):
+            await others.set_up(domain)
+
+        studio = await others.set_up_studio()
+        await others.set_up("later")
+
+        assert origins(studio) == {"other": ZETA}
+        for domain in (ACME, "later"):
+            assert f"Could not look for the widgets of {domain}" in caplog.text
+
+    async def test_a_setup_that_fails_leaves_no_listener(
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def fail(*_: Any) -> None:
+            raise RuntimeError("nobody expects this")
+
+        others.add(ACME, GOOD)
+        await others.set_up(ACME)
+        monkeypatch.setattr(widget_platforms.WidgetPlatforms, "_find", fail)
+        before = hass.bus.async_listeners().get(EVENT_COMPONENT_LOADED, 0)
+
+        assert not await async_setup_component(hass, DOMAIN, {})
+
+        assert hass.bus.async_listeners().get(EVENT_COMPONENT_LOADED, 0) == before
 
     async def test_what_studio_ships_says_so(self, others: OtherIntegrations) -> None:
         studio = await others.set_up_studio()
@@ -649,43 +709,65 @@ class TestBroken:
         assert errors(studio) == []
         assert len(origins(studio)) == 6
 
-    @pytest.mark.usefixtures("short_limit")
     async def test_the_steps_and_the_integrations_do_not_add_up(
-        self, hass: HomeAssistant, others: OtherIntegrations, pause: Pause
-    ) -> None:
-        slow = "import time\ntime.sleep(1.6)\n" + HOOK
-        hanging = {FOLDER: usable(renderer=pause.code() + DRAWS)}
-        domains = ["first", "second", "third"]
-        for domain in domains:
-            others.add(domain, hanging, slow)
-            await others.set_up(domain)
-        assert await async_setup_component(hass, DOMAIN, {})
-
-        begun = time.monotonic()
-        await hass.async_block_till_done()
-
-        assert time.monotonic() - begun < 3
-        named = [error["origin"] for error in errors(hass.data[DOMAIN])]
-        assert named == domains
-
-    @pytest.mark.usefixtures("short_limit")
-    async def test_one_that_never_began_is_tried_again(
         self,
         hass: HomeAssistant,
         others: OtherIntegrations,
+        pause: Pause,
         monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The steps of an integration share one end, and all run at once."""
+        ends: list[float] = []
+        wait = widget_platforms._async_in_time
+
+        async def end_the_third_step(future: asyncio.Future[Any], end: float) -> Any:
+            """Let the time of an integration be over as soon as its package hangs."""
+            ends.append(end)
+            if ends.count(end) == 3:
+                await pause.begins()
+                end = 0
+            return await wait(future, end)
+
+        monkeypatch.setattr(widget_platforms, "_async_in_time", end_the_third_step)
+        hanging = {FOLDER: usable(renderer=pause.code() + DRAWS)}
+        domains = ["first", "second", "third"]
+        for domain in domains:
+            others.add(domain, hanging)
+            await others.set_up(domain)
+
+        assert await async_setup_component(hass, DOMAIN, {})
+        # All of them have begun before the first one can be done.
+        assert len(set(ends)) == 3
+        await hass.async_block_till_done()
+
+        # The import of the file, the look into the folder and the package.
+        assert sorted(Counter(ends).values()) == [3, 3, 3]
+        found = errors(hass.data[DOMAIN])
+        assert [error["origin"] for error in found] == domains
+        assert all("did not finish within" in error["message"] for error in found)
+
+    @pytest.mark.usefixtures("short_limit")
+    async def test_one_that_never_began_is_tried_again(
+        self, hass: HomeAssistant, others: OtherIntegrations
     ) -> None:
         """While Home Assistant is busy, there may be no thread for it."""
         others.add(ACME, GOOD)
-        studio = await others.set_up_studio()
         free = threading.Event()
-        # No new threads, because Home Assistant could not end 64 of them in time.
-        executor: Any = vars(hass.loop)["_default_executor"]
-        monkeypatch.setattr(executor, "_max_workers", 4)
+        busy: list[asyncio.Future[bool]] = []
+
+        @callback
+        def occupy_all_threads(event: Event[EventComponentLoaded]) -> None:
+            """Do this right before Studio hears of the integration."""
+            if event.data[ATTR_COMPONENT] != ACME:
+                return
+            most: int = vars(vars(hass.loop)["_default_executor"])["_max_workers"]
+            busy.extend(hass.loop.run_in_executor(None, free.wait) for _ in range(most))
+
+        hass.bus.async_listen(EVENT_COMPONENT_LOADED, occupy_all_threads)
+        studio = await others.set_up_studio()
         assert await async_setup_component(hass, ACME, {})
-        # More than there are threads.
-        busy = [hass.loop.run_in_executor(None, free.wait) for _ in range(30)]
-        await asyncio.sleep(SHORT_LIMIT + 0.5)
+        # The import was given up. The reload after it waits for a thread too.
+        await until(studio.widget_reloads.lock.locked)
         free.set()
         await asyncio.gather(*busy)
         await hass.async_block_till_done()
@@ -1263,6 +1345,44 @@ class TestInstallingBesideAnIntegration:
 
         assert review["error"]["code"] == "provided_id"
 
+    async def test_of_two_the_one_that_is_used_is_named(
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        call: Call,
+        pause: Pause,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The package of the first one is broken. So the second one takes over."""
+        monkeypatch.setattr(package_installation, "TRIAL_LIMIT_SECONDS", 0.5)
+        others.add(ACME, {FOLDER: usable(renderer="RENDERER = nothing\n")})
+        later = usable(version("2.0.0"), migrations=hanging_migration(pause))
+        others.add(ZETA, {FOLDER: later}, name="Zeta")
+        for domain in (ACME, ZETA):
+            await others.set_up(domain)
+
+        review = await call("review_widget_package", data=as_text(zipped(usable())))
+        assert review["error"]["code"] == "provided_id"
+        details = review["error"]["translation_placeholders"]
+        assert details == {"integration": "Zeta"}
+
+        await copy_by_hand(hass, {FOLDER: usable(WITH_OPTION)})
+        await async_reload_widgets(hass)
+        await add_dashboard(hass.data[DOMAIN], greeting="Hello")
+
+        hangs = await call("remove_widget_package", folder=FOLDER)
+        assert hangs["error"]["code"] == "load_failed"
+        assert "washing_machine of Zeta did not" in hangs["error"]["message"]
+        details = hangs["error"]["translation_placeholders"]
+        assert details == {"integration": "Zeta"}
+
+        pause.end()
+        question = await call("remove_widget_package", folder=FOLDER)
+        assert question["error"]["code"] == "package_in_use"
+        details = question["error"]["translation_placeholders"]
+        assert details["integration"] == "Zeta"
+        assert details["takesOver"] is True
+
     async def test_the_package_that_the_user_has_can_still_be_updated(
         self, hass: HomeAssistant, others: OtherIntegrations, call: Call
     ) -> None:
@@ -1370,6 +1490,57 @@ class TestInstallingBesideAnIntegration:
         removal = await call("remove_widget_package", folder=FOLDER, force=True)
         assert removal["success"]
         assert origins(studio) == {}
+
+    async def test_a_removal_checks_who_takes_over_at_its_end(
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        call: Call,
+        pause: Pause,
+    ) -> None:
+        """The first one goes while it is checked, and the other one lacks an option."""
+        await copy_by_hand(hass, {FOLDER: usable(WITH_OPTION)})
+        await async_reload_widgets(hass)
+        studio = hass.data[DOMAIN]
+        slow = usable(
+            version("2.0.0", WITH_OPTION), migrations=hanging_migration(pause)
+        )
+        others.add(ACME, {FOLDER: slow})
+        others.add(ZETA, GOOD, name="Zeta")
+        entry = await others.set_up(ACME)
+        await others.set_up(ZETA)
+        await add_dashboard(studio, greeting="Hello")
+        removing = asyncio.create_task(call("remove_widget_package", folder=FOLDER))
+        await pause.begins()
+
+        await hass.config_entries.async_remove(entry.entry_id)
+        pause.end()
+        removal = await removing
+
+        assert removal["error"]["code"] == "package_in_use"
+        details = removal["error"]["translation_placeholders"]
+        assert (details["integration"], details["takesOver"]) == ("Zeta", True)
+        assert [found["name"] for found in details["usedBy"]] == ["Hall"]
+        assert origins(studio) == {WIDGET_ID: "user"}
+
+    async def test_a_removal_gives_up_when_the_integrations_never_rest(
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        call: Call,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        await copy_by_hand(hass, GOOD)
+        await async_reload_widgets(hass)
+        others.add(ACME, another("other"))
+        await others.set_up(ACME)
+        monkeypatch.setattr(WidgetRegistry, "has_provided", lambda *_: False)
+
+        removal = await call("remove_widget_package", folder=FOLDER)
+
+        assert removal["error"]["code"] == "load_failed"
+        assert "Nothing was removed" in removal["error"]["message"]
+        assert (installed_widgets_path(hass) / FOLDER).is_dir()
 
     async def test_a_removal_tells_of_one_that_did_not_load(
         self, hass: HomeAssistant, others: OtherIntegrations, call: Call

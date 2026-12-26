@@ -33,7 +33,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
 from homeassistant.setup import ATTR_COMPONENT
 
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 from .strangers_text import MAX_NAME_SHOWN, shown_text
 from .widgets import (
     LoadedPackage,
@@ -150,6 +150,13 @@ def _load(
     return package
 
 
+def _name_of(integration: Integration) -> str:
+    """Return what people call an integration. Nobody has checked its manifest."""
+    name = integration.manifest.get("name")
+    shown = shown_text(name, MAX_NAME_SHOWN) if isinstance(name, str) else ""
+    return shown or integration.domain
+
+
 class _Provider:
     """
     One integration and its packages.
@@ -167,8 +174,7 @@ class _Provider:
         self.is_ready = False
         self.problem: LoadError | None = None
         self._integration = integration
-        # What people call it.
-        self.name = shown_text(integration.name, MAX_NAME_SHOWN) or self.domain
+        self.name = _name_of(integration)
         self._origin = Origin(self.domain, self.name)
         self._had_entry = False
         self._loaded_entries: set[str] = set()
@@ -386,6 +392,7 @@ class WidgetPlatforms:
         Find the integrations that are loaded, and from now on each new one.
 
         This is the last step of the setup, because nobody ends it before the restart.
+        For the same reason it listens only after everything that could fail.
         """
 
         @callback
@@ -406,12 +413,19 @@ class WidgetPlatforms:
                     f"Ask {provider.domain} for its widgets again",
                 )
 
-        hass.bus.async_listen(EVENT_COMPONENT_LOADED, note_loaded)
-        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, note_entry)
         for domain in sorted(hass.config.top_level_components):
             self._find(hass, domain)
+        hass.bus.async_listen(EVENT_COMPONENT_LOADED, note_loaded)
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, note_entry)
 
     def _find(self, hass: HomeAssistant, domain: str) -> None:
+        """Look at one integration, which must never stop Studio or another one."""
+        try:
+            self._look_at(hass, domain)
+        except Exception:  # noqa: BLE001 - nobody knows what is wrong with a stranger
+            LOGGER.exception("Could not look for the widgets of %s", domain)
+
+    def _look_at(self, hass: HomeAssistant, domain: str) -> None:
         provider = self._providers.get(domain)
         if provider is None:
             try:
@@ -493,9 +507,15 @@ class WidgetPlatforms:
         ]
 
     def names_by_folder(self, hass: HomeAssistant) -> dict[str, str]:
-        """Return which integration brings a package, by the folder of the package."""
-        return {
+        """
+        Return which integration brings a package, by the folder of the package.
+
+        If several do, it is the one whose package is used now. If none is, the first.
+        """
+        names = {
             folder: provider.name
             for provider in reversed(self._offered(hass))
             for folder in provider.folders
         }
+        used: dict[str, str] = hass.data[DOMAIN].widgets.integrations
+        return names | {folder: used[folder] for folder in names.keys() & used.keys()}

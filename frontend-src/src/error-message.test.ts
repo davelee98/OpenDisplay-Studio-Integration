@@ -31,6 +31,17 @@ describe("messageFrom", () => {
     );
   });
 
+  it("sends nobody to a folder when a reload ended before it read one", () => {
+    const failure = {
+      code: "reload_failed",
+      message: "In English",
+      translation_placeholders: { seconds: "60" },
+    };
+    const { reloadBusy } = strings.library;
+    expect(messageFrom(failure, "Fallback")).toBe(reloadBusy("60"));
+    expect(reloadBusy("60")).not.toMatch(/folder|delete/i);
+  });
+
   it("falls back when there is nothing to say", () => {
     expect(messageFrom(undefined, "Fallback")).toBe("Fallback");
     expect(messageFrom({ code: "x" }, "Fallback")).toBe("Fallback");

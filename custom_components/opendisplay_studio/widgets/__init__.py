@@ -515,6 +515,21 @@ class WidgetRegistry:
                     raise
         return catalog
 
+    def has_provided(self, packages: Sequence[LoadedPackage]) -> bool:
+        """Return whether other integrations brought these when this was loaded."""
+        return self._provided == tuple(
+            package for package in packages if isinstance(package, WidgetPackage)
+        )
+
+    @property
+    def integrations(self) -> dict[str, str]:
+        """Return the names of those whose packages are used, by the folder of each."""
+        return {
+            package.folder: package.origin.integration
+            for package in self._packages.values()
+            if package.origin.integration is not None
+        }
+
     def missing_in(self, other: WidgetRegistry) -> list[dict[str, str]]:
         """Return the id and name of every Inklet here that `other` does not have."""
         return [
