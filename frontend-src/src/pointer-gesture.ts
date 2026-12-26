@@ -6,15 +6,35 @@ export interface GestureTarget {
   ): void;
 }
 
-interface GesturePoint {
-  clientX: number;
-  clientY: number;
-}
+type ScreenPoint = Pick<PointerEvent, "clientX" | "clientY">;
+type GestureOrigin = ScreenPoint &
+  Pick<PointerEvent, "pointerId" | "pointerType">;
+
+/** A finger that taps trembles more than a mouse that clicks, by so many px. */
+const FINGER_TREMBLE = 8;
+
+/** A device can have a mouse, a pen and a touch screen, so each press tells what it is. */
+export const isFinger = (event: Pick<PointerEvent, "pointerType">): boolean =>
+  event.pointerType === "touch";
+
+const isWithin = (
+  distance: number,
+  from: ScreenPoint,
+  to: ScreenPoint
+): boolean =>
+  Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY) < distance;
+
+/** Whether a finger that was put down in one place and is now in another only taps. */
+export const isTapOfFinger = (from: ScreenPoint, to: ScreenPoint): boolean =>
+  isWithin(FINGER_TREMBLE, from, to);
 
 interface PointerGestureOptions {
-  /** Where the pointer went down; movement is measured from here. */
-  origin: GesturePoint;
-  /** Distance in px before the gesture counts as started; 0 starts on the first move. */
+  /** The press that began it. Movement is measured from here, and only of this pointer. */
+  origin: GestureOrigin;
+  /**
+   * Distance in px before the gesture counts as started; 0 starts on the first move. A finger
+   * has to go further than any other pointer.
+   */
   threshold?: number;
   /** Listener host, `window` by default. */
   target?: GestureTarget;
@@ -28,7 +48,7 @@ interface PointerGestureOptions {
 }
 
 /**
- * Track one pointer gesture on `window`: threshold, move, release, cancel. Every
+ * Track the gesture of one pointer on `window`: threshold, move, release, cancel. Every
  * listener is removed when the gesture ends; the returned function ends it early
  * without calling any handler.
  */
@@ -44,6 +64,12 @@ export const trackPointerGesture = (
     onEnd,
     onCancel,
   } = options;
+  const reach =
+    threshold > 0 && isFinger(origin)
+      ? Math.max(threshold, FINGER_TREMBLE)
+      : threshold;
+  const isOther = (event: PointerEvent): boolean =>
+    event.pointerId !== origin.pointerId;
   let activated = false;
   const dispose = (): void => {
     target.removeEventListener("pointermove", handleMove);
@@ -51,25 +77,21 @@ export const trackPointerGesture = (
     target.removeEventListener("pointercancel", handleCancel);
   };
   const handleMove = (event: PointerEvent): void => {
+    if (isOther(event)) return;
     if (!activated) {
-      if (
-        Math.hypot(
-          event.clientX - origin.clientX,
-          event.clientY - origin.clientY
-        ) < threshold
-      ) {
-        return;
-      }
+      if (isWithin(reach, origin, event)) return;
       activated = true;
       onActivate?.(event);
     }
     onMove?.(event);
   };
   const handleUp = (event: PointerEvent): void => {
+    if (isOther(event)) return;
     dispose();
     onEnd?.(event, activated);
   };
-  const handleCancel = (): void => {
+  const handleCancel = (event: PointerEvent): void => {
+    if (isOther(event)) return;
     dispose();
     onCancel?.();
   };

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Use the canvas with your fingers, on a tablet or a phone. One finger moves the view and two fingers
+  zoom it. Tap an element to select it, then drag it with one finger. In Basic, tap a region and then
+  drag its widget. A second finger on the canvas takes back a drag that has begun. Mouse, pen and
+  keyboard work as before.
 - Move small elements on the canvas. Drag a selected icon, a short text or a thin rectangle by its
   middle and it moves, at every zoom and also with a finger. Before, it often became larger instead.
   The squares that change the size now stand further out on a small element. A short line and a small

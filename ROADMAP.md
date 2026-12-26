@@ -251,14 +251,18 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   Arrows nudge 1 px, `Shift` by the snap size (lvgl: 5 px), clamped to −size … 2×size; one burst of
   nudges is one history step (300 ms). `Esc` cancels a drag or resize in
   progress and restores the pre-gesture state.
-- [ ] **2.10 Viewport** (`viewport.ts`). Done: zoom 0.25× to 5×; the wheel pans, or zooms with the
-  `Pan` toggle off; `Ctrl`/`⌘` + wheel zooms toward the cursor with exponential steps;
-  middle-button panning, `Space` + drag, `Ctrl` + drag on the empty canvas; `+`/`−` by 1.2; `Fit` is
-  95 % of the available size minus 32 px and toggles back to 100 %. Open: touch.
-  - One finger moves the view, also when it begins on an element that is not selected. On the
-    selected element it moves that element. A tap selects.
-  - Two fingers zoom around the point between them and move the view.
-  - Mouse, pen and keyboard stay as they are.
+- [x] **2.10 Viewport** (`viewport.ts`, `touch-view.ts`). Zoom 0.25× to 5×; the wheel pans, or
+  zooms with the `Pan` toggle off; `Ctrl`/`⌘` + wheel zooms toward the cursor with exponential
+  steps; middle-button panning, `Space` + drag, `Ctrl` + drag on the empty canvas; `+`/`−` by 1.2;
+  `Fit` is 95 % of the available size minus 32 px and toggles back to 100 %. Touch:
+  - One finger moves the view, also when it begins on an element that is not selected or cannot
+    be moved. On the selected element it moves that element. A tap selects, and up to 8 px of
+    trembling still count as a tap. A double tap opens a group, and a long press opens the menu
+    where the browser offers it.
+  - Two fingers zoom around the point between them and move the view. They take back what the
+    first finger dragged, as `Esc` does. A finger left over does nothing until it is lifted.
+  - In Basic the same holds for a region with an Inklet. The lines between regions move at once.
+  - Mouse, pen and keyboard stay as they are. A selection box needs a mouse or a pen.
 
 **Accepted when:** Playwright visual snapshots of the workspace at 1440×900
 have the measures given above, and those of Home Assistant where a step says so (checked by
@@ -2750,7 +2754,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Tab row, floating toolbar, info button and list of undo steps at the canvas | One toolbar, and none of the others (2.3) | One dashboard is open at a time. Undo has its buttons, and earlier versions are kept (13.10) |
 | Properties have icons on the sections, a `Hidden` switch and `Visibility` as the last section | No icons and no switch. The visibility is the last field of `Layout` (2.5) | The tree, the context menu and the keyboard hide elements |
 | Strips along the edges resize too | Only the eight squares (2.7). On a small element they reach less far inside or stand outside its frame | Small elements must stay movable. The size can also be typed |
-| One finger pans | It moves the selected element, and the view everywhere else (2.10, planned) | A finger has to do both, and a full display has no empty place to move the view from |
+| One finger pans | It moves an element only when that is selected, and the view everywhere else (2.10) | A finger has to do both, and a full display has no empty place to move the view from |
 | Side panels become rails in a small window | One bar with tabs at the bottom opens them (7.2, planned) | The canvas keeps the full width, and all panels open in the same way |
 | Shift+arrow nudges 10 px | Nudges by the dashboard snap size | Consistent with snap setting |
 | Drop from the library centres the element on the pointer | Top-left at the drop point, grid-rounded | Matches the reference designer (measured) |

@@ -1,6 +1,7 @@
 import { parse } from "yaml";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  cancelPointer,
   finishCommands,
   callCount,
   exportAs,
@@ -576,9 +577,7 @@ test("a cancelled pointer cannot discard the next unsaved edit on a drop into a 
   await page.mouse.down();
   await page.mouse.move(end.x, end.y, { steps: 4 });
   expect(await frameOf(page, "free")).not.toEqual(before);
-  await page.evaluate(() =>
-    window.dispatchEvent(new PointerEvent("pointercancel"))
-  );
+  await cancelPointer(page);
   await page.mouse.up();
   expect(await frameOf(page, "free")).toEqual(before);
   const save = page.getByRole("button", { name: "Save", exact: true });

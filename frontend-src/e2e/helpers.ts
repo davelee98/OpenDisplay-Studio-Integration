@@ -224,6 +224,14 @@ export const finishCommands = (page: Page, type?: string) =>
     type
   );
 
+/** The system takes the mouse away in the middle of a drag. */
+export const cancelPointer = (page: Page) =>
+  page.evaluate(
+    // In Chromium the mouse is always pointer 1.
+    () =>
+      window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1 }))
+  );
+
 /** Whether the focus is on an element of the page that is not in the dialog. */
 const focusIsBehind = (page: Page, dialogTag: string) =>
   page.evaluate((tag) => {

@@ -69,7 +69,7 @@ import {
   type Offset,
   type Placed,
 } from "./tree";
-import { trackPointerGesture } from "./pointer-gesture";
+import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import {
   canAddPoint,
   editablePoints,
@@ -110,6 +110,7 @@ import type {
   StudioItem,
   WidgetDefinition,
 } from "./types";
+import { TouchView } from "./touch-view";
 import {
   DEFAULT_VIEWPORT,
   fitViewport,
@@ -342,6 +343,7 @@ export class OdsCanvas extends LitElement {
         overflow: hidden;
         overflow-anchor: none;
         overscroll-behavior: contain;
+        touch-action: none;
         contain: layout paint;
         background-color: var(--secondary-background-color, #eef1f4);
         background-image: radial-gradient(
@@ -385,7 +387,6 @@ export class OdsCanvas extends LitElement {
         background: #fff;
         box-shadow: 0 14px 38px rgba(28, 38, 48, 0.18);
         user-select: none;
-        touch-action: none;
         overflow-anchor: none;
       }
       @supports (color: color(from red srgb-linear r g b / 1)) {
@@ -630,6 +631,10 @@ export class OdsCanvas extends LitElement {
         border-radius: 3px;
       }
       .resize-handle {
+        --more-top: 0;
+        --more-right: 0;
+        --more-bottom: 0;
+        --more-left: 0;
         position: absolute;
         z-index: 7;
         width: calc(8px * var(--ui, 1));
@@ -648,10 +653,16 @@ export class OdsCanvas extends LitElement {
       .resize-handle::after {
         content: "";
         position: absolute;
-        inset: calc((var(--area-top) + 1) * -1px * var(--ui, 1))
-          calc((var(--area-right) + 1) * -1px * var(--ui, 1))
-          calc((var(--area-bottom) + 1) * -1px * var(--ui, 1))
-          calc((var(--area-left) + 1) * -1px * var(--ui, 1));
+        inset: calc(
+            (var(--area-top) + var(--more-top) + 1) * -1px * var(--ui, 1)
+          )
+          calc(
+            (var(--area-right) + var(--more-right) + 1) * -1px * var(--ui, 1)
+          )
+          calc(
+            (var(--area-bottom) + var(--more-bottom) + 1) * -1px * var(--ui, 1)
+          )
+          calc((var(--area-left) + var(--more-left) + 1) * -1px * var(--ui, 1));
       }
       .point-handle::after {
         content: "";
@@ -808,6 +819,33 @@ export class OdsCanvas extends LitElement {
         transform: translateX(-50%) scale(var(--ui, 1))
           rotate(calc(-1 * var(--turn)));
       }
+      /* For a finger the handles reach further, but only away from the element. */
+      @media (pointer: coarse) {
+        .resize-nw,
+        .resize-n,
+        .resize-ne {
+          --more-top: 6;
+        }
+        .resize-ne,
+        .resize-e,
+        .resize-se {
+          --more-right: 6;
+        }
+        .resize-se,
+        .resize-s,
+        .resize-sw {
+          --more-bottom: 6;
+        }
+        .resize-sw,
+        .resize-w,
+        .resize-nw {
+          --more-left: 6;
+        }
+        /* It ends where the handle of the upper edge begins. */
+        .rotate-handle::after {
+          inset: calc(-12px * var(--ui, 1)) calc(-12px * var(--ui, 1)) 0;
+        }
+      }
       @media (max-width: 900px) {
         .workspace-meta {
           gap: 8px;
@@ -882,6 +920,14 @@ export class OdsCanvas extends LitElement {
   private stopGesture?: () => void;
   /** Ends a gesture that changes items and puts them back. */
   private cancelChange?: () => void;
+  private readonly touchView = new TouchView(this, {
+    isOnView: (event) => this.isOnView(event),
+    pointAt: ({ clientX, clientY }) => this.stagePoint(clientX, clientY),
+    viewport: () => this.viewport,
+    setViewport: (viewport) => this.setViewport(viewport),
+    endGesture: () => this.endGesture(),
+    onLifted: () => this.keepFitted(),
+  });
   /** Settles when the pointer no longer changes items; at once when it changes none. */
   public changeEnded: Promise<void> = Promise.resolve();
 
@@ -922,6 +968,12 @@ export class OdsCanvas extends LitElement {
     this.cancelChange?.();
     this.regionLayer?.cancelDrag();
     return isChanging;
+  }
+
+  /** The same, and a drag that changes no item ends too, such as one that moves the view. */
+  private endGesture(): void {
+    this.cancelDrag();
+    this.stopGesture?.();
   }
 
   /** What letting go of an element at a point of the display would do. */
@@ -1011,7 +1063,8 @@ export class OdsCanvas extends LitElement {
   /** Only the picture tells what the frame hides. A view that was fitted takes that in. */
   private keepFitted(): void {
     const { fittedArea: before, shownArea: area, stageSize: size } = this;
-    if (!before || !size) return;
+    // A picture that arrives must not pull the view from under a finger.
+    if (!before || !size || this.touchView.isTouched) return;
     const isSame = isFitted(fitViewport(size, before), size, area);
     if (!isSame && isFitted(this.viewport, size, before)) this.fitView();
   }
@@ -1076,17 +1129,47 @@ export class OdsCanvas extends LitElement {
   private readonly movesViewOnStage = (event: PointerEvent): boolean =>
     this.startsViewDrag(event, true);
 
-  /** A drag that moves the view, wherever the pointer is. */
+  /** Whether something happened on the canvas or beside it, and not on the zoom bar. */
+  private isOnView(event: Event): boolean {
+    const { stage } = this;
+    const path = event.composedPath();
+    const isOnZoomBar = path.some(
+      (target) => target instanceof Element && target.matches("ods-zoom-bar")
+    );
+    return stage !== undefined && path.includes(stage) && !isOnZoomBar;
+  }
+
+  /** What nothing on the canvas has kept for itself. */
   private onStagePointerDown(event: PointerEvent): void {
+    if (isFinger(event)) {
+      if (!this.isOnView(event)) return;
+      this.beginMovingView(event, this.tapOnStage(event));
+      return;
+    }
     if (!this.movesViewOnStage(event)) {
-      this.releaseRegion(event);
+      if (this.releasesRegion(event)) this.releaseRegion();
       return;
     }
     event.preventDefault();
+    this.beginMovingView(event);
+  }
+
+  /** What a tap does here that hits no element. It is known only when it begins. */
+  private tapOnStage(event: PointerEvent): () => void {
+    if (this.releasesRegion(event)) return () => this.releaseRegion();
+    const { target } = event;
+    const isOnCanvas = target instanceof Element && target.closest(".canvas");
+    if (this.isBasic || !isOnCanvas) return () => undefined;
+    return () => this.deselect();
+  }
+
+  /** A drag that moves the view, wherever the pointer is. Only a finger can tap instead. */
+  private beginMovingView(event: PointerEvent, onTap?: () => void): void {
     let last = event;
     this.stopGesture?.();
     this.stopGesture = trackPointerGesture({
       origin: event,
+      threshold: onTap ? GESTURE_THRESHOLD : 0,
       onMove: (move) => {
         this.setViewport(
           panBy(
@@ -1097,17 +1180,24 @@ export class OdsCanvas extends LitElement {
         );
         last = move;
       },
+      onEnd: (_end, activated) => {
+        if (!activated) onTap?.();
+      },
     });
   }
 
   /** Pressing beside the regions lets go of the selected one, as it does for elements. */
-  private releaseRegion(event: PointerEvent): void {
-    if (!this.isBasic || event.button !== 0) return;
+  private releasesRegion(event: PointerEvent): boolean {
+    if (!this.isBasic || event.button !== 0) return false;
     const target = event.target;
     const onRegions =
       target instanceof Element &&
       target.closest("ods-region-layer, ods-zoom-bar");
-    if (!onRegions) emit(this, "region-select", { regionId: "" });
+    return !onRegions;
+  }
+
+  private releaseRegion(): void {
+    emit(this, "region-select", { regionId: "" });
   }
 
   private toggleGrid(): void {
@@ -1199,32 +1289,49 @@ export class OdsCanvas extends LitElement {
     if (this.startsViewDrag(event)) return;
     event.stopPropagation();
     event.preventDefault();
-    const target = this.targetOf(pressed);
+    const target = this.targetOf(this.itemUnderFinger(event) ?? pressed);
     if (isAdditiveClick(event)) {
       emit(this, "item-select", { itemId: target.id, additive: true });
       return;
     }
     const alreadySelected = this.selectedItemIds.includes(target.id);
-    if (!alreadySelected) emit(this, "item-select", { itemId: target.id });
     const moving =
       alreadySelected && this.selectedItemIds.length > 1
         ? this.selectedItemIds
         : [target.id];
-    this.beginMove(event, target, moving);
+    const select = (): void => {
+      if (!alreadySelected) emit(this, "item-select", { itemId: target.id });
+    };
+    const isMovable = this.isMovable(target, moving);
+    if (isFinger(event) && !(alreadySelected && isMovable)) {
+      // A full display has no empty place to move the view from.
+      this.beginMovingView(event, select);
+      return;
+    }
+    select();
+    if (isMovable) this.beginMove(event, target, moving);
   }
 
   /**
-   * A browser gives the press of a finger to a button that is close to it, which on a small
-   * element is always one of the handles. A finger on an element means that element.
+   * A browser gives the press of a finger to something close to it that can be pressed. This is
+   * the element that the finger is on, unless a button is over it there.
    */
-  private startsMoveOfTouched(event: PointerEvent): boolean {
-    this.pressedElement = false;
-    if (event.pointerType !== "touch") return false;
+  private itemUnderFinger(event: PointerEvent): StudioItem | undefined {
+    if (!isFinger(event)) return undefined;
     const touched = this.shadowRoot
       ?.elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>("button, [data-item-id]");
     const itemId = touched?.dataset.itemId ?? "";
-    const item = locate(this.dashboard.items, itemId)?.item;
+    return locate(this.dashboard.items, itemId)?.item;
+  }
+
+  /**
+   * On a small element a browser gives the press of a finger always to one of the handles. A
+   * finger on an element means that element.
+   */
+  private startsMoveOfTouched(event: PointerEvent): boolean {
+    this.pressedElement = false;
+    const item = this.itemUnderFinger(event);
     if (!item) return false;
     this.pressedElement = true;
     this.onItemPointerDown(event, item);
@@ -1257,15 +1364,21 @@ export class OdsCanvas extends LitElement {
     this.beginResizeInLayout(event, item, handle);
   }
 
+  private isMovable(target: StudioItem, moving: string[]): boolean {
+    const locks = itemLocks(target, this.primitives);
+    return (
+      this.policy.allows("drag", moving) &&
+      !target.locked &&
+      locks.position.length === 0 &&
+      !isFullSize(target)
+    );
+  }
+
   private beginMove(
     event: PointerEvent,
     target: StudioItem,
     moving: string[]
   ): void {
-    const locks = itemLocks(target, this.primitives);
-    if (!this.policy.allows("drag", moving)) return;
-    if (target.locked || locks.position.length > 0) return;
-    if (isFullSize(target)) return;
     if (this.policy.isArranged(target.id)) {
       this.beginDragInLayout(event, target);
       return;
@@ -1697,13 +1810,16 @@ export class OdsCanvas extends LitElement {
   /** Drag out a box on empty canvas to select what it touches; a plain click deselects. */
   private onCanvasPointerDown(event: PointerEvent): void {
     if (this.startsViewDrag(event, true)) return;
-    if (this.isBasic) return;
+    if (this.isBasic || isFinger(event)) return;
     const start = this.clampedPointAt(event.clientX, event.clientY);
     if (!start) return;
     const additive = event.shiftKey;
     const base = additive ? this.selectedItemIds : [];
     this.stopGesture?.();
-    this.stopGesture = trackPointerGesture({
+    const clear = (): void => {
+      this.marquee = undefined;
+    };
+    const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
       onMove: (move) => {
@@ -1722,18 +1838,26 @@ export class OdsCanvas extends LitElement {
         });
       },
       onEnd: (_end, activated) => {
-        this.marquee = undefined;
+        clear();
         if (!activated && !additive) this.deselect();
       },
-      onCancel: () => {
-        this.marquee = undefined;
-      },
+      onCancel: clear,
     });
+    this.stopGesture = () => {
+      stopTracking();
+      clear();
+    };
+  }
+
+  /** A long press opens the menu while the finger is down, which then drags no more. */
+  private leaveToMenu(): void {
+    if (this.touchView.isTouched) this.endGesture();
   }
 
   private onItemContextMenu(event: MouseEvent, pressed: StudioItem): void {
     event.preventDefault();
     event.stopPropagation();
+    this.leaveToMenu();
     emit(this, "context-menu", {
       source: "canvas",
       itemId: this.targetOf(pressed).id,
@@ -1745,6 +1869,7 @@ export class OdsCanvas extends LitElement {
   private onCanvasContextMenu(event: MouseEvent): void {
     event.preventDefault();
     if (this.isBasic) return;
+    this.leaveToMenu();
     emit(this, "context-menu", {
       source: "empty",
       clientX: event.clientX,

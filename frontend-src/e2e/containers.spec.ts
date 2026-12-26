@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, libraryItem, openDashboard, openGallery } from "./helpers";
+import {
+  cancelPointer,
+  lastCall,
+  libraryItem,
+  openDashboard,
+  openGallery,
+} from "./helpers";
 
 /**
  * The layer tree, containers and groups. The Hallway dashboard holds a text, a plain
@@ -438,9 +444,7 @@ test.describe("containers", () => {
     await page.mouse.down();
     await page.mouse.move(target.x, target.y, { steps: 8 });
     await expect(row(page, "panel")).toHaveClass(/drop-inside/);
-    await page.evaluate(() =>
-      window.dispatchEvent(new PointerEvent("pointercancel"))
-    );
+    await cancelPointer(page);
     await page.mouse.up();
     await expect(row(page, "reading")).toHaveAttribute("data-depth", "0");
 

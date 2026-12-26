@@ -11,9 +11,9 @@ class FakeTarget implements GestureTarget {
   removeEventListener(type: string, listener: (event: never) => void): void {
     this.listeners.get(type)?.delete(listener);
   }
-  emit(type: string, clientX = 0, clientY = 0): void {
+  emit(type: string, clientX = 0, clientY = 0, pointerId = 1): void {
     for (const listener of [...(this.listeners.get(type) ?? [])]) {
-      listener({ clientX, clientY } as never);
+      listener({ clientX, clientY, pointerId } as never);
     }
   }
   get listenerCount(): number {
@@ -24,7 +24,12 @@ class FakeTarget implements GestureTarget {
   }
 }
 
-const pointer = (x: number, y: number) => ({ clientX: x, clientY: y });
+const pointer = (x: number, y: number, pointerType = "mouse") => ({
+  clientX: x,
+  clientY: y,
+  pointerId: 1,
+  pointerType,
+});
 
 describe("trackPointerGesture", () => {
   it("ignores movement below the threshold and activates once beyond it", () => {
@@ -111,6 +116,42 @@ describe("trackPointerGesture", () => {
       },
     });
     target.emit("pointermove", 1, 0);
+    expect(moves).toBe(1);
+  });
+
+  it("follows its own pointer and no other one", () => {
+    const target = new FakeTarget();
+    const log: string[] = [];
+    trackPointerGesture({
+      origin: pointer(0, 0),
+      target,
+      onMove: ({ clientX }) => log.push(`move to ${clientX}`),
+      onEnd: () => log.push("end"),
+      onCancel: () => log.push("cancel"),
+    });
+    target.emit("pointermove", 50, 0, 2);
+    target.emit("pointerup", 50, 0, 2);
+    target.emit("pointercancel", 50, 0, 2);
+    target.emit("pointermove", 5, 0);
+    target.emit("pointerup", 5, 0);
+    expect(log).toEqual(["move to 5", "end"]);
+    expect(target.listenerCount).toBe(0);
+  });
+
+  it("lets a finger tremble more than a mouse", () => {
+    const target = new FakeTarget();
+    let moves = 0;
+    trackPointerGesture({
+      origin: pointer(0, 0, "touch"),
+      threshold: 3,
+      target,
+      onMove: () => {
+        moves++;
+      },
+    });
+    target.emit("pointermove", 5, 5);
+    expect(moves).toBe(0);
+    target.emit("pointermove", 6, 6);
     expect(moves).toBe(1);
   });
 });
