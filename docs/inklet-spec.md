@@ -1433,27 +1433,37 @@ entry in `widgetErrors`.
    loader does not read. They get the usual rights of new files, whatever the ZIP file says.
 3. **Trial:** load the package from there with the normal loader. This is the first time that its code
    runs. It may take 30 seconds.
-4. Within the same time, convert and check a copy of every stored dashboard and group template with
-   the new package. If some can be used now but not with it, stop and name them, unless `accept_broken`
-   is `true`.
+4. Within the same time, convert and check every stored dashboard and group template with the new
+   package. Also look which other Inklets of the user would not load any more, because the new package
+   lacks a [provider](#package-providers) that they use. If something can be used now but not with the
+   new package, stop and name it, unless `accept_broken` is `true`. That is one yes for all. What
+   became broken is in `brokenDashboards` and `widgetErrors` of the answer.
 5. Compare `replaces` again, move the installed package to `installing/`, and move the new one to its
    place. If that fails, the old one goes back.
-6. Load all packages as in a reload. The code of a package therefore runs twice.
+6. Load all packages as in a reload, before another installation, removal or reload can begin. The
+   code of a package therefore runs twice. If the new one does not load this time, the error is
+   `not_reloaded`.
 
-**A removal** moves the package out of `widgets/`, deletes it and loads all again. Items on dashboards
-keep their settings and show the placeholder of a missing Inklet.
+**A removal** moves the package out of `widgets/`, deletes it and loads all again. Items on
+dashboards keep their settings and show the placeholder of a missing Inklet. Without `force`, it
+first names what needs the package: dashboards, group templates, and other Inklets that use its
+provider, with the dashboards and templates that have those.
 
 - **Stored dashboards and templates are never written** by any of this.
 - **A link** in the place of a package is replaced and removed as a link. Its target stays. So do the
   targets of links inside a package.
 - **A `.git` directly in the folder** keeps it from being replaced and removed. It is in no
   fingerprint, and deleting it could delete the only copy of a history.
+- **Other hidden files are lost** when a package is replaced: names that begin with a dot, such as
+  `.vscode`, are in no fingerprint and no upload, and nothing tells of them. The same goes for
+  `__pycache__` and `*.pyc`.
 - **One at a time.** Of two installations of the same package, the second gets `changed_installed`.
-- **Whoever asked may go away.** The work goes on to its end.
-- **When Home Assistant stops in the middle**, the next start finds the old package or the new one, as
-  a whole. Before it loads the packages, it puts back one that was moved away without a successor, and
-  deletes `installing/`. What cannot be deleted stays, with a warning in the log, until the next
-  start, installation or removal.
+- **Whoever asked may go away.** The work goes on to its end, unless Home Assistant stops.
+- **When Home Assistant stops in the middle**, the next start finds the old package or the new one,
+  as a whole. Before it loads the packages, it puts back one that was moved away without a
+  successor, and deletes `installing/`. Moving a package and tidying up never run at the same time.
+  What cannot be deleted stays, with a warning in the log, until the next start, installation or
+  removal.
 - **Code that hangs in the trial** goes on in its thread until Home Assistant is restarted. Nothing is
   installed, and the next reload or installation does not wait for it.
 
@@ -1464,11 +1474,11 @@ keep their settings and show the placeholder of a missing Inklet.
 | `changed_installed` | What is in the place of the package is not what the review saw. Review again | |
 | `is_checkout` | The installed folder itself has a `.git`. `force` and `accept_broken` do not change this | |
 | `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader | |
-| `dashboards_would_break` | See step 4 | `dashboards` and `templates`, each a list of `id` and `name` |
+| `dashboards_would_break` | See step 4. Also when only templates or other Inklets are concerned | `dashboards`, `templates` and `widgets`, each a list of `id` and `name`. `dashboards` and `templates` hold those that cannot be used, and those that lose an Inklet in `widgets`. Without those that are broken already |
 | `write_failed` | The disk is full, a right is missing, or `installing/` and `widgets/` are on different disks. What was installed is still in its place, or comes back at the next start, installation or removal | |
-| `package_in_use` | Only for a removal without `force`: stored dashboards have the Inklet, also broken ones | `usedBy`, a list of `id` and `name` |
+| `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too |
 | `not_found` | There is no such package of the user. A folder without a `widget.yml` is none | |
-| `not_reloaded` | The package **is** installed or removed, but the reload failed. The widgets from before are used until the next reload that works | `folder` and `seconds` if a package hangs |
+| `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
 
 The details are in `translation_placeholders` of the error. The message is English.
 

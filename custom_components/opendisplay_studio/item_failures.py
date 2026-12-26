@@ -92,8 +92,14 @@ class FailureLog:
     debug level the next time, even with another message.
     """
 
-    def __init__(self) -> None:
-        """Start without a remembered failure."""
+    def __init__(self, *, is_trial: bool = False) -> None:
+        """
+        Start without a remembered failure.
+
+        What fails in a trial is told to the person who began it. It was never in use,
+        so the log has it only for debugging.
+        """
+        self._is_trial = is_trial
         self._known: dict[FailureKey, set[FailureKind]] = {}
 
     def write(
@@ -124,6 +130,8 @@ class FailureLog:
 
     def _is_new(self, key: FailureKey, error: BaseException) -> bool:
         """Remember a failure; return whether this is its first time."""
+        if self._is_trial:
+            return False
         if key not in self._known and len(self._known) >= MAX_ITEMS:
             self._known.clear()
         known = self._known.setdefault(key, set())

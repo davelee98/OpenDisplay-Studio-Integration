@@ -370,29 +370,54 @@ class WidgetRegistry:
 
     def with_package(self, directory: Path) -> WidgetRegistry:
         """
-        Return another catalog that has the package in `directory` too.
+        Return the catalog as it would be with the package in `directory`.
 
         It takes the place of a package with the same ID. This runs its code and raises
         whatever is wrong with it, also a `SystemExit`. Nothing here changes.
         """
         manifest = _read_manifest(directory)
         package = _load_package(directory, manifest, builtin=False)
-        others = [
-            other
-            for widget_id, other in self._packages.items()
-            if widget_id != manifest["id"]
-        ]
-        # It can use the providers of those that are loaded before it, as at a reload.
-        earlier = [
-            other for other in others if other.builtin or other.folder < package.folder
+        return self._rearranged(manifest["id"], package)
+
+    def without(self, widget_id: str) -> WidgetRegistry:
+        """Return the catalog as it would be without a package. Nothing here changes."""
+        return self._rearranged(widget_id)
+
+    def _rearranged(
+        self, widget_id: str, added: WidgetPackage | None = None
+    ) -> WidgetRegistry:
+        """
+        Return a catalog with `added`, or nothing, in place of the package with an ID.
+
+        Like a reload, it leaves out a package that uses a provider of none before it.
+        For `added` this raises the error.
+        """
+        packages = [] if added is None else [added]
+        packages += [
+            package
+            for package in self._packages.values()
+            if package.manifest["id"] != widget_id
         ]
         catalog = WidgetRegistry()
-        for other in earlier:
-            catalog._put(other)
-        catalog._check_providers(package)
-        for other in (package, *others):
-            catalog._put(other)
+        catalog.failure_log = FailureLog(is_trial=True)
+        packages.sort(key=lambda package: (not package.builtin, package.folder))
+        for package in packages:
+            try:
+                catalog._check_providers(package)
+            except ManifestError:
+                if package is added:
+                    raise
+                continue
+            catalog._put(package)
         return catalog
+
+    def missing_in(self, other: WidgetRegistry) -> list[dict[str, str]]:
+        """Return the id and name of every Inklet here that `other` does not have."""
+        return [
+            {"id": widget_id, "name": package.manifest["name"]}
+            for widget_id, package in sorted(self._packages.items())
+            if widget_id not in other.widget_types
+        ]
 
     def _report(
         self,

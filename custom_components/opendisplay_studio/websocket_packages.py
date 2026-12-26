@@ -10,7 +10,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
-from .dashboard_usage import stored_dashboards_with_widget
+from .dashboard_usage import stored_dashboards_with_widgets
 from .installed_packages import change_by, read_installed, read_package_text
 from .package_installation import (
     ConfirmedUpload,
@@ -98,8 +98,8 @@ async def websocket_review_widget_package(
         _send_failure(connection, msg["id"], err)
         return
     if report["replaces"] is not None:
-        report["replaces"]["usedBy"] = stored_dashboards_with_widget(
-            data.dashboards, report["id"]
+        report["replaces"]["usedBy"] = stored_dashboards_with_widgets(
+            data.dashboards, {report["id"]}
         )
     connection.send_result(msg["id"], report)
 

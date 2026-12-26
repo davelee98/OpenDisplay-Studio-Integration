@@ -14,6 +14,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, LOGGER
 from .dashboard_import import Choices, read_group, reviewed_group_file
+from .dashboard_usage import holds
 from .dashboards import MAX_NAME_LENGTH
 from .display_change import Installation
 from .listeners import Listeners
@@ -180,12 +181,25 @@ class GroupTemplates:
         installation = self._installation(registry)
         unusable: list[dict[str, str]] = []
         for template_id, record in tuple(self._records.items()):
-            checked = _Record(deepcopy(record.stored))
+            # Not a copy, for the same reasons as with the dashboards.
+            checked = _Record(record.stored)
             checked.check(template_id, installation)
             if record.size is not None and checked.size is None:
                 name = record.text("name").strip()
                 unusable.append({"id": template_id, "name": name})
         return sorted(unusable, key=lambda entry: entry["name"].casefold())
+
+    def with_value(
+        self, is_it: Callable[[object], bool], *, usable_only: bool = False
+    ) -> list[dict[str, str]]:
+        """Return the id and name of every template with such a value anywhere in it."""
+        found = [
+            {"id": template_id, "name": record.text("name").strip()}
+            for template_id, record in self._records.items()
+            if (record.size is not None or not usable_only)
+            and holds(record.stored, is_it)
+        ]
+        return sorted(found, key=lambda entry: entry["name"].casefold())
 
     def _installation(self, registry: WidgetRegistry) -> Installation:
         """Return what a check needs. A missing font is told when one is inserted."""

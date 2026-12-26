@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Iterator, Mapping
+import threading
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,10 @@ NEW: Final = "new"
 OLD: Final = "old"
 # What is in it only has to be deleted.
 GONE: Final = "gone"
+
+# Held during each change of the folders. When Home Assistant stops, it no longer waits
+# for a thread, which goes on. Nobody may tidy up beside it.
+_CHANGING: Final = threading.RLock()
 
 
 @contextmanager
@@ -86,7 +91,7 @@ class PackageRoom:
     def write(self, name: str, files: Mapping[str, bytes]) -> None:
         """Write a new package, with the usual rights of a new file."""
         package = self.new(name)
-        with writing():
+        with _CHANGING, writing():
             for path, content in files.items():
                 target = package / path
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -97,24 +102,34 @@ class PackageRoom:
             for folder, _, _ in package.walk():
                 _flush(folder)
 
-    def put_in_place(self, name: str) -> None:
+    def put_in_place(self, name: str, check: Callable[[Path], None]) -> None:
         """
-        Exchange what is installed with the new package.
+        Exchange what is installed with the new package, and tidy up.
 
-        When this fails or ends in the middle, `tidy` puts the old one back.
+        `check` gets the place first and can refuse with an error. When anything fails,
+        the old package goes back. All of it is one step for whoever else tidies up.
         """
         place = self.installed / name
-        with writing():
-            place.parent.mkdir(parents=True, exist_ok=True)
-            if _is_there(place):
-                self._move(place, OLD)
-            self.new(name).rename(place)
-        _flush(place.parent)
+        with _CHANGING:
+            try:
+                check(place)
+                with writing():
+                    place.parent.mkdir(parents=True, exist_ok=True)
+                    if _is_there(place):
+                        self._move(place, OLD)
+                    self.new(name).rename(place)
+                _flush(place.parent)
+            finally:
+                self.tidy()
 
     def take_away(self, name: str) -> None:
-        """Take a package out of its place for good."""
-        with writing():
-            self._move(self.installed / name, GONE)
+        """Take a package out of its place for good, and tidy up."""
+        with _CHANGING:
+            try:
+                with writing():
+                    self._move(self.installed / name, GONE)
+            finally:
+                self.tidy()
 
     def _move(self, place: Path, where: str) -> None:
         """Move what is installed into this room. A link moves without its target."""
@@ -130,11 +145,15 @@ class PackageRoom:
 
         What cannot be put back or deleted stays until somebody tidies up again.
         """
-        try:
-            self._put_back()
-            _delete(self.folder)
-        except OSError as err:
-            LOGGER.warning("Could not tidy up %s: %s", self.folder, message_of(err))
+        with _CHANGING:
+            try:
+                self._put_back()
+                _delete(self.folder)
+            except OSError as err:
+                LOGGER.warning("Could not tidy up %s: %s", self.folder, message_of(err))
+            # Fails as long as there is another room.
+            with suppress(OSError):
+                self.folder.parent.rmdir()
 
     def _put_back(self) -> None:
         if self.folder.is_symlink():
@@ -181,14 +200,22 @@ class PackageFolders:
         Only at the start of Home Assistant or while nothing else changes packages.
         Uses the disk: call it in an executor.
         """
+        with _CHANGING:
+            try:
+                self._tidy()
+            except OSError as err:
+                LOGGER.warning(
+                    "Could not tidy up %s: %s", self.waiting, message_of(err)
+                )
+
+    def _tidy(self) -> None:
         if not _is_there(self.waiting):
             return
-        try:
-            if self.waiting.is_symlink() or not self.waiting.is_dir():
-                _delete(self.waiting)
-                return
-            for folder in list(self.waiting.iterdir()):
-                PackageRoom(folder, self.installed).tidy()
+        if self.waiting.is_symlink() or not self.waiting.is_dir():
+            _delete(self.waiting)
+            return
+        rooms = list(self.waiting.iterdir())
+        for folder in rooms:
+            PackageRoom(folder, self.installed).tidy()
+        if not rooms:
             self.waiting.rmdir()
-        except OSError as err:
-            LOGGER.warning("Could not tidy up %s: %s", self.waiting, message_of(err))

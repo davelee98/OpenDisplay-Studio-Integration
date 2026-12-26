@@ -8,12 +8,13 @@ import os
 import shutil
 import stat
 import sys
+import threading
 from contextlib import suppress
 from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 from zipfile import ZipFile, ZipInfo
 
 import pytest
@@ -33,8 +34,10 @@ from custom_components.opendisplay_studio.widget_reload import (
     installed_widgets_path,
 )
 
-from .test_group_templates import exported, record, store
-from .test_items import dashboard
+from .test_basic_layout import basic
+from .test_group_templates import exported, record
+from .test_group_templates import store as store_templates
+from .test_items import container, dashboard
 from .test_review_package import as_text, content_of, link, widget
 from .uploaded_packages import (
     MANIFEST,
@@ -72,6 +75,20 @@ DRAWS = """\
 from opendisplay_studio.sdk import rectangle
 
 RENDERER = lambda context: [rectangle(context.box, fill="black")]
+"""
+
+PROVIDES = """\
+from opendisplay_studio.data_providers import DataProvider
+
+
+class Status(DataProvider):
+    name = "status"
+
+    async def async_fetch(self, *arguments):
+        return None
+
+
+PROVIDER = Status()
 """
 
 
@@ -220,9 +237,12 @@ async def add_dashboard(
 
 
 async def store_template(
-    installer: Installer, storage: dict[str, Any], **options: Any
+    installer: Installer,
+    storage: dict[str, Any],
+    widget_type: str = WIDGET_ID,
+    **options: Any,
 ) -> None:
-    item = {**widget(), "name": "machine"}
+    item = {**widget(widget_type=widget_type), "name": "machine"}
     item["widget"]["options"] = options
     group = {
         "id": "g",
@@ -237,7 +257,7 @@ async def store_template(
     }
     studio = installer.hass.data[DOMAIN]
     stored = record(name="Laundry", file=exported(group))
-    store(storage, stored)
+    store_templates(storage, stored)
     studio.group_templates = GroupTemplates(installer.hass, studio.widgets)
     await studio.group_templates.async_load()
     assert "error" not in studio.group_templates.list()[0]
@@ -615,20 +635,56 @@ class TestTheTrial:
 
         assert home == installer.place / "washing_machine_helper.py"
 
+    async def test_nothing_stays_loaded_by_the_real_path_of_a_linked_folder(
+        self, hass: HomeAssistant, installer: Installer, studio: OpenDisplayStudioData
+    ) -> None:
+        real = installer.configuration / "real"
+        real.mkdir()
+        linked = installer.configuration / "linked"
+        link(linked, real)
+        hass.config.config_dir = str(linked)
+        renderer = (
+            "import sys\nfrom pathlib import Path\n"
+            "sys.path.insert(0, str(Path(__file__).resolve().parent))\n"
+            "import washing_machine_helper as helper\n"
+            "RENDERER = lambda context: []\nRENDERER.home = helper.__file__\n"
+        )
+        path = list(sys.path)
+        try:
+            await Installer(hass, installer.call).install(
+                usable(renderer=renderer, washing_machine_helper="")
+            )
+            home = Path(studio.widgets.renderer(WIDGET_ID).home)  # type: ignore[attr-defined]
+        finally:
+            sys.path[:] = path
+            sys.modules.pop("washing_machine_helper", None)
+
+        assert await asyncio.to_thread(home.is_file)
+
+    async def test_a_migration_that_fails_in_it_is_no_error_of_the_home(
+        self,
+        installer: Installer,
+        studio: OpenDisplayStudioData,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        await installer.copy_by_hand(usable(version("1.0.0")))
+        await add_dashboard(studio)
+        files = usable(migrations="MIGRATIONS = {'1.2.0': lambda config: 1 / 0}")
+
+        assert code(await installer.install(files)) == "dashboards_would_break"
+        assert not [entry for entry in caplog.records if entry.levelname == "ERROR"]
+
+        # When it is in use, the log has the reason.
+        assert (await installer.install(files, accept_broken=True))["success"]
+        assert "Could not convert" in caplog.text
+
     async def test_it_uses_providers_of_others_as_the_reload_does(
         self, installer: Installer, studio: OpenDisplayStudioData
     ) -> None:
         """A package is loaded after those whose folder comes before its own."""
-        provider = (
-            "from opendisplay_studio.data_providers import DataProvider\n"
-            "class Status(DataProvider):\n"
-            "    name = 'status'\n"
-            "    async def async_fetch(self, *arguments): return None\n"
-            "PROVIDER = Status()\n"
-        )
         for folder in ("aaa", "zzz"):
             manifest = MANIFEST.replace("id: washing-machine", f"id: {folder}")
-            write_package(installer.root / folder, usable(manifest, provider=provider))
+            write_package(installer.root / folder, usable(manifest, provider=PROVIDES))
         await async_reload_widgets(installer.hass)
         assert studio.widgets.errors == []
 
@@ -735,8 +791,179 @@ class TestDashboards:
         assert details == {
             "dashboards": [],
             "templates": [{"id": "one", "name": "Laundry"}],
+            "widgets": [],
         }
         assert storage[TEMPLATES_KEY] == before
+
+
+class TestOthersThatNeedIt:
+    """An Inklet can use the provider of another package that is loaded before it."""
+
+    LOST: ClassVar = [
+        {"id": "zzz", "name": "Needs it"},
+        {"id": "zzzz", "name": "Needs that"},
+    ]
+
+    @pytest.fixture
+    async def needed(self, installer: Installer, studio: OpenDisplayStudioData) -> None:
+        """Two packages of which one needs this one, and the other needs that one."""
+        write_package(installer.place, usable(MANIFEST, provider=PROVIDES))
+        for widget_id, name, source in (
+            ("zzz", "Needs it", "washing-machine:status"),
+            ("zzzz", "Needs that", "zzz:status"),
+        ):
+            manifest = MANIFEST.replace("id: washing-machine", f"id: {widget_id}")
+            manifest = manifest.replace("Washing machine", name)
+            manifest += f"homeData: {{status: '{source}'}}\n"
+            write_package(
+                installer.root / widget_id, usable(manifest, provider=PROVIDES)
+            )
+        await async_reload_widgets(installer.hass)
+        assert studio.widgets.errors == []
+
+    async def use(
+        self, installer: Installer, storage: dict[str, Any], *, broken: bool = False
+    ) -> None:
+        """Store a dashboard and a template with the last of them."""
+        studio = installer.hass.data[DOMAIN]
+        await studio.dashboards.async_create(
+            {**dashboard([widget(widget_type="zzzz")]), "name": "Attic"}
+        )
+        await store_template(installer, storage, widget_type="zzzz")
+        if broken:
+            for kept in studio.dashboards._records.values():
+                kept.stored["items"].append({"id": "?", "kind": "?"})
+            studio.dashboards.revalidate(studio.widgets)
+
+    @pytest.mark.usefixtures("needed")
+    async def test_they_are_named_also_when_no_dashboard_has_them(
+        self, installer: Installer, studio: OpenDisplayStudioData
+    ) -> None:
+        replaced = await installer.install(usable(version("1.3.0")))
+        removed = await installer.remove()
+
+        assert code(replaced) == "dashboards_would_break"
+        assert replaced["error"]["translation_placeholders"] == {
+            "dashboards": [],
+            "templates": [],
+            "widgets": self.LOST,
+        }
+        assert code(removed) == "package_in_use"
+        assert removed["error"]["translation_placeholders"] == {
+            "usedBy": [],
+            "templates": [],
+            "widgets": self.LOST,
+        }
+        assert studio.widgets.errors == []
+        # A version that still has the provider takes nothing away.
+        newer = usable(version("1.3.0", MANIFEST), provider=PROVIDES)
+        assert (await installer.install(newer))["success"]
+
+    @pytest.mark.usefixtures("needed")
+    async def test_what_uses_them_is_named_too(
+        self, installer: Installer, storage: dict[str, Any]
+    ) -> None:
+        await self.use(installer, storage)
+
+        replaced = await installer.install(usable(version("1.3.0")))
+        removed = await installer.remove()
+
+        for answer, key in ((replaced, "dashboards"), (removed, "usedBy")):
+            details = answer["error"]["translation_placeholders"]
+            assert [entry["name"] for entry in details[key]] == ["Attic"]
+            assert details["templates"] == [{"id": "one", "name": "Laundry"}]
+            assert details["widgets"] == self.LOST
+
+    @pytest.mark.usefixtures("needed")
+    async def test_a_dashboard_that_is_broken_loses_nothing_by_a_new_version(
+        self, installer: Installer, storage: dict[str, Any]
+    ) -> None:
+        await self.use(installer, storage, broken=True)
+
+        replaced = await installer.install(usable(version("1.3.0")))
+        removed = await installer.remove()
+
+        assert replaced["error"]["translation_placeholders"]["dashboards"] == []
+        [entry] = removed["error"]["translation_placeholders"]["usedBy"]
+        assert entry["name"] == "Attic"
+
+    @pytest.mark.usefixtures("needed")
+    async def test_one_yes_is_enough_for_all(
+        self, installer: Installer, storage: dict[str, Any]
+    ) -> None:
+        await self.use(installer, storage)
+        before = deepcopy((storage[STORAGE_KEY], storage[TEMPLATES_KEY]))
+
+        assert (await installer.install(usable(), accept_broken=True))["success"]
+        assert (await installer.remove(force=True))["success"]
+        assert (storage[STORAGE_KEY], storage[TEMPLATES_KEY]) == before
+
+
+class TestDeepRecords:
+    """A broken record can be nested deeper than a copy of it could be."""
+
+    @pytest.fixture
+    async def deep(
+        self, installer: Installer, studio: OpenDisplayStudioData, storage: Any
+    ) -> None:
+        await store_template(installer, storage)
+        await add_dashboard(studio)
+        nested: list[Any] = [widget()]
+        for _ in range(600):
+            nested = [nested]
+        for store in (studio.dashboards, studio.group_templates):
+            for kept in store._records.values():
+                kept.stored["file" if "file" in kept.stored else "items"] = nested
+            store.revalidate(studio.widgets)
+        assert len(studio.dashboards.broken()) == 1
+
+    @pytest.mark.usefixtures("deep")
+    async def test_packages_can_be_changed_nevertheless(
+        self, installer: Installer
+    ) -> None:
+        assert (await installer.install(usable()))["success"]
+        assert (await installer.install(usable(version("1.3.0"))))["success"]
+        refused = await installer.remove()
+        assert code(refused) == "package_in_use"
+        details = refused["error"]["translation_placeholders"]
+        assert [entry["name"] for entry in details["usedBy"]] == ["Hall"]
+        assert [entry["name"] for entry in details["templates"]] == ["Laundry"]
+        assert (await installer.remove(force=True))["success"]
+
+
+async def test_a_check_leaves_the_records_alone(
+    installer: Installer, studio: OpenDisplayStudioData, storage: Any
+) -> None:
+    """The trial checks them without a copy, also with a migration that edits."""
+    await installer.copy_by_hand(usable(WITH_OPTION))
+    await add_dashboard(studio, greeting="Hello")
+    filling = container("c", [widget("in")], fillsWidth=True, fillsHeight=True)
+    in_region = await studio.dashboards.async_create(
+        basic([{**widget(), "region": "a"}])
+    )
+    await studio.dashboards.async_create(dashboard([filling]))
+    # What a check works out anew is stored with another value here.
+    region_record = studio.dashboards._records[in_region["id"]]
+    region_record.stored["items"][0]["frame"]["x"] = 7
+    await store_template(installer, storage, greeting="Hello")
+    migrations = (
+        "def convert(config):\n    config['options'].clear()\n"
+        "    config['sources']['x'] = []\n    return config\n"
+        "MIGRATIONS = {'2.0.0': convert}\n"
+    )
+    write_package(
+        installer.configuration / FOLDER,
+        usable(version("2.0.0"), migrations=migrations),
+    )
+    stores = (studio.dashboards, studio.group_templates)
+    records = [kept.stored for store in stores for kept in store._records.values()]
+    before = deepcopy(records)
+
+    catalog = studio.widgets.with_package(installer.configuration / FOLDER)
+    found = [store.unusable_with(catalog) for store in stores]
+
+    assert [len(entries) for entries in found] == [3, 1]
+    assert records == before
 
 
 class TestRemoving:
@@ -764,7 +991,9 @@ class TestRemoving:
 
         assert code(refused) == "package_in_use"
         assert refused["error"]["translation_placeholders"] == {
-            "usedBy": [{"id": created["id"], "name": "Hall"}]
+            "usedBy": [{"id": created["id"], "name": "Hall"}],
+            "templates": [],
+            "widgets": [],
         }
         assert installer.installed() == as_bytes(usable())
         answer = (await installer.remove(force=True))["result"]
@@ -1081,6 +1310,10 @@ def fail_rename(monkeypatch: pytest.MonkeyPatch, *numbers: int) -> None:
     monkeypatch.setattr(Path, "rename", refuse)
 
 
+def accept(_place: Path) -> None:
+    """Agree with whatever is installed."""
+
+
 class PowerLossError(BaseException):
     """Nothing after this happens."""
 
@@ -1142,8 +1375,7 @@ class TestPowerLoss:
                 try:
                     room = folders.room()
                     room.write(FOLDER, as_bytes(self.NEW))
-                    room.put_in_place(FOLDER)
-                    folders.tidy()
+                    room.put_in_place(FOLDER, accept)
                 except PowerLossError:
                     ended = False
                 else:
@@ -1178,7 +1410,6 @@ class TestPowerLoss:
                 self.stop_after(patch, steps)
                 try:
                     folders.room().take_away(FOLDER)
-                    folders.tidy()
                 except PowerLossError:
                     ended = False
                 else:
@@ -1204,7 +1435,7 @@ class TestPowerLoss:
         with monkeypatch.context() as patch:
             self.stop_after(patch, 3)
             with pytest.raises(PowerLossError):
-                room.put_in_place(FOLDER)
+                room.put_in_place(FOLDER, accept)
         assert not (folders.installed / FOLDER).exists()
         write_package(folders.installed / FOLDER, {"widget.yml": "by hand"})
 
@@ -1260,6 +1491,96 @@ async def test_home_assistant_starts_with_the_package_that_was_moved_away(
     assert installer.is_tidy()
 
 
+class TestHomeAssistantStops:
+    """It cancels the work, but not a thread that uses the disk."""
+
+    @pytest.mark.parametrize(
+        ("step", "replaces"),
+        [
+            ("write", True),
+            ("write", False),
+            ("put_in_place", True),
+            ("put_in_place", False),
+            ("take_away", True),
+        ],
+    )
+    @pytest.mark.parametrize("moment", ["before", "after"])
+    async def test_while_the_disk_is_busy(
+        self,
+        installer: Installer,
+        monkeypatch: pytest.MonkeyPatch,
+        step: str,
+        moment: str,
+        *,
+        replaces: bool,
+    ) -> None:
+        if replaces:
+            await installer.copy_by_hand(usable(version("1.0.0")))
+        confirmed = await installer.confirm(usable())
+        moved, go_on = threading.Event(), threading.Event()
+        change = Path.open if step == "write" else Path.rename
+
+        def slow(path: Path, *arguments: Any, **options: Any) -> Any:
+            """Wait at the first change of this step."""
+            is_first = (
+                str(installer.waiting) in f"{path}{arguments}" and not moved.is_set()
+            )
+            if not is_first:
+                return change(path, *arguments, **options)
+            result = change(path, *arguments, **options) if moment == "after" else None
+            moved.set()
+            assert go_on.wait(10)
+            return result or change(path, *arguments, **options)
+
+        monkeypatch.setattr(Path, change.__name__, slow)
+        if step == "take_away":
+            work = package_installation._remove(installer.hass, FOLDER, force=True)
+        else:
+            work = package_installation._install(
+                installer.hass,
+                package_installation.ConfirmedUpload(**confirmed, accept_broken=False),
+            )
+        task: asyncio.Task[Any] = asyncio.create_task(work)
+        await until(moved.is_set)
+        task.cancel()
+        await asyncio.wait([task], timeout=0.2)
+        # Whoever comes next begins with this, and has to wait for the thread.
+        tidying = asyncio.create_task(
+            asyncio.to_thread(PackageFolders.of(installer.hass).tidy)
+        )
+        await asyncio.wait([tidying], timeout=0.2)
+        go_on.set()
+        await tidying
+
+        assert task.cancelled()
+        old = as_bytes(usable(version("1.0.0"))) if replaces else {}
+        expected = {"write": old, "put_in_place": as_bytes(usable()), "take_away": {}}
+        assert installer.installed() == expected[step]
+        assert not installer.waiting.exists()
+
+    async def test_during_the_trial(self, installer: Installer, pause: Pause) -> None:
+        """The start tidies up, not the thread, which goes on."""
+        await installer.copy_by_hand(usable(version("1.0.0")))
+        confirmed = await installer.confirm(usable(renderer=pause.code() + DRAWS))
+        task = asyncio.create_task(
+            package_installation._install(
+                installer.hass,
+                package_installation.ConfirmedUpload(**confirmed, accept_broken=False),
+            )
+        )
+        await pause.begins()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert installer.waiting.exists()
+
+        PackageFolders.of(installer.hass).tidy()
+        pause.end()
+
+        await until(installer.is_tidy)
+        assert installer.installed() == as_bytes(usable(version("1.0.0")))
+
+
 class TestAtOnce:
     async def test_the_second_of_two_installations_is_told(
         self, installer: Installer, hass_ws_client: Any
@@ -1284,6 +1605,27 @@ class TestAtOnce:
         assert code(second) == "changed_installed"
         assert installer.is_tidy()
         assert installer.hass.data[DOMAIN].widgets.errors == []
+
+    async def test_the_next_one_is_tried_with_the_new_catalog(
+        self, installer: Installer, hass_ws_client: Any, pause: Pause
+    ) -> None:
+        """The second needs the provider that comes with the first."""
+        first = usable(MANIFEST, pause.code() + DRAWS, provider=PROVIDES)
+        manifest = PLAIN.replace("id: washing-machine", "id: zzz")
+        second = usable(manifest + "homeData: {status: 'washing-machine:status'}\n")
+        confirmed = [await installer.confirm(files) for files in (first, second)]
+        client = await hass_ws_client()
+        installing = asyncio.create_task(installer.send(confirmed[0]))
+        await pause.begins()
+        await client.send_json_auto_id(
+            {"type": f"{DOMAIN}/install_widget_package", **confirmed[1]}
+        )
+        await asyncio.sleep(0.05)
+        pause.end()
+
+        assert (await installing)["success"]
+        answer = await client.receive_json()
+        assert answer["success"], answer
 
     async def test_an_installation_and_a_removal(
         self, installer: Installer, hass_ws_client: Any
@@ -1397,6 +1739,21 @@ class TestTheLastReload:
         assert code(removal) == "not_reloaded"
         assert "is removed" in removal["error"]["message"]
         assert not installer.place.exists()
+
+    async def test_the_package_itself_loads_only_once(
+        self, installer: Installer, studio: OpenDisplayStudioData, tmp_path: Path
+    ) -> None:
+        once = f"from pathlib import Path\nPath({str(tmp_path / 'once')!r}).mkdir()\n"
+
+        response = await installer.install(usable(renderer=once + DRAWS))
+
+        assert code(response) == "not_reloaded"
+        details = response["error"]["translation_placeholders"]
+        assert details["folder"] == FOLDER
+        assert "File exists" in details["reason"]
+        assert details["reason"] in response["error"]["message"]
+        assert installer.installed() == as_bytes(usable(renderer=once + DRAWS))
+        assert [error.folder for error in studio.widgets.errors] == [FOLDER]
 
     async def test_the_folder_cannot_be_read(
         self, installer: Installer, monkeypatch: pytest.MonkeyPatch
