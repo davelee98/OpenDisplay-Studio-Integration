@@ -638,11 +638,12 @@ class RunningRules:
         ]
         if target.rule is not None and not any(_has_end(rule) for rule in rules):
             return False
-        if causes & {"chosen", "rule_ended"}:
-            # It was the normal one, perhaps also that of a rule.
+        if causes & {"rule", "chosen"}:
+            # One that was chosen was the normal one, perhaps also that of a rule.
             return "rule" in causes
-        # The log may have forgotten the start. Then only the rule tells.
-        return "rule" in causes or any(rule.is_enabled for rule in rules)
+        # The log may have forgotten the start, or it came at the end of another rule,
+        # as a normal one does too. Then only the rule tells.
+        return any(rule.is_enabled for rule in rules)
 
     def _name_of(
         self, device_id: str, ended: list[Running], dashboard_id: str | None

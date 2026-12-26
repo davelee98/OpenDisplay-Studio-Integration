@@ -921,6 +921,30 @@ class TestAfterARestart:
 
         assert wall.times == [(0.1, "N"), (20.5, "H"), (35.6, "G")]
 
+    async def test_it_came_with_a_retry_and_when_another_one_ended(
+        self, wall: Wall, uploads: Uploads, problems: Problems
+    ) -> None:
+        """Then the log says of it what it says of a normal one that returns."""
+        await wall.add("H")
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await wall.start("H")
+        # The log keeps one line for all failures, with the cause of the last.
+        await wall.until(22)
+        uploads.errors.clear()
+        await wall.until(30)
+        await wall.start("L")
+        await wall.until(41)
+        await expect_picture(wall, uploads, "H")
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        wall.studio.running_rules.end_all(wall.hall)
+        await wall.home.settle()
+        uploads.errors.clear()
+        # Before it is tried again.
+        await be_off(wall, problems, 41.5, 46)
+        await wall.until(HOUR)
+
+        assert wall.times[-1] == (46, "N")
+
     async def test_the_start_is_not_in_the_log_any_more(
         self, wall: Wall, uploads: Uploads, problems: Problems
     ) -> None:
