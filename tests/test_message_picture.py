@@ -15,6 +15,7 @@ from odl_renderer import (  # type: ignore[import-untyped]
 
 from custom_components.opendisplay_studio import message_picture
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.exact_text import TextFitter
 from custom_components.opendisplay_studio.margins import NO_MARGINS, Margins
 from custom_components.opendisplay_studio.message_picture import (
     SMALLEST_SIZE,
@@ -50,8 +51,13 @@ SHORT: Final = {
     # The font has no Arabic letters. It draws a box for each, as in a dashboard.
     "arabic": "العشاء جاهز",
     "emoji": "Pizza 🍕 now",
-    "no-width": "\u200b",
+    # Characters that other fonts leave empty have a box here, so they can be seen.
+    "braille-blank": "\u2800",
+    "hangul-fillers": "\u3164\u115f",
+    "lone-accent": "\u0301",
+    "lone-selector": "\ufe0f",
 }
+REFUSED: Final = "^message must (be a string|contain 1-500 characters)$"
 LONG_WORD: Final = "Donaudampfschifffahrtsgesellschaft"
 SENTENCES: Final = ("The bins go out tonight, and please feed the cat. " * 11)[:500]
 
@@ -110,6 +116,7 @@ class TestTheText:
             ("Milk\tBread", "Milk Bread"),
             ("[red]Stop[/red]", "[red]Stop[/red]"),
             ("Żółć 🍕", "Żółć 🍕"),
+            ("ب\u200cب \u200e👩\u200d🍳", "ب\u200cب \u200e👩\u200d🍳"),
             (f"  {'a' * 500}  ", "a" * 500),
         ],
     )
@@ -118,10 +125,28 @@ class TestTheText:
     ) -> None:
         assert message_text(typed) == expected
 
-    @pytest.mark.parametrize("typed", ["", " \n\t ", "\x00", "a" * 501, None, 7])
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            *("", " \n\t ", "\x00", "a" * 501, None, 7),
+            # These have no width, so the picture would be empty.
+            *("\u200b", "\ufeff", "\u2060", "\u00ad", "\u200e", "\u200b \n\u200d"),
+        ],
+    )
     def test_one_that_is_empty_or_too_long_is_refused(self, typed: object) -> None:
-        with pytest.raises(DashboardValidationError, match=r"^message must "):
+        with pytest.raises(DashboardValidationError, match=REFUSED):
             message_text(typed)
+
+    def test_a_huge_one_is_refused_before_it_is_read(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def read(_line: str) -> str:
+            pytest.fail("This would stop Home Assistant for a while")
+
+        monkeypatch.setattr(message_picture, "_visible", read)
+
+        with pytest.raises(DashboardValidationError, match=REFUSED):
+            message_text("a\n" * 1_000_000)
 
 
 class TestTheBox:
@@ -150,13 +175,26 @@ class TestTheSize:
         assert " ".join(lines).split() == message.split()
         assert is_inside(element, box)
         assert not is_inside(element, box, size=element["size"] + 1)
-        if message.isprintable() or "\n" in message:
-            check_ink(await drawn(hass, element, size), box)
+        check_ink(await drawn(hass, element, size), box)
 
     def test_line_breaks_are_kept(self) -> None:
         element = message_element("Milk\n\nBread", message_box(LANDSCAPE, NO_MARGINS))
 
         assert lines_of(element) == ["Milk", "", "Bread"]
+
+    @pytest.mark.parametrize("size", SIZES)
+    async def test_a_letter_that_starts_early_stays_on_the_display(
+        self, hass: HomeAssistant, size: tuple[int, int]
+    ) -> None:
+        """A "j" begins left of its place, so it reaches into the empty edge."""
+        use_services(hass)
+        box = message_box(size, NO_MARGINS)
+
+        image = await drawn(hass, message_element("jjjj jjjj", box), size)
+
+        left, _, right, _ = ink_box(image)
+        assert left > 0
+        assert right <= box.right
 
     async def test_every_line_is_in_the_middle(self, hass: HomeAssistant) -> None:
         use_services(hass)
@@ -221,6 +259,29 @@ class TestWhatDoesNotFit:
         assert element["size"] >= SMALLEST_SIZE
         assert is_inside(element, box)
         check_ink(await drawn(hass, element, size), box)
+
+    def test_what_nobody_sees_of_a_long_word_is_not_measured(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Measuring holds one of the two render places."""
+        fit = TextFitter.fit
+        measured_lengths = []
+
+        def counted(self: TextFitter, element: dict[str, Any], **limits: Any) -> Any:
+            measured_lengths.append(len(element["value"]))
+            return fit(self, element, **limits)
+
+        monkeypatch.setattr(TextFitter, "fit", counted)
+        # Room for one line of three or four letters.
+        box = message_box((64, 64), Margins(16, 16, 16, 16))
+
+        element = message_element("abcdefghij" * 50, box)
+
+        assert lines_of(element)[0].endswith("...")
+        assert len(lines_of(element)) == element["max_lines"] == 1
+        assert len(measured_lengths) < 15
+        # The whole text is only measured before it is broken, and to draw it.
+        assert sum(length > 20 for length in measured_lengths) == 2
 
     def test_a_box_that_is_too_small_for_a_letter_is_no_error(self) -> None:
         box = message_box((8, 8), NO_MARGINS)

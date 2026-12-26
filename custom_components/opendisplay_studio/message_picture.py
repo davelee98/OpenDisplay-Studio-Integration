@@ -27,12 +27,18 @@ if TYPE_CHECKING:
 type Element = dict[str, Any]
 
 MAX_CHARACTERS: Final = 500
+# A longer text is not even read, because that would stop Home Assistant for a while.
+MAX_TYPED: Final = 10 * MAX_CHARACTERS
 # Below that nobody can read it.
 SMALLEST_SIZE: Final = 12
 # How much stays empty at each edge, as a part of the shorter side.
 EMPTY_EDGE: Final = 1 / 20
 CONTROL_CHARACTER: Final = "Cc"
+# Joiners and direction marks belong into a text, but alone they draw nothing.
+FORMAT_CHARACTER: Final = "Cf"
 WORD: Final = re.compile(r"\S+")
+# Most words are not longer.
+FIRST_TRY: Final = 10
 
 
 def message_text(value: object) -> str:
@@ -43,8 +49,15 @@ def message_text(value: object) -> str:
     """
     if not isinstance(value, str):
         fail("message must be a string")
-    lines = (_visible(line).strip() for line in value.splitlines())
-    return string("\n".join(lines), "message", MAX_CHARACTERS)
+    is_huge = len(value) > MAX_TYPED
+    lines = [] if is_huge else [_visible(line).strip() for line in value.splitlines()]
+    text = "\n".join(lines)
+    can_be_seen = any(
+        category(character) != FORMAT_CHARACTER
+        for character in text
+        if not character.isspace()
+    )
+    return string(text if can_be_seen else "", "message", MAX_CHARACTERS)
 
 
 def _visible(line: str) -> str:
@@ -98,25 +111,52 @@ def message_element(message: str, box: Box) -> Element:
     def fits(part: str) -> bool:
         return not fitter.fit({**smallest, "value": part}, width=box.width).shortages
 
+    line_count = _line_count(smallest, box.height, fitter)
     shortened = {
         **smallest,
-        "value": WORD.sub(lambda word: _in_lines(word[0], fits), message),
-        "max_lines": _line_count(smallest, box.height, fitter),
+        "value": _with_broken_words(message, line_count, fits),
+        "max_lines": line_count,
     }
     return fitter.fit(shortened, width=box.width).element
 
 
-def _in_lines(word: str, fits: Callable[[str], bool]) -> str:
-    """Return a word with a line break wherever the next letter has no room."""
-    lines = []
-    while not fits(word):
-        lengths = range(1, len(word) + 1)
-        fitting = bisect_left(lengths, True, key=lambda end: not fits(word[:end]))  # noqa: FBT003
-        # In a very narrow box not even one letter fits.
-        length = max(1, fitting)
-        lines.append(word[:length])
-        word = word[length:]
-    return "\n".join([*lines, word])
+def _with_broken_words(
+    message: str, line_count: int, fits: Callable[[str], bool]
+) -> str:
+    """
+    Return the message with a line break wherever a word leaves its line.
+
+    After `line_count` of them the rest is below the last line, so it stays as it is.
+    """
+    lines: list[str] = []
+    line_start = 0
+    for word in WORD.finditer(message):
+        start = word.start()
+        while len(lines) < line_count:
+            start += _fitting_length(message[start : word.end()], fits)
+            if start == word.end():
+                break
+            lines.append(message[line_start:start])
+            line_start = start
+    return "\n".join([*lines, message[line_start:]])
+
+
+def _fitting_length(word: str, fits: Callable[[str], bool]) -> int:
+    """
+    Return how many letters of a word have room in one line, at least one.
+
+    It begins with few letters, because a word can be as long as the whole message.
+    """
+    end = FIRST_TRY
+    while fits(word[:end]):
+        if end >= len(word):
+            return len(word)
+        end *= 2
+
+    def is_too_long(length: int) -> bool:
+        return not fits(word[:length])
+
+    return max(1, bisect_left(range(1, end), True, key=is_too_long))  # noqa: FBT003
 
 
 def _line_count(element: Element, height: int, fitter: TextFitter) -> int:
