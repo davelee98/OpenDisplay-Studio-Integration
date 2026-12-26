@@ -12,8 +12,16 @@ it("asks the backend for a length, or for the end of the pause", async () => {
   const saves = new PauseSaves(vi.fn());
   const hass = hassWith(async () => undefined);
 
-  await saves.send(hass, "hall", { type: "pause", minutes: 240 });
-  await saves.send(hass, "hall", { type: "pause", minutes: null });
+  await saves.send(hass, "hall", {
+    type: "pause",
+    minutes: 240,
+    replaces: null,
+  });
+  await saves.send(hass, "hall", {
+    type: "pause",
+    minutes: null,
+    replaces: { until: null },
+  });
   await saves.send(hass, "hall", { type: "resume" });
 
   expect(vi.mocked(hass.callWS).mock.calls.map(([message]) => message)).toEqual(
@@ -40,8 +48,26 @@ it("doubts an end without an answer until the display is not paused", async () =
   await saves.send(silent, "hall", { type: "resume" });
 
   saves.noteDisplays([hall({ until: null })]);
-  expect(saves.of("hall").failure).toBe(strings.displays.noAnswerOnCard);
+  expect(saves.of("hall").failure).toBe(strings.displays.noAnswerHere);
   saves.noteDisplays([hall(null)]);
+  expect(saves.of("hall").failure).toBe("");
+});
+
+it("does not take the old pause for the new one without an answer", async () => {
+  const saves = new PauseSaves(vi.fn());
+  const before = { until: "2026-12-24T19:20:00Z" };
+  saves.noteDisplays([hall(before)]);
+  const silent = hassWith(() => Promise.reject({ code: 3 }));
+
+  await saves.send(silent, "hall", {
+    type: "pause",
+    minutes: 10_080,
+    replaces: before,
+  });
+
+  saves.noteDisplays([hall({ ...before })]);
+  expect(saves.of("hall").failure).toBe(strings.displays.noAnswerHere);
+  saves.noteDisplays([hall({ until: "2026-12-31T18:20:00Z" })]);
   expect(saves.of("hall").failure).toBe("");
 });
 
@@ -51,7 +77,11 @@ describe("a failure that is shown", () => {
     const saves = new PauseSaves(vi.fn());
     saves.noteDisplays([hall(pause)]);
     const hass = hassWith(() => Promise.reject(error));
-    await saves.send(hass, "hall", { type: "pause", minutes: 60 });
+    await saves.send(hass, "hall", {
+      type: "pause",
+      minutes: 60,
+      replaces: pause,
+    });
     return saves;
   };
   const refused = { code: "save_unconfirmed" };

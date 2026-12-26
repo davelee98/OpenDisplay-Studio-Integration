@@ -2136,10 +2136,10 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   restart the linked Ready dashboard is still selected and a changed entity updates the display
   without further setup. Studio refreshes when an entity it uses changes, at `next_change_at`
   (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
-  - The settings have a tab Displays with a card per display: the normal dashboard (called "usual
-    dashboard" in the panel), the switch, the last update, what waits and why, and under "More" the
-    intervals and quiet hours. After a send of a saved Ready dashboard the editor offers one button
-    that keeps the display up to date with it. Nothing turns on by itself.
+  - The settings have a tab Displays with the details of each display: the normal dashboard (called
+    "usual dashboard" in the panel), the switch, the last update, what waits and why, and under
+    "More" the intervals and quiet hours. After a send of a saved Ready dashboard the editor offers
+    one button that keeps the display up to date with it. Nothing turns on by itself.
   - Still to do when hardware is at hand: the trial of the intervals below.
   - The longest interval is one hour, or 5 minutes to 7 days as the user chooses per display. There
     are no quiet hours until the user sets them. The normal dashboard returns after another one at
@@ -2190,8 +2190,8 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
   - The last 20 sends of each display, which survive a restart, a command for the panel, and their
     numbers in the problem report.
-  - The card of the display lists five, and all on request, each with one sentence. An entity has its
-    name, or its ID if it is gone.
+  - The details of the display list five, and all on request, each with one sentence. An entity has
+    its name, or its ID if it is gone.
   - One entry for each send of Studio, from the drawing on, whoever asked for it. Waiting is no
     entry but the state of the display (15.1). Sends in a row that changed nothing, for the same
     reason, are one entry with a count. Other senders are not in the list.
@@ -2393,10 +2393,10 @@ the same display.
     pause survives a restart. An automation gets `paused`, and nothing of it is sent later. A
     display that is not loaded or has another size is still an error. Time in a pause does not count
     for the 24 hours of 15.10.
-  - [x] **15.9b** Pause and resume in the panel. The card of the display pauses for 1 hour, 4 hours,
-    1 day, 1 week or until resumed, says until when, and has a button to resume. During a pause
-    neither the card nor the editor after a send nor the guide promises an update before its end.
-    What the card says about a running rule comes with the rules (15.2).
+  - [x] **15.9b** Pause and resume in the panel. The details of the display pause it for 1 hour, 4
+    hours, 1 day, 1 week or until resumed, say until when, and have a button to resume. During a
+    pause neither the details nor the editor after a send nor the guide promises an update before
+    its end. What they say about a running rule comes with the rules (15.2).
   - [ ] The tests with rules and lists come with 15.2, 15.3 and 15.7.
 - [x] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
@@ -2404,18 +2404,17 @@ the same display.
   pictures stay the same. A send to other displays shows the battery of each.
   - [x] **15.11a** The mark in every picture, and a command for the panel that turns it off for a
     display. Crossing 15 % or 20 % sends nothing by itself. The next update brings it.
-  - [x] **15.11b** The switch on the card of the display, which also says that the battery is low,
+  - [x] **15.11b** The switch in the details of the display, which also say that the battery is low,
     and a note in the editor.
 - [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
   displays for a set time, as large as it fits. It works like an urgent rule, so the display then
   goes back to what it should show.
   - [x] **15.12a** The picture of a message. Nothing uses it yet.
 
-- [ ] **15.13 Display health dashboard.** A `Displays` page in Studio lists all displays known
-  to Studio, even those without a schedule. Flag low batteries (15.11) and failed deliveries.
-  Show battery, signal, availability and last contact where Home Assistant reports them.
-  Mark missing readings as unknown. Show firmware and capabilities in the display details
-  when available.
+- [ ] **15.13 Display health dashboard.** The tab `Displays` of the settings lists all displays
+  known to Studio, even those without a schedule. Flag low batteries (15.11) and failed deliveries.
+  Show battery, signal, availability and last contact where Home Assistant reports them. Mark
+  missing readings as unknown. Show firmware and capabilities in the display details when available.
   - Show the scheduled dashboard, any active rule or pause and the next known change (15.8).
     Link to the schedule and send history (15.5).
   - Show the last confirmed delivery time and dashboard, with the actual picture if available.
@@ -2431,10 +2430,13 @@ the same display.
     that is known to have arrived stays until the next one does. After a restart it is still known,
     without its picture. The overview can ask for a small copy of a sent picture. A display with a
     damaged configuration does not keep the others away.
-  - [ ] **15.13c** An overview and the details of a display.
+  - [x] **15.13c** The tab in two levels: a list with one row for each display, and the details of
+    one with everything about it. A single display is open at once. Studio asks before input that is
+    not saved is lost. A running pause can be changed without ending it. That older pictures are
+    gone is said once for the last sends.
   - [ ] **15.13d** The condition in both, and a way in from the list of dashboards.
 
-- [ ] **15.14 Display groups and mirroring.** On the `Displays` page, name a group of displays
+- [ ] **15.14 Display groups and mirroring.** On the tab `Displays`, name a group of displays
   of the same size and choose one member's schedule to share. Show which displays will change
   before confirming. Each display can follow one group at a time. Leaving restores its own
   schedule. Removing a group restores every member's schedule.

@@ -401,14 +401,15 @@ test("a dashboard that is tried on another display", async ({ page }) => {
 });
 
 test("the pixels that the frame hides", async ({ page }) => {
-  // The whole card has to be on the screen for the picture.
+  // All fields have to be on the screen for the picture.
   await page.setViewportSize({ width: 1200, height: 1400 });
   await page.goto("/?icons");
   await page.getByRole("button", { name: "Open settings" }).click();
   await page.getByRole("tab", { name: "Displays" }).click();
-  const card = page.locator("ods-display-card").first();
-  await card.getByText("More", { exact: true }).click();
-  const fields = card.locator("ods-display-margins");
+  await page.locator("ods-display-overview").first().click();
+  const details = page.locator("ods-display-details");
+  await details.getByText("More", { exact: true }).click();
+  const fields = details.locator("ods-display-margins");
   for (const [edge, pixels] of [
     ["Top", "24"],
     ["Left", "40"],

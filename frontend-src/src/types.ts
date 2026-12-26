@@ -1174,9 +1174,16 @@ export interface Pause {
   until: string | null;
 }
 
-/** What to do with the pause of a display. Without `minutes` it lasts until it is resumed. */
+/** What to do with the pause of a display. */
 export type PauseChange =
-  { type: "pause"; minutes: number | null } | { type: "resume" };
+  | {
+      type: "pause";
+      /** Without them it lasts until it is resumed. */
+      minutes: number | null;
+      /** The pause that there was before, which tells whether the new one came. */
+      replaces: Pause | null;
+    }
+  | { type: "resume" };
 
 /** How full the battery of a display is. */
 export interface DisplayBattery {

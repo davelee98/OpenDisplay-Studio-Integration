@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { card, KEPT, openDisplays } from "./displays-helpers";
+import { details, KEPT, openDisplays } from "./displays-helpers";
 import {
   callCount,
   changeDisplay,
@@ -179,19 +179,51 @@ for (const [rotation, isUpright] of [
   });
 }
 
-for (const [picture_, why] of [
-  ["no_room", "Studio keeps only the latest ones."],
-  ["restarted", "Studio keeps pictures only until Home Assistant restarts."],
+const GONE = "Older pictures are no longer there.";
+for (const [reasons, why] of [
+  [["no_room", "no_room"], "Studio keeps only the latest ones."],
+  [
+    ["restarted", "restarted"],
+    "Studio keeps pictures only until Home Assistant restarts.",
+  ],
+  [
+    ["no_room", "restarted"],
+    "Studio keeps only the latest ones, and only until Home Assistant restarts.",
+  ],
 ] as const) {
-  test(`says that a picture is gone: ${picture_}`, async ({ page }) => {
-    await start(page, [{ ...WEATHER, picture: picture_ }]);
+  test(`says once that pictures are gone: ${reasons.join()}`, async ({
+    page,
+  }) => {
+    const gone = reasons.map((state, index) => ({
+      ...WEATHER,
+      id: `gone-${index}`,
+      picture: state,
+    }));
+    await start(page, [...gone, WEATHER]);
 
-    await expect(rows(page)).toContainText(
-      `The picture is no longer there. ${why}`
-    );
-    await expect(show(page)).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(3);
+    await expect(list(page).getByText(GONE)).toHaveText(`${GONE} ${why}`);
+    await expect(rows(page).getByText("no longer there")).toHaveCount(0);
+    await expect(show(page)).toHaveCount(1);
   });
 }
+
+test("says of a picture that is gone only once its row is shown", async ({
+  page,
+}) => {
+  const sends = Array.from({ length: 6 }, (_, index) => ({
+    ...WEATHER,
+    id: `send-${index}`,
+    endedAt: `2026-12-24T14:0${index}:00Z`,
+    picture: index === 0 ? "no_room" : "kept",
+  }));
+  await start(page, sends);
+  await expect(rows(page)).toHaveCount(5);
+  await expect(list(page)).not.toContainText(GONE);
+  await list(page).getByRole("button", { name: "Show all 6" }).click();
+
+  await expect(list(page)).toContainText(GONE);
+});
 
 test("nothing is offered where nothing was drawn", async ({ page }) => {
   await start(page, [{ ...WEATHER, picture: null as unknown as string }]);
@@ -371,7 +403,7 @@ for (const [language, tab, settings, look, again] of [
       },
     ]);
     await setPicture(page, { rotation: 90 });
-    await card(page, name).getByRole("button", { name: look }).click();
+    await details(page, name).getByRole("button", { name: look }).click();
     await expect(picture(page)).toBeVisible();
     await dialog(page).getByRole("button", { name: again }).click();
     await expect(dialog(page).getByRole("alert")).toBeVisible();

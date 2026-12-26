@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { card, KEPT, NOW, openDisplays } from "./displays-helpers";
+import { details, KEPT, NOW, openDisplays } from "./displays-helpers";
 import {
   callCount,
   changeDisplay,
@@ -9,7 +9,7 @@ import {
   setLastSends,
 } from "./helpers";
 
-/** A display is paused and resumed on its card. */
+/** A display is paused and resumed in its details. */
 
 const PAUSE = "opendisplay_studio/pause_display";
 const RESUME = "opendisplay_studio/resume_display";
@@ -17,16 +17,20 @@ const EFFECT =
   "The display keeps what it shows. You can still send to it by hand.";
 
 const pause = (page: Page): Locator =>
-  card(page).getByRole("button", { name: "Pause updates: Hallway display" });
+  details(page).getByRole("button", { name: "Pause updates: Hallway display" });
 const resume = (page: Page): Locator =>
-  card(page).getByRole("button", { name: "Resume: Hallway display" });
+  details(page).getByRole("button", { name: "Resume: Hallway display" });
+const change = (page: Page): Locator =>
+  details(page).getByRole("button", {
+    name: "Change the pause: Hallway display",
+  });
 const menu = (page: Page): Locator =>
   page.locator("ods-display-pause ods-popover");
 const length = (page: Page, name: string): Locator =>
   menu(page).getByRole("button", { name, exact: true });
 const state = (page: Page): Locator =>
   page.locator("ods-display-pause").getByRole("status");
-const next = (page: Page): Locator => card(page).locator(".next dd");
+const next = (page: Page): Locator => details(page).locator(".next dd");
 
 const openKept = async (page: Page) => {
   await openDisplays(page);
@@ -55,7 +59,7 @@ for (const [label, minutes, text] of [
 
     await expect(menu(page)).toHaveCount(0);
     await expect(state(page)).toHaveText(text);
-    await expect(card(page)).toContainText(EFFECT);
+    await expect(details(page)).toContainText(EFFECT);
     await expect(next(page)).toHaveText("After the pause.");
     await expect(pause(page)).toHaveCount(0);
     expect(await lastCall(page, PAUSE)).toEqual({
@@ -80,6 +84,68 @@ test("one press goes on", async ({ page }) => {
   });
   expect(await callCount(page, PAUSE)).toBe(0);
 });
+
+test("a running pause can be changed without going on", async ({ page }) => {
+  await openKept(page);
+  await setPause(page, "2026-12-24T18:25:00+00:00");
+  await change(page).click();
+  await expect(
+    page.getByRole("dialog", { name: "Change the pause" })
+  ).toBeVisible();
+  await expect(menu(page)).toContainText("The time counts from now.");
+  await length(page, "4 hours").click();
+
+  await expect(menu(page)).toHaveCount(0);
+  await expect(state(page)).toHaveText("Paused until 22:20");
+  await expect(change(page)).toBeFocused();
+  expect(await lastCall(page, PAUSE)).toEqual({
+    type: PAUSE,
+    device_id: "hallway",
+    minutes: 240,
+  });
+  expect(await callCount(page, RESUME)).toBe(0);
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 1000));
+  await change(page).click();
+  await length(page, "Until I resume").click();
+  await expect(state(page)).toHaveText("Paused until you resume");
+});
+
+test("a pause that ends while it is changed closes the menu", async ({
+  page,
+}) => {
+  await openKept(page);
+  await setPause(page, null);
+  await change(page).click();
+  await expect(length(page, "1 hour")).toBeFocused();
+  await changeDisplay(page, "hallway", { pause: null });
+
+  await expect(menu(page)).toHaveCount(0);
+  await expect(pause(page)).toBeFocused();
+});
+
+for (const isStored of [true, false]) {
+  test(`no answer to a change, and it ${isStored ? "is" : "is not"} stored`, async ({
+    page,
+  }) => {
+    await openKept(page);
+    await setPause(page, "2026-12-24T19:20:00+00:00");
+    await onCommand(page, PAUSE, isStored ? "lose" : "drop");
+    await change(page).click();
+    await length(page, "1 week").click();
+    const alert = details(page).getByRole("alert");
+    if (isStored) {
+      await expect(state(page)).toHaveText("Paused until Thu, Dec 31, 18:20");
+      await expect(alert).toHaveCount(0);
+      return;
+    }
+    // The old pause has an end too, but it is not the new one.
+    await expect(alert).toContainText("No answer came");
+    await changeDisplay(page, "hallway", { power: "external" });
+    await expect(details(page)).toContainText("Cable");
+    await expect(alert).toContainText("No answer came");
+    await expect(state(page)).toHaveText("Paused until 19:20");
+  });
+}
 
 test("the keyboard is enough, and the focus is never lost", async ({
   page,
@@ -109,7 +175,9 @@ test("the keyboard is enough, and the focus is never lost", async ({
   await expect(state(page)).toBeEmpty();
 });
 
-test("a pause that ends while the card is open gives way", async ({ page }) => {
+test("a pause that ends while the display is open gives way", async ({
+  page,
+}) => {
   await openKept(page);
   await setPause(page, "2026-12-24T18:25:00+00:00");
   await expect(state(page)).toHaveText("Paused until 18:25");
@@ -137,17 +205,19 @@ test("a picture that waits may arrive in the pause", async ({ page }) => {
   const at = "2026-12-24T18:00:00+00:00";
   await openKept(page);
   await setLastSends(page, "hallway", [{ id: "1", at, result: "queued" }]);
-  await expect(card(page).locator("ods-last-sends")).toContainText("asleep");
-  await expect(card(page)).not.toContainText(mayArrive);
+  await expect(details(page).locator("ods-last-sends")).toContainText("asleep");
+  await expect(details(page)).not.toContainText(mayArrive);
   await setPause(page, null);
-  await expect(card(page)).toContainText(`${EFFECT} ${mayArrive}`);
-  await expect(card(page)).not.toContainText("Other apps that use OpenDisplay");
+  await expect(details(page)).toContainText(`${EFFECT} ${mayArrive}`);
+  await expect(details(page)).not.toContainText(
+    "Other apps that use OpenDisplay"
+  );
 
   await setLastSends(page, "hallway", [
     { id: "1", at, endedAt: "2026-12-24T18:19:00+00:00", result: "delivered" },
   ]);
-  await expect(card(page)).not.toContainText(mayArrive);
-  await expect(card(page)).toContainText(EFFECT);
+  await expect(details(page)).not.toContainText(mayArrive);
+  await expect(details(page)).toContainText(EFFECT);
 });
 
 test("a pause shows although nothing is kept up to date", async ({ page }) => {
@@ -207,7 +277,7 @@ test("a refusal says why, and the display goes on", async ({ page }) => {
   await pause(page).click();
   await length(page, "1 day").click();
 
-  await expect(card(page).getByRole("alert")).toHaveText(
+  await expect(details(page).getByRole("alert")).toHaveText(
     "OpenDisplay does not know this display any more."
   );
   await expect(state(page)).toBeEmpty();
@@ -219,11 +289,11 @@ test("an old error goes when the pause changes elsewhere", async ({ page }) => {
   await onCommand(page, PAUSE, { code: "save_unconfirmed" });
   await pause(page).click();
   await length(page, "1 hour").click();
-  await expect(card(page).getByRole("alert")).toBeVisible();
+  await expect(details(page).getByRole("alert")).toBeVisible();
   await setPause(page, null);
 
   await expect(state(page)).toHaveText("Paused until you resume");
-  await expect(card(page).getByRole("alert")).toHaveCount(0);
+  await expect(details(page).getByRole("alert")).toHaveCount(0);
 });
 
 for (const isStored of [true, false]) {
@@ -234,7 +304,7 @@ for (const isStored of [true, false]) {
     await onCommand(page, PAUSE, isStored ? "lose" : "drop");
     await pause(page).click();
     await length(page, "1 hour").click();
-    const alert = card(page).getByRole("alert");
+    const alert = details(page).getByRole("alert");
     if (isStored) {
       await expect(state(page)).toHaveText("Paused until 19:20");
       await expect(alert).toHaveCount(0);
@@ -269,7 +339,7 @@ test("without the file of the pauses there is no button", async ({ page }) => {
     page.locator("ods-settings-displays").getByRole("alert")
   ).toContainText("none can be paused or resumed");
   await expect(pause(page)).toHaveCount(0);
-  await expect(card(page)).toBeVisible();
+  await expect(details(page)).toBeVisible();
 });
 
 for (const [language, tab, settings, texts] of [
@@ -295,17 +365,20 @@ for (const [language, tab, settings, texts] of [
       schedule: KEPT,
     });
     const place = page.locator("ods-display-pause");
-    await place.locator(".change").click();
+    await place.locator(".change").first().click();
     const panel = place.locator(".popover");
     await expect(panel).toBeInViewport({ ratio: 1 });
     expect(await panel.evaluate((part) => part.scrollWidth)).toBeLessThan(360);
     await place.locator(".popover-entry").nth(3).click();
 
     await expect(state(page)).toContainText(texts[0]);
-    await expect(page.locator("ods-display-card .next dd")).toHaveText(
+    await expect(page.locator("ods-display-details .next dd")).toHaveText(
       texts[1]
     );
-    await expect(place.locator(".change")).toBeInViewport({ ratio: 1 });
+    await expect(place.locator(".change")).toHaveCount(2);
+    for (const button of await place.locator(".change").all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
     const settingsPage = page.locator("ods-settings .settings");
     expect(
       await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)

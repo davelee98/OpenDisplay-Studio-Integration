@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   dashboardChoices,
@@ -11,7 +11,7 @@ import {
   shortestChoices,
   type Choice,
 } from "./display-schedules";
-import { inputValue } from "./dom";
+import { focusOnce, inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import type { GuideNews } from "./guide-session";
 import type { DisplaySave } from "./display-saves";
@@ -37,9 +37,9 @@ import "./ods-value-field";
 /** Stands for "not chosen", which a list cannot show. It is never stored. */
 const DEFAULT = "default";
 
-/** One display: its usual dashboard, what waits for it, and what was sent last and why. */
-@customElement("ods-display-card")
-export class OdsDisplayCard extends LitElement {
+/** Everything about one display: what it shows, what waits, what was sent and its settings. */
+@customElement("ods-display-details")
+export class OdsDisplayDetails extends LitElement {
   static styles = [
     baseStyles,
     fieldStyles,
@@ -48,9 +48,10 @@ export class OdsDisplayCard extends LitElement {
       :host {
         display: grid;
         align-content: start;
-        gap: 12px;
+        gap: 14px;
         min-width: 0;
-        padding: 14px 16px 16px;
+        max-width: 720px;
+        padding: 16px;
         border: 1px solid var(--studio-border);
         border-radius: 13px;
         background: var(--studio-surface);
@@ -63,7 +64,8 @@ export class OdsDisplayCard extends LitElement {
       }
       h2 {
         overflow-wrap: anywhere;
-        font-size: 15px;
+        font-size: 17px;
+        outline: 0;
       }
       header p {
         margin-top: 3px;
@@ -85,7 +87,8 @@ export class OdsDisplayCard extends LitElement {
       }
       dl {
         display: grid;
-        gap: 8px;
+        grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+        gap: 8px 16px;
         font-size: 12px;
         line-height: 1.45;
       }
@@ -122,7 +125,7 @@ export class OdsDisplayCard extends LitElement {
   ];
 
   @property({ attribute: false }) public hass!: HomeAssistant;
-  /** A card is for one display and never gets another one. */
+  /** They are of one display and never get another one. */
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** Why the last change was not stored. */
@@ -139,6 +142,13 @@ export class OdsDisplayCard extends LitElement {
   private readonly sends = new LiveWatch<SendsNews>(this, (connection, tell) =>
     api.subscribeSends(connection, this.display.deviceId, tell)
   );
+
+  @query("h2") private heading?: HTMLElement;
+
+  /** The name of the display takes it, so that a screen reader says what is open now. */
+  public focus(): void {
+    if (this.heading) focusOnce(this.heading);
+  }
 
   private onDashboard(event: Event): void {
     const dashboardId = inputValue(event);
@@ -456,8 +466,8 @@ export class OdsDisplayCard extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      ${this.renderHeader()} ${this.renderPause()} ${this.renderAlerts()}
-      ${this.renderDashboard()} ${this.renderAutomatic()} ${this.renderTimes()}
+      ${this.renderHeader()} ${this.renderAlerts()} ${this.renderDashboard()}
+      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderPause()}
       ${this.renderLastSends()} ${this.renderMore()}
     `;
   }
@@ -465,6 +475,6 @@ export class OdsDisplayCard extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ods-display-card": OdsDisplayCard;
+    "ods-display-details": OdsDisplayDetails;
   }
 }

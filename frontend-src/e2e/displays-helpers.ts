@@ -20,14 +20,19 @@ interface Start {
   settings?: string;
   /** More for the address of the page. */
   address?: string;
-  card?: string;
 }
 
-/** The card of one display. */
-export const card = (page: Page, name = "Hallway display"): Locator =>
-  page.locator("ods-display-card").filter({
+/** The details of one display. With only one display they are open at once. */
+export const details = (page: Page, name = "Hallway display"): Locator =>
+  page.locator("ods-display-details").filter({
     has: page.getByRole("heading", { name, exact: true }),
   });
+
+/** One line of the list of all displays. */
+export const row = (page: Page, name: string): Locator =>
+  page.locator("ods-display-overview").getByRole("button", { name });
+export const back = (page: Page): Locator =>
+  page.getByRole("button", { name: "All displays" });
 
 export const openDisplays = async (
   page: Page,

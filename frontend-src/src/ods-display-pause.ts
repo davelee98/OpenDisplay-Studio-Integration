@@ -21,9 +21,18 @@ import {
 } from "./studio-styles";
 import type { HomeAssistant, PauseChange, ScheduledDisplay } from "./types";
 
+interface PauseButton {
+  label: string;
+  /** What it does, for those who only hear the button. The name of the display follows. */
+  spoken?: string;
+  icon: string;
+  press: (event: Event) => void;
+  opensMenu?: boolean;
+}
+
 const POPOVER_WIDTH = 270;
 
-/** Pauses a display for a while, or says that it is paused, until when, and how to go on. */
+/** Pauses a display for a while, or says until when it is paused, and changes or ends that. */
 @customElement("ods-display-pause")
 export class OdsDisplayPause extends LitElement {
   static styles = [
@@ -51,7 +60,7 @@ export class OdsDisplayPause extends LitElement {
         background: var(--studio-accent-soft);
       }
       .state p {
-        flex: 1;
+        flex: 1 1 140px;
         min-width: 0;
         overflow-wrap: anywhere;
         font-size: 13px;
@@ -128,10 +137,11 @@ export class OdsDisplayPause extends LitElement {
     if (this.lastFocus && !this.lastFocus.isConnected) this.button?.focus();
   }
 
-  private async open(): Promise<void> {
+  private async open(event: Event): Promise<void> {
     const isJustClosed = Date.now() - this.closedAt < REOPEN_GUARD_MS;
     if (this.save.isSaving || isJustClosed) return;
-    this.anchor = this.button?.getBoundingClientRect();
+    const button = event.currentTarget as HTMLElement;
+    this.anchor = button.getBoundingClientRect();
     await this.updateComplete;
     this.firstLength?.focus();
   }
@@ -146,16 +156,25 @@ export class OdsDisplayPause extends LitElement {
     if (!this.save.isSaving) emit(this, "pause-change", { change });
   }
 
+  private pauseFor(minutes: number | null): void {
+    const replaces = this.display.pause;
+    this.change({ type: "pause", minutes, replaces });
+  }
+
   private resume(): void {
     this.change({ type: "resume" });
   }
 
   private renderLengths(): TemplateResult | typeof nothing {
     if (!this.anchor) return nothing;
-    const { open, effect, mayArrive, limits } = strings.displays.pause;
+    const text = strings.displays.pause;
+    const isPaused = this.display.pause !== null;
+    const help = isPaused
+      ? text.fromNow
+      : `${text.effect} ${text.mayArrive} ${text.limits}`;
     return html`
       <ods-popover
-        .heading=${open}
+        .heading=${isPaused ? text.changePause : text.open}
         .anchor=${this.anchor}
         .width=${POPOVER_WIDTH}
         @popover-close=${this.close}
@@ -165,30 +184,30 @@ export class OdsDisplayPause extends LitElement {
             <button
               type="button"
               class="popover-entry"
-              @click=${() => this.change({ type: "pause", minutes })}
+              @click=${() => this.pauseFor(minutes)}
             >
               ${label}
             </button>
           `
         )}
-        <p class="effect">${effect} ${mayArrive} ${limits}</p>
+        <p class="effect">${help}</p>
       </ods-popover>
     `;
   }
 
-  /** The name of the display is for those who only hear the button. */
-  private renderButton(
-    label: string,
-    icon: string,
-    press: () => void,
-    opensMenu: boolean
-  ): TemplateResult {
+  private renderButton({
+    label,
+    spoken = label,
+    icon,
+    press,
+    opensMenu = false,
+  }: PauseButton): TemplateResult {
     // With `disabled` it would lose the focus. A press while something is stored does nothing.
     return html`
       <button
         type="button"
         class="change"
-        aria-label=${`${label}: ${this.display.name}`}
+        aria-label=${`${spoken}: ${this.display.name}`}
         aria-haspopup=${opensMenu ? "dialog" : nothing}
         aria-disabled=${this.save.isSaving ? "true" : "false"}
         @click=${press}
@@ -199,17 +218,29 @@ export class OdsDisplayPause extends LitElement {
     `;
   }
 
-  private renderPause(): TemplateResult {
-    const { open } = strings.displays.pause;
+  private renderButtons(): TemplateResult {
+    const text = strings.displays.pause;
+    if (!this.display.pause) {
+      return this.renderButton({
+        label: text.open,
+        icon: "mdi:pause",
+        press: this.open,
+        opensMenu: true,
+      });
+    }
     return html`
-      ${this.renderButton(open, "mdi:pause", this.open, true)}
-    `;
-  }
-
-  private renderResume(): TemplateResult {
-    const { resume } = strings.displays.pause;
-    return html`
-      ${this.renderButton(resume, "mdi:play", this.resume, false)}
+      ${this.renderButton({
+        label: text.resume,
+        icon: "mdi:play",
+        press: this.resume,
+      })}
+      ${this.renderButton({
+        label: text.change,
+        spoken: text.changePause,
+        icon: "mdi:timer-edit-outline",
+        press: this.open,
+        opensMenu: true,
+      })}
     `;
   }
 
@@ -237,7 +268,7 @@ export class OdsDisplayPause extends LitElement {
     return html`
       <div class=${classMap({ state: true, paused: isPaused })}>
         <p role="status" .textContent=${text}></p>
-        ${isPaused ? this.renderResume() : this.renderPause()}
+        ${this.renderButtons()}
       </div>
       ${this.renderEffect()} ${this.renderFailure()} ${this.renderLengths()}
     `;

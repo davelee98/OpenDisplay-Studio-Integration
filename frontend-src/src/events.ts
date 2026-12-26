@@ -88,6 +88,9 @@ export interface OdsEventMap {
   "broken-dashboard-versions": { dashboard: BrokenDashboard };
   "broken-dashboard-delete": { dashboard: BrokenDashboard };
   // what the displays show by themselves
+  "display-open": { deviceId: string };
+  /** Whether a part of the settings has input that is lost if the user leaves now. */
+  "unsaved-input": { part: "margins" | "quietHours"; isUnsaved: boolean };
   /** Something was changed for one display; what is left out stays as it is. */
   "schedule-change": { changes: Partial<DisplaySchedule> };
   "quiet-hours-change": { hours: QuietHours | null };
