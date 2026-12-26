@@ -247,6 +247,18 @@ export const german: StringsOverride = {
   displays: {
     none: "Studio hat kein Display gefunden. Füge deins in Home Assistant hinzu. Displays in der Nähe erscheinen dort von selbst. Es steht hier, sobald Home Assistant es einmal erreicht hat.",
     openIntegrations: "Integrationen öffnen",
+    /** From one display to the list. */
+    back: "Alle Displays",
+    /** Asked before input that is not saved goes away. */
+    leave: (display: string): string =>
+      `Etwas, das du für ${display} geändert hast, ist nicht gespeichert. Trotzdem verlassen?`,
+    gone: (display: string): string =>
+      `${display} gibt es in Home Assistant nicht mehr.`,
+    goneUnsaved: (display: string): string =>
+      `${display} gibt es in Home Assistant nicht mehr. ` +
+      "Was du dafür noch nicht gespeichert hattest, ist verloren.",
+    lost: (display: string): string =>
+      `Was du für ${display} noch nicht gespeichert hattest, ist verloren.`,
     loading: "Displays werden geladen…",
     loadFailed:
       "Home Assistant sagt Studio gerade nichts über die Displays. Studio fragt von selbst erneut.",
@@ -256,6 +268,8 @@ export const german: StringsOverride = {
       "Studio kann seine Datei mit den Pausen der Displays nicht lesen. Deshalb ist keins pausiert, und es lässt sich keins pausieren oder fortsetzen. Die Datei bleibt, wie sie ist. Stelle opendisplay_studio.pauses aus einem Backup wieder her und starte Home Assistant neu.",
     damaged:
       "Die gespeicherten Einstellungen dieses Displays sind unbrauchbar. Deshalb hält Studio es nicht aktuell. Wähle sie neu.",
+    /** In the list. The display itself says which ones and what to do. */
+    damagedInList: "Manche Einstellungen sind unbrauchbar",
     unreachable: "Gerade nicht erreichbar",
     power: {
       battery: "Batterie",
@@ -268,6 +282,9 @@ export const german: StringsOverride = {
       until: (time: string): string => `Pausiert bis ${time}`,
       untilResumed: "Pausiert, bis du fortsetzt",
       resume: "Fortsetzen",
+      change: "Ändern",
+      changePause: "Pause ändern",
+      fromNow: "Die Zeit zählt ab jetzt.",
       effect:
         "Das Display behält, was es zeigt. Von Hand kannst du weiter etwas senden.",
       mayArrive: "Ein Bild, das schon unterwegs ist, kann noch ankommen.",
@@ -288,6 +305,7 @@ export const german: StringsOverride = {
     },
     dashboard: "Übliches Dashboard",
     choose: "Dashboard wählen",
+    noUsual: "Kein übliches Dashboard",
     noneFits:
       "Noch passt kein Dashboard zu diesem Display. Erstelle eins dafür, markiere es als fertig und speichere es.",
     sizeUnknown:
@@ -425,6 +443,15 @@ export const german: StringsOverride = {
       noRoom: "Das Bild ist nicht mehr da. Studio behält nur die neuesten.",
       restarted:
         "Das Bild ist nicht mehr da. Studio behält Bilder nur, bis Home Assistant neu startet.",
+      /** Below the last sends, once for all of them. */
+      older: {
+        noRoom:
+          "Ältere Bilder sind nicht mehr da. Studio behält nur die neuesten.",
+        restarted:
+          "Ältere Bilder sind nicht mehr da. Studio behält Bilder nur, bis Home Assistant neu startet.",
+        noRoomOrRestarted:
+          "Ältere Bilder sind nicht mehr da. Studio behält nur die neuesten, und nur, bis Home Assistant neu startet.",
+      },
       changed:
         "Das wurde inzwischen erneut versucht, und es gibt ein neueres Bild. Sieh es dir an, bevor du es sendest.",
       notSent:
@@ -514,8 +541,8 @@ export const german: StringsOverride = {
       "Die Einstellungen des Displays konnten nicht geändert werden",
     noAnswer:
       "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Sobald Home Assistant wieder da ist, steht in den Einstellungen unter Displays, was gespeichert ist.",
-    noAnswerOnCard:
-      "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Diese Karte zeigt, was gespeichert ist, sobald Home Assistant wieder da ist.",
+    noAnswerHere:
+      "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Was gespeichert ist, steht hier, sobald Home Assistant wieder da ist.",
     about: (display: string, text: string): string =>
       `Einstellungen von ${display}: ${text}`,
     offer: {
@@ -1077,7 +1104,7 @@ export const german: StringsOverride = {
   inspector: {
     batteryMark: (display: string): string =>
       `Die Batterie von ${display || "diesem Display"} ist schwach. Studio setzt das Zeichen oben rechts ins Bild. ` +
-      "Ausschalten kannst du es in den Einstellungen unter Displays: Öffne „Mehr“ auf der Karte des Displays.",
+      "Ausschalten kannst du es in den Einstellungen unter Displays: Öffne dort das Display und dann „Mehr“.",
     background: "Hintergrund",
     backgroundEnabled: "Hintergrund",
     backgroundFill: "Füllung",

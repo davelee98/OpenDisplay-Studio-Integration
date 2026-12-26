@@ -13,7 +13,7 @@ export class MarginSaves extends DisplaySaves<Margins> {
         isStored: ({ margins, marginsError }, sent) =>
           !marginsError && hasSameMargins(sent, margins),
         failureText: marginsFailure,
-        noAnswerOnCard: () => strings.displays.margins.noAnswer,
+        noAnswerHere: () => strings.displays.margins.noAnswer,
       },
       onChange
     );

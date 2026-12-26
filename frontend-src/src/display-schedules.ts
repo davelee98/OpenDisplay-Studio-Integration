@@ -207,6 +207,15 @@ const chosenLabel = ({ name, state }: UsualDashboard): string => {
   return labels[state];
 };
 
+/** The usual dashboard in a few words, or that there is none. */
+export const usualLabel = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): string => {
+  const usual = usualOf(display, dashboards);
+  return usual ? chosenLabel(usual) : strings.displays.noUsual;
+};
+
 /** The dashboards that the display can show, and the one it has. */
 export const dashboardChoices = (
   display: ScheduledDisplay,

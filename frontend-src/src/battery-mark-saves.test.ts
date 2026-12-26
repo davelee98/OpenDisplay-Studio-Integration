@@ -85,7 +85,7 @@ it("doubts a choice without an answer until the display has it", async () => {
   await send;
 
   saves.noteDisplays([hall(true)]);
-  expect(saves.of("hall").failure).toBe(strings.displays.noAnswerOnCard);
+  expect(saves.of("hall").failure).toBe(strings.displays.noAnswerHere);
   saves.noteDisplays([hall(false)]);
   expect(saves.of("hall").failure).toBe("");
 });

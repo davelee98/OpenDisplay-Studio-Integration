@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "./i18n";
-import { newestFirst, sendRow } from "./last-sends";
+import { goneNote, newestFirst, sendRow } from "./last-sends";
 import type { Clock } from "./moment-text";
 import type {
   HomeAssistant,
@@ -8,6 +8,7 @@ import type {
   SendCause,
   SendFailure,
   SendResult,
+  SentPictureState,
 } from "./types";
 
 const CLOCK: Clock = {
@@ -301,20 +302,29 @@ describe("in other languages", () => {
   });
 });
 
-describe("the picture of a send", () => {
-  it("is missed in the note only if it was there", () => {
-    expect(row().note).toBe("");
-    expect(row({ picture: null }).note).toBe("");
-    expect(row({ picture: "no_room" }).note).toBe(
-      "The picture is no longer there. Studio keeps only the latest ones."
+describe("pictures that are gone", () => {
+  const noteFor = (...pictures: Array<SentPictureState | null>): string =>
+    goneNote(pictures.map((picture) => sendWith({ picture })));
+  const GONE = "Older pictures are no longer there.";
+
+  it("are told of once for all sends", () => {
+    expect(noteFor("kept", "no_room", "no_room")).toBe(
+      `${GONE} Studio keeps only the latest ones.`
     );
-    expect(row({ picture: "restarted" }).note).toContain(
-      "only until Home Assistant restarts"
+    expect(noteFor("restarted", "kept", "restarted")).toBe(
+      `${GONE} Studio keeps pictures only until Home Assistant restarts.`
+    );
+    expect(noteFor("restarted", "no_room")).toBe(
+      `${GONE} Studio keeps only the latest ones, and only until Home Assistant restarts.`
     );
   });
 
-  it("is missed after what the note says already", () => {
-    const failed = row({ picture: "no_room", result: "failed", count: 3 });
-    expect(failed.note).toMatch(/^3 times since .+\. The picture is no longer/);
+  it("are not told of if none is missed", () => {
+    expect(noteFor("kept", null)).toBe("");
+    expect(noteFor("magic" as never)).toBe("");
+  });
+
+  it("leave the rows as they are", () => {
+    expect(row({ picture: "no_room" }).note).toBe("");
   });
 });

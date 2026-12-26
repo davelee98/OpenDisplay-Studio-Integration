@@ -52,8 +52,10 @@ export const isChangedAs = (
   change: PauseChange
 ): boolean => {
   if (change.type === "resume") return pause === null;
-  const hasEnd = change.minutes !== null;
-  return pause !== null && (pause.until !== null) === hasEnd;
+  if (pause === null) return false;
+  if (change.minutes === null) return pause.until === null;
+  // The one before can have an end as well. It is not known when the new one ends.
+  return pause.until !== null && pause.until !== change.replaces?.until;
 };
 
 /** Why a pause was not stored or not ended, or that nobody knows. */
