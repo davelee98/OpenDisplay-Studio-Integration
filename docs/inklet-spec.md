@@ -887,7 +887,8 @@ A list of ODL elements in absolute display coordinates, drawn in list order. Stu
 validate them; `odl-renderer` is the first to reject a wrong field. In particular:
 
 - `dlimg` elements have their image loaded, and `plot` elements their history, after rendering. One
-  that cannot be loaded is dropped with a warning.
+  that cannot be loaded is dropped with a warning. A photo stands upright by its EXIF mark; `rotate`
+  turns it from there.
 - Before a dashboard file is imported, the user sees every text with `http://` or `https://` in the
   options and sources, and may leave that setting out. An address that the code puts together is
   not listed, so take addresses from an option.
