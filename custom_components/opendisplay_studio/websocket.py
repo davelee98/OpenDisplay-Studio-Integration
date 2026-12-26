@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .basic_layout import LAYOUT_LIMITS
+from .compiler import CompiledDashboard
 from .const import DOMAIN, INTEGRATION_VERSION, RENDER_HTTP_PATH
 from .dashboard_files import DashboardFileError, export_file
 from .dashboard_import import Choices, prepare_import, prepare_new
@@ -21,18 +22,20 @@ from .dashboards import (
     DashboardValidationError,
     validate_dashboard,
 )
-from .delivery import RenderedDashboard, async_render_dashboard
-from .devices import list_display_devices, list_unavailable_displays
+from .delivery import PictureTraits, RenderedDashboard, async_render_dashboard
+from .devices import is_damaged, list_display_devices, list_unavailable_displays
 from .display_change import Installation, change_display
 from .entity_choices import MAX_ENTITIES
 from .entity_places import entity_configs
 from .home_entities import HomeEntities, checked_config
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
-from .margins import Fit
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderService
 from .sdk.locale import dashboard_languages
+from .send_checks import known_name, refusal
+from .send_history import Cause
+from .sending import log_refused
 from .source_slots import MAX_SLOTS
 from .stored_file import SaveUnconfirmedError
 from .upload_settings import async_offered_choices
@@ -413,11 +416,34 @@ async def websocket_restore_version(
     connection.send_result(msg["id"], {"dashboard": dashboard})
 
 
-def _describe_fit(fit: Fit | None) -> dict[str, Any]:
-    """Return where the dashboard is in the picture, if a frame hides some of it."""
-    if fit is None:
-        return {}
-    return {"fit": fit.as_dict(), "hidden": fit.hidden._asdict()}
+def _describe_traits(traits: PictureTraits) -> dict[str, Any]:
+    """
+    Return what the display changed about the picture.
+
+    That is where the dashboard is in it, if a frame hides some of it, and whether it
+    has the mark of a low battery.
+    """
+    fit = traits.fit
+    told = {"fit": fit.as_dict(), "hidden": fit.hidden._asdict()} if fit else {}
+    return {**told, "batteryMark": True} if traits.has_battery_mark else told
+
+
+def _followed_entities(
+    hass: HomeAssistant, dashboard: Dashboard, compiled: CompiledDashboard
+) -> list[str]:
+    """
+    Return the entities whose changes make the editor draw again.
+
+    The battery of the display is one of them, unless its mark is turned off. Only the
+    editor follows it. A display gets the mark with its next picture.
+    """
+    studio = hass.data[DOMAIN]
+    followed = set(compiled.dependencies.entities)
+    device_id = dashboard["display"].get("deviceId")
+    if device_id is not None and studio.display_settings.has_battery_mark(device_id):
+        sensor = studio.display_batteries.sensor(device_id)
+        followed |= {sensor} if sensor else set()
+    return sorted(followed)
 
 
 @websocket_api.websocket_command(
@@ -447,14 +473,14 @@ async def websocket_compose_preview(
         {
             "imageUrl": _picture_url(hass, rendered),
             "margin": rendered.margin,
-            **_describe_fit(rendered.fit),
+            **_describe_traits(rendered.traits),
             "yaml": compiled.yaml,
             "itemBounds": compiled.item_bounds,
             "exampleItems": list(compiled.example_messages),
             "itemPivots": rendered.item_pivots,
             "warnings": [warning.as_dict() for warning in compiled.warnings],
             "dependencies": {
-                "entities": sorted(compiled.dependencies.entities),
+                "entities": _followed_entities(hass, dashboard, compiled),
                 "domains": sorted(compiled.dependencies.domains),
                 "allStates": compiled.dependencies.all_states,
                 "usesTime": compiled.dependencies.uses_time,
@@ -522,6 +548,12 @@ async def websocket_send_to_device(
         connection.send_error(
             msg["id"], "no_device", "The dashboard is not made for a device"
         )
+        return
+    if is_damaged(hass, device_id):
+        name = known_name(hass, device_id)
+        error = refusal("display_unavailable", display=name)
+        log_refused(hass, device_id, error, dashboard, Cause("person"))
+        connection.send_error(msg["id"], "send_failed", str(error))
         return
     sent = await async_send_for_person(hass, connection, msg, dashboard, [device_id])
     if sent is None:

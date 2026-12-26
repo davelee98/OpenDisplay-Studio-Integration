@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.devices import async_send_to_device
+from custom_components.opendisplay_studio.display_battery import DisplayBatteries
 from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
 )
@@ -64,6 +65,7 @@ def use_services(hass: HomeAssistant) -> None:
         renderer=OdlRenderService(cast("Any", None), concurrency=1),
         cache=RenderCache(ttl_seconds=60, max_items=8),
         sent_pictures=SentPictures(),
+        display_batteries=DisplayBatteries(hass),
     )
 
 

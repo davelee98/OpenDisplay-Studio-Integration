@@ -65,6 +65,17 @@ def turned(margins: Margins, rotation: int) -> Margins:
     return Margins(*margins[steps:], *margins[:steps])
 
 
+def visible_box(size: tuple[int, int], hidden: Margins) -> Box:
+    """Return what can be seen of a picture whose edges are hidden."""
+    width, height = size
+    return Box(
+        hidden.left,
+        hidden.top,
+        width - hidden.left - hidden.right,
+        height - hidden.top - hidden.bottom,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Fit:
     """How a dashboard of `size` pixels is made smaller, and where it is then."""
@@ -109,13 +120,12 @@ def fit_between(size: tuple[int, int], hidden: Margins) -> Fit | None:
     if hidden == NO_MARGINS:
         return None
     width, height = size
-    visible_width = width - hidden.left - hidden.right
-    visible_height = height - hidden.top - hidden.bottom
-    scale = min(visible_width / width, visible_height / height)
+    visible = visible_box(size, hidden)
+    scale = min(visible.width / width, visible.height / height)
     fitted_width, fitted_height = round(width * scale), round(height * scale)
     window = Box(
-        hidden.left + (visible_width - fitted_width) // 2,
-        hidden.top + (visible_height - fitted_height) // 2,
+        visible.x + (visible.width - fitted_width) // 2,
+        visible.y + (visible.height - fitted_height) // 2,
         fitted_width,
         fitted_height,
     )
