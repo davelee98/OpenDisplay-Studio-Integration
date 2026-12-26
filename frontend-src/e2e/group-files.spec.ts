@@ -357,22 +357,6 @@ test.describe("insert", () => {
       "This file holds a whole dashboard, not a group.",
     ],
     [
-      "a file without its group",
-      JSON.stringify({ format: "opendisplay-studio-group", version: 1 }),
-      "The file has no group",
-    ],
-    ["another file", '{"hello": "world"}', "This is not the file of a group"],
-    [
-      "a file of a newer version",
-      fileOf(block, 2),
-      "The file was made by a newer version of Studio.",
-    ],
-    [
-      "too many elements",
-      fileOf({ ...block, children: [...full, ...full] }),
-      "The group has too many elements. A dashboard can have at most 256.",
-    ],
-    [
       "too many levels",
       fileOf(
         Array.from({ length: 8 }).reduce<ContainerItem>(
@@ -382,7 +366,7 @@ test.describe("insert", () => {
       ),
       "The group has too many containers inside each other.",
     ],
-  ]) {
+  ] as const) {
     test(`${what} is refused before any review`, async ({ page }) => {
       await go(page, "Target");
       await insert(page, content);

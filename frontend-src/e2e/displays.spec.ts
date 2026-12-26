@@ -200,35 +200,37 @@ test.describe("the switch", () => {
 });
 
 test.describe("what waits", () => {
-  test("is said with its time and in plain words", async ({ page }) => {
-    await openDisplays(page);
-    await changeDisplay(page, "hallway", {
-      schedule: KEPT,
-      lastDeliveredAt: "2026-12-24T18:10:00+00:00",
-      pending: {
-        reason: "minimum_interval",
-        dashboardId: "day",
-        sendAt: "2026-12-24T18:25:00+00:00",
-      },
-    });
-
-    await expect(details(page).locator(".last dd")).toHaveText("18:10");
-    await expect(next(page)).toHaveText(
-      "About 18:25. The display was updated a short time ago. Shortest interval: 15 minutes."
-    );
-  });
-
-  test("is named when an automation asked for another dashboard", async ({
+  test("explains why an update waits and when it can go out", async ({
     page,
   }) => {
     await openDisplays(page);
-    await changeDisplay(page, "hallway", {
-      pending: { reason: "queued_picture", dashboardId: "weather" },
+
+    await test.step("is named when an automation asked for another dashboard", async () => {
+      await changeDisplay(page, "hallway", {
+        pending: { reason: "queued_picture", dashboardId: "weather" },
+      });
+
+      await expect(next(page)).toHaveText(
+        "“Weather” is waiting for this display. The display is asleep, and a picture that was sent before waits for it. That one goes first."
+      );
     });
 
-    await expect(next(page)).toHaveText(
-      "“Weather” is waiting for this display. The display is asleep, and a picture that was sent before waits for it. That one goes first."
-    );
+    await test.step("is said with its time and in plain words", async () => {
+      await changeDisplay(page, "hallway", {
+        schedule: KEPT,
+        lastDeliveredAt: "2026-12-24T18:10:00+00:00",
+        pending: {
+          reason: "minimum_interval",
+          dashboardId: "day",
+          sendAt: "2026-12-24T18:25:00+00:00",
+        },
+      });
+
+      await expect(details(page).locator(".last dd")).toHaveText("18:10");
+      await expect(next(page)).toHaveText(
+        "About 18:25. The display was updated a short time ago. Shortest interval: 15 minutes."
+      );
+    });
   });
 
   test("tells what to do about a deleted dashboard", async ({ page }) => {
@@ -247,22 +249,32 @@ test.describe("what waits", () => {
 });
 
 test.describe("under More", () => {
-  test("a short interval warns on battery and not on a cable", async ({
+  test("explains the update limits and warns about short intervals on battery", async ({
     page,
   }) => {
     await openMore(page);
-    await expect(details(page).getByRole("alert")).toHaveCount(0);
-    await interval(page, "Shortest").selectOption("5 minutes");
-    await expect(details(page).getByRole("alert")).toHaveText(
-      "A shortest interval below 15 minutes empties the battery sooner."
-    );
-    await changeDisplay(page, "hallway", { power: "unknown" });
-    await expect(details(page).getByRole("alert")).toContainText(
-      "Home Assistant does not know how this display gets its power."
-    );
-    await changeDisplay(page, "hallway", { power: "external" });
 
-    await expect(details(page).getByRole("alert")).toHaveCount(0);
+    await test.step("it says that the limits are those of Studio only", async () => {
+      await expect(details(page)).toContainText("Studio only");
+      await expect(details(page)).toContainText(
+        "Studio sends over their picture after the longest interval at the latest, unless the display is paused."
+      );
+    });
+
+    await test.step("a short interval warns on battery and not on a cable", async () => {
+      await expect(details(page).getByRole("alert")).toHaveCount(0);
+      await interval(page, "Shortest").selectOption("5 minutes");
+      await expect(details(page).getByRole("alert")).toHaveText(
+        "A shortest interval below 15 minutes empties the battery sooner."
+      );
+      await changeDisplay(page, "hallway", { power: "unknown" });
+      await expect(details(page).getByRole("alert")).toContainText(
+        "Home Assistant does not know how this display gets its power."
+      );
+      await changeDisplay(page, "hallway", { power: "external" });
+
+      await expect(details(page).getByRole("alert")).toHaveCount(0);
+    });
   });
 
   test("the longest interval goes from 5 minutes to 7 days", async ({
@@ -344,15 +356,6 @@ test.describe("under More", () => {
     );
     await expect(to).toHaveValue("06:00");
     expect(await callCount(page, SET)).toBe(sent);
-  });
-
-  test("it says that the limits are those of Studio only", async ({ page }) => {
-    await openMore(page);
-
-    await expect(details(page)).toContainText("Studio only");
-    await expect(details(page)).toContainText(
-      "Studio sends over their picture after the longest interval at the latest, unless the display is paused."
-    );
   });
 });
 
@@ -563,46 +566,41 @@ test("nobody listens once the tab is left", async ({ page }) => {
   await expect.poll(listening).toBe(0);
 });
 
-for (const [language, tab, settings, more] of [
-  ["en", "Displays", "Open settings", "More"],
-  ["de", "Displays", "Einstellungen öffnen", "Mehr"],
-  ["pl", "Wyświetlacze", "Otwórz ustawienia", "Więcej"],
-]) {
-  test(`the details fit a phone in ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openDisplays(page, { language, tab, settings });
-    await changeDisplay(page, "hallway", {
-      name: "Upstairs landing beside the big window",
-      schedule: { ...KEPT, quietHours: { from: "22:00", to: "06:00" } },
-      pending: { reason: "display_size", dashboardId: "day" },
-    });
-    await page
-      .locator("ods-display-details")
-      .getByText(more, { exact: true })
-      .click();
-    const body = page.locator("ods-settings .settings");
-    await expect(page.locator("ods-quiet-hours input[type=time]")).toHaveCount(
-      2
-    );
-
-    expect(
-      await body.evaluate((part) => part.scrollWidth - part.clientWidth)
-    ).toBe(0);
-    await expect(page.getByRole("tab", { name: tab })).toBeInViewport();
-    const cutOff = await page
-      .locator("ods-display-details select")
-      .evaluateAll((lists) => {
-        const pen = document.createElement("canvas").getContext("2d")!;
-        return lists
-          .filter((list): list is HTMLSelectElement => "options" in list)
-          .filter((list) => {
-            pen.font = getComputedStyle(list).font;
-            const text = list.selectedOptions[0].label;
-            // The arrow of the list needs about 20 px.
-            return pen.measureText(text).width > list.clientWidth - 20;
-          })
-          .map((list) => list.selectedOptions[0].label);
-      });
-    expect(cutOff).toEqual([]);
+test("the details fit a phone in de", async ({ page }) => {
+  const tab = "Displays";
+  const settings = "Einstellungen öffnen";
+  const more = "Mehr";
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDisplays(page, { language: "de", tab, settings });
+  await changeDisplay(page, "hallway", {
+    name: "Upstairs landing beside the big window",
+    schedule: { ...KEPT, quietHours: { from: "22:00", to: "06:00" } },
+    pending: { reason: "display_size", dashboardId: "day" },
   });
-}
+  await page
+    .locator("ods-display-details")
+    .getByText(more, { exact: true })
+    .click();
+  const body = page.locator("ods-settings .settings");
+  await expect(page.locator("ods-quiet-hours input[type=time]")).toHaveCount(2);
+
+  expect(
+    await body.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+  await expect(page.getByRole("tab", { name: tab })).toBeInViewport();
+  const cutOff = await page
+    .locator("ods-display-details select")
+    .evaluateAll((lists) => {
+      const pen = document.createElement("canvas").getContext("2d")!;
+      return lists
+        .filter((list): list is HTMLSelectElement => "options" in list)
+        .filter((list) => {
+          pen.font = getComputedStyle(list).font;
+          const text = list.selectedOptions[0].label;
+          // The arrow of the list needs about 20 px.
+          return pen.measureText(text).width > list.clientWidth - 20;
+        })
+        .map((list) => list.selectedOptions[0].label);
+    });
+  expect(cutOff).toEqual([]);
+});

@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
+from .rules import MOVES
 from .send_rules import OTHERS, OWN
 
 if TYPE_CHECKING:
@@ -114,11 +115,19 @@ class Change:
     @property
     def is_next_turn(self) -> bool:
         """
-        Return whether a list went on by itself, and nobody chose the dashboard.
+        Return whether a list went on, and nobody waits for the dashboard.
 
-        That can also be the rest of the return after a rule.
+        That can also be the rest of the return after a rule, or a rule that moved the
+        list and is in no hurry.
         """
+        if self.is_move:
+            return not self.is_hurried
         return self.cause.kind == "turn"
+
+    @property
+    def is_move(self) -> bool:
+        """Return whether a rule moved the list of the display."""
+        return self.cause.kind in MOVES
 
     def in_pause(self) -> Change:
         """Return it without its hurry, because the end of a pause passes nothing."""

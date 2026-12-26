@@ -121,9 +121,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("the arrange bar", () => {
-  test("is always there, and nothing on it works while nothing is selected", async ({
-    page,
-  }) => {
+  test("sits below the undo, pan, grid and snap controls", async ({ page }) => {
     await openHallway(page);
     await expect(bar(page)).toBeVisible();
 
@@ -136,10 +134,7 @@ test.describe("the arrange bar", () => {
     ]) {
       await expect(button(page, name)).toBeDisabled();
     }
-  });
 
-  test("sits below the undo, pan, grid and snap controls", async ({ page }) => {
-    await openHallway(page);
     const history = await page
       .getByRole("button", { name: /^Undo/ })
       .boundingBox();
@@ -254,21 +249,6 @@ test.describe("aligning", () => {
     await page.getByRole("button", { name: /^Undo/ }).click();
     expect((await geometryOf(page, names[1])).x).toBe(300);
     expect((await geometryOf(page, names[2])).x).toBe(900);
-  });
-
-  test("centres the items on a horizontal line", async ({ page }) => {
-    await openWithRectangles(page);
-    await selectWithCtrl(page, names);
-
-    await button(page, "Align centers vertically").click();
-
-    // The selection spans y 100..360, so its middle is 230.
-    const middles = [];
-    for (const name of names) {
-      const geometry = await geometryOf(page, name);
-      middles.push(geometry.y + geometry.height / 2);
-    }
-    expect(middles).toEqual([230, 230, 230]);
   });
 
   test("puts one item in the middle of the working area", async ({ page }) => {

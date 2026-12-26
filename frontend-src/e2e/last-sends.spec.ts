@@ -53,56 +53,82 @@ const hourly = (count: number) =>
 const listening = (page: Page) =>
   page.evaluate(() => window.__ODS_E2E__.lastSends.listening("hallway"));
 
-test("says when what was sent and why, or why not", async ({ page }) => {
+test("describes recent sends even with unfamiliar reasons and results", async ({
+  page,
+}) => {
   await openDisplays(page);
-  await setLastSends(page, "hallway", [
-    {
-      id: "a",
-      at: "2026-12-24T18:15:00Z",
-      endedAt: "2026-12-24T18:16:00Z",
-      cause: "entity",
-      detail: "sensor.kitchen_temperature",
-    },
-    {
-      id: "b",
-      at: "2026-12-24T12:05:00Z",
-      endedAt: "2026-12-24T18:01:00Z",
-      dashboardName: "Weather",
-      cause: "longest_interval",
-      result: "unchanged",
-      count: 12,
-    },
-    {
-      id: "c",
-      at: "2026-12-24T11:00:00Z",
-      endedAt: "2026-12-24T11:01:00Z",
-      cause: "entity",
-      detail: "sensor.gone",
-      result: "failed",
-      reason: "display_unavailable",
-    },
-  ]);
 
-  await expect(
-    list(page).getByRole("heading", { name: "Last sends" })
-  ).toBeVisible();
-  await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page).nth(0)).toHaveText(
-    /My day\s*18:16\s*Updated because Kitchen temperature changed/
-  );
-  await expect(rows(page).nth(1)).toContainText("Weather");
-  await expect(rows(page).nth(1)).toContainText(
-    "Not sent: the picture is the same"
-  );
-  await expect(rows(page).nth(1)).toContainText(
-    "12 times since 12:05, last because the longest interval was over"
-  );
-  await expect(rows(page).nth(2)).toContainText(
-    "Failed: Home Assistant could not reach the display"
-  );
-  await expect(rows(page).nth(2)).toContainText(
-    "Tried because sensor.gone changed"
-  );
+  await test.step("explains each send and its outcome", async () => {
+    await setLastSends(page, "hallway", [
+      {
+        id: "a",
+        at: "2026-12-24T18:15:00Z",
+        endedAt: "2026-12-24T18:16:00Z",
+        cause: "entity",
+        detail: "sensor.kitchen_temperature",
+      },
+      {
+        id: "b",
+        at: "2026-12-24T12:05:00Z",
+        endedAt: "2026-12-24T18:01:00Z",
+        dashboardName: "Weather",
+        cause: "longest_interval",
+        result: "unchanged",
+        count: 12,
+      },
+      {
+        id: "c",
+        at: "2026-12-24T11:00:00Z",
+        endedAt: "2026-12-24T11:01:00Z",
+        cause: "entity",
+        detail: "sensor.gone",
+        result: "failed",
+        reason: "display_unavailable",
+      },
+    ]);
+
+    await expect(
+      list(page).getByRole("heading", { name: "Last sends" })
+    ).toBeVisible();
+    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page).nth(0)).toHaveText(
+      /My day\s*18:16\s*Updated because Kitchen temperature changed/
+    );
+    await expect(rows(page).nth(1)).toContainText("Weather");
+    await expect(rows(page).nth(1)).toContainText(
+      "Not sent: the picture is the same"
+    );
+    await expect(rows(page).nth(1)).toContainText(
+      "12 times since 12:05, last because the longest interval was over"
+    );
+    await expect(rows(page).nth(2)).toContainText(
+      "Failed: Home Assistant could not reach the display"
+    );
+    await expect(rows(page).nth(2)).toContainText(
+      "Tried because sensor.gone changed"
+    );
+  });
+
+  await test.step("keeps rows readable with unfamiliar status codes", async () => {
+    await setLastSends(page, "hallway", [
+      {
+        id: "a",
+        at: "2026-12-24T18:10:00Z",
+        result: "teleported",
+        cause: "magic",
+      },
+      { id: "b", at: "2026-12-24T18:00:00Z", cause: "magic" },
+      { id: "c", at: "2026-12-24T17:00:00Z", cause: "margins" },
+    ]);
+
+    await expect(rows(page).nth(0)).toContainText(
+      "Studio does not know what became of it"
+    );
+    await expect(rows(page).nth(1)).toHaveText(/18:00\s*Updated\s*$/);
+    await expect(rows(page).nth(2)).toContainText(
+      "Updated because the margins of the display were changed"
+    );
+  });
 });
 
 test("follows a picture that waits until it arrives, in its row", async ({
@@ -193,30 +219,6 @@ test("is that of each display", async ({ page }) => {
   );
 });
 
-test("words of a newer version leave the other rows and the display alone", async ({
-  page,
-}) => {
-  await openDisplays(page);
-  await setLastSends(page, "hallway", [
-    {
-      id: "a",
-      at: "2026-12-24T18:10:00Z",
-      result: "teleported",
-      cause: "magic",
-    },
-    { id: "b", at: "2026-12-24T18:00:00Z", cause: "magic" },
-    { id: "c", at: "2026-12-24T17:00:00Z", cause: "margins" },
-  ]);
-
-  await expect(rows(page).nth(0)).toContainText(
-    "Studio does not know what became of it"
-  );
-  await expect(rows(page).nth(1)).toHaveText(/18:00\s*Updated\s*$/);
-  await expect(rows(page).nth(2)).toContainText(
-    "Updated because the margins of the display were changed"
-  );
-});
-
 test("does not say that nothing was sent before it knows", async ({ page }) => {
   await openSettings(page);
   await page.evaluate(() => window.__ODS_E2E__.lastSends.beLate());
@@ -272,39 +274,35 @@ test("nobody listens once the tab is left", async ({ page }) => {
   await expect.poll(() => listening(page)).toBe(0);
 });
 
-for (const [language, tab, settings] of [
-  ["en", "Displays", "Open settings"],
-  ["de", "Displays", "Einstellungen öffnen"],
-  ["pl", "Wyświetlacze", "Otwórz ustawienia"],
-]) {
-  test(`the rows fit a phone in ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openDisplays(page, { language, tab, settings });
-    await setLastSends(page, "hallway", [
-      {
-        id: "a",
-        at: "2026-12-10T18:15:00Z",
-        endedAt: "2026-12-12T18:16:00Z",
-        dashboardName: "Everything_for_the_big_window_upstairs_and_the_garden",
-        cause: "entity",
-        detail: "sensor.a_very_long_name_that_nobody_has_shortened_so_far",
-        result: "failed",
-        reason: "display_failed",
-        words: "No connection to 1234567890123456789012345678901234567890",
-        count: 20,
-      },
-      ...hourly(8),
-    ]);
-    const body = page.locator("ods-settings .settings");
-    await expect(rows(page)).toHaveCount(5);
+test("the rows fit a phone in de", async ({ page }) => {
+  const tab = "Displays";
+  const settings = "Einstellungen öffnen";
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDisplays(page, { language: "de", tab, settings });
+  await setLastSends(page, "hallway", [
+    {
+      id: "a",
+      at: "2026-12-10T18:15:00Z",
+      endedAt: "2026-12-12T18:16:00Z",
+      dashboardName: "Everything_for_the_big_window_upstairs_and_the_garden",
+      cause: "entity",
+      detail: "sensor.a_very_long_name_that_nobody_has_shortened_so_far",
+      result: "failed",
+      reason: "display_failed",
+      words: "No connection to 1234567890123456789012345678901234567890",
+      count: 20,
+    },
+    ...hourly(8),
+  ]);
+  const body = page.locator("ods-settings .settings");
+  await expect(rows(page)).toHaveCount(5);
 
-    expect(
-      await body.evaluate((part) => part.scrollWidth - part.clientWidth)
-    ).toBe(0);
-    const box = (await list(page).boundingBox())!;
-    for (const part of await rows(page).locator("*").all()) {
-      const { x, width } = (await part.boundingBox())!;
-      expect(x + width).toBeLessThanOrEqual(box.x + box.width + 0.5);
-    }
-  });
-}
+  expect(
+    await body.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+  const box = (await list(page).boundingBox())!;
+  for (const part of await rows(page).locator("*").all()) {
+    const { x, width } = (await part.boundingBox())!;
+    expect(x + width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  }
+});

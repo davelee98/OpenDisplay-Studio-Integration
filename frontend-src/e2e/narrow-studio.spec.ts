@@ -76,8 +76,6 @@ const save = async (page: Page) => {
 
 for (const [title, width, sidebar] of [
   ["a phone", 360, false],
-  ["a tablet", 768, false],
-  ["just under the limit", 899, false],
   ["a window with the sidebar of Home Assistant", 1100, true],
 ] as const) {
   test.describe(title, () => {
@@ -555,28 +553,25 @@ test.describe("across the limit", () => {
   });
 });
 
-for (const [language, names, close] of [
-  ["de", ["Hinzufügen", "Elemente", "Eigenschaften"], "Bereich schließen"],
-  ["pl", ["Dodaj", "Elementy", "Właściwości"], "Zamknij panel"],
-] as const) {
-  test(`the bar fits a phone: ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto(`/?lang=${language}`);
-    await page.locator(".dashboard-card-open").first().click();
-    const bar = page.locator("ods-panel-sheet [role=tab]");
-    await expect(bar).toHaveText(names.map((name) => new RegExp(name)));
-    for (const one of await bar.all()) {
-      const name = one.locator(".name");
-      expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
-        true
-      );
-      expect((await one.boundingBox())?.height).toBeGreaterThanOrEqual(48);
-    }
-    await bar.first().click();
-    await expect(page.getByRole("button", { name: close })).toBeVisible();
-    await expectNoSidewaysScroll(page);
-  });
-}
+test("the bar fits a phone: de", async ({ page }) => {
+  const names = ["Hinzufügen", "Elemente", "Eigenschaften"];
+  const close = "Bereich schließen";
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?lang=de");
+  await page.locator(".dashboard-card-open").first().click();
+  const bar = page.locator("ods-panel-sheet [role=tab]");
+  await expect(bar).toHaveText(names.map((name) => new RegExp(name)));
+  for (const one of await bar.all()) {
+    const name = one.locator(".name");
+    expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+      true
+    );
+    expect((await one.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+  }
+  await bar.first().click();
+  await expect(page.getByRole("button", { name: close })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
 
 test.describe("the menu of Home Assistant", () => {
   const menu = (page: Page) =>

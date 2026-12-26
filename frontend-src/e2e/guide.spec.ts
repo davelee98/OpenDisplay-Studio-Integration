@@ -996,33 +996,38 @@ test.describe("it does not open by itself", () => {
     await expect(guide(page)).toHaveCount(0);
   });
 
-  test("with the dashboards of the user", async ({ page }) => {
+  test("when stored dashboards exist, even if the only one is broken", async ({
+    page,
+  }) => {
     await start(page, { dashboards: "demo" });
 
-    await expect(page.getByText("3 dashboards", { exact: true })).toBeVisible();
-    await expect(guide(page)).toHaveCount(0);
-    expect(await callCount(page, DEVICES)).toBe(0);
-  });
-
-  test("with only a broken dashboard, which can be kept", async ({ page }) => {
-    await start(page, { dashboards: "demo" });
-    await page.evaluate(() => {
-      const [first, ...others] = window.__ODS_E2E__.dashboards();
-      for (const { id } of others) window.__ODS_E2E__.deleteElsewhere(id);
-      window.__ODS_E2E__.breakDashboard(first.id, "This is broken");
-      // The panel is opened again, with what is stored now.
-      const panel = document.querySelector("ods-app") as HTMLElement & {
-        hass?: unknown;
-      };
-      const next = document.createElement("ods-app") as typeof panel;
-      const { hass } = panel;
-      panel.replaceWith(next);
-      next.hass = hass;
+    await test.step("with the dashboards of the user", async () => {
+      await expect(
+        page.getByText("3 dashboards", { exact: true })
+      ).toBeVisible();
+      await expect(guide(page)).toHaveCount(0);
+      expect(await callCount(page, DEVICES)).toBe(0);
     });
 
-    await expect(page.getByText("This is broken")).toBeVisible();
-    await expect(guide(page)).toHaveCount(0);
-    await expect(emptyList(page)).toHaveCount(0);
+    await test.step("with only a broken dashboard, which can be kept", async () => {
+      await page.evaluate(() => {
+        const [first, ...others] = window.__ODS_E2E__.dashboards();
+        for (const { id } of others) window.__ODS_E2E__.deleteElsewhere(id);
+        window.__ODS_E2E__.breakDashboard(first.id, "This is broken");
+        // The panel is opened again, with what is stored now.
+        const panel = document.querySelector("ods-app") as HTMLElement & {
+          hass?: unknown;
+        };
+        const next = document.createElement("ods-app") as typeof panel;
+        const { hass } = panel;
+        panel.replaceWith(next);
+        next.hass = hass;
+      });
+
+      await expect(page.getByText("This is broken")).toBeVisible();
+      await expect(guide(page)).toHaveCount(0);
+      await expect(emptyList(page)).toHaveCount(0);
+    });
   });
 });
 

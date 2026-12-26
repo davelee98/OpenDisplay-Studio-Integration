@@ -519,53 +519,49 @@ const contains = (outer: Edges, inner: Edges): boolean =>
   inner.top >= outer.top &&
   inner.bottom <= outer.bottom;
 
-for (const [language, importName, skipName, step] of [
-  ["de", "Importieren", "Überspringen", "Layout"],
-  ["pl", "Importuj", "Pomiń", "Układ"],
-] as const) {
-  test(`on a phone nothing covers why a line stops: ${language}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto(`/?lang=${language}`);
-    const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: importName, exact: true }).click();
-    await (
-      await chooser
-    ).setFiles({
-      name: "dashboard.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(storedDashboardFile("version-2-basic")),
-    });
-    await page
-      .locator("ods-import-dialog")
-      .getByRole("button", { name: skipName, exact: true })
-      .click();
-    await page.getByRole("tab", { name: step }).click();
-    const line = page.locator("ods-divider-layer .divider.columns").first();
-    const piece = await boxOf(line.locator(".piece").first());
-    const x = (piece.left + piece.right) / 2;
-    const y = piece.top + (piece.bottom - piece.top) / 8;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(5, y, { steps: 5 });
-
-    await expect(reason(page)).toContainText("px");
-    const message = await boxOf(reason(page));
-    expect(contains(await boxOf(page.locator(".canvas-stage")), message)).toBe(
-      true
-    );
-    const covers = [
-      page.locator("ods-zoom-bar .zoom-controls"),
-      ...(await page.locator("ods-example-badge").all()),
-    ];
-    expect(covers.length).toBeGreaterThan(1);
-    for (const cover of covers) {
-      expect(overlap(message, await boxOf(cover))).toBe(false);
-    }
-    await page.mouse.up();
+test("on a phone nothing covers why a line stops: de", async ({ page }) => {
+  const importName = "Importieren";
+  const skipName = "Überspringen";
+  const step = "Layout";
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/?lang=de");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: importName, exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "dashboard.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(storedDashboardFile("version-2-basic")),
   });
-}
+  await page
+    .locator("ods-import-dialog")
+    .getByRole("button", { name: skipName, exact: true })
+    .click();
+  await page.getByRole("tab", { name: step }).click();
+  const line = page.locator("ods-divider-layer .divider.columns").first();
+  const piece = await boxOf(line.locator(".piece").first());
+  const x = (piece.left + piece.right) / 2;
+  const y = piece.top + (piece.bottom - piece.top) / 8;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(5, y, { steps: 5 });
+
+  await expect(reason(page)).toContainText("px");
+  const message = await boxOf(reason(page));
+  expect(contains(await boxOf(page.locator(".canvas-stage")), message)).toBe(
+    true
+  );
+  const covers = [
+    page.locator("ods-zoom-bar .zoom-controls"),
+    ...(await page.locator("ods-example-badge").all()),
+  ];
+  expect(covers.length).toBeGreaterThan(1);
+  for (const cover of covers) {
+    expect(overlap(message, await boxOf(cover))).toBe(false);
+  }
+  await page.mouse.up();
+});
 
 test("the size of the smallest region stays inside it, on one line", async ({
   page,

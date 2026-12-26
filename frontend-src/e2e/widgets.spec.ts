@@ -46,40 +46,66 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("the library", () => {
-  test("groups the widgets by category", async ({ page }) => {
-    const categories = page.locator(".catalog-category");
+  test("lists widgets by category and finds them by purpose", async ({
+    page,
+  }) => {
+    await test.step("lists the widget categories", async () => {
+      const categories = page.locator(".catalog-category");
 
-    await expect(categories).toHaveText([
-      "Calendar",
-      "Sensors",
-      "Weather",
-      "General",
-    ]);
-    await expect(page.locator(".user-badge")).toHaveCount(0);
-  });
+      await expect(categories).toHaveText([
+        "Calendar",
+        "Sensors",
+        "Weather",
+        "General",
+      ]);
+      await expect(page.locator(".user-badge")).toHaveCount(0);
+    });
 
-  test("finds a widget by what it does", async ({ page }) => {
-    await page.locator("ods-library").getByRole("searchbox").fill("forecast");
+    await test.step("finds a widget by purpose", async () => {
+      await page.locator("ods-library").getByRole("searchbox").fill("forecast");
 
-    await expect(libraryItem(page, "Weather")).toBeVisible();
-    await expect(libraryItem(page, "Agenda")).toHaveCount(0);
+      await expect(libraryItem(page, "Weather")).toBeVisible();
+      await expect(libraryItem(page, "Agenda")).toHaveCount(0);
+    });
   });
 });
 
 test.describe("a new widget", () => {
-  test("asks for its data sources first, then its options in sections", async ({
+  test("shows the data sources, options and controls of a new agenda", async ({
     page,
   }) => {
     await addAgenda(page);
 
-    const sections = page.locator(".inspector-section > summary");
-    // The layout comes first for every element, then what the widget asks for.
-    await expect(sections.nth(0)).toHaveText("Layout");
-    await expect(sections.nth(1)).toHaveText("Data sources");
-    await expect(sections.nth(2)).toHaveText("Content");
-    await expect(sections.nth(3)).toHaveText("Presentation");
-    await expect(page.getByLabel("Calendars", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Number of events")).toHaveValue("5");
+    await test.step("lists sources before options", async () => {
+      const sections = page.locator(".inspector-section > summary");
+      // The layout comes first for every element, then what the widget asks for.
+      await expect(sections.nth(0)).toHaveText("Layout");
+      await expect(sections.nth(1)).toHaveText("Data sources");
+      await expect(sections.nth(2)).toHaveText("Content");
+      await expect(sections.nth(3)).toHaveText("Presentation");
+      await expect(page.getByLabel("Calendars", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Number of events")).toHaveValue("5");
+    });
+
+    await test.step("uses the package labels and defaults", async () => {
+      await expect(page.getByLabel("Look ahead (days)")).toBeVisible();
+      await expect(page.getByLabel("Group by day")).toBeChecked();
+    });
+
+    await test.step("uses compact fields and one Home Assistant picker", async () => {
+      const properties = page.locator(".properties");
+      // Switches, numbers and short choices are our own fields; only the pickers of Home
+      // Assistant (the calendars) keep its form.
+      await expect(properties.locator("ods-value-field").first()).toBeVisible();
+      await expect(properties.locator("ha-form")).toHaveCount(1);
+      await properties.getByText("Presentation", { exact: true }).click();
+      await expect(
+        properties.getByRole("switch", { name: "Group by day" })
+      ).toBeVisible();
+      await expect(
+        properties.getByRole("spinbutton", { name: "Number of events" })
+      ).toHaveValue("5");
+    });
   });
 
   test("starts with the defaults of its package and no picks", async ({
@@ -127,15 +153,6 @@ test.describe("a new widget", () => {
     expect(widgets.at(-1)?.options.maxEvents).toBe(3);
     await page.keyboard.press("Control+z");
     await expect(page.getByLabel("Number of events")).toHaveValue("5");
-  });
-
-  test("has options a person can read in the language of the package", async ({
-    page,
-  }) => {
-    await addAgenda(page);
-
-    await expect(page.getByLabel("Look ahead (days)")).toBeVisible();
-    await expect(page.getByLabel("Group by day")).toBeChecked();
   });
 });
 
@@ -284,25 +301,6 @@ test("a widget whose package is gone keeps its place and says so", async ({
 });
 
 test.describe("the properties of a widget", () => {
-  test("are edited with the same controls as those of any other element", async ({
-    page,
-  }) => {
-    await addAgenda(page);
-
-    const properties = page.locator(".properties");
-    // Switches, numbers and short choices are our own fields; only the pickers of Home
-    // Assistant (the calendars) keep its form.
-    await expect(properties.locator("ods-value-field").first()).toBeVisible();
-    await expect(properties.locator("ha-form")).toHaveCount(1);
-    await properties.getByText("Presentation", { exact: true }).click();
-    await expect(
-      properties.getByRole("switch", { name: "Group by day" })
-    ).toBeVisible();
-    await expect(
-      properties.getByRole("spinbutton", { name: "Number of events" })
-    ).toHaveValue("5");
-  });
-
   test("change an option through the compact control", async ({ page }) => {
     await addAgenda(page);
 

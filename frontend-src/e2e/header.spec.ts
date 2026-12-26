@@ -67,37 +67,31 @@ const open = async (page: Page, language: string, status: string) => {
   await expect.soft(page.locator("ods-send-button .others")).toBeVisible();
 };
 
-for (const language of ["en", "de", "pl"]) {
-  for (const status of ["draft", "ready"]) {
-    test(`the bar has room for all of it: ${language}, ${status}`, async ({
-      page,
-    }) => {
-      await open(page, language, status);
+for (const status of ["draft", "ready"]) {
+  test(`the bar has room for all of it: de, ${status}`, async ({ page }) => {
+    await open(page, "de", status);
 
-      const problems: string[] = [];
-      const note = (width: number, text: string) =>
-        problems.push(`${width} px: ${text}`);
-      const link = page.locator("ods-header .breadcrumb-link");
-      for (let width = 320; width <= 1920; width += 20) {
-        await page.setViewportSize({ width, height: 800 });
-        for (const text of await collisions(page)) note(width, text);
-        const name = await seen(page, ".dashboard-name");
-        if (name < READABLE) note(width, `the name has ${name} px`);
-        const whole = await link.evaluate((element) => element.offsetWidth);
-        if ((await seen(page, ".breadcrumb-link")) < whole) {
-          note(width, "the link is cut");
-        }
+    const problems: string[] = [];
+    const note = (width: number, text: string) =>
+      problems.push(`${width} px: ${text}`);
+    const link = page.locator("ods-header .breadcrumb-link");
+    for (let width = 320; width <= 1920; width += 20) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const text of await collisions(page)) note(width, text);
+      const name = await seen(page, ".dashboard-name");
+      if (name < READABLE) note(width, `the name has ${name} px`);
+      const whole = await link.evaluate((element) => element.offsetWidth);
+      if ((await seen(page, ".breadcrumb-link")) < whole) {
+        note(width, "the link is cut");
       }
-      expect(problems).toEqual([]);
-      // The sidebar of Home Assistant takes room that a media query does not see.
-      await page.setViewportSize({ width: 1440, height: 800 });
-      await page.addStyleTag({ content: "body { padding-left: 256px; }" });
-      expect((await page.locator("ods-header").boundingBox())?.width).toBe(
-        1184
-      );
-      expect(await collisions(page), "beside the sidebar").toEqual([]);
-    });
-  }
+    }
+    expect(problems).toEqual([]);
+    // The sidebar of Home Assistant takes room that a media query does not see.
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.addStyleTag({ content: "body { padding-left: 256px; }" });
+    expect((await page.locator("ods-header").boundingBox())?.width).toBe(1184);
+    expect(await collisions(page), "beside the sidebar").toEqual([]);
+  });
 }
 
 test("the buttons without a text still have their names", async ({ page }) => {

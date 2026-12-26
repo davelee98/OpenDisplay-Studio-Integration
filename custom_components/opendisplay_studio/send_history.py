@@ -40,6 +40,9 @@ type CauseKind = Literal[
     "returned",
     # It was the turn of the next dashboard in the list of the display.
     "turn",
+    # A rule moved that list. Its name of then is the detail.
+    "next",
+    "previous",
     # A rule of the display started, or what it shows is over. Its name of then is the
     # detail.
     "rule",

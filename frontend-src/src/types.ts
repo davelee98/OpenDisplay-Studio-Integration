@@ -1243,6 +1243,12 @@ export interface UsualDashboard {
   state: "ready" | "draft" | "broken" | "other_size" | "deleted";
 }
 
+/** A dashboard, `null` for the usual one, or a step in the list of the display. */
+export type RuleTarget =
+  | { dashboardId: string | null }
+  /** Such a rule has no end. */
+  | { move: "next" | "previous" };
+
 /** When one of its triggers fires, a display shows a dashboard. */
 export interface DisplayRule {
   id: string;
@@ -1250,8 +1256,7 @@ export interface DisplayRule {
   enabled: boolean;
   /** As Home Assistant's picker gave them. */
   triggers: Record<string, unknown>[];
-  /** `null` is the usual dashboard of the display. */
-  show: { dashboardId: string | null };
+  show: RuleTarget;
   /** How long it is shown. Without both ends it stays. */
   forMinutes: number | null;
   /** A time of the day in Home Assistant, such as `09:00`. */
@@ -1263,6 +1268,8 @@ export interface DisplayRule {
 /** Why a stored rule does not work now. */
 export type RuleProblem =
   | "no_normal_dashboard"
+  /** It moves the list, but no list is in use. */
+  | "no_list"
   | "invalid_trigger"
   | "trigger_missing"
   | "dashboard_unknown"
@@ -1414,6 +1421,8 @@ export type SendCause =
   | "chosen"
   | "returned"
   | "turn"
+  | "next"
+  | "previous"
   | "retry"
   | "margins"
   | "resent"

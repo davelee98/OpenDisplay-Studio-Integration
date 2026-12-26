@@ -19,6 +19,7 @@ from .dashboard_list import (
     ListEntry,
     Place,
     dashboard_ends_at,
+    entry_beside,
     next_with,
     place_after_change,
     place_at,
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .rules import Move
     from .schedules import Schedule
 
 
@@ -222,6 +224,31 @@ class ListPlaces:
         return True
 
     @callback
+    def move(self, owner: str, move: Move, rule_name: str) -> bool | None:
+        """
+        Begin the turn of the dashboard beside the one of now, because of a rule.
+
+        Returns false if it stays, because no other one can be shown. None if there is
+        nothing at all to show, or if no list is in use.
+        """
+        found = self._now(owner)
+        if found is None:
+            return None
+        known, place = found
+        can_show = known.can_show.__contains__
+        if not can_show(_dashboard_of(known, place) or ""):
+            return None
+        entry = entry_beside(known.entries, place, move, can_show)
+        if entry is None:
+            return False
+        moved = place.moved_to(entry.id, dt_util.utcnow())
+        self._known[owner] = known
+        self._places[owner] = replace(moved, moved_by=(move, rule_name))
+        self._save()
+        self._listeners.tell(owner)
+        return True
+
+    @callback
     def note_shown(
         self, owner: str, dashboard_id: str, moment: datetime | None = None
     ) -> None:
@@ -264,8 +291,7 @@ class ListPlaces:
         since, now = self._held_since.get(owner), dt_util.utcnow()
         if is_held is (since is not None):
             return False
-        place = self._places.get(owner)
-        is_waiting = place is not None and not place.has_arrived
+        place, is_waiting = self._places.get(owner), self.is_waiting(owner)
         if since is None:
             self._held_since[owner] = now
             return is_waiting
@@ -275,9 +301,12 @@ class ListPlaces:
         return is_waiting
 
     def _is_held(self, owner: str) -> bool:
+        return self.is_waiting(owner) and owner in self._held_since
+
+    def is_waiting(self, owner: str) -> bool:
+        """Return whether a turn has begun, and its first picture is not there yet."""
         place = self._places.get(owner)
-        is_waiting = place is not None and not place.has_arrived
-        return is_waiting and owner in self._held_since
+        return place is not None and not place.has_arrived
 
     def outstanding(self, owner: str) -> Place | None:
         """Return the place if the display has to get the dashboard whose turn it is."""

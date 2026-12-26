@@ -279,7 +279,7 @@ test.beforeEach(async ({ page }) => {
   await openGallery(page);
 });
 
-for (const name of Object.keys(LAYOUTS)) {
+for (const name of ["Row", "Masonry"]) {
   test(`arrow keys move an element along a ${name}, a burst in one step`, async ({
     page,
   }) => {

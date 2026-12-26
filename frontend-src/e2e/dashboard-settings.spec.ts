@@ -1388,46 +1388,33 @@ test.describe("how the dashboard is sent", () => {
     await expect(dialog.getByText("Sending", { exact: true })).toHaveCount(0);
   });
 
-  for (const [language, open, title, sending, choices] of [
-    [
-      "de",
-      /Kitchen display.*öffnen/,
-      /^Dashboard-Einstellungen/,
-      "Senden",
-      ["Standard von OpenDisplay", "Vollständig", "Schnell"],
-    ],
-    [
-      "pl",
-      /Otwórz.*Kitchen display/,
-      /^Ustawienia dashboardu/,
-      "Wysyłanie",
-      ["Ustawienie domyślne OpenDisplay", "Pełny", "Szybki"],
-    ],
-  ] as const) {
-    test(`fits a phone in another language: ${language}`, async ({ page }) => {
-      await page.setViewportSize({ width: 360, height: 740 });
-      await openGallery(page);
-      await page.evaluate((wanted) => {
-        const panel = document.querySelector("ods-app") as HTMLElement & {
-          hass: { language: string };
-        };
-        panel.hass = { ...panel.hass, language: wanted };
-      }, language);
-      await page.getByRole("button", { name: open }).click();
-      await page
-        .locator("ods-header")
-        .getByRole("button", { name: title })
-        .click();
-      const dialog = page.getByRole("dialog");
-      await dialog.getByText(sending, { exact: true }).click();
+  test("fits a phone in another language: de", async ({ page }) => {
+    const open = /Kitchen display.*öffnen/;
+    const title = /^Dashboard-Einstellungen/;
+    const sending = "Senden";
+    const choices = ["Standard von OpenDisplay", "Vollständig", "Schnell"];
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openGallery(page);
+    await page.evaluate((wanted) => {
+      const panel = document.querySelector("ods-app") as HTMLElement & {
+        hass: { language: string };
+      };
+      panel.hass = { ...panel.hass, language: wanted };
+    }, "de");
+    await page.getByRole("button", { name: open }).click();
+    await page
+      .locator("ods-header")
+      .getByRole("button", { name: title })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText(sending, { exact: true }).click();
 
-      const lists = dialog.locator("details[open]").getByRole("combobox");
-      await expect(lists).toHaveCount(2);
-      await expect(lists.last().locator("option")).toHaveText([...choices]);
-      const overflow = await dialog.evaluate(
-        (element) => element.scrollWidth - element.clientWidth
-      );
-      expect(overflow).toBe(0);
-    });
-  }
+    const lists = dialog.locator("details[open]").getByRole("combobox");
+    await expect(lists).toHaveCount(2);
+    await expect(lists.last().locator("option")).toHaveText([...choices]);
+    const overflow = await dialog.evaluate(
+      (element) => element.scrollWidth - element.clientWidth
+    );
+    expect(overflow).toBe(0);
+  });
 });

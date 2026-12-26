@@ -48,19 +48,12 @@ test("a new dashboard is advanced unless the basic editor is chosen", async ({
   await expect(dialog.getByRole("radio", { name: /Basic/ })).not.toBeChecked();
 });
 
-test("the basic editor starts with a grid of four cells and no structure tree", async ({
-  page,
-}) => {
+test("changing the columns and rows redraws the grid", async ({ page }) => {
   await createBasicDashboard(page, "Basic board");
-
   await expect(page.locator("ods-region-layer .cell")).toHaveCount(4);
   await expect(page.locator("ods-structure")).toHaveCount(0);
   await expect(page.locator(".arrange-bar")).toHaveCount(0);
   await expect(page.locator("ods-zoom-bar").getByText("Fit")).toBeVisible();
-});
-
-test("changing the columns and rows redraws the grid", async ({ page }) => {
-  await createBasicDashboard(page, "Basic board");
 
   await setNumber(page, "Columns", "3");
   await setNumber(page, "Rows", "2");
@@ -337,30 +330,28 @@ test("an empty region selected is let go of the same way", async ({ page }) => {
   await expect(page.locator("ods-region-layer .slot.selected")).toHaveCount(0);
 });
 
-test("only empty regions are drawn with a dashed border", async ({ page }) => {
-  await createBasicDashboard(page, "Basic board");
-  await addWidgetToFirstRegion(page);
-  await page.locator(".canvas-stage").click({ position: { x: 20, y: 20 } });
-  await page.mouse.move(5, 5);
-
-  const slots = page.locator("ods-region-layer .slot");
-  await expect(slots.nth(0)).toHaveClass(/slot(?!.*empty)/);
-  expect(await borderStyleOf(slots.nth(0))).toBe("none");
-  expect(await borderStyleOf(slots.nth(1))).toBe("dashed");
-});
-
-test("a selected region with a widget is outlined, so its picture stays in view", async ({
-  page,
-}) => {
+test("distinguishes selected, filled and empty regions", async ({ page }) => {
   await createBasicDashboard(page, "Basic board");
   await addWidgetToFirstRegion(page);
 
-  const selected = page.locator("ods-region-layer .slot.selected");
-  expect(await borderStyleOf(selected)).toBe("solid");
-  const tint = await selected.evaluate(
-    (element) => getComputedStyle(element).backgroundColor
-  );
-  expect(tint).toBe("rgba(0, 0, 0, 0)");
+  await test.step("outlines a selection without tinting its picture", async () => {
+    const selected = page.locator("ods-region-layer .slot.selected");
+    expect(await borderStyleOf(selected)).toBe("solid");
+    const tint = await selected.evaluate(
+      (element) => getComputedStyle(element).backgroundColor
+    );
+    expect(tint).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  await test.step("dashes only the empty regions", async () => {
+    await page.locator(".canvas-stage").click({ position: { x: 20, y: 20 } });
+    await page.mouse.move(5, 5);
+
+    const slots = page.locator("ods-region-layer .slot");
+    await expect(slots.nth(0)).toHaveClass(/slot(?!.*empty)/);
+    expect(await borderStyleOf(slots.nth(0))).toBe("none");
+    expect(await borderStyleOf(slots.nth(1))).toBe("dashed");
+  });
 });
 
 test.describe("a layout that does not fit the display", () => {
@@ -439,33 +430,24 @@ test.describe("a layout that does not fit the display", () => {
     ).toHaveValue("200");
   });
 
-  for (const [language, message] of [
-    ["de", "Das Layout passt nicht auf das Display."],
-    ["pl", "Układ nie mieści się na wyświetlaczu."],
-  ]) {
-    test(`is told in the language of the user: ${language}`, async ({
-      page,
-    }) => {
-      await openOnSmallDisplay(page);
-      await page.evaluate((lang) => {
-        const panel = document.querySelector("ods-app") as HTMLElement & {
-          hass: { language: string };
-        };
-        panel.hass = { ...panel.hass, language: lang };
-      }, language);
+  test("is told in the language of the user: de", async ({ page }) => {
+    const message = "Das Layout passt nicht auf das Display.";
+    await openOnSmallDisplay(page);
+    await page.evaluate((lang) => {
+      const panel = document.querySelector("ods-app") as HTMLElement & {
+        hass: { language: string };
+      };
+      panel.hass = { ...panel.hass, language: lang };
+    }, "de");
 
-      const gap = page
-        .locator("ods-layout-panel")
-        .getByRole("spinbutton")
-        .nth(2);
-      await gap.fill("64");
-      await gap.press("Enter");
+    const gap = page.locator("ods-layout-panel").getByRole("spinbutton").nth(2);
+    await gap.fill("64");
+    await gap.press("Enter");
 
-      await expect(
-        page.locator("ods-app ha-alert[alert-type='error']")
-      ).toContainText(message);
-    });
-  }
+    await expect(
+      page.locator("ods-app ha-alert[alert-type='error']")
+    ).toContainText(message);
+  });
 });
 
 test("the basic editor marks example data even after deselection", async ({

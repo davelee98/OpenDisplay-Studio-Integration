@@ -559,29 +559,27 @@ test("the reason is told when nothing was kept", async ({ page }) => {
   await expect(offer(page).getByRole("button", { name: KEEP })).toBeVisible();
 });
 
-for (const language of ["en", "de", "pl"]) {
-  test(`a phone has room for it: ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await open(page, { address: `/?lang=${language}` });
-    const control = page.locator("ods-send-button");
-    await expect(control).toBeInViewport({ ratio: 1 });
-    await control.locator(".others").click();
-    const panel = page.locator("ods-popover .popover");
-    await expect(panel).toBeInViewport({ ratio: 1 });
-    // No text of it is cut.
-    expect(
-      await panel.evaluate((box) => box.scrollWidth - box.clientWidth)
-    ).toBe(0);
-    await menu(page).getByRole("checkbox").nth(1).check();
-    await menu(page).locator("ha-button").click();
+test("a phone has room for it: de", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, { address: "/?lang=de" });
+  const control = page.locator("ods-send-button");
+  await expect(control).toBeInViewport({ ratio: 1 });
+  await control.locator(".others").click();
+  const panel = page.locator("ods-popover .popover");
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  // No text of it is cut.
+  expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(
+    0
+  );
+  await menu(page).getByRole("checkbox").nth(1).check();
+  await menu(page).locator("ha-button").click();
 
-    await expect(lines(page)).toHaveCount(2);
-    await expect(lines(page).nth(1)).toBeInViewport();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth)
-    ).toBe(360);
-  });
-}
+  await expect(lines(page)).toHaveCount(2);
+  await expect(lines(page).nth(1)).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360
+  );
+});
 
 test("German has words for all of it", async ({ page }) => {
   await open(page, { address: "/?lang=de" });

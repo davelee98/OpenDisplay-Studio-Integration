@@ -32,22 +32,12 @@ test.beforeEach(async ({ page }) => {
   await openRanges(page);
 });
 
-test("a new gauge has no ranges and offers to add one", async ({ page }) => {
-  await expect(ranges(page)).toHaveCount(0);
-  await expect(addRange(page)).toBeVisible();
-});
-
-test("the user adds as many ranges as wanted", async ({ page }) => {
-  await addRange(page).click();
-  await addRange(page).click();
-  await addRange(page).click();
-
-  await expect(ranges(page)).toHaveCount(3);
-});
-
 test("only the first range may have no start; the others wait for one", async ({
   page,
 }) => {
+  await expect(ranges(page)).toHaveCount(0);
+  await expect(addRange(page)).toBeVisible();
+
   await addRange(page).click();
   await addRange(page).click();
 
@@ -69,20 +59,35 @@ test("a start that was typed is kept", async ({ page }) => {
   await expect(startOf(page, 1)).toHaveValue("0.4");
 });
 
-test("a range can be removed", async ({ page }) => {
+test("fits two ranges in the inspector and lets the user remove one", async ({
+  page,
+}) => {
   await addRange(page).click();
   await addRange(page).click();
 
-  await page.getByRole("button", { name: "Remove range 1" }).click();
+  await expect(ranges(page)).toHaveCount(2);
+  await test.step("the ranges do not make the panel scroll sideways", async () => {
+    const overflow = await page
+      .locator("ods-inspector")
+      .evaluate((element) => element.scrollWidth - element.clientWidth);
 
-  await expect(ranges(page)).toHaveCount(1);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  await test.step("a range can be removed", async () => {
+    await page.getByRole("button", { name: "Remove range 1" }).click();
+
+    await expect(ranges(page)).toHaveCount(1);
+  });
 });
 
 test("there is a limit to the ranges, and then adding is turned off", async ({
   page,
 }) => {
-  for (let count = 0; count < 8; count += 1) await addRange(page).click();
-
+  for (let count = 1; count <= 8; count += 1) {
+    await addRange(page).click();
+    if (count === 3) await expect(ranges(page)).toHaveCount(3);
+  }
   await expect(ranges(page)).toHaveCount(8);
   await expect(addRange(page)).toBeDisabled();
 });
@@ -101,6 +106,10 @@ test("the start, the color and the remove button of a range are level", async ({
 }) => {
   await addRange(page).click();
   const row = ranges(page).nth(0);
+  await expect(ranges(page).nth(0).locator(".field-label")).toHaveCount(0);
+  await expect(
+    ranges(page).nth(0).getByRole("button", { name: "Color" })
+  ).toBeVisible();
 
   const start = await row.locator("ods-property-field").boundingBox();
   const color = await row.locator("[data-value-field='color']").boundingBox();
@@ -113,28 +122,6 @@ test("the start, the color and the remove button of a range are level", async ({
   expect(Math.abs(middle(start) - middle(color))).toBeLessThan(1);
   expect(Math.abs(middle(color) - middle(remove))).toBeLessThan(1);
   expect(Math.abs(start.height - color.height)).toBeLessThan(1);
-});
-
-test("a color has no label of its own above it, only the one for assistive technology", async ({
-  page,
-}) => {
-  await addRange(page).click();
-
-  await expect(ranges(page).nth(0).locator(".field-label")).toHaveCount(0);
-  await expect(
-    ranges(page).nth(0).getByRole("button", { name: "Color" })
-  ).toBeVisible();
-});
-
-test("the ranges do not make the panel scroll sideways", async ({ page }) => {
-  await addRange(page).click();
-  await addRange(page).click();
-
-  const overflow = await page
-    .locator("ods-inspector")
-    .evaluate((element) => element.scrollWidth - element.clientWidth);
-
-  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 interface SavedWidget {

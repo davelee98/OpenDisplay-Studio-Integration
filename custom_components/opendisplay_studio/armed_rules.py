@@ -28,6 +28,7 @@ from .listeners import Listeners
 from .rule_clock import LOOK_BACK, FixedTime, fixed_times, last_time
 from .rule_triggers import (
     CAN_ARM_BEFORE_THE_START,
+    Steps,
     async_before_the_start,
     async_listen_to,
     async_validated,
@@ -64,6 +65,8 @@ class _ArmedRule:
     # What stops those that work, and which fixed times they have.
     stops: list[CALLBACK_TYPE] = field(default_factory=list)
     times: list[FixedTime] = field(default_factory=list)
+    # Which times that they fire move a list, if the rule does that.
+    steps: Steps = field(default_factory=Steps)
     # Whether each trigger was tried once.
     is_ready: bool = False
     is_logged: bool = False
@@ -311,6 +314,9 @@ class ArmedRules:
             return
         press = press_in(variables)
         if press == "came_back":
+            return
+        moves_list = self._known[key[0]][key[1]].move is not None
+        if moves_list and not armed.steps.is_one(variables):
             return
         self._studio.running_rules.start(
             *key,

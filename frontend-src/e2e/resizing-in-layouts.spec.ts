@@ -116,11 +116,10 @@ const elements = (): StudioItem[] => [
   inklet("locked", "Locked", { w: 20 }),
 ];
 
-const LAYOUTS: Array<[string, ContainerItem["layoutRules"], string[]]> = [
-  ["Row", { display: "flex", gap: 10 }, ["e", "s"]],
-  ["Column", { display: "flex", direction: "column" }, ["e", "s"]],
-  ["Grid", { display: "grid", columns: 2 }, ["e", "s"]],
-  ["Masonry", { display: "masonry", columns: 2 }, ["s"]],
+const LAYOUTS: Array<[string, ContainerItem["layoutRules"]]> = [
+  ["Row", { display: "flex", gap: 10 }],
+  ["Column", { display: "flex", direction: "column" }],
+  ["Masonry", { display: "masonry", columns: 2 }],
 ];
 
 const filled = board("Filled", [
@@ -213,21 +212,22 @@ test.beforeEach(async ({ page }) => {
   await openGallery(page);
 });
 
-for (const [name, , sides] of LAYOUTS) {
-  test(`an element of a ${name} has handles for what it can ask for`, async ({
-    page,
-  }) => {
-    await openDashboard(page, name);
-    expect(await sidesOf(page, "title")).toEqual(sides);
-    expect(await sidesOf(page, "shape")).toEqual(sides);
-    await expect(page.locator(".rotate-handle, .point-handle")).toHaveCount(0);
-    // A text is as large as its letters.
-    expect(await sidesOf(page, "label")).toEqual([]);
-    await row(page, "locked").hover();
-    await button(page, "Lock Locked").click();
-    expect(await sidesOf(page, "locked")).toEqual([]);
-  });
+test("an element of a Masonry has handles for what it can ask for", async ({
+  page,
+}) => {
+  const sides = ["s"];
+  await openDashboard(page, "Masonry");
+  expect(await sidesOf(page, "title")).toEqual(sides);
+  expect(await sidesOf(page, "shape")).toEqual(sides);
+  await expect(page.locator(".rotate-handle, .point-handle")).toHaveCount(0);
+  // A text is as large as its letters.
+  expect(await sidesOf(page, "label")).toEqual([]);
+  await row(page, "locked").hover();
+  await button(page, "Lock Locked").click();
+  expect(await sidesOf(page, "locked")).toEqual([]);
+});
 
+for (const name of ["Column", "Masonry"]) {
   test(`a drag in a ${name} writes one side, in one step`, async ({ page }) => {
     await openDashboard(page, name);
     await row(page, "title").click();

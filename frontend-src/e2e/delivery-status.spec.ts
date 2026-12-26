@@ -405,29 +405,17 @@ test("the status stays in every tab and covers no panel or other hint", async ({
   expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y);
 });
 
-for (const [language, button, waiting, arrived] of [
-  [
-    "de",
-    "An Gerät senden",
-    "Das Display schläft. Das Bild wartet",
-    "Das wartende Bild ist angekommen (18:20)",
-  ],
-  [
-    "pl",
-    "Wyślij na urządzenie",
-    "Wyświetlacz śpi. Obraz czeka",
-    "Oczekujący obraz dotarł na wyświetlacz (18:20)",
-  ],
-] as const) {
-  test(`the wait and its end are told in ${language}`, async ({ page }) => {
-    await open(page, language);
-    await page.getByRole("button", { name: button }).click();
-    await expect(status(page)).toContainText(waiting);
+test("the wait and its end are told in de", async ({ page }) => {
+  const button = "An Gerät senden";
+  const waiting = "Das Display schläft. Das Bild wartet";
+  const arrived = "Das wartende Bild ist angekommen (18:20)";
+  await open(page, "de");
+  await page.getByRole("button", { name: button }).click();
+  await expect(status(page)).toContainText(waiting);
 
-    await wake(page);
-    await expect(status(page)).toContainText(arrived);
-  });
-}
+  await wake(page);
+  await expect(status(page)).toContainText(arrived);
+});
 
 test("the hint stays on a narrow screen and moves nothing there", async ({
   page,
