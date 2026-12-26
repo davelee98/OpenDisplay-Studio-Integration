@@ -37,6 +37,12 @@ another one asks `list_widgets` (`catalog-watch.ts`), once the user is not in th
 something (`user-activity.ts`). See
 [Loading and reload](docs/inklet-spec.md#loading-and-reload).
 
+`widget_platforms.py` finds the integrations that bring Inklets of their own, and offers them as long
+as an entry of theirs is not disabled. It loads each of their packages once, in a thread and with a
+limit of time, before the lock of the reloads is taken. Each reload puts them after the packages of
+Studio and of the user. See
+[Inklets of other integrations](docs/inklet-spec.md#inklets-of-other-integrations).
+
 An uploaded package of an Inklet is only data until an administrator confirms it.
 `package_upload.py` unpacks and checks the ZIP file in memory, `installed_packages.py` reads what it
 would replace from the disk, and `websocket_packages.py` reports both. None of them runs code of a

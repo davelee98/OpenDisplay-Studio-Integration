@@ -854,7 +854,9 @@ class TestLoadingInStudio:
         for command in ("reload_widgets", "bootstrap"):
             result = (await call(command))["result"]
 
-            assert result["widgetErrors"] == [{"folder": "bad", "message": message}]
+            assert result["widgetErrors"] == [
+                {"folder": "bad", "message": message, "origin": "user"}
+            ]
             installed = {widget["id"] for widget in result["widgets"]}
             assert installed == {*DEFAULT_REGISTRY.widget_types, "good"}
 
@@ -869,7 +871,7 @@ class TestLoadingInStudio:
 
             assert response["success"], response
             assert response["result"]["widgetErrors"] == [
-                {"folder": "bad", "message": "half ?"}
+                {"folder": "bad", "message": "half ?", "origin": "user"}
             ]
 
     async def test_an_error_that_interrupts_when_described_is_reported(

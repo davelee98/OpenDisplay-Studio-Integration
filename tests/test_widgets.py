@@ -26,6 +26,7 @@ from custom_components.opendisplay_studio.dashboards import (
 )
 from custom_components.opendisplay_studio.group_templates import GroupTemplates
 from custom_components.opendisplay_studio.validation import DashboardValidationError
+from custom_components.opendisplay_studio.widget_platforms import WidgetPlatforms
 from custom_components.opendisplay_studio.widget_reload import (
     WidgetReloads,
     async_reload_widgets,
@@ -647,6 +648,7 @@ async def test_reloading_swaps_the_registry_for_every_user(
         dashboards=dashboards,
         group_templates=GroupTemplates(hass, DEFAULT_REGISTRY),
         widget_reloads=WidgetReloads(),
+        widget_platforms=WidgetPlatforms(),
     )
     installed = Path(hass.config.path(DOMAIN, "widgets"))
     package(
@@ -726,6 +728,7 @@ class TestStudioVersion:
         assert error.as_dict() == {
             "folder": "demanding",
             "message": "needs OpenDisplay Studio 0.5.0 or newer; this is 0.4.0",
+            "origin": "user",
         }
         assert not trace.exists()
         assert "demanding" not in registry.widget_types

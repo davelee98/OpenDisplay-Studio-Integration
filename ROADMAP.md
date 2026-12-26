@@ -2725,6 +2725,10 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items
   then show the placeholder of a missing package.
+  - [x] **20.4a** The hook for integrations: their packages come, go and win an ID by fixed rules, and
+    one that is broken harms nobody.
+  - [ ] **20.4b** Settings says where an Inklet comes from; an example integration and a guide for
+    authors.
 - [ ] **20.5 More languages for Inklets.** People who speak them add them. The list is agreed when
   this step starts.
 

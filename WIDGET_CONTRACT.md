@@ -111,7 +111,9 @@ the screen once with `odl-renderer`.
 
 Built-in packages live in `custom_components/opendisplay_studio/widgets/`. Packages an
 administrator installs live in `/config/opendisplay_studio/widgets/<widget_id>/`; an id
-that is already taken is rejected. Every package loads on its own: a broken one is
+that is already taken is rejected. Another integration can
+[bring packages](docs/inklet-spec.md#inklets-of-other-integrations) too; those of Studio and of the
+administrator win the same id. Every package loads on its own: a broken one is
 reported in the Library and skipped. **Reload widgets** (Library button, the WebSocket
 command `opendisplay_studio/reload_widgets`, or the action
 `opendisplay_studio.reload_widgets`) loads them again without restarting Home Assistant.
@@ -119,7 +121,8 @@ Every open panel gets the new widgets. `renderer` and `provider` in `widget.yml`
 paths inside the folder of the package; otherwise the package is reported and nothing of it runs.
 
 Packages are Python code that runs inside Home Assistant. Only files an administrator
-places in the config folder, or confirmed as an upload, are loaded. The backend can
+places in the config folder, or confirmed as an upload, and those of integrations that
+are installed, are loaded. The backend can
 [review an upload](docs/inklet-spec.md#review-of-an-upload), which reads it as data and runs nothing,
 and [install or remove a package](docs/inklet-spec.md#installing-and-removing). The panel does not
 offer this yet.

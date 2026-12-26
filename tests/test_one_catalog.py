@@ -481,6 +481,7 @@ class TestFilesOfAPackage:
                 "folder": "hello",
                 "message": "hello/widget.yml: renderer: must be a path inside the "
                 "folder of the package, written with /",
+                "origin": "user",
             }
         ]
 

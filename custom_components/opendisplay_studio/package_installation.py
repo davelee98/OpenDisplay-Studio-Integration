@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Collection, Coroutine
+from collections.abc import Collection, Coroutine, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -26,6 +26,7 @@ from .dashboard_usage import (
     usable_dashboards_with_widgets,
 )
 from .installed_packages import (
+    check_not_provided,
     installed_folders,
     is_built_in,
     is_checkout,
@@ -37,6 +38,7 @@ from .package_folders import PackageFolders, writing
 from .package_upload import PackageError, PackageUpload
 from .widget_reload import WidgetReloads
 from .widgets import WidgetRegistry, load_message
+from .widgets.origin import USER
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -109,7 +111,8 @@ async def _install(hass: HomeAssistant, confirmed: ConfirmedUpload) -> str:
     async with data.widget_reloads.lock:
         await run(folders.tidy)
         async with data.package_reviews:
-            upload = await run(_checked_again, confirmed, folders.installed)
+            provided = data.widget_platforms.names_by_folder()
+            upload = await run(_checked_again, confirmed, folders.installed, provided)
         try:
             await run(room.write, upload.folder, upload.files)
             await _async_try(
@@ -144,9 +147,12 @@ async def _remove(hass: HomeAssistant, folder: str, *, force: bool) -> None:
         await _async_reload(hass, "removed")
 
 
-def _checked_again(confirmed: ConfirmedUpload, installed_root: Path) -> PackageUpload:
+def _checked_again(
+    confirmed: ConfirmedUpload, installed_root: Path, provided: Mapping[str, str]
+) -> PackageUpload:
     """Return the upload if it and what it replaces are still those of the review."""
     upload = read_package_text(confirmed.data, confirmed.digest)
+    check_not_provided(upload, installed_root, provided)
     _check_installed(installed_root / upload.folder, confirmed.replaces)
     return upload
 
@@ -185,9 +191,13 @@ def _check_removable(installed_root: Path, folder: str) -> bool:
 
 def _check_unused(data: OpenDisplayStudioData, widget_id: str) -> None:
     """Refuse to remove an Inklet that a dashboard, template or other Inklet needs."""
-    lost = data.widgets.missing_in(data.widgets.without(widget_id))
+    catalog = data.widgets.without(widget_id)
+    lost = data.widgets.missing_in(catalog)
     others = [widget for widget in lost if widget["id"] != widget_id]
-    gone = {widget_id, *(widget["id"] for widget in others)}
+    gone = {widget["id"] for widget in others}
+    # An integration can bring an Inklet with the same ID, which takes over.
+    if widget_id not in catalog.widget_types:
+        gone.add(widget_id)
     used_by = stored_dashboards_with_widgets(data.dashboards, gone)
     details = {
         "usedBy": used_by,
@@ -314,9 +324,15 @@ async def _async_reload(hass: HomeAssistant, done: str) -> WidgetRegistry:
 
 def _check_loaded(catalog: WidgetRegistry, folder: str, widget_id: str) -> None:
     """Raise when a package that passed its trial does not load in its place."""
-    if widget_id in catalog.widget_types:
+    is_there = widget_id in catalog.widget_types
+    # Not the one with the same ID that an integration brings.
+    if is_there and catalog.package(widget_id).origin == USER:
         return
-    reasons = (error.message for error in catalog.errors if error.folder == folder)
+    reasons = (
+        error.message
+        for error in catalog.errors
+        if error.folder == folder and error.origin == USER
+    )
     reason = next(reasons, "It is not there any more")
     message = f"The package is installed, but it did not load in its place: {reason}"
     raise PackageError("not_reloaded", message, {"folder": folder, "reason": reason})

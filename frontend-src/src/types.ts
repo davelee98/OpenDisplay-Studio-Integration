@@ -524,7 +524,14 @@ export interface WidgetOptionSection {
   section: string;
   fields: WidgetFieldDefinition[];
 }
-export interface WidgetDefinition {
+/** Who brings a widget package. Only one from `user` can be removed. */
+export interface WidgetOrigin {
+  /** `builtin`, `user`, or the domain of the integration it comes with. */
+  origin: string;
+  /** The name of that integration; missing for the other two. */
+  originName?: string;
+}
+export interface WidgetDefinition extends WidgetOrigin {
   id: string;
   version: string;
   name: string;
@@ -532,7 +539,7 @@ export interface WidgetDefinition {
   icon: string;
   category: string;
   author: string;
-  /** False for a package an administrator installed in the config folder. */
+  /** Whether Studio ships it, which is the same as the origin `builtin`. */
   builtin: boolean;
   /** The widget's `preview.png` as a data URL, for the list of widgets; null if it has none. */
   preview: string | null;
@@ -544,7 +551,8 @@ export interface WidgetDefinition {
   options: WidgetOptionSection[];
 }
 /** A widget package that could not be loaded, and why. */
-export interface WidgetLoadError {
+export interface WidgetLoadError extends WidgetOrigin {
+  /** For all packages of an integration at once, its domain. */
   folder: string;
   message: string;
 }

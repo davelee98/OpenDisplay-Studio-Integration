@@ -1294,6 +1294,7 @@ const helloWidget = (): WidgetDefinition => ({
   icon: "mdi:hand-wave",
   category: "Examples",
   builtin: false,
+  origin: "user",
   preview: null,
   sources: [],
   options: [],
@@ -1331,6 +1332,7 @@ const widgetErrors = (): WidgetLoadError[] =>
         {
           folder: "broken",
           message: "broken/widget.yml: api: unsupported widget API 2",
+          origin: "user",
         },
       ]
     : [];

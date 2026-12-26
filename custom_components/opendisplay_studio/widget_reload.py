@@ -11,10 +11,16 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, LOGGER
 from .listeners import Listeners
-from .widgets import BUILTIN_WIDGET_DIRECTORY, LoadProgress, WidgetRegistry
+from .widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    LoadedPackage,
+    LoadError,
+    LoadProgress,
+    WidgetRegistry,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection, Sequence
 
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant, ServiceCall
 
@@ -29,9 +35,15 @@ def installed_widgets_path(hass: HomeAssistant) -> Path:
 
 
 async def async_load_registry(
-    hass: HomeAssistant, progress: LoadProgress | None = None
+    hass: HomeAssistant,
+    progress: LoadProgress | None = None,
+    provided: Sequence[LoadedPackage] = (),
 ) -> WidgetRegistry:
-    """Read every package in the executor; a broken one is reported, not raised."""
+    """
+    Read every package in the executor; a broken one is reported, not raised.
+
+    `provided` are those of other integrations, which are loaded already.
+    """
     installed = installed_widgets_path(hass)
     await hass.async_add_executor_job(
         partial(installed.mkdir, parents=True, exist_ok=True)
@@ -41,10 +53,25 @@ async def async_load_registry(
         BUILTIN_WIDGET_DIRECTORY,
         installed,
         progress,
+        provided,
     )
-    for error in registry.errors:
-        LOGGER.warning("Widget package %s was skipped: %s", error.folder, error.message)
+    before = hass.data[DOMAIN].widgets.errors if DOMAIN in hass.data else ()
+    _log_errors(registry.errors, before)
     return registry
+
+
+def _log_errors(errors: Collection[LoadError], before: Collection[LoadError]) -> None:
+    """
+    Tell of each package that did not load.
+
+    Each integration that arrives causes a reload. So what is wrong with another one is
+    only told when it is new.
+    """
+    for error in errors:
+        if error.origin.integration is None or error not in before:
+            LOGGER.warning(
+                "Widget package %s was skipped: %s", error.folder, error.message
+            )
 
 
 class WidgetReloads:
@@ -87,8 +114,10 @@ class WidgetReloads:
         So nobody works with the old catalog in between. Those who wait for a reload get
         theirs afterwards.
         """
-        registry = await _load_in_time(hass)
         data = hass.data[DOMAIN]
+        # Before the time below begins, because it has a limit of its own.
+        await data.widget_platforms.async_try_again(hass)
+        registry = await _load_in_time(hass, data.widget_platforms.packages())
         data.widgets = registry
         data.dashboards.revalidate(registry)
         data.group_templates.revalidate(registry)
@@ -96,11 +125,13 @@ class WidgetReloads:
         return registry
 
 
-async def _load_in_time(hass: HomeAssistant) -> WidgetRegistry:
+async def _load_in_time(
+    hass: HomeAssistant, provided: Sequence[LoadedPackage]
+) -> WidgetRegistry:
     progress = LoadProgress()
     try:
         async with asyncio.timeout(LOAD_LIMIT_SECONDS):
-            return await async_load_registry(hass, progress)
+            return await async_load_registry(hass, progress, provided)
     except TimeoutError as err:
         # The thread goes on, but nobody uses what it still loads.
         LOGGER.warning(
