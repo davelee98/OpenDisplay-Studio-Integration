@@ -20,6 +20,7 @@
   "dashboard_import.py",
   "dashboard_names.py",
   "dashboard_outline.py",
+  "dashboard_usage.py",
   "dashboards.py",
   "data_providers/__init__.py",
   "data_providers/calendar_events.py",
