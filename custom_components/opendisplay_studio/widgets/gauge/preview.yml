@@ -25,3 +25,7 @@ docs:
   - {title: "The filled arc in Barlow Condensed", state: overload, size: wide, palette: spectra6, options: {font: BarlowCondensed-Bold.ttf, style: arc}}
   - {title: "In Inter on a tall frame", state: negative, size: tall, palette: spectra6, options: {font: Inter-SemiBold.ttf}}
   - {title: "In Atkinson Hyperlegible on a tag", state: normal, size: tag, palette: spectra6, options: {font: AtkinsonHyperlegible-Bold.ttf}}
+  - {title: "A bar, lying in a wide frame", state: bar, size: wide}
+  - {title: "A standing bar in a tall frame, with ranges", state: bar-ranges, size: tall}
+  - {title: "A standing bar beside its texts", state: bar-ranges, size: wide}
+  - {title: "A bar on a flat tag, with a scale that starts below zero", state: bar-negative, size: tag}
