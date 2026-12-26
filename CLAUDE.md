@@ -3,6 +3,10 @@
 Rules for AI coding agents. This file says **how** we build. Read it and the three documents
 below before changing code.
 
+`AGENTS.md` is a link to this file. For coordinated work, use the roles and checks in
+[`docs/agent-workflow.md`](docs/agent-workflow.md). Task briefs and local handoffs are working
+records; durable decisions belong in the tracked project documents.
+
 **Priority of documents.** When they disagree, the higher one wins:
 
 1. [`VISION.md`](VISION.md): **why** we build, and the principles and hard limits.
