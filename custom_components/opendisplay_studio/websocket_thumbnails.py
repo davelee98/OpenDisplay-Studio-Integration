@@ -13,6 +13,11 @@ from .const import DOMAIN
 from .websocket_failures import report_failed_drawing
 
 
+def png_data_url(png: bytes) -> str:
+    """Return a picture as an address that has the picture in it."""
+    return f"data:image/png;base64,{b64encode(png).decode()}"
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/dashboard_picture",
@@ -50,9 +55,7 @@ async def websocket_dashboard_picture(
     connection.send_result(
         msg["id"],
         {
-            "picture": None
-            if found is None
-            else f"data:image/png;base64,{b64encode(found.png).decode()}",
+            "picture": None if found is None else png_data_url(found.png),
             # Another panel may have changed the display since the asking one read it.
             "display": None if found is None else found.shape,
             "isCurrent": found is not None and found.is_current(hass, dashboard),

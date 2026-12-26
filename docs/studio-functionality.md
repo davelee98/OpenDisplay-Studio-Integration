@@ -960,6 +960,10 @@ are in the order of these times:
 - Such sends in a row are one row, with their number and since when.
 - A picture for a sleeping display keeps its row until it arrives. The row then says since when it
   waited.
+- The last picture that is known to have arrived keeps its row, however many sends failed since.
+
+Studio keeps the pictures of these sends in memory, at most 16 MiB for all displays, until Home
+Assistant restarts. It never writes them to a file. The panel does not show them yet.
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.
@@ -972,6 +976,10 @@ A change of an entity in the dashboard, a time that a widget knows, and the long
 update due. Entities of OpenDisplay that follow a send, such as the battery or "Last seen", do not.
 A template sensor or another integration that follows them can still cause updates, at the pace of the
 shortest interval.
+
+Studio also reads the condition of each display from Home Assistant: its battery, whether it can be
+reached, signal and last contact, firmware and what the display has. The panel does not show this yet.
+See [Condition of a display](../ARCHITECTURE.md#condition-of-a-display).
 
 See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
 [way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).

@@ -5225,6 +5225,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			lastBecause: (e, t) => `${e}, last because ${t}`,
 			entityChanged: (e) => `${e} changed`,
 			anEntityChanged: "an entity changed",
+			resent: (e) => e ? `somebody sent the picture of ${e} again` : "somebody sent an earlier picture again",
 			causes: {
 				person: "somebody asked for it",
 				orientation_card: "somebody wanted to know which way up the display hangs",
@@ -5243,6 +5244,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 				dashboard_broken: "the dashboard is broken",
 				dashboard_draft: "the dashboard is a draft",
 				dashboard_unknown: "the dashboard was deleted",
+				display_changed: "the display needs a picture of another size now",
 				display_failed: "OpenDisplay could not send the picture",
 				display_size: "the dashboard has another size than the display",
 				display_unavailable: "Home Assistant could not reach the display",
@@ -6370,13 +6372,14 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 }, gs = {
 	grid: [],
 	extra: []
-}, _s = "transparent", vs = (e, t) => t.find((t) => t.type === e.primitive.type), ys = (e, t, n, r, i, a = !1) => ({
+}, _s = "transparent", vs = (e, t) => t.find((t) => t.type === e.primitive.type), ys = (e, t, n, r, i, a = !1, o = !1) => ({
 	label: e,
 	key: t,
 	value: n,
 	min: r,
 	max: i,
-	stored: a
+	stored: a,
+	decimal: o
 }), bs = (e, t) => {
 	let { width: n, height: r } = t.display, i = A.fields;
 	return {
@@ -6414,7 +6417,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 	};
 }, Cs = (e, t, n) => {
 	let r = n.display, i = e.axis === "x" ? r.width : r.height, a = e.shape === "coordinate";
-	return ys(e.label, e.key, Number(t[e.key]), a ? 0 : $t(e.min, r, 0), a ? i : $t(e.max, r, i), !0);
+	return ys(e.label, e.key, Number(t[e.key]), a ? 0 : $t(e.min, r, 0), a ? i : $t(e.max, r, i), !0, e.decimal);
 }, ws = (e) => e.shape === "coordinate" || e.shape === "number", Ts = (e) => ws(e) && !e.optional, Es = (e, t, n) => {
 	let r = { ...e.primitive };
 	return {
@@ -7660,6 +7663,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			lastBecause: (e, t) => `${e}, zuletzt, weil ${t}`,
 			entityChanged: (e) => `sich ${e} geändert hat`,
 			anEntityChanged: "sich eine Entität geändert hat",
+			resent: (e) => e ? `jemand das Bild von ${e} erneut gesendet hat` : "jemand ein früheres Bild erneut gesendet hat",
 			causes: {
 				person: "jemand das wollte",
 				orientation_card: "jemand wissen wollte, wo beim Display oben ist",
@@ -7678,6 +7682,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 				dashboard_broken: "Das Dashboard ist defekt",
 				dashboard_draft: "Das Dashboard ist ein Entwurf",
 				dashboard_unknown: "Das Dashboard wurde gelöscht",
+				display_changed: "Das Display braucht jetzt ein Bild in einer anderen Größe",
 				display_failed: "OpenDisplay konnte das Bild nicht senden",
 				display_size: "Das Dashboard hat eine andere Größe als das Display",
 				display_unavailable: "Home Assistant konnte das Display nicht erreichen",
@@ -8959,6 +8964,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			lastBecause: (e, t) => `${e}, ostatnio dlatego, że ${t}`,
 			entityChanged: (e) => `zmieniła się encja ${e}`,
 			anEntityChanged: "zmieniła się encja",
+			resent: (e) => e ? `ktoś ponownie wysłał obraz z ${e}` : "ktoś ponownie wysłał wcześniejszy obraz",
 			causes: {
 				person: "ktoś o to poprosił",
 				orientation_card: "ktoś chciał wiedzieć, gdzie wyświetlacz ma górę",
@@ -8977,6 +8983,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 				dashboard_broken: "dashboard jest uszkodzony",
 				dashboard_draft: "dashboard jest szkicem",
 				dashboard_unknown: "dashboard został usunięty",
+				display_changed: "wyświetlacz wymaga teraz obrazu o innym rozmiarze",
 				display_failed: "OpenDisplay nie mogło wysłać obrazu",
 				display_size: "dashboard ma inny rozmiar niż wyświetlacz",
 				display_unavailable: "Home Assistant nie miał połączenia z wyświetlaczem",
@@ -26636,12 +26643,13 @@ var ZO = 270, QO = class extends F {
 K([L({ attribute: !1 })], QO.prototype, "hass", void 0), K([L({ attribute: !1 })], QO.prototype, "display", void 0), K([L({ attribute: !1 })], QO.prototype, "save", void 0), K([R()], QO.prototype, "anchor", void 0), K([z(".change")], QO.prototype, "button", void 0), K([z(".popover-entry")], QO.prototype, "firstLength", void 0), QO = K([I("ods-display-pause")], QO);
 //#endregion
 //#region src/last-sends.ts
-var $O = 3e5, ek = (e, t) => t !== null && Object.hasOwn(e, t) ? e[t] : void 0, tk = ({ cause: e, detail: t }, n) => {
-	let { causes: r, entityChanged: i, anEntityChanged: a } = A.displays.sends;
-	if (e !== "entity") return ek(r, e);
-	if (!t) return a;
-	let o = n?.[t]?.attributes?.friendly_name;
-	return i(typeof o == "string" && o ? o : t);
+var $O = 3e5, ek = (e, t) => t !== null && Object.hasOwn(e, t) ? e[t] : void 0, tk = ({ cause: e, detail: t }, n, r) => {
+	let { causes: i, entityChanged: a, anEntityChanged: o, resent: s } = A.displays.sends;
+	if (e === "resent") return s(Tb(t ?? "", r));
+	if (e !== "entity") return ek(i, e);
+	if (!t) return o;
+	let c = n?.[t]?.attributes?.friendly_name;
+	return a(typeof c == "string" && c ? c : t);
 }, nk = (e, t) => t ? A.displays.sends.because(e, t) : e, rk = ({ reason: e, words: t }) => {
 	let { failures: n, saidWords: r, unknownReason: i } = A.displays.sends;
 	return e === "display_failed" && t ? r(t) : ek(n, e) ?? i;
@@ -26680,7 +26688,7 @@ var $O = 3e5, ek = (e, t) => t !== null && Object.hasOwn(e, t) ? e[t] : void 0, 
 	let t = (e) => Date.parse(ck(e)) || 0;
 	return e.toSorted((e, n) => t(n) - t(e));
 }, uk = (e, t, n) => {
-	let r = tk(e, t);
+	let r = tk(e, t, n);
 	return {
 		time: Tb(ck(e), n),
 		dashboard: sk(e),
@@ -30506,13 +30514,13 @@ var sA = 340, cA = 560, lA = () => ({
 	expand() {
 		H(this, "inspector-collapse", { collapsed: !1 });
 	}
-	numberFrom(e) {
-		let t = Math.round(Number(e.detail.value));
-		return Number.isFinite(t) ? t : void 0;
+	numberFrom(e, t = !1) {
+		let n = Number(e.detail.value), r = t ? n : Math.round(n);
+		return Number.isFinite(r) ? r : void 0;
 	}
 	onItemFieldChange(e, t) {
 		e.stopPropagation();
-		let n = this.numberFrom(e);
+		let n = this.numberFrom(e, t.decimal);
 		n !== void 0 && (t.stored && t.key.includes("_") ? H(this, "primitive-change", { value: { [t.key]: n } }) : H(this, "item-number-change", {
 			key: t.key,
 			value: n
@@ -30650,6 +30658,7 @@ var sA = 340, cA = 560, lA = () => ({
         .value=${e.value}
         .min=${e.min}
         .max=${e.max}
+        .decimal=${e.decimal}
         .disabled=${t.locked || !n}
         @field-change=${(t) => this.onItemFieldChange(t, e)}
       ></ods-property-field>

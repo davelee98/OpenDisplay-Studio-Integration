@@ -26,6 +26,8 @@ export interface LayoutField {
   max: number;
   /** The field is one the primitive stores itself, so it can be an expression. */
   stored: boolean;
+  /** The number may have a fraction; otherwise it is rounded to a whole one. */
+  decimal: boolean;
 }
 
 /** The layout inputs of an item: a grid of position/size fields plus any that sit below it. */
@@ -51,8 +53,9 @@ const layoutField = (
   value: number,
   min: number,
   max: number,
-  stored = false
-): LayoutField => ({ label, key, value, min, max, stored });
+  stored = false,
+  decimal = false
+): LayoutField => ({ label, key, value, min, max, stored, decimal });
 
 const widgetLayoutFields = (
   item: WidgetItem,
@@ -141,7 +144,8 @@ const storedLayoutField = (
     isCoordinate
       ? coordinateLimit
       : resolveLimit(field.max, display, coordinateLimit),
-    true
+    true,
+    field.decimal
   );
 };
 
