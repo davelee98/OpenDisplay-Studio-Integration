@@ -2414,7 +2414,13 @@ the same display.
     is off the list goes on unseen, and nothing is made up for. The `select` shows the dashboard of
     now. Choosing one of the list there shows it now, and the turns go on. Any other one takes the
     place of the list, which is kept. Lists cannot be made in the panel before 15.7c.
-  - [ ] **15.7b** A rule goes to the next or the previous dashboard.
+  - [x] **15.7b** A rule goes to the next or the previous dashboard. A button or a touch does so at
+    once, other triggers after the shortest interval unless the rule is urgent. Each press counts
+    once, and in a pause none does. The step ends all rules that run, so such a rule has no end of
+    its own. Dashboards that cannot be shown are passed over. Nothing that was missed moves the
+    list. It counts from the dashboard whose turn it is, also if its picture has not arrived yet: if
+    the display still shows A while it is the turn of B, "next" goes to C. Such rules cannot be made
+    in the panel before 15.7c.
   - [ ] **15.7c** Lists on the tab `Displays`.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.
@@ -2448,8 +2454,8 @@ the same display.
     hours, 1 day, 1 week or until resumed, say until when, and have a button to resume. During a
     pause neither the details nor the editor after a send nor the guide promises an update before
     its end. What they say about a running rule comes with the rules (15.2).
-  - [ ] The tests with rules came with 15.3a and 15.2b, those with lists with 15.7a. Those with the
-    buttons of a list come with 15.7b.
+  - [x] The tests with rules came with 15.3a and 15.2b, those with lists with 15.7a and those with
+    the buttons of a list with 15.7b.
 - [x] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
   everything else, and the editor and the Media Source show it for the linked display, so all

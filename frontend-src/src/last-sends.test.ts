@@ -58,6 +58,8 @@ const CAUSES: Record<SendCause, string> = {
   chosen: "this dashboard was chosen or “Keep up to date” was turned on",
   returned: "the display showed another picture before",
   turn: "it was its turn in the list of the display",
+  next: "the rule “sensor.outside” went to the next dashboard",
+  previous: "the rule “sensor.outside” went to the previous dashboard",
   retry: "the last try did not work",
   margins: "the margins of the display were changed",
   resent: "somebody sent an earlier picture again",
@@ -147,6 +149,37 @@ describe("a rule", () => {
       expect(sentence("rule", "Laundry")).toContain(started);
       expect(sentence("rule_ended", "Laundry")).toContain(ended);
       expect(sentence("rule_ended", null)).toContain(unnamed);
+    }
+  );
+});
+
+describe("a rule that moves the list", () => {
+  it.each([
+    [
+      "en",
+      "Updated because the rule “Button” went to the next dashboard",
+      "Updated because the rule “Button” went to the previous dashboard",
+      "Updated because a rule went to the next dashboard",
+      "Updated because a rule went to the previous dashboard",
+    ],
+    [
+      "de",
+      "Aktualisiert, weil die Regel „Button“ zum nächsten Dashboard gewechselt hat",
+      "Aktualisiert, weil die Regel „Button“ zum vorherigen Dashboard gewechselt hat",
+      "Aktualisiert, weil eine Regel zum nächsten Dashboard gewechselt hat",
+      "Aktualisiert, weil eine Regel zum vorherigen Dashboard gewechselt hat",
+    ],
+  ])(
+    "is named in %s, or told without a name",
+    (language, on, back, unnamedOn, unnamedBack) => {
+      applyLanguage(language);
+      const sentence = (cause: SendCause, detail: string | null): string =>
+        row({ cause, detail }).sentence;
+
+      expect(sentence("next", "Button")).toBe(on);
+      expect(sentence("previous", "Button")).toBe(back);
+      expect(sentence("next", null)).toBe(unnamedOn);
+      expect(sentence("previous", null)).toBe(unnamedBack);
     }
   );
 });

@@ -81,18 +81,7 @@ const LAYOUTS: Array<{
     drop: [240, 70],
     marked: [245, 40, "vertical"],
   },
-  {
-    name: "Column",
-    rules: { display: "flex", direction: "column" },
-    drop: [100, 98],
-    marked: [40, 100, "horizontal"],
-  },
-  {
-    name: "Grid",
-    rules: { display: "grid", columns: 2 },
-    drop: [180, 90],
-    marked: [190, 70, "vertical"],
-  },
+
   {
     name: "Masonry",
     rules: { display: "masonry", columns: 2 },

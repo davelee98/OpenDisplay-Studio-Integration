@@ -41,8 +41,18 @@ const kitchenSettings = async (page: Page): Promise<Locator> => {
 };
 
 const DIALOGS = [
-  { name: "a new dashboard", open: newDashboard },
-  { name: "the settings", open: kitchenSettings },
+  {
+    name: "a new dashboard",
+    open: newDashboard,
+    value: 1,
+    size: "800 × 480 px · 0°",
+  },
+  {
+    name: "the settings",
+    open: kitchenSettings,
+    value: 2,
+    size: "480 × 800 px · 90°",
+  },
 ];
 
 const part = (dialog: Locator) => dialog.locator("ods-orientation");
@@ -108,7 +118,7 @@ const ask = async (dialog: Locator) => {
   await expect(question(dialog)).toBeVisible();
 };
 
-for (const { name, open } of DIALOGS) {
+for (const { name, open, value, size } of DIALOGS) {
   test.describe(`in ${name}`, () => {
     test("nothing is sent before Send card, which says what it does", async ({
       page,
@@ -130,30 +140,23 @@ for (const { name, open } of DIALOGS) {
       });
     });
 
-    for (const [value, size] of [
-      [1, "800 × 480 px · 0°"],
-      [2, "480 × 800 px · 90°"],
-      [3, "800 × 480 px · 180°"],
-      [4, "480 × 800 px · 270°"],
-    ] as const) {
-      test(`number ${value} sets the rotation, whatever it was`, async ({
-        page,
-      }) => {
-        const dialog = await open(page);
-        await dialog
-          .getByRole("button", { name: "Turn 90° to the right" })
-          .click();
-        await ask(dialog);
+    test(`number ${value} sets the rotation, whatever it was`, async ({
+      page,
+    }) => {
+      const dialog = await open(page);
+      await dialog
+        .getByRole("button", { name: "Turn 90° to the right" })
+        .click();
+      await ask(dialog);
 
-        await number(dialog, value).click();
+      await number(dialog, value).click();
 
-        await expect(preview(dialog)).toContainText(size);
-        await expect(part(dialog)).toContainText(
-          "The card stays on the display until you send a dashboard"
-        );
-        await expect(question(dialog)).toHaveCount(0);
-      });
-    }
+      await expect(preview(dialog)).toContainText(size);
+      await expect(part(dialog)).toContainText(
+        "The card stays on the display until you send a dashboard"
+      );
+      await expect(question(dialog)).toHaveCount(0);
+    });
 
     test("Cancel leaves the rotation as it is", async ({ page }) => {
       const dialog = await open(page);

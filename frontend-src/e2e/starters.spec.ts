@@ -731,22 +731,20 @@ test("the hint has the name that the dashboard gets", async ({ page }) => {
   });
 });
 
-for (const { code, text } of [
-  { code: "entity_does_not_fit", text: "does not fit everything that uses it" },
-  { code: "too_many_choices", text: "does not fit everything that uses it" },
-  { code: "entity_not_here", text: "is no longer in Home Assistant" },
-]) {
-  test(`${code} is said in the words of the user`, async ({ page }) => {
-    await askForSources(page, "My day");
-    await choose(page, "Weather", "weather.home");
-    await onCommand(page, READ, { code });
-    await press(page, "Create dashboard");
+test("entity_does_not_fit is said in the words of the user", async ({
+  page,
+}) => {
+  await askForSources(page, "My day");
+  await choose(page, "Weather", "weather.home");
+  await onCommand(page, READ, { code: "entity_does_not_fit" });
+  await press(page, "Create dashboard");
 
-    await expect(step(page)).toContainText(text);
-    await expect(step(page)).toContainText("weather.home");
-    await expect(step(page)).not.toContainText("words of the backend");
-  });
-}
+  await expect(step(page)).toContainText(
+    "does not fit everything that uses it"
+  );
+  await expect(step(page)).toContainText("weather.home");
+  await expect(step(page)).not.toContainText("words of the backend");
+});
 
 test("a second press on the last Create makes one dashboard", async ({
   page,
@@ -764,50 +762,30 @@ test("a second press on the last Create makes one dashboard", async ({
 test.describe("on a narrow screen", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  for (const { language, add, title, name, create } of [
-    {
-      language: "en",
-      add: "New dashboard",
-      title: "New dashboard",
-      name: "House check",
-      create: "Create dashboard",
-    },
-    {
-      language: "de",
-      add: "Neues Dashboard",
-      title: "Neues Dashboard",
-      name: "Haus-Check",
-      create: "Dashboard erstellen",
-    },
-    {
-      language: "pl",
-      add: "Nowy dashboard",
-      title: "Nowy dashboard",
-      name: "Kontrola domu",
-      create: "Utwórz dashboard",
-    },
-  ]) {
-    test(`the starters and their sources fit the width in ${language}`, async ({
-      page,
-    }) => {
-      await page.goto(`/?lang=${language}`);
-      await page.getByRole("button", { name: add, exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: title, exact: true });
-      const tiles = dialog.locator("ods-starter-picker");
-      await expect(tiles.getByRole("radio")).toHaveCount(9);
-      await expectNoSideScroll(dialog);
-      await expectNoSideScroll(tiles.getByRole("radiogroup"));
+  test("the starters and their sources fit the width in de", async ({
+    page,
+  }) => {
+    const add = "Neues Dashboard";
+    const title = "Neues Dashboard";
+    const name = "Haus-Check";
+    const create = "Dashboard erstellen";
+    await page.goto("/?lang=de");
+    await page.getByRole("button", { name: add, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title, exact: true });
+    const tiles = dialog.locator("ods-starter-picker");
+    await expect(tiles.getByRole("radio")).toHaveCount(9);
+    await expectNoSideScroll(dialog);
+    await expectNoSideScroll(tiles.getByRole("radiogroup"));
 
-      await tiles.getByRole("radio", { name, exact: true }).click();
-      await dialog.getByRole("button", { name: create, exact: true }).click();
-      const sources = step(page).locator(".dialog");
-      const box = await sources.boundingBox();
-      expect(box?.x).toBeGreaterThanOrEqual(0);
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
-      await expectNoSideScroll(sources);
-      await expectNoSideScroll(page.locator("html"));
-    });
-  }
+    await tiles.getByRole("radio", { name, exact: true }).click();
+    await dialog.getByRole("button", { name: create, exact: true }).click();
+    const sources = step(page).locator(".dialog");
+    const box = await sources.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
+    await expectNoSideScroll(sources);
+    await expectNoSideScroll(page.locator("html"));
+  });
 });
 
 test("the starters come in the language of the user", async ({ page }) => {

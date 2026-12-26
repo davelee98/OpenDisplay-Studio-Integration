@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from .validation import (
     MAX_ID_LENGTH,
@@ -26,6 +26,10 @@ from .validation import (
 if TYPE_CHECKING:
     from datetime import time
 
+# Where a rule can go in the list of dashboards of its display.
+type Move = Literal["next", "previous"]
+
+MOVES: Final[tuple[Move, ...]] = ("next", "previous")
 MAX_RULES: Final = 20
 MAX_TRIGGERS: Final = 10
 MAX_RULE_BYTES: Final = 16 * 1024
@@ -35,7 +39,7 @@ FOR_MINUTES: Final = (1, 7 * 24 * 60)
 KEYS: Final = frozenset(
     {"id", "name", "enabled", "triggers", "show", "forMinutes", "until", "urgent"}
 )
-SHOW_KEYS: Final = frozenset({"dashboardId"})
+SHOW_KEYS: Final = frozenset({"dashboardId", "move"})
 
 
 class RuleRefusedError(DashboardValidationError):
@@ -49,7 +53,12 @@ class RuleRefusedError(DashboardValidationError):
 
 @dataclass(frozen=True, slots=True)
 class Rule:
-    """When one of its triggers fires, a display shows a dashboard."""
+    """
+    When one of its triggers fires, a display shows a dashboard.
+
+    With a `move` that is the one beside the dashboard of now in the list of the
+    display. Such a rule never runs: it is over once the list has moved.
+    """
 
     id: str
     name: str
@@ -57,13 +66,14 @@ class Rule:
     # Exactly as Home Assistant's picker gave them. What its validation returns holds
     # templates and times that JSON cannot.
     triggers: list[dict[str, Any]]
-    # None is the normal dashboard of the display.
+    # None is the normal dashboard of the display. A rule with a `move` has none either.
     dashboard_id: str | None
     # A rule ends after some minutes or at a time of the day. Without both it stays.
     for_minutes: int | None
     until: time | None
     # Whether one without an end goes out before the shortest interval is over.
     is_urgent: bool
+    move: Move | None = None
 
     @property
     def has_end(self) -> bool:
@@ -85,7 +95,9 @@ class Rule:
             "name": self.name,
             "enabled": self.is_enabled,
             "triggers": self.triggers,
-            "show": {"dashboardId": self.dashboard_id},
+            "show": {"move": self.move}
+            if self.move
+            else {"dashboardId": self.dashboard_id},
             "forMinutes": self.for_minutes,
             "until": self.until and self.until.isoformat("minutes"),
             "urgent": self.is_urgent,
@@ -119,17 +131,23 @@ def parse_rule(name: str, value: object) -> Rule:
     until = value.get("until")
     if for_minutes is not None and until is not None:
         fail(f"{name} can have forMinutes or until, but not both")
+    dashboard_id, move = _shown(value.get("show"), f"{name}.show")
+    if move is not None:
+        for key in ("forMinutes", "until"):
+            if value.get(key) is not None:
+                fail(f"{name}.{key} cannot be used with show.move, which has no end")
     return Rule(
         id=string(value.get("id"), f"{name}.id", MAX_ID_LENGTH),
         name=string(value.get("name"), f"{name}.name", MAX_NAME_LENGTH),
         is_enabled=boolean(value.get("enabled", True), f"{name}.enabled"),
         triggers=_triggers(value.get("triggers"), f"{name}.triggers"),
-        dashboard_id=_dashboard_id(value.get("show"), f"{name}.show"),
+        dashboard_id=dashboard_id,
         for_minutes=None
         if for_minutes is None
         else integer(for_minutes, f"{name}.forMinutes", *FOR_MINUTES),
         until=None if until is None else clock_time(until, f"{name}.until"),
         is_urgent=boolean(value.get("urgent", False), f"{name}.urgent"),
+        move=move,
     )
 
 
@@ -152,14 +170,21 @@ def _triggers(value: object, name: str) -> list[dict[str, Any]]:
     return value
 
 
-def _dashboard_id(show: object, name: str) -> str | None:
-    if not isinstance(show, dict) or "dashboardId" not in show:
-        fail(f"{name} must be an object with dashboardId")
+def _shown(show: object, name: str) -> tuple[str | None, Move | None]:
+    """Return which dashboard a rule shows, or where it goes in the list."""
+    if not isinstance(show, dict) or not SHOW_KEYS & show.keys():
+        fail(f"{name} must be an object with dashboardId or move")
     _check_keys(show, SHOW_KEYS, name)
+    if "move" in show:
+        if "dashboardId" in show:
+            fail(f"{name}.move is not a setting of a rule with a dashboardId")
+        if show["move"] not in MOVES:
+            fail(f"{name}.move must be {' or '.join(MOVES)}")
+        return None, cast("Move", show["move"])
     dashboard_id = show["dashboardId"]
     if dashboard_id is None:
-        return None
-    return string(dashboard_id, f"{name}.dashboardId", MAX_ID_LENGTH)
+        return None, None
+    return string(dashboard_id, f"{name}.dashboardId", MAX_ID_LENGTH), None
 
 
 def stored_rules(value: object) -> list[object]:

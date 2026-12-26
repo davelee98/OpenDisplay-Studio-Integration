@@ -9,6 +9,7 @@ htmlcov/
 frontend-src/node_modules/
 frontend-src/playwright-report/
 frontend-src/test-results/
+frontend-src/dist-e2e/
 /build/
 /review/
 /CREW.md

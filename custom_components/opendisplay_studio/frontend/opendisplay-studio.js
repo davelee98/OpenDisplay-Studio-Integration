@@ -5246,6 +5246,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			unknownProblem: "This rule has a problem that this page does not know. Reload the page.",
 			problems: {
 				no_normal_dashboard: "This display has no usual dashboard to go back to. Choose one above.",
+				no_list: "This display uses no list of dashboards, so there is no next or previous one.",
 				trigger_missing: "Something that starts this rule is no longer in Home Assistant. Add it again, or choose something else that starts the rule.",
 				dashboard_unknown: "The dashboard was deleted, so this rule has no dashboard to show. Choose another one for it.",
 				dashboard_draft: "The dashboard is a draft. Set it to Ready and save it, and the rule works.",
@@ -5319,6 +5320,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			anEntityChanged: "an entity changed",
 			ruleStarted: (e) => `the rule “${e}” started`,
 			ruleEnded: (e) => `the rule “${e}” was over`,
+			ruleWentOn: (e) => `the rule “${e}” went to the next dashboard`,
+			ruleWentBack: (e) => `the rule “${e}” went to the previous dashboard`,
 			resent: (e) => e ? `somebody sent the picture of ${e} again` : "somebody sent an earlier picture again",
 			causes: {
 				person: "somebody asked for it",
@@ -5333,6 +5336,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				chosen: `this dashboard was chosen or “${Xo}” was turned on`,
 				returned: "the display showed another picture before",
 				turn: "it was its turn in the list of the display",
+				next: "a rule went to the next dashboard",
+				previous: "a rule went to the previous dashboard",
 				retry: "the last try did not work",
 				margins: "the margins of the display were changed",
 				rule: "a rule started",
@@ -8101,6 +8106,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			unknownProblem: "Diese Regel hat ein Problem, das diese Seite nicht kennt. Lade die Seite neu.",
 			problems: {
 				no_normal_dashboard: "Dieses Display hat kein übliches Dashboard, das es wieder zeigen könnte. Wähle oben eins.",
+				no_list: "Dieses Display nutzt keine Liste von Dashboards. Deshalb gibt es kein nächstes oder vorheriges.",
 				trigger_missing: "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr. Füge es wieder hinzu oder wähle etwas anderes, das die Regel startet.",
 				dashboard_unknown: "Das Dashboard wurde gelöscht. Deshalb hat diese Regel kein Dashboard, das sie zeigen kann. Wähle ein anderes für sie.",
 				dashboard_draft: "Das Dashboard ist ein Entwurf. Markiere es als fertig und speichere es, dann funktioniert die Regel.",
@@ -8174,6 +8180,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			anEntityChanged: "sich eine Entität geändert hat",
 			ruleStarted: (e) => `die Regel „${e}“ begonnen hat`,
 			ruleEnded: (e) => `die Regel „${e}“ zu Ende war`,
+			ruleWentOn: (e) => `die Regel „${e}“ zum nächsten Dashboard gewechselt hat`,
+			ruleWentBack: (e) => `die Regel „${e}“ zum vorherigen Dashboard gewechselt hat`,
 			resent: (e) => e ? `jemand das Bild von ${e} erneut gesendet hat` : "jemand ein früheres Bild erneut gesendet hat",
 			causes: {
 				person: "jemand das wollte",
@@ -8188,6 +8196,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				chosen: `dieses Dashboard gewählt oder „${xd}“ eingeschaltet wurde`,
 				returned: "das Display vorher ein anderes Bild gezeigt hat",
 				turn: "es in der Liste des Displays an der Reihe war",
+				next: "eine Regel zum nächsten Dashboard gewechselt hat",
+				previous: "eine Regel zum vorherigen Dashboard gewechselt hat",
 				retry: "der letzte Versuch fehlgeschlagen ist",
 				margins: "die Ränder des Displays geändert wurden",
 				rule: "eine Regel begonnen hat",
@@ -29122,6 +29132,8 @@ var _N = {
 	if (e === "resent") return i.resent(MC(t ?? "", r));
 	if (e === "rule" && t) return i.ruleStarted(t);
 	if (e === "rule_ended" && t) return i.ruleEnded(t);
+	if (e === "next" && t) return i.ruleWentOn(t);
+	if (e === "previous" && t) return i.ruleWentBack(t);
 	if (e !== "entity") return kN(a, e);
 	if (!t) return s;
 	let c = n?.[t]?.attributes?.friendly_name;

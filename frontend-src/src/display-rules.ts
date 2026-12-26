@@ -64,8 +64,8 @@ export const ruleSentence = (
   clock: Clock
 ): string => {
   const text = strings.displays.rules;
-  // A newer Studio may know other things to show than a dashboard.
-  const show = rule.show as Partial<DisplayRule["show"]> | null | undefined;
+  // It may move a list instead, or be something that only a newer Studio knows.
+  const show = rule.show as { dashboardId?: string | null } | null | undefined;
   const dashboardId = show?.dashboardId;
   if (dashboardId === undefined) return text.otherShow;
   const { forMinutes, until } = rule;

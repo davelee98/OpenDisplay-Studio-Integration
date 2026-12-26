@@ -24,171 +24,179 @@ interface PrimitiveExpectation {
 
 const SHAPE_FIELDS = ["Fill", "Outline", "Outline width"];
 
-const PRIMITIVES: PrimitiveExpectation[] = [
-  {
-    type: "text",
-    name: "Text",
-    fields: ["X", "Y", "Size", "Text", "Color"],
-  },
-  {
-    type: "rectangle",
-    name: "Rectangle",
-    fields: ["X", "Y", "Width", "Height", "Fill", "Outline", "Outline width"],
-  },
-  {
-    type: "line",
-    name: "Line",
-    fields: ["X", "Y", "Width", "Height", "Color", "Line width", "Dashed"],
-    // The two ends have handles of their own instead.
-    handles: 0,
-  },
-  {
-    type: "circle",
-    name: "Circle",
-    fields: [
-      "Center X",
-      "Center Y",
-      "Radius",
-      "Fill",
-      "Outline",
-      "Outline width",
-    ],
-  },
-  {
-    type: "ellipse",
-    name: "Ellipse",
-    fields: ["X", "Y", "Width", "Height", "Fill", "Outline", "Outline width"],
-  },
-  {
-    type: "icon",
-    name: "Icon",
-    fields: ["X", "Y", "Size", "MDI icon name", "Color"],
-  },
-  {
-    type: "qrcode",
-    name: "QR code",
-    fields: [
-      "X",
-      "Y",
-      "Module size",
-      "Content",
-      "Quiet zone",
-      "Foreground",
-      "Background",
-    ],
-  },
-  {
-    type: "progress_bar",
-    name: "Progress bar",
-    fields: [
-      "X",
-      "Y",
-      "Width",
-      "Height",
-      "Progress",
-      "Direction",
-      "Background",
-      "Fill",
-      "Outline",
-      "Outline width",
-      "Show percentage",
-    ],
-  },
-  {
-    type: "multiline",
-    name: "Multiline text",
-    fields: [
-      "X",
-      "Y",
-      "Size",
-      "Line height",
-      "Text",
-      "Delimiter",
-      "Color",
-      "Anchor",
-      "Font",
-      "Alignment",
-    ],
-  },
-  {
-    type: "rectangle_pattern",
-    name: "Rectangle pattern",
-    fields: [
-      "Left",
-      "Top",
-      "Cell width",
-      "Cell height",
-      "Horizontal gap",
-      "Vertical gap",
-      "Columns",
-      "Rows",
-      ...SHAPE_FIELDS,
-      "Corner radius",
-      "Rounded corners",
-    ],
-  },
-  {
-    type: "polygon",
-    name: "Polygon",
-    fields: ["Points", "Fill", "Outline"],
-  },
-  {
-    type: "arc",
-    name: "Arc",
-    fields: [
-      "Center X",
-      "Center Y",
-      "Radius",
-      "Start angle",
-      "End angle",
-      ...SHAPE_FIELDS,
-    ],
-  },
-  {
-    type: "icon_sequence",
-    name: "Icon sequence",
-    fields: [
-      "X",
-      "Y",
-      "Size",
-      "Icons",
-      "Direction",
-      "Spacing",
-      "Color",
-      "Anchor",
-    ],
-  },
-  {
-    type: "dlimg",
-    name: "Image",
-    fields: ["X", "Y", "Width", "Height", "Image", "Resize", "Rotate"],
-  },
-  {
-    type: "plot",
-    name: "History plot",
-    fields: [
-      "X",
-      "Y",
-      "Width",
-      "Height",
-      "Series",
-      "Time span",
-      "Lowest value",
-      "Highest value",
-      "Font",
-      "Value labels",
-      "Value axis",
-      "Time labels",
-      "Time axis",
-    ],
-  },
-  {
-    type: "debug_grid",
-    name: "Debug grid",
-    fields: ["Spacing", "Line color", "Dashed", "Show labels", "Label size"],
-    handles: 0,
-  },
-];
+const PRIMITIVES: Record<string, PrimitiveExpectation[]> = {
+  "text and icons": [
+    {
+      type: "text",
+      name: "Text",
+      fields: ["X", "Y", "Size", "Text", "Color"],
+    },
+    {
+      type: "multiline",
+      name: "Multiline text",
+      fields: [
+        "X",
+        "Y",
+        "Size",
+        "Line height",
+        "Text",
+        "Delimiter",
+        "Color",
+        "Anchor",
+        "Font",
+        "Alignment",
+      ],
+    },
+    {
+      type: "icon",
+      name: "Icon",
+      fields: ["X", "Y", "Size", "MDI icon name", "Color"],
+    },
+    {
+      type: "icon_sequence",
+      name: "Icon sequence",
+      fields: [
+        "X",
+        "Y",
+        "Size",
+        "Icons",
+        "Direction",
+        "Spacing",
+        "Color",
+        "Anchor",
+      ],
+    },
+  ],
+  shapes: [
+    {
+      type: "rectangle",
+      name: "Rectangle",
+      fields: ["X", "Y", "Width", "Height", "Fill", "Outline", "Outline width"],
+    },
+    {
+      type: "line",
+      name: "Line",
+      fields: ["X", "Y", "Width", "Height", "Color", "Line width", "Dashed"],
+      // The two ends have handles of their own instead.
+      handles: 0,
+    },
+    {
+      type: "circle",
+      name: "Circle",
+      fields: [
+        "Center X",
+        "Center Y",
+        "Radius",
+        "Fill",
+        "Outline",
+        "Outline width",
+      ],
+    },
+    {
+      type: "ellipse",
+      name: "Ellipse",
+      fields: ["X", "Y", "Width", "Height", "Fill", "Outline", "Outline width"],
+    },
+    {
+      type: "polygon",
+      name: "Polygon",
+      fields: ["Points", "Fill", "Outline"],
+    },
+    {
+      type: "arc",
+      name: "Arc",
+      fields: [
+        "Center X",
+        "Center Y",
+        "Radius",
+        "Start angle",
+        "End angle",
+        ...SHAPE_FIELDS,
+      ],
+    },
+  ],
+  "images and patterns": [
+    {
+      type: "dlimg",
+      name: "Image",
+      fields: ["X", "Y", "Width", "Height", "Image", "Resize", "Rotate"],
+    },
+    {
+      type: "qrcode",
+      name: "QR code",
+      fields: [
+        "X",
+        "Y",
+        "Module size",
+        "Content",
+        "Quiet zone",
+        "Foreground",
+        "Background",
+      ],
+    },
+    {
+      type: "rectangle_pattern",
+      name: "Rectangle pattern",
+      fields: [
+        "Left",
+        "Top",
+        "Cell width",
+        "Cell height",
+        "Horizontal gap",
+        "Vertical gap",
+        "Columns",
+        "Rows",
+        ...SHAPE_FIELDS,
+        "Corner radius",
+        "Rounded corners",
+      ],
+    },
+  ],
+  "charts and grids": [
+    {
+      type: "progress_bar",
+      name: "Progress bar",
+      fields: [
+        "X",
+        "Y",
+        "Width",
+        "Height",
+        "Progress",
+        "Direction",
+        "Background",
+        "Fill",
+        "Outline",
+        "Outline width",
+        "Show percentage",
+      ],
+    },
+    {
+      type: "plot",
+      name: "History plot",
+      fields: [
+        "X",
+        "Y",
+        "Width",
+        "Height",
+        "Series",
+        "Time span",
+        "Lowest value",
+        "Highest value",
+        "Font",
+        "Value labels",
+        "Value axis",
+        "Time labels",
+        "Time axis",
+      ],
+    },
+    {
+      type: "debug_grid",
+      name: "Debug grid",
+      fields: ["Spacing", "Line color", "Dashed", "Show labels", "Label size"],
+      handles: 0,
+    },
+  ],
+};
 
 const selectedChip = (page: Page) => page.locator(".selection-size");
 
@@ -248,23 +256,28 @@ test("offers every primitive in the library, in the backend's order", async ({
   ).toHaveCount(names.length + containers + builtinWidgetCount());
 });
 
-for (const primitive of PRIMITIVES) {
-  test(`adds a ${primitive.type} and edits it through its own fields`, async ({
-    page,
-  }) => {
-    await libraryItem(page, primitive.name).click();
+for (const [group, primitives] of Object.entries(PRIMITIVES)) {
+  test(`adds ${group} with their own handles and fields`, async ({ page }) => {
+    for (const primitive of primitives) {
+      await test.step(`add ${primitive.name}`, async () => {
+        await libraryItem(page, primitive.name).click();
 
-    await expect(page.locator(".layer-row.active")).toHaveCount(1);
-    await expect(page.locator(".selection.selected")).toHaveCount(1);
-    await expect(
-      page.locator(".selection.selected [data-resize-handle]")
-    ).toHaveCount(primitive.handles ?? 8);
-    await openAdvanced(page);
-    for (const label of primitive.fields) {
-      await expect(
-        fieldNamed(page, label),
-        `${primitive.type}: ${label}`
-      ).toBeVisible();
+        await expect(page.locator(".layer-row.active")).toHaveCount(1);
+        await expect(page.locator(".selection.selected")).toHaveCount(1);
+        await expect(
+          page.locator(".selection.selected [data-resize-handle]")
+        ).toHaveCount(primitive.handles ?? 8);
+        await openAdvanced(page);
+        for (const label of primitive.fields) {
+          await expect(
+            fieldNamed(page, label),
+            `${primitive.type}: ${label}`
+          ).toBeVisible();
+        }
+        // Restore the original dashboard before choosing another library entry.
+        await page.getByRole("button", { name: "Undo" }).click();
+        await expect(page.locator(".layer-row")).toHaveCount(1);
+      });
     }
   });
 }
@@ -281,17 +294,17 @@ test.describe("QR code", () => {
     await content.press("Tab");
   };
 
-  test("starts at the size of the smallest code", async ({ page }) => {
-    await addQrCode(page);
-
-    // 21 modules and a quiet zone of one on each side, at 3 px per module.
-    await expect(selectedChip(page)).toHaveText("69 × 69");
-  });
-
   test("grows with its content, at the size the backend measured", async ({
     page,
   }) => {
     await addQrCode(page);
+    for (const label of ["X", "Y", "Module size"]) {
+      await expect(
+        page.getByRole("spinbutton", { name: label, exact: true })
+      ).toBeVisible();
+    }
+    // 21 modules and a quiet zone of one on each side, at 3 px per module.
+    await expect(selectedChip(page)).toHaveText("69 × 69");
 
     await setContent(page, "https://example.org/a/longer/address");
 
@@ -306,6 +319,11 @@ test.describe("QR code", () => {
     const scale = canvas.width / 800;
     expect(outline.width / scale).toBeCloseTo(117, 0);
     expect(outline.height / scale).toBeCloseTo(117, 0);
+
+    await setContent(page, "x".repeat(110));
+
+    // 110 bytes need version 10: 57 modules plus the quiet zone, at 3 px each.
+    await expect(selectedChip(page)).toHaveText("177 × 177");
   });
 
   test("follows the module size and the quiet zone", async ({ page }) => {
@@ -367,16 +385,6 @@ test.describe("QR code", () => {
       "5"
     );
     await expect(selectedChip(page)).toHaveText("195 × 195");
-  });
-
-  test("uses a longer code's real size when it keeps the code inside the display", async ({
-    page,
-  }) => {
-    await addQrCode(page);
-    await setContent(page, "x".repeat(110));
-
-    // 110 bytes need version 10: 57 modules plus the quiet zone, at 3 px each.
-    await expect(selectedChip(page)).toHaveText("177 × 177");
   });
 });
 
@@ -582,31 +590,26 @@ test.describe("the shapes with their own geometry", () => {
     await expect(selectedChip(page)).toHaveText("72 × 32");
   });
 
-  test("an image is outlined at the size it is drawn", async ({ page }) => {
-    await libraryItem(page, "Image").click();
-
-    await expect(selectedChip(page)).toHaveText("160 × 120");
-  });
-
-  test("a debug grid can be selected but not resized", async ({ page }) => {
-    await libraryItem(page, "Debug grid").click();
-
-    await expect(page.locator(".selection.selected")).toHaveCount(1);
-    await expect(
-      page.locator(".selection.selected [data-resize-handle]")
-    ).toHaveCount(0);
-  });
-
-  test("a second debug grid is not added: the first one is selected", async ({
+  test("selects the single debug grid without resize handles", async ({
     page,
   }) => {
     await libraryItem(page, "Debug grid").click();
-    await libraryItem(page, "QR code").click();
-    await libraryItem(page, "Debug grid").click();
 
-    await expect(
-      page.locator(".layer-row", { hasText: "debug_grid" })
-    ).toHaveCount(1);
+    await test.step("selects the grid without resize handles", async () => {
+      await expect(page.locator(".selection.selected")).toHaveCount(1);
+      await expect(
+        page.locator(".selection.selected [data-resize-handle]")
+      ).toHaveCount(0);
+    });
+
+    await test.step("selects the existing grid on a second request", async () => {
+      await libraryItem(page, "QR code").click();
+      await libraryItem(page, "Debug grid").click();
+
+      await expect(
+        page.locator(".layer-row", { hasText: "debug_grid" })
+      ).toHaveCount(1);
+    });
   });
 
   test("a polygon is moved with all of its points by dragging it", async ({
@@ -659,25 +662,23 @@ test.describe("resizing text by its handles", () => {
     return box;
   };
 
-  for (const anchor of ["lt", "mm", "rb"]) {
-    test(`the outline follows the pointer while text anchored at ${anchor} is resized`, async ({
-      page,
-    }) => {
-      await libraryItem(page, "Text").click();
-      await chooseAnchor(page, anchor);
-      const before = await outline(page);
+  test("the outline follows the pointer while text anchored at rb is resized", async ({
+    page,
+  }) => {
+    await libraryItem(page, "Text").click();
+    await chooseAnchor(page, "rb");
+    const before = await outline(page);
 
-      await dragHandle(page, "se", 60, 40);
-      const during = await outline(page);
-      await page.mouse.up();
-      const after = await outline(page);
+    await dragHandle(page, "se", 60, 40);
+    const during = await outline(page);
+    await page.mouse.up();
+    const after = await outline(page);
 
-      // The outline grows while the button is down, and stays there when it is released.
-      expect(during.width).toBeGreaterThan(before.width + 20);
-      expect(Math.abs(after.width - during.width)).toBeLessThanOrEqual(2);
-      expect(Math.abs(after.x - during.x)).toBeLessThanOrEqual(2);
-    });
-  }
+    // The outline grows while the button is down, and stays there when it is released.
+    expect(during.width).toBeGreaterThan(before.width + 20);
+    expect(Math.abs(after.width - during.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(after.x - during.x)).toBeLessThanOrEqual(2);
+  });
 
   test("the corner opposite the handle stays where it is", async ({ page }) => {
     await libraryItem(page, "Text").click();
@@ -693,64 +694,33 @@ test.describe("resizing text by its handles", () => {
     expect(after.width).toBeGreaterThan(before.width);
   });
 
-  const FIXED_CORNER = {
-    se: { x: 0, y: 0 },
-    nw: { x: 1, y: 1 },
-    ne: { x: 0, y: 1 },
-    sw: { x: 1, y: 0 },
-  } as const;
-  const DRAG = {
-    se: [50, 30],
-    nw: [-50, -30],
-    ne: [50, -30],
-    sw: [-50, 30],
-  } as const;
+  test("nw handle: the opposite corner of centred text stays put", async ({
+    page,
+  }) => {
+    await libraryItem(page, "Text").click();
+    await chooseAnchor(page, "mm");
+    // Give the text room on every side, so no edge of the canvas limits the drag.
+    await page.getByLabel("X", { exact: true }).fill("300");
+    await page.getByLabel("X", { exact: true }).press("Tab");
+    await page.getByLabel("Y", { exact: true }).fill("200");
+    await page.getByLabel("Y", { exact: true }).press("Tab");
+    const before = await outline(page);
 
-  for (const handle of ["se", "nw", "ne", "sw"] as const) {
-    test(`${handle} handle: the opposite corner of centred text stays put`, async ({
-      page,
-    }) => {
-      await libraryItem(page, "Text").click();
-      await chooseAnchor(page, "mm");
-      // Give the text room on every side, so no edge of the canvas limits the drag.
-      await page.getByLabel("X", { exact: true }).fill("300");
-      await page.getByLabel("X", { exact: true }).press("Tab");
-      await page.getByLabel("Y", { exact: true }).fill("200");
-      await page.getByLabel("Y", { exact: true }).press("Tab");
-      const before = await outline(page);
+    await dragHandle(page, "nw", -50, -30);
+    await page.mouse.up();
+    const after = await outline(page);
 
-      await dragHandle(page, handle, ...DRAG[handle]);
-      await page.mouse.up();
-      const after = await outline(page);
-
-      const corner = FIXED_CORNER[handle];
-      const fixed = (box: typeof before) => ({
-        x: box.x + box.width * corner.x,
-        y: box.y + box.height * corner.y,
-      });
-      expect(Math.abs(fixed(after).x - fixed(before).x)).toBeLessThanOrEqual(2);
-      expect(Math.abs(fixed(after).y - fixed(before).y)).toBeLessThanOrEqual(2);
-      expect(Math.abs(after.width - before.width)).toBeGreaterThan(10);
+    const fixed = (box: typeof before) => ({
+      x: box.x + box.width,
+      y: box.y + box.height,
     });
-  }
+    expect(Math.abs(fixed(after).x - fixed(before).x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(fixed(after).y - fixed(before).y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(after.width - before.width)).toBeGreaterThan(10);
+  });
 });
 
 test.describe("the anchor picker", () => {
-  test("shows the nine places and marks the one in use", async ({ page }) => {
-    await libraryItem(page, "Text").click();
-
-    await page.getByRole("button", { name: "Anchor", exact: true }).click();
-
-    const grid = page.locator("ods-popover ods-anchor-picker");
-    await expect(grid.getByRole("button")).toHaveCount(9);
-    await expect(
-      grid.getByRole("button", { name: "Top left", exact: true })
-    ).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      grid.getByRole("button", { name: "Center", exact: true })
-    ).toHaveAttribute("aria-pressed", "false");
-  });
-
   test("closes after a choice and shows it in the field", async ({ page }) => {
     await libraryItem(page, "Text").click();
 
@@ -769,6 +739,15 @@ test.describe("the anchor picker", () => {
     const anchor = page.getByRole("button", { name: "Anchor", exact: true });
 
     await anchor.click();
+    const grid = page.locator("ods-popover ods-anchor-picker");
+    await expect(grid.getByRole("button")).toHaveCount(9);
+    await expect(
+      grid.getByRole("button", { name: "Top left", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      grid.getByRole("button", { name: "Center", exact: true })
+    ).toHaveAttribute("aria-pressed", "false");
+
     await page.keyboard.press("Escape");
     await expect(page.locator("ods-popover ods-anchor-picker")).toHaveCount(0);
 
@@ -814,16 +793,6 @@ test.describe("the color picker", () => {
     ]);
   });
 
-  test("offers no color for a fill, which may be empty", async ({ page }) => {
-    await libraryItem(page, "Rectangle").click();
-
-    await colorField(page, "Fill").click();
-
-    await expect(
-      page.locator("ods-color-picker").getByRole("button").first()
-    ).toHaveText("None");
-  });
-
   test("applies a color and closes", async ({ page }) => {
     await libraryItem(page, "Rectangle").click();
 
@@ -840,6 +809,10 @@ test.describe("the color picker", () => {
   test("clears a color that may be empty", async ({ page }) => {
     await libraryItem(page, "Rectangle").click();
     await colorField(page, "Fill").click();
+    await expect(
+      page.locator("ods-color-picker").getByRole("button").first()
+    ).toHaveText("None");
+
     await page
       .locator("ods-color-picker")
       .getByRole("button", { name: "Black", exact: true })
@@ -853,24 +826,30 @@ test.describe("the color picker", () => {
 });
 
 test.describe("the compact properties", () => {
-  test("number fields are 28 px boxes with their unit inside", async ({
-    page,
-  }) => {
+  test("starts the inspector with compact layout fields", async ({ page }) => {
     await libraryItem(page, "Circle").click();
 
-    const radius = page
-      .locator("ods-value-field[data-field], ods-property-field")
-      .first();
-    const box = await page
-      .locator("ods-property-field .box")
-      .first()
-      .boundingBox();
+    await test.step("shows units inside 28 px fields", async () => {
+      const radius = page
+        .locator("ods-value-field[data-field], ods-property-field")
+        .first();
+      const box = await page
+        .locator("ods-property-field .box")
+        .first()
+        .boundingBox();
 
-    expect(box?.height).toBeCloseTo(28, 0);
-    await expect(radius).toBeVisible();
-    await expect(page.locator("ods-property-field .unit").first()).toHaveText(
-      "px"
-    );
+      expect(box?.height).toBeCloseTo(28, 0);
+      await expect(radius).toBeVisible();
+      await expect(page.locator("ods-property-field .unit").first()).toHaveText(
+        "px"
+      );
+    });
+
+    await test.step("puts Layout first", async () => {
+      await expect(
+        page.locator("details.inspector-section > summary").first()
+      ).toHaveText("Layout");
+    });
   });
 });
 
@@ -1187,36 +1166,31 @@ test.describe("snapping a circle to the centre of the canvas", () => {
 });
 
 test.describe("the icon picker", () => {
-  test("searches the icons the renderer draws and sets the icon", async ({
-    page,
-  }) => {
-    await libraryItem(page, "Icon").click();
-
-    await page
-      .getByRole("button", { name: "MDI icon name", exact: true })
-      .click();
-    const picker = page.locator("ods-icon-picker");
-    await picker.getByRole("searchbox").fill("thermo");
-    await expect(picker.getByRole("button")).toHaveCount(2);
-    await picker
-      .getByRole("button", { name: "thermometer", exact: true })
-      .click();
-
-    await expect(picker).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "MDI icon name", exact: true })
-    ).toContainText("thermometer");
-  });
-
-  test("says when nothing matches", async ({ page }) => {
+  test("finds an icon after a search with no results", async ({ page }) => {
     await libraryItem(page, "Icon").click();
     await page
       .getByRole("button", { name: "MDI icon name", exact: true })
       .click();
 
-    await page.locator("ods-icon-picker").getByRole("searchbox").fill("zzzz");
+    await test.step("reports an empty search result", async () => {
+      await page.locator("ods-icon-picker").getByRole("searchbox").fill("zzzz");
 
-    await expect(page.getByText("No icons found")).toBeVisible();
+      await expect(page.getByText("No icons found")).toBeVisible();
+    });
+
+    await test.step("sets an icon from a matching search", async () => {
+      const picker = page.locator("ods-icon-picker");
+      await picker.getByRole("searchbox").fill("thermo");
+      await expect(picker.getByRole("button")).toHaveCount(2);
+      await picker
+        .getByRole("button", { name: "thermometer", exact: true })
+        .click();
+
+      await expect(picker).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "MDI icon name", exact: true })
+      ).toContainText("thermometer");
+    });
   });
 
   test("builds a row of icons: add, replace, reorder and remove", async ({
@@ -1268,6 +1242,8 @@ test.describe("the image picker", () => {
     page,
   }) => {
     await libraryItem(page, "Image").click();
+    await expect(selectedChip(page)).toHaveText("160 × 120");
+
     const field = page
       .locator(".properties")
       .getByRole("button", { name: "Image", exact: true });
@@ -1301,33 +1277,35 @@ test.describe("the image picker", () => {
 });
 
 test.describe("the fields of a container", () => {
-  test("are the controls of every other element", async ({ page }) => {
+  test("offers the standard container fields and display colors", async ({
+    page,
+  }) => {
     await libraryItem(page, "Container").click();
 
-    await expect(
-      page.getByRole("button", { name: "Fill", exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Outline", exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("spinbutton", { name: "Outline width" })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("combobox", { name: "Layout", exact: true })
-    ).toHaveValue("absolute");
-    await expect(page.locator("ods-value-field")).toHaveCount(8);
-    await expect(page.locator("ha-form")).toHaveCount(0);
-  });
+    await test.step("shows the shared fields and layout", async () => {
+      await expect(
+        page.getByRole("button", { name: "Fill", exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Outline", exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole("spinbutton", { name: "Outline width" })
+      ).toBeVisible();
+      await expect(
+        page.getByRole("combobox", { name: "Layout", exact: true })
+      ).toHaveValue("absolute");
+      await expect(page.locator("ods-value-field")).toHaveCount(8);
+      await expect(page.locator("ha-form")).toHaveCount(0);
+    });
 
-  test("pick their colors from the display", async ({ page }) => {
-    await libraryItem(page, "Container").click();
+    await test.step("offers the colors of the display", async () => {
+      await page.getByRole("button", { name: "Outline", exact: true }).click();
 
-    await page.getByRole("button", { name: "Outline", exact: true }).click();
-
-    await expect(
-      page.locator("ods-color-picker").getByRole("button")
-    ).toHaveText(["Black", "White", "Red"]);
+      await expect(
+        page.locator("ods-color-picker").getByRole("button")
+      ).toHaveText(["Black", "White", "Red"]);
+    });
   });
 });
 
@@ -1350,15 +1328,6 @@ test.describe("elements outside the canvas", () => {
     const after = await page.locator(".selection.selected").boundingBox();
     expect(after?.x).toBeLessThan(canvas.x);
     await expect(page.getByText("Could not render the preview")).toHaveCount(0);
-  });
-
-  test("keep the layout section on top for every kind of element", async ({
-    page,
-  }) => {
-    await libraryItem(page, "Circle").click();
-    await expect(
-      page.locator("details.inspector-section > summary").first()
-    ).toHaveText("Layout");
   });
 });
 

@@ -505,6 +505,8 @@ export const strings = {
       problems: {
         no_normal_dashboard:
           "This display has no usual dashboard to go back to. Choose one above.",
+        no_list:
+          "This display uses no list of dashboards, so there is no next or previous one.",
         trigger_missing:
           "Something that starts this rule is no longer in Home Assistant. Add it again, or choose something else that starts the rule.",
         dashboard_unknown:
@@ -609,6 +611,10 @@ export const strings = {
       anEntityChanged: "an entity changed",
       ruleStarted: (name: string): string => `the rule “${name}” started`,
       ruleEnded: (name: string): string => `the rule “${name}” was over`,
+      ruleWentOn: (name: string): string =>
+        `the rule “${name}” went to the next dashboard`,
+      ruleWentBack: (name: string): string =>
+        `the rule “${name}” went to the previous dashboard`,
       /** `time` is empty if nobody knows it. */
       resent: (time: string): string =>
         time
@@ -628,6 +634,8 @@ export const strings = {
         chosen: `this dashboard was chosen or “${keepUpToDate}” was turned on`,
         returned: "the display showed another picture before",
         turn: "it was its turn in the list of the display",
+        next: "a rule went to the next dashboard",
+        previous: "a rule went to the previous dashboard",
         retry: "the last try did not work",
         margins: "the margins of the display were changed",
         rule: "a rule started",

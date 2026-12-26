@@ -246,39 +246,57 @@ test("a damaged rule can only be deleted, and others work", async ({
   });
 });
 
-for (const [problem, text] of [
-  ["no_normal_dashboard", "This display has no usual dashboard to go back to."],
-  ["invalid_trigger", "Home Assistant says: “expected a time”"],
-  ["trigger_missing", "is no longer in Home Assistant"],
-  ["dashboard_unknown", "so this rule has no dashboard to show."],
-  ["dashboard_draft", "The dashboard is a draft."],
-  ["dashboard_broken", "The dashboard is broken."],
-  ["display_size", "The dashboard has another size than the display."],
-  [
-    "too_often",
-    "Ignored until 18:40, because it wanted to change the display 12 times in an hour.",
+const ruleProblems: Record<string, string[][]> = {
+  "shows problems with the dashboard named by a rule": [
+    [
+      "no_normal_dashboard",
+      "This display has no usual dashboard to go back to.",
+    ],
+    ["dashboard_unknown", "so this rule has no dashboard to show."],
+    ["dashboard_draft", "The dashboard is a draft."],
+    ["dashboard_broken", "The dashboard is broken."],
+    ["display_size", "The dashboard has another size than the display."],
   ],
-  ["from_the_future", "Reload the page."],
-] as const) {
-  test(`a problem stands in its row: ${problem}`, async ({ page }) => {
-    await openRules(page, [
-      {
-        ...LAUNDRY,
-        problem,
-        ...(problem === "invalid_trigger" && {
-          problemText: "expected a time",
-        }),
-        ...(problem === "too_often" && {
-          ignoredUntil: "2026-12-24T18:40:00+00:00",
-        }),
-      },
-      MORNING,
-    ]);
+  "shows trigger problems, rate limits and unknown rule errors": [
+    ["invalid_trigger", "Home Assistant says: “expected a time”"],
+    ["trigger_missing", "is no longer in Home Assistant"],
+    [
+      "too_often",
+      "Ignored until 18:40, because it wanted to change the display 12 times in an hour.",
+    ],
+    ["from_the_future", "Reload the page."],
+  ],
+};
+for (const [description, problems] of Object.entries(ruleProblems)) {
+  test(description, async ({ page }) => {
+    await openDisplays(page);
+    for (const [problem, text] of problems) {
+      await test.step(problem, async () => {
+        await setRules(
+          page,
+          [
+            {
+              ...LAUNDRY,
+              problem,
+              ...(problem === "invalid_trigger" && {
+                problemText: "expected a time",
+              }),
+              ...(problem === "too_often" && {
+                ignoredUntil: "2026-12-24T18:40:00+00:00",
+              }),
+            },
+            MORNING,
+          ],
+          { schedule: KEPT }
+        );
+        await expect(title(page)).toBeVisible();
 
-    await expect(rule(page, "Washing machine")).toContainText(text);
-    await expect(rule(page, "Washing machine")).not.toContainText(problem);
-    await expect(rule(page, "Morning").getByRole("alert")).toHaveCount(0);
-    await expect(turn(page, "Washing machine")).toBeEnabled();
+        await expect(rule(page, "Washing machine")).toContainText(text);
+        await expect(rule(page, "Washing machine")).not.toContainText(problem);
+        await expect(rule(page, "Morning").getByRole("alert")).toHaveCount(0);
+        await expect(turn(page, "Washing machine")).toBeEnabled();
+      });
+    }
   });
 }
 
@@ -409,35 +427,39 @@ test("a rule that shows the usual dashboard needs no way back", async ({
   await expect(end(page)).toHaveCount(0);
 });
 
-for (const [usual, dashboard, text] of [
-  ["none", null, "Choose a usual dashboard to end this rule."],
-  [
-    "a draft",
-    "draft",
-    "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
-  ],
-  [
-    "a deleted one",
-    "gone",
-    "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
-  ],
-] as const) {
-  test(`without a usual dashboard to go back to: ${usual}`, async ({
-    page,
-  }) => {
-    await openRules(page, [LAUNDRY], {
-      running: RUNNING,
-      schedule: dashboard && { ...KEPT, dashboardId: dashboard },
-    });
-    await expect(state(page)).toHaveText("Weather until 18:30");
-    await expect(section(page)).toContainText(text);
-    await expect(end(page)).toHaveCount(0);
+test("explains when the usual dashboard is unavailable and offers a way back once restored", async ({
+  page,
+}) => {
+  await openDisplays(page);
+  for (const [usual, dashboard, text] of [
+    ["none", null, "Choose a usual dashboard to end this rule."],
+    [
+      "a draft",
+      "draft",
+      "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
+    ],
+    [
+      "a deleted one",
+      "gone",
+      "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
+    ],
+  ] as const) {
+    await test.step(usual, async () => {
+      await setRules(page, [LAUNDRY], {
+        running: RUNNING,
+        schedule: dashboard && { ...KEPT, dashboardId: dashboard },
+      });
+      await expect(title(page)).toBeVisible();
+      await expect(state(page)).toHaveText("Weather until 18:30");
+      await expect(section(page)).toContainText(text);
+      await expect(end(page)).toHaveCount(0);
 
-    await changeDisplay(page, "hallway", { schedule: KEPT });
-    await expect(end(page)).toBeVisible();
-    await expect(section(page)).not.toContainText(text);
-  });
-}
+      await changeDisplay(page, "hallway", { schedule: KEPT });
+      await expect(end(page)).toBeVisible();
+      await expect(section(page)).not.toContainText(text);
+    });
+  }
+});
 
 test("all times are those of Home Assistant", async ({ page }) => {
   const hint = "These times are those of Home Assistant.";

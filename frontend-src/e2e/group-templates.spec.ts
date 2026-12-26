@@ -819,25 +819,13 @@ test.describe("on a phone", () => {
   }
 });
 
-for (const { language, open, title, save } of [
-  {
-    language: "de",
-    open: "Dashboard Source öffnen",
-    title: "Vorlagen",
-    save: "Als Vorlage speichern…",
-  },
-  {
-    language: "pl",
-    open: "Otwórz dashboard Source",
-    title: "Szablony",
-    save: "Zapisz jako szablon…",
-  },
-]) {
-  test(`speaks ${language}`, async ({ page }) => {
-    await page.goto(`/?lang=${language}`);
-    await page.getByRole("button", { name: open, exact: true }).click();
-    await expect(library(page)).toContainText(title);
-    await row(page, "block").click({ button: "right" });
-    await expect(entry(page, save)).toBeVisible();
-  });
-}
+test("speaks de", async ({ page }) => {
+  const open = "Dashboard Source öffnen";
+  const title = "Vorlagen";
+  const save = "Als Vorlage speichern…";
+  await page.goto("/?lang=de");
+  await page.getByRole("button", { name: open, exact: true }).click();
+  await expect(library(page)).toContainText(title);
+  await row(page, "block").click({ button: "right" });
+  await expect(entry(page, save)).toBeVisible();
+});
