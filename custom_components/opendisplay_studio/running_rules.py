@@ -481,9 +481,10 @@ class RunningRules:
         """Forget earlier starts of a rule that the user has made another one since."""
         if owner in self._ran:
             self._ran[owner] = [
-                (one, rule)
-                for one, rule in self._ran[owner]
-                if self._find_rule(owner, one.rule_id) == rule
+                (one, before)
+                for one, before in self._ran[owner]
+                if (rule := self._find_rule(owner, one.rule_id)) is not None
+                and rule.runs_like(before)
             ]
         ignored = self._ignored_starts.get(owner)
         if ignored is None:
@@ -788,8 +789,13 @@ class RunningRules:
         if change is not None and is_overtaken(change, latest):
             change = None
         wanted = replace(wanted, is_return=is_return)
+        # Somebody who presses its button again wants the data of now.
+        again = (
+            wanted if wanted.is_press and not self._was_just_drawn(device_id) else None
+        )
         if shown is None or shown.dashboard_id != target.dashboard_id:
-            return new_change(wanted, target.dashboard_id, latest)
+            # The picture may still be there from before the rule was over.
+            return new_change(wanted, target.dashboard_id, latest) or again
         if change is not None:
             # It is still on its way. The new start makes it newer, and never slower.
             # But only a press is another attempt after a failure.
@@ -805,9 +811,7 @@ class RunningRules:
             latest is not None and latest.origin in OTHERS and not latest.has_failed
         )
         if not is_on_its_way and not self._showing(device_id).is_of_others:
-            # Somebody who presses its button again wants the data of now.
-            is_wanted = wanted.is_press and not self._was_just_drawn(device_id)
-            return wanted if is_wanted else None
+            return again
         return new_change(wanted, target.dashboard_id, latest)
 
     def _was_just_drawn(self, device_id: str) -> bool:

@@ -149,10 +149,16 @@ def with_started(
     It runs only once. If it has no end, the earlier ones without an end are gone,
     because nobody could get back to them.
     """
-    others = [one for one in running if one.rule_id != new.rule_id]
-    # After the clock went back, several may have started at the same moment.
-    started = sorted([*others, new], key=lambda one: (one.started_at, one.asked))
-    # A start that was missed may be older than what runs.
+    started = [one for one in running if one.rule_id != new.rule_id]
+    # A start that was missed may be older than what runs. After the clock went back,
+    # several may have started at the same moment, but their order stays.
+    moment = (new.started_at, new.asked)
+    later = (
+        place
+        for place, one in enumerate(started)
+        if (one.started_at, one.asked) > moment
+    )
+    started.insert(next(later, len(started)), new)
     newest = [one for one in started if _stays(one, find_rule)][-1:]
     return tuple(one for one in started if one in newest or not _stays(one, find_rule))
 

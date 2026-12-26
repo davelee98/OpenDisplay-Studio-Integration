@@ -159,6 +159,17 @@ def test_the_newest_that_is_not_over_is_shown(seed: int) -> None:
         assert target.is_normal == (expected == "N")
 
 
+def test_a_start_does_not_change_the_order_of_the_others() -> None:
+    """After the clock went back, all of them started at the same moment."""
+    rules = {name: rule(name, 60) for name in "KLC"}
+    running = (Running("K", at(1), asked=7), Running("L", at(1), asked=5))
+
+    later = with_started(running, Running("C", at(3), asked=9), rules.get)
+    assert [one.rule_id for one in later] == ["K", "L", "C"]
+    earlier = with_started(running, Running("C", at(0), asked=9), rules.get)
+    assert [one.rule_id for one in earlier] == ["C", "K", "L"]
+
+
 def _newest(
     rules: dict[str, Rule], starts: dict[str, datetime], now: datetime, hidden: set[str]
 ) -> str:

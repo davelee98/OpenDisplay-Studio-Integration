@@ -375,8 +375,4 @@ def _may_run_now(before: Rule | None, now: Rule) -> bool:
     """Return whether a rule that was saved may have begun today already."""
     if not now.has_end:
         return False
-    return before is None or (before.triggers, before.for_minutes, before.until) != (
-        now.triggers,
-        now.for_minutes,
-        now.until,
-    )
+    return before is None or not now.runs_like(before)

@@ -426,6 +426,32 @@ class TestAButton:
         # The picture of the last ones is ten seconds newer.
         assert [name for _, name in wall.times] == ["N", "G", "G"]
 
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("is_paused", [True, False], ids=["pause", "late timer"])
+    async def test_its_picture_is_still_there_but_the_rule_is_over(
+        self, wall: Wall, *, is_paused: bool
+    ) -> None:
+        await wall.show_normal(quietHours=QUIET, longestMinutes=1440)
+        wall.hass.states.async_set(button_of("L"), "unknown")
+        await wall.add("L", 10)
+        await wall.until(10)
+        await wall.fire("L")
+        await wall.until(15)
+        if is_paused:
+            await wall.pause(HOUR)
+            await wall.until(25)
+        else:
+            go_to(wall, 25)
+        await wall.fire("L", is_press=True)
+        if is_paused:
+            assert wall.times[-1] == (10, "L")
+            await wall.until(30)
+            await wall.resume()
+        await wall.until(40)
+
+        drawn = 30 if is_paused else 25
+        assert wall.times[1:] == [(10, "L"), (drawn, "L"), (35, "N")]
+
     def test_a_trigger_without_a_state(self) -> None:
         pressed = {"trigger": {"entity_id": "button.bell"}}
         assert rule_triggers.press_in(pressed) == "pressed"
@@ -673,6 +699,30 @@ class TestTooOften:
         await wall.until(2 * HOUR)
 
         assert (wall.target, wall.times[-1]) == ("H", (106, "H"))
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_the_clock_goes_back_after_it_was_made_up_for(
+        self, wall: Wall, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """What ran on top stays there when another rule comes and goes."""
+        monkeypatch.setattr(rule_limit, "MOST_CHANGES", 1)
+        for name in "GH":
+            await wall.add(name, is_urgent=True)
+        await wall.add("L", 300)
+        await wall.add("C", 5)
+        for minute, name in [(2, "H"), (3, "G"), (4, "L"), (5, "H"), (20, "L")]:
+            await wall.until(minute)
+            await wall.fire(name)
+        await wall.until(70)
+        assert wall.target == "L"
+        [below, _] = wall.studio.running_rules._running[wall.hall]
+        assert below.rule_id == wall.rules["H"].id
+        go_to(wall, 1)
+        await wall.until(3)
+        await wall.fire("C")
+        await wall.until(20)
+
+        assert (wall.target, wall.times[-2:]) == ("L", [(3, "C"), (8, "L")])
 
     @pytest.mark.usefixtures("uploads")
     async def test_another_one_that_ran_meanwhile_is_over(
@@ -1291,6 +1341,30 @@ class TestWhatWasMissed:
 
         # A person has sent it after the rule began, so it stays at its end too.
         assert (wall.target, wall.times[-1]) == ("N", (31, "X"))
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_it_is_renamed_before_that_is_made_up_for(
+        self, wall: Wall, problems: Problems, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """M was shown at 10:30, so it only lasts longer, and X stays."""
+        await wall.show_normal(quietHours=QUIET, longestMinutes=1440)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("M", 15, triggers=at_time(20, 30))
+        await wall.until(22)
+        await wall.send("X")
+        # Its triggers take a while.
+        monkeypatch.setattr(RunningRules, "note_watched", lambda *_, **__: None)
+        monkeypatch.setattr(wall.studio.armed_rules, "_make_up", lambda *_: None)
+        await be_off(wall, problems, 25, 40)
+        renamed = replace(wall.rules["M"], name="Morning")
+        await wall.studio.schedules.async_replace_rule(
+            wall.hall, "Hall", renamed.id, renamed
+        )
+        await wall.home.settle()
+        await wall.start("M", at=at(30))
+        await wall.until(41)
+
+        assert (wall.target, wall.times[-1]) == ("M", (22, "X"))
 
     @pytest.mark.usefixtures("uploads")
     async def test_studio_was_not_loaded(self, wall: Wall) -> None:
