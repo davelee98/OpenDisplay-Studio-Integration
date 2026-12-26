@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     WIDGET_API,
     WIDGET_ID_PATTERN,
     check_pick_field,
+    package_path,
 )
 
 OUTPUT = Path("examples/widgets/hello_world/widget.schema.json")
@@ -40,6 +41,11 @@ LEAF_RULES: dict[Any, dict[str, Any]] = {
         "type": "string",
         "pattern": VERSION_PATTERN.pattern,
         "maxLength": MAX_VERSION_LENGTH,
+    },
+    # Not absolute, also not on Windows, without `..` and without a backslash.
+    package_path: {
+        "type": "string",
+        "pattern": r"^(?!/|.:|(?:.*/)?\.\.(?:/|$))[^\\]*$",
     },
     FIELD_SCHEMA["key"]: {"type": "string", "pattern": KEY_PATTERN.pattern},
     FIELD_SCHEMA["selector"]: {

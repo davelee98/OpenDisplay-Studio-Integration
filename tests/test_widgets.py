@@ -26,7 +26,10 @@ from custom_components.opendisplay_studio.dashboards import (
 )
 from custom_components.opendisplay_studio.group_templates import GroupTemplates
 from custom_components.opendisplay_studio.validation import DashboardValidationError
-from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
+from custom_components.opendisplay_studio.widget_reload import (
+    WidgetReloads,
+    async_reload_widgets,
+)
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -643,6 +646,7 @@ async def test_reloading_swaps_the_registry_for_every_user(
         widgets=DEFAULT_REGISTRY,
         dashboards=dashboards,
         group_templates=GroupTemplates(hass, DEFAULT_REGISTRY),
+        widget_reloads=WidgetReloads(),
     )
     installed = Path(hass.config.path(DOMAIN, "widgets"))
     package(

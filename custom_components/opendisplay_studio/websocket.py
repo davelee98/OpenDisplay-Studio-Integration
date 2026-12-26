@@ -56,8 +56,7 @@ from .websocket_sends import async_register_send_commands
 from .websocket_starters import async_register_starter_commands
 from .websocket_templates import async_register_template_commands
 from .websocket_thumbnails import async_register_thumbnail_commands
-from .websocket_widgets import async_register_widget_commands
-from .widget_reload import async_reload_widgets
+from .websocket_widgets import async_register_widget_commands, widget_catalog
 from .widgets import WidgetRegistry
 
 ERROR_CODES: Final[dict[type[Exception], str]] = {
@@ -79,12 +78,6 @@ VERSION_ERRORS: Final = (
 
 def _store(hass: HomeAssistant) -> DashboardStore:
     return cast("DashboardStore", hass.data[DOMAIN].dashboards)
-
-
-def _library(hass: HomeAssistant) -> dict[str, Any]:
-    """Return the dashboards that can be used, and what is wrong with the others."""
-    store = _store(hass)
-    return {"dashboards": store.list(), "brokenDashboards": store.broken()}
 
 
 def _widgets(hass: HomeAssistant) -> WidgetRegistry:
@@ -146,9 +139,7 @@ async def websocket_bootstrap(
             "dashboardLanguages": await hass.async_add_executor_job(
                 dashboard_languages
             ),
-            **_library(hass),
-            "widgets": _widgets(hass).definitions(msg["language"]),
-            "widgetErrors": [error.as_dict() for error in _widgets(hass).errors],
+            **widget_catalog(hass, msg["language"]),
             "primitives": DEFAULT_PRIMITIVES.localized(msg["language"]),
             "fonts": await async_describe_fonts(hass),
             "layoutLimits": LAYOUT_LIMITS,
@@ -539,31 +530,6 @@ async def websocket_send_to_device(
     )
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "opendisplay_studio/reload_widgets",
-        vol.Optional("language", default="en"): str,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def websocket_reload_widgets(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict[str, Any],
-) -> None:
-    """Load the widget packages again; return the catalog and the dashboards."""
-    registry = await async_reload_widgets(hass)
-    connection.send_result(
-        msg["id"],
-        {
-            "widgets": registry.definitions(msg["language"]),
-            "widgetErrors": [error.as_dict() for error in registry.errors],
-            **_library(hass),
-        },
-    )
-
-
 def _devices_with_margins(hass: HomeAssistant) -> list[dict[str, Any]]:
     settings = hass.data[DOMAIN].display_settings
     return [
@@ -825,7 +791,6 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_preview_sending)
     websocket_api.async_register_command(hass, websocket_send_to_device)
     websocket_api.async_register_command(hass, websocket_bootstrap)
-    websocket_api.async_register_command(hass, websocket_reload_widgets)
     websocket_api.async_register_command(hass, websocket_create_dashboard)
     websocket_api.async_register_command(hass, websocket_update_dashboard)
     websocket_api.async_register_command(hass, websocket_get_dashboard)

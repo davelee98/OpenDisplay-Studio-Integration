@@ -79,6 +79,16 @@ describe("studio API", () => {
     ]);
   });
 
+  it("lists the widgets without loading them, in the same language", async () => {
+    const reply = { widgets: [], widgetErrors: [] };
+    const { hass, messages } = fakeHass(reply);
+
+    expect(await api.listWidgets(hass)).toBe(reply);
+    expect(messages).toEqual([
+      { type: "opendisplay_studio/list_widgets", language: "en" },
+    ]);
+  });
+
   it("converts widgets and returns the answers in the same order", async () => {
     const { widget } = widgetItem();
     const answers = [{ widget: { ...widget, version: "2.0.0" } }];

@@ -115,6 +115,8 @@ that is already taken is rejected. Every package loads on its own: a broken one 
 reported in the Library and skipped. **Reload widgets** (Library button, the WebSocket
 command `opendisplay_studio/reload_widgets`, or the action
 `opendisplay_studio.reload_widgets`) loads them again without restarting Home Assistant.
+Every open panel gets the new widgets. `renderer` and `provider` in `widget.yml` have to be
+paths inside the folder of the package; otherwise the package is reported and nothing of it runs.
 
 Packages are Python code that runs inside Home Assistant. Only files an administrator
 places in the config folder are loaded; the panel can neither upload nor download one. The backend

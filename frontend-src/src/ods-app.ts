@@ -215,6 +215,7 @@ import {
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { keepInReach, snapToGrid, workingArea } from "./geometry";
 import { canvasFrames } from "./canvas-frames";
+import { CatalogWatch } from "./catalog-watch";
 import {
   movedBy,
   moveOutOfLayout,
@@ -316,6 +317,7 @@ import type {
   Starter,
   StudioItem,
   WidgetLoadError,
+  WidgetCatalog,
   WidgetConfig,
   WidgetDefinition,
   WidgetItem,
@@ -332,6 +334,8 @@ import {
   type YamlDraft,
   type YamlProblem,
 } from "./yaml-draft";
+import { sortedJson } from "./sorted-json";
+import { UserActivity } from "./user-activity";
 import { WidgetVersions } from "./widget-versions";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
@@ -816,6 +820,14 @@ export class OdsApp extends LitElement {
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
   private readonly focusSource = new FocusSource(this);
   private readonly templates = new TemplateLibrary(this);
+  private readonly activity = new UserActivity(this);
+  /** Reloads that this panel asked for and that are not answered yet. */
+  private reloadsAsked = 0;
+  private readonly catalog = new CatalogWatch(this, {
+    isBusy: () =>
+      this.reloadsAsked > 0 || this.hasDialog || this.activity.isUnderWay,
+    take: (catalog) => this.takeCatalog(catalog),
+  });
   private readonly studioWidth = new StudioWidth(this, (isNarrow) =>
     this.onNarrowChange(isNarrow)
   );
@@ -1013,10 +1025,7 @@ export class OdsApp extends LitElement {
     this.error = "";
     try {
       const data = await api.bootstrap(hass);
-      this.dashboards = data.dashboards;
-      this.brokenDashboards = data.brokenDashboards;
-      this.useWidgets(data.widgets);
-      this.widgetErrors = data.widgetErrors;
+      this.useCatalog(data);
       this.primitives = data.primitives;
       rememberFonts(data.fonts);
       this.layoutLimits = data.layoutLimits;
@@ -5069,31 +5078,70 @@ export class OdsApp extends LitElement {
 
   private async reloadWidgets(): Promise<void> {
     if (!this.hass) return;
+    this.reloadsAsked += 1;
     try {
       const result = await api.reloadWidgets(this.hass);
-      this.useWidgets(result.widgets);
-      this.widgetErrors = result.widgetErrors;
-      this.dashboards = result.dashboards;
-      this.brokenDashboards = result.brokenDashboards;
-      this.pictures.askAgain();
       // What was asked before is about the widgets of before.
       this.layoutRound += 1;
-      this.previewBeforeReload = this.preview;
+      this.replaceCatalog(result);
       this.showNotice(
         strings.library.widgetsReloaded(
           result.widgets.length,
           result.widgetErrors.length
         )
       );
-      void this.composePreview();
     } catch (error) {
       this.error = messageFrom(error, strings.library.reloadFailed);
+    } finally {
+      this.reloadsAsked -= 1;
     }
   }
 
-  private useWidgets(widgets: WidgetDefinition[]): void {
-    this.widgetVersions.useCatalog(widgets);
-    this.widgets = widgets;
+  /**
+   * Goes on with the packages that were loaded again, here or elsewhere. The open dashboard
+   * and its undo steps are converted with the next update.
+   */
+  private replaceCatalog(catalog: WidgetCatalog): void {
+    this.useCatalog(catalog);
+    this.pictures.askAgain();
+    this.previewBeforeReload = this.preview;
+    void this.composePreview();
+  }
+
+  /** Shows the packages that were loaded elsewhere, unless a field in use would go with them. */
+  private takeCatalog(catalog: WidgetCatalog): boolean {
+    if (this.changesFieldInUse(catalog)) {
+      this.activity.waitForField();
+      return false;
+    }
+    this.replaceCatalog(catalog);
+    return true;
+  }
+
+  /** Whether the user is in a field of a widget that has other ones in a new catalog. */
+  private changesFieldInUse({ widgets }: WidgetCatalog): boolean {
+    const { inspector, selectedItem } = this;
+    const field = fieldInUse()?.field;
+    if (selectedItem?.kind !== "widget" || !field || !inspector) return false;
+    if (!isInside(inspector, field) || inspector.isInTree(field)) return false;
+    const { type } = selectedItem.widget;
+    const definitionIn = (catalog: WidgetDefinition[]): string | undefined =>
+      sortedJson(catalog.find(({ id }) => id === type));
+    return definitionIn(widgets) !== definitionIn(this.widgets);
+  }
+
+  /** Whether one of the dialogs is open that Home Assistant draws, and Studio does not know. */
+  private get hasDialog(): boolean {
+    const { newDashboardOpen, dashboardDialog, settingsDialog } = this;
+    return newDashboardOpen || Boolean(dashboardDialog ?? settingsDialog);
+  }
+
+  private useCatalog(catalog: WidgetCatalog): void {
+    this.catalog.has(catalog);
+    this.widgetVersions.useCatalog(catalog.widgets);
+    this.widgets = catalog.widgets;
+    this.widgetErrors = catalog.widgetErrors;
+    this.showLists(catalog);
   }
 
   /**

@@ -1129,7 +1129,8 @@ See the [rules of the settings](../frontend-src/src/display-schedules.ts) and th
   installation and removal still require filesystem access.
 - Place trusted packages in `/config/opendisplay_studio/widgets/<widget_id>/`. They execute
   Python inside HA. Reload through the panel or `opendisplay_studio.reload_widgets`.
-  Broken packages are skipped individually. Missing widgets preserve configuration and
+  Every open window of Studio then has the new widgets, as soon as its user has ended a drag, closed a
+  dialog and finished a text that is being typed. Broken packages are skipped individually. Missing widgets preserve configuration and
   draw a placeholder. A package can convert the options and sources of older dashboards with a
   [`migrations.py`](inklet-spec.md#migrations). Loading and drawing convert a copy, and only a
   save of the dashboard stores it.
