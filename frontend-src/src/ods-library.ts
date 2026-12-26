@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { filterCatalog, groupByCategory, primitiveSections } from "./catalog";
 import { commandById, commandView, type CommandId } from "./commands";
@@ -337,6 +338,8 @@ export class OdsLibrary extends LitElement {
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
+  @query("input[type=search]") private searchField?: HTMLInputElement;
+
   /** The groups that the user saved. */
   @property({ attribute: false }) public templates: GroupTemplate[] = [];
   /** The file with the templates could not be read. */
@@ -652,6 +655,22 @@ export class OdsLibrary extends LitElement {
     );
   }
 
+  /**
+   * Puts the focus on the first of these templates that is shown, or else on the search, for
+   * when the one that had it is gone.
+   */
+  public async focusTemplate(templates: GroupTemplate[]): Promise<void> {
+    await this.updateComplete;
+    const shown = [
+      ...this.renderRoot.querySelectorAll<HTMLElement>(".template"),
+    ];
+    const next = templates
+      .map(({ id }) => shown.find((one) => one.dataset.templateId === id))
+      .find((one) => one !== undefined);
+    const place = next?.querySelector<HTMLElement>(".icon-button");
+    (place ?? this.searchField)?.focus();
+  }
+
   private openTemplateMenu(event: Event, { id }: GroupTemplate): void {
     const button = event.currentTarget as HTMLElement;
     const { left, bottom } = button.getBoundingClientRect();
@@ -723,7 +742,11 @@ export class OdsLibrary extends LitElement {
     }
     return html`
       <div class="template-list">
-        ${templates.map((template) => this.renderTemplate(template))}
+        ${repeat(
+          templates,
+          ({ id }) => id,
+          (template) => this.renderTemplate(template)
+        )}
       </div>
     `;
   }

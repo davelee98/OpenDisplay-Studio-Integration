@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -27,10 +28,12 @@ from custom_components.opendisplay_studio.widget_reload import async_reload_widg
 from .test_broken_dashboards import install_hello
 from .test_group_files import LARGE, PHOTO, card, exported, image
 from .test_items import container, dashboard, text
+from .test_versions import DISK_METHODS
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
+    from pathlib import Path
 
     from homeassistant.core import HomeAssistant
 
@@ -224,6 +227,37 @@ class TestSaving:
         ):
             assert code(await save(call)) == "save_unconfirmed"
         assert studio.group_templates.list() == []
+
+    async def test_a_disk_that_takes_nothing_changes_nothing(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        call: Call,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ) -> None:
+        hass.config.config_dir = str(tmp_path)
+        file = tmp_path / ".storage" / TEMPLATES_KEY
+        with monkeypatch.context() as patched:
+            for name, method in DISK_METHODS.items():
+                patched.setattr(Store, name, method)
+            template_id = await saved_id(call)
+            # Nobody can put a file where a folder is, not even an administrator.
+            kept = file.rename(file.with_name("kept"))
+            file.mkdir()
+            (file / "something").touch()
+
+            assert code(await save(call, "Hall")) == "save_unconfirmed"
+            deleted = await call("delete_group_template", template_id=template_id)
+            assert code(deleted) == "save_unconfirmed"
+            assert names(studio.group_templates) == ["Weather"]
+
+            (file / "something").unlink()
+            file.rmdir()
+            kept.rename(file)
+            assert names(await restart(studio, hass)) == ["Weather"]
+            await saved_id(call, "Hall")
+            assert names(await restart(studio, hass)) == ["Hall", "Weather"]
 
 
 class TestChanging:

@@ -32,6 +32,7 @@ import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
 const SAVE = "opendisplay_studio/save_group_template";
 const GET = "opendisplay_studio/get_group_template";
+const DELETE = "opendisplay_studio/delete_group_template";
 const PHONE = { width: 360, height: 740 };
 
 interface Stored {
@@ -60,6 +61,25 @@ const dashboards = [
     ]),
   ]),
   board("Small", [], { width: 150, height: 100 }),
+  board("Nested", [
+    container(
+      "outer",
+      "Outer",
+      40,
+      undefined,
+      [
+        container("inner", "Inner", 10, undefined, [], {
+          x: 10,
+          width: 260,
+          height: 180,
+        }),
+      ],
+      { x: 60, width: 300, height: 220 }
+    ),
+  ]),
+  board("Columns", [text("own", "Own")], {
+    columnGrid: { columns: 6, rows: 4, margin: 10, gap: 10 },
+  }),
 ];
 
 const fileOf = (group: StudioItem): Record<string, unknown> => ({
@@ -97,6 +117,9 @@ const entry = (page: Page, name: string) =>
 const question = (page: Page) => page.locator("ods-template-dialog");
 const answer = (page: Page, name: string) =>
   question(page).getByRole("button", { name, exact: true });
+const deletion = (page: Page) => page.locator("ods-confirm-dialog");
+const confirmDeletion = (page: Page) =>
+  deletion(page).getByRole("button", { name: "Delete", exact: true });
 const nameField = (page: Page) =>
   question(page).getByRole("textbox", { name: "Name", exact: true });
 const review = (page: Page) => page.locator("ods-import-dialog");
@@ -235,6 +258,7 @@ test.describe("adding", () => {
     const [, added] = await items(page);
     expect(added).toMatchObject({ x: 100, y: 60, width: 120, height: 40 });
     expect(added.id).not.toBe("header");
+    await expect(row(page, added.id)).toContainText("Header");
     await expect(outline(page, added.id)).toBeVisible();
 
     await undo(page).click();
@@ -248,10 +272,12 @@ test.describe("adding", () => {
     await expect(rows(page)).toHaveCount(3);
     await tile(page).click();
     await expect(rows(page)).toHaveCount(5);
-    expect((await items(page)).slice(1)).toMatchObject([
-      { x: 100, y: 60 },
-      { x: 108, y: 68 },
+    const copies = (await items(page)).slice(1);
+    expect(copies).toMatchObject([
+      { name: "Header", x: 100, y: 60 },
+      { name: "Header copy", x: 108, y: 68 },
     ]);
+    await expect(row(page, copies[1].id)).toContainText("Header copy");
   });
 
   test("a drag puts its middle where it is let go", async ({ page }) => {
@@ -260,6 +286,74 @@ test.describe("adding", () => {
     await expect(rows(page)).toHaveCount(3);
     const [, added] = await items(page);
     expect(await placeOf(outline(page, added.id))).toEqual([140, 180, 120, 40]);
+    await undo(page).click();
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("a drag lines it up with the columns, and a click does not", async ({
+    page,
+  }) => {
+    await goWith(page, "Columns");
+    // Its left and top edge come 6 and 3 pixels beside a column and a row.
+    await drag(page, 206, 178);
+    await expect(rows(page)).toHaveCount(3);
+    expect((await items(page))[1]).toMatchObject({ x: 140, y: 155 });
+    await undo(page).click();
+    await tile(page).click();
+    await expect(rows(page)).toHaveCount(3);
+    expect((await items(page))[1]).toMatchObject({ x: 100, y: 60 });
+  });
+
+  test("a drag goes past the columns when snapping is off", async ({
+    page,
+  }) => {
+    await goWith(page, "Columns");
+    await button(page, "Snap 6 × 4").click();
+    await drag(page, 206, 178);
+    await expect(rows(page)).toHaveCount(3);
+    expect((await items(page))[1]).toMatchObject({ x: 146, y: 158 });
+  });
+
+  test("a drag puts it in a container inside another", async ({ page }) => {
+    await goWith(page, "Nested");
+    await drag(page, 200, 150);
+    await expect(rows(page)).toHaveCount(4);
+    const [added] = await childrenOf(page, "inner");
+    expect(added).toMatchObject({ name: "Header", x: 70, y: 80 });
+    expect(await placeOf(outline(page, added.id))).toEqual([140, 130, 120, 40]);
+    await undo(page).click();
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("a drag puts it in a container that does not arrange", async ({
+    page,
+  }) => {
+    await goWith(page, "Nested");
+    // In the outer container, above and left of the inner one.
+    await drag(page, 65, 45);
+    await expect(rows(page)).toHaveCount(4);
+    const inside = await childrenOf(page, "outer");
+    expect(inside.map(({ name }) => name)).toEqual(["Inner", "Header"]);
+    expect(await placeOf(outline(page, inside[1].id))).toEqual([
+      5, 25, 120, 40,
+    ]);
+  });
+
+  test("one that comes during a drag waits until it ends", async ({ page }) => {
+    await goWith(page, "Target");
+    await onCommand(page, GET, "wait");
+    await tile(page).click();
+    const { x, y } = await middleOf(outline(page, "own"));
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 100, y + 100, { steps: 5 });
+    await finishCommands(page);
+    await page.waitForTimeout(300);
+    await expect(rows(page)).toHaveCount(1);
+    await page.mouse.up();
+    await expect(rows(page)).toHaveCount(3);
+    await undo(page).click();
+    await expect(rows(page)).toHaveCount(1);
     await undo(page).click();
     await expect(undo(page)).toBeDisabled();
   });
@@ -387,13 +481,73 @@ test.describe("the menu of a template", () => {
     await tile(page).click();
     await expect(rows(page)).toHaveCount(3);
     await choose(page, "Delete…");
-    await expect(question(page)).toContainText("Delete template “Header”?");
-    await answer(page, "Cancel").click();
+    await expect(deletion(page)).toContainText("Delete template “Header”?");
+    await deletion(page).getByRole("button", { name: "Cancel" }).click();
     await expect(tile(page)).toBeVisible();
+    await expect(actionsOf(page)).toBeFocused();
     await choose(page, "Delete…");
-    await answer(page, "Delete").click();
+    await confirmDeletion(page).click();
     await expect(tile(page)).toHaveCount(0);
     await expect(rows(page)).toHaveCount(3);
+  });
+
+  test("a deletion that fails keeps the question", async ({ page }) => {
+    await goWith(page, "Target");
+    await onCommand(page, DELETE, { code: "not_found" });
+    await choose(page, "Delete…");
+    await confirmDeletion(page).click();
+    await expect(deletion(page).getByRole("alert")).toHaveText(
+      "This template no longer exists."
+    );
+  });
+
+  test("a deletion on its way cannot be cancelled or asked for again", async ({
+    page,
+  }) => {
+    await goWith(page, "Target");
+    await onCommand(page, DELETE, "wait");
+    await choose(page, "Delete…");
+    await confirmDeletion(page).click();
+    await expect(confirmDeletion(page)).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(confirmDeletion(page)).toBeVisible();
+    await finishCommands(page);
+    await expect(deletion(page)).toHaveCount(0);
+  });
+
+  test("the focus goes to the next template, then to the search", async ({
+    page,
+  }) => {
+    const search = library(page).getByRole("searchbox");
+    await goWith(page, "Target", [
+      HEADER,
+      { ...HEADER, id: "row", name: "Row" },
+    ]);
+    await choose(page, "Delete…");
+    await confirmDeletion(page).click();
+    await expect(actionsOf(page, "Row")).toBeFocused();
+    await choose(page, "Delete…", "Row");
+    await confirmDeletion(page).click();
+    await expect(search).toBeFocused();
+  });
+
+  test("the focus is not lost when another window deletes it", async ({
+    page,
+  }) => {
+    const others = ["Panel", "Row"].map((name) => ({
+      ...HEADER,
+      id: name,
+      name,
+    }));
+    await goWith(page, "Target", [HEADER, ...others]);
+    await choose(page, "Rename…");
+    await store(page, [others[1]]);
+    await page.keyboard.press("Escape");
+    await expect(actionsOf(page, "Row")).toBeFocused();
+    await choose(page, "Delete…", "Row");
+    await store(page, []);
+    await page.keyboard.press("Escape");
+    await expect(library(page).getByRole("searchbox")).toBeFocused();
   });
 
   test("is opened and used with the keyboard", async ({ page }) => {
@@ -533,6 +687,7 @@ test.describe("the group of a file", () => {
     await insertFile(page);
     await insert(page).click();
     await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).first()).toContainText("Header");
     await expect(tile(page)).toHaveCount(0);
   });
 });

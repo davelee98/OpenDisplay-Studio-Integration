@@ -851,6 +851,11 @@ names the elements whose place or size comes from one, and those that reached th
 editor inserts it through the clipboard, in one undo step, and not while a drag, a menu or a dialog
 is open. Neither entry exists in Basic.
 
+**A template is a group that Home Assistant keeps.** "Save as template…" stores the file of a group
+under a name, and the library adds a copy with a click or a drag. It goes the same way as a file, but
+nobody is asked for its entities and web addresses again. The copy is called as the template, and a
+deleted template leaves it as it is. [ARCHITECTURE.md](../ARCHITECTURE.md#group-templates) has the store.
+
 **A file with too many is imported as it is.** With more than 200 different entities, or more than
 512 KB of templates, nothing is asked. The dialog says so, the entities of the file stay, and its
 slots stay empty.

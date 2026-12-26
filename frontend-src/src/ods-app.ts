@@ -251,7 +251,7 @@ import {
   templateReview,
   templateStandIn,
 } from "./group-templates";
-import { TemplateLibrary } from "./template-library";
+import { TemplateLibrary, type TemplateQuestion } from "./template-library";
 import "./ods-template-dialog";
 import { strings } from "./strings";
 import { warningKey, warningText } from "./warning-text";
@@ -1845,15 +1845,28 @@ export class OdsApp extends LitElement {
     if (!this.current) return;
     // The sheet of a narrow Studio would hide it.
     if (this.studioWidth.isNarrow) this.showPanel(undefined);
-    const data = { items: [group] };
+    const data = { items: [group], keepsNames: true };
     if (!spot) {
       this.pasteWith({ delta: { x: 0, y: 0 } }, { data });
       return;
     }
     const placement = spot.center
-      ? { anchor: centredAt(spot.center, group) }
+      ? { anchor: this.droppedAt(spot.center, group, spot.target) }
       : { delta: besideOthers(this.current, group) };
     this.pasteWith(placement, { data, forcedTarget: spot.target });
+  }
+
+  /** Where a template starts that was let go there. On the display, columns attract it. */
+  private droppedAt(
+    center: Offset,
+    group: ContainerItem,
+    { parentId }: PasteTarget
+  ): Offset {
+    const placed = { ...group, ...centredAt(center, group) };
+    if (this.current && !parentId && this.snapEnabled) {
+      pullToColumns(placed, this.current);
+    }
+    return { x: placed.x, y: placed.y };
   }
 
   // --- group templates ----------------------------------------------------------
@@ -1954,16 +1967,35 @@ export class OdsApp extends LitElement {
     void this.templates.answer(async () => {
       if (question.kind === "save") {
         await this.saveTemplate(question.itemId, name);
-      } else if (question.kind === "rename") {
-        await api.renameGroupTemplate(hass, question.template.id, name);
       } else {
-        await api.deleteGroupTemplate(hass, question.template.id);
+        await api.renameGroupTemplate(hass, question.template.id, name);
       }
     });
   }
 
+  private async deleteTemplate(): Promise<void> {
+    const { hass, templates } = this;
+    const { question } = templates;
+    if (!hass || question?.kind !== "delete") return;
+    const { id } = question.template;
+    await templates.answer(() => api.deleteGroupTemplate(hass, id));
+    if (!templates.question) await this.focusAfterTemplate(question);
+  }
+
   private closeTemplateQuestion(): void {
+    const { question } = this.templates;
     this.templates.close();
+    if (question && !this.templates.question) {
+      void this.focusAfterTemplate(question);
+    }
+  }
+
+  /** The focus went back to the template of a question, unless that is gone by now. */
+  private async focusAfterTemplate(question: TemplateQuestion): Promise<void> {
+    if (question.kind === "save") return;
+    await this.updateComplete;
+    if (this.templates.find(question.template.id)) return;
+    await this.library?.focusTemplate(question.followers);
   }
 
   private onTemplateExplain(event: OdsEvent<"template-explain">): void {
@@ -1994,6 +2026,21 @@ export class OdsApp extends LitElement {
   private renderTemplateDialog(): TemplateResult | typeof nothing {
     const { question, error, isBusy } = this.templates;
     if (!question) return nothing;
+    if (question.kind === "delete") {
+      const text = strings.templates;
+      return html`
+        <ods-confirm-dialog
+          .eyebrow=${text.title}
+          .heading=${text.delete.heading(templateName(question.template))}
+          .body=${text.delete.body}
+          .confirmLabel=${text.delete.confirm}
+          .error=${error}
+          .busy=${isBusy}
+          @confirm-cancel=${this.closeTemplateQuestion}
+          @confirm-accept=${this.deleteTemplate}
+        ></ods-confirm-dialog>
+      `;
+    }
     return html`
       <ods-template-dialog
         .question=${question}
@@ -2647,11 +2694,9 @@ export class OdsApp extends LitElement {
     exitGroup: () => this.exitGroup(),
     convertWidget: (itemId) => void this.askAboutElements(itemId),
     saveTemplate: (itemId) => this.askSaveTemplate(itemId),
-    renameTemplate: (template) =>
-      this.templates.ask({ kind: "rename", template }),
+    renameTemplate: (template) => this.templates.askAbout("rename", template),
     exportTemplate: (template) => void this.exportTemplate(template),
-    deleteTemplate: (template) =>
-      this.templates.ask({ kind: "delete", template }),
+    deleteTemplate: (template) => this.templates.askAbout("delete", template),
     exportGroup: (itemId) => void this.exportGroup(itemId),
     insertGroup: () => void this.insertGroup(),
     deselect: () => this.clearSelection(),

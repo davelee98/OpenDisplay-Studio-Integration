@@ -671,6 +671,55 @@ describe("nudgeItems", () => {
   });
 });
 
+describe("an element that keeps its name", () => {
+  const header = containerItem("header", [textItem("a")]);
+  header.name = "Header";
+  const data = { items: [header], keepsNames: true };
+  const namesOf = (dashboard: Dashboard, pasted: string[]) => {
+    const item = locate(dashboard.items, pasted[0])?.item;
+    return item?.kind === "container"
+      ? [item.name, ...item.children.map(({ name }) => name)]
+      : [];
+  };
+  const paste = (dashboard: Dashboard) =>
+    pasteItems(
+      dashboard,
+      data,
+      {},
+      { delta: { x: 0, y: 0 } },
+      primitiveDefinitions
+    );
+
+  it("has it in the dashboard, and only what is in it is named anew", () => {
+    const dashboard = dashboardWith([]);
+
+    expect(namesOf(dashboard, paste(dashboard))).toEqual(["Header", "text_1"]);
+  });
+
+  it("gets the name of a copy when another element has it", () => {
+    const dashboard = dashboardWith([]);
+    paste(dashboard);
+
+    expect(namesOf(dashboard, paste(dashboard))[0]).toBe("Header copy");
+    expect(namesOf(dashboard, paste(dashboard))[0]).toBe("Header copy 2");
+  });
+
+  it("keeps it in a container that arranges its elements", () => {
+    const row = containerItem("row", [], {
+      layoutRules: { display: "flex", gap: 4 },
+    });
+    const dashboard = dashboardWith([row]);
+    const pasted = pasteIntoLayout(
+      dashboard,
+      data,
+      { parentId: "row" },
+      primitiveDefinitions
+    );
+
+    expect(namesOf(dashboard, pasted)).toEqual(["Header", "text_1"]);
+  });
+});
+
 describe("a template that comes to the dashboard", () => {
   const panelAt = (id: string, x: number, y: number) =>
     containerItem(id, [], { x, y });

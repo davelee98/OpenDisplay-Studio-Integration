@@ -3,11 +3,20 @@ import { LiveWatch, type WatchHost } from "./live-watch";
 import * as api from "./studio-api";
 import type { GroupTemplate, GroupTemplatesNews } from "./types";
 
+interface AboutTemplate {
+  template: GroupTemplate;
+  /** The templates listed after it, for where the focus goes when it is deleted. */
+  followers: GroupTemplate[];
+}
+
 /** What the user is asked about a template, and what the answer is about. */
 export type TemplateQuestion =
   | { kind: "save"; itemId: string; name: string }
-  | { kind: "rename"; template: GroupTemplate }
-  | { kind: "delete"; template: GroupTemplate };
+  | ({ kind: "rename" } & AboutTemplate)
+  | ({ kind: "delete" } & AboutTemplate);
+
+/** The questions that are answered with a name. */
+export type NameQuestion = Exclude<TemplateQuestion, { kind: "delete" }>;
 
 /** Knows the group templates of every open panel, and the question that is open about one. */
 export class TemplateLibrary extends LiveWatch<GroupTemplatesNews> {
@@ -34,6 +43,12 @@ export class TemplateLibrary extends LiveWatch<GroupTemplatesNews> {
     return this.all.find((template) => template.id === id);
   }
 
+  public askAbout(kind: "rename" | "delete", template: GroupTemplate): void {
+    const { all } = this;
+    const index = all.findIndex(({ id }) => id === template.id);
+    this.ask({ kind, template, followers: all.slice(index + 1) });
+  }
+
   public ask(question: TemplateQuestion): void {
     this.question = question;
     this.error = "";
@@ -47,19 +62,17 @@ export class TemplateLibrary extends LiveWatch<GroupTemplatesNews> {
     this.owner.requestUpdate();
   }
 
-  /** Carries out the answer, and says whether that worked. A failure keeps the question. */
-  public async answer(carryOut: () => Promise<void>): Promise<boolean> {
-    if (this.isBusy) return false;
+  /** Carries out the answer. A failure keeps the question. */
+  public async answer(carryOut: () => Promise<void>): Promise<void> {
+    if (this.isBusy) return;
     this.isBusy = true;
     this.error = "";
     this.owner.requestUpdate();
     try {
       await carryOut();
       this.question = undefined;
-      return true;
     } catch (error) {
       this.error = templateFailure(error);
-      return false;
     } finally {
       this.isBusy = false;
       this.owner.requestUpdate();

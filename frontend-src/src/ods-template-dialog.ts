@@ -2,19 +2,12 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { nameFrom } from "./dom";
 import { emit } from "./events";
-import { templateName } from "./group-templates";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
-import type { TemplateQuestion } from "./template-library";
+import type { NameQuestion } from "./template-library";
 
-interface Words {
-  heading: string;
-  body: string;
-  confirm: string;
-}
-
-/** Asks for the name of a template, or whether one may be deleted. */
+/** Asks for the name of a template: of a new one, or another one. */
 @customElement("ods-template-dialog")
 export class OdsTemplateDialog extends LitElement {
   static styles = [
@@ -58,7 +51,7 @@ export class OdsTemplateDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) public question!: TemplateQuestion;
+  @property({ attribute: false }) public question!: NameQuestion;
   @property() public error = "";
   @property({ type: Boolean }) public busy = false;
 
@@ -80,15 +73,6 @@ export class OdsTemplateDialog extends LitElement {
     this.field?.select();
   }
 
-  private get words(): Words {
-    const { question } = this;
-    const text = strings.templates;
-    if (question.kind === "save") return text.save;
-    if (question.kind === "rename") return text.rename;
-    const { heading, body, confirm } = text.delete;
-    return { heading: heading(templateName(question.template)), body, confirm };
-  }
-
   private get canConfirm(): boolean {
     return !this.busy && this.name.trim() !== "";
   }
@@ -98,7 +82,7 @@ export class OdsTemplateDialog extends LitElement {
   }
 
   private confirm(): void {
-    if (!this.canConfirm && this.question.kind !== "delete") return;
+    if (!this.canConfirm) return;
     emit(this, "template-dialog-confirm", { name: this.name.trim() });
   }
 
@@ -112,8 +96,7 @@ export class OdsTemplateDialog extends LitElement {
     this.confirm();
   }
 
-  private renderField(): TemplateResult | typeof nothing {
-    if (this.question.kind === "delete") return nothing;
+  private renderField(): TemplateResult {
     return html`
       <label>
         ${strings.templates.name}
@@ -136,8 +119,7 @@ export class OdsTemplateDialog extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const { heading, body, confirm } = this.words;
-    const isDelete = this.question.kind === "delete";
+    const { heading, body, confirm } = strings.templates[this.question.kind];
     return html`
       <dialog
         class="scrim"
@@ -174,9 +156,9 @@ export class OdsTemplateDialog extends LitElement {
               ${strings.common.cancel}
             </ha-button>
             <ha-button
-              variant=${isDelete ? "danger" : "brand"}
+              variant="brand"
               appearance="filled"
-              .disabled=${isDelete ? this.busy : !this.canConfirm}
+              .disabled=${!this.canConfirm}
               @click=${this.confirm}
             >
               ${confirm}
