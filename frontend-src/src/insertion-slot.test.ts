@@ -15,8 +15,8 @@ import type { ContainerItem, ItemBounds, StudioItem } from "./types";
 
 /** A marker is in the middle of a gap, or in the space that is free between two lines. */
 const NEAR = 10;
-/** The steps in which the pointer goes over a layout. */
-const STEP = 6;
+/** The steps in which the pointer goes over a layout. Down to 6 they find the same places. */
+const STEP = 12;
 
 type Layout = (typeof fixture.layouts)[number];
 type Frames = Record<string, ItemBounds>;

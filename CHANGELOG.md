@@ -6,6 +6,13 @@
   copy under Templates in the Library, for every Advanced dashboard. Click it or drag it to the
   display to add it, with the entities it had. You can rename, export and delete each template, and
   your dashboards stay as they are. Studio keeps up to 100 of them.
+- Line up your elements on columns. With nothing selected, choose "Columns" under "Snap to" in the
+  properties. The canvas then shows 12 columns and 8 rows, and what you move or resize is pulled to
+  their edges, also with a finger. A new element goes to a column that is close. Change the number of
+  columns and rows, the margin and the gap as you like. The spaces begin at 8 pixels, and at 4 on a
+  display with a side under 200 pixels. Shift and an arrow key go to the next column and stop at the
+  last one. The columns are kept with the dashboard, and no display shows them. Only in Advanced
+  dashboards.
 - Use a group in another dashboard, or give it to somebody else. "Export as file" in the context menu
   of a group or a container saves it as a file, and "Insert from file…" in the Library puts it in an
   Advanced dashboard. As in an import, Studio first tells what is missing, which web addresses it

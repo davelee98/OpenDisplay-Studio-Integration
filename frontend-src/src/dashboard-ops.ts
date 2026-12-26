@@ -62,6 +62,7 @@ import {
   shortName,
 } from "./stored-limits";
 import type {
+  ColumnGrid,
   ContainerItem,
   Dashboard,
   ItemBounds,
@@ -318,6 +319,15 @@ export const setDisplayNumber = (
     constrainItem(item, dashboard);
     keepInReach(item, dashboard.display, definitions);
   }
+};
+
+/** Snaps to columns from now on, or to the snap size without a grid. It moves nothing. */
+export const setColumnGrid = (
+  dashboard: Dashboard,
+  grid: ColumnGrid | undefined
+): void => {
+  if (grid) dashboard.display.columnGrid = grid;
+  else delete dashboard.display.columnGrid;
 };
 
 /** Sets the background to a color of the display's palette; any other value is ignored. */
