@@ -684,7 +684,7 @@ There are problems.
 Fix a text that is cut off with a smaller size (`fit_text`), `truncate`, or a larger `minSize`
 in `widget.yml`. `--widget <id>` checks one widget. The exit code is 0 when all is well and 1
 when there is a problem, so a script can use it. Leave out `--root` to check the built-in
-widgets. On `studio_v2` the command needs the development libraries, see the
+widgets, where a missing Polish text is no problem. On `studio_v2` the command needs the development libraries, see the
 [README](../README.md).
 
 ### Golden images

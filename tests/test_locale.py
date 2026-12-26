@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from custom_components.opendisplay_studio import sdk
 from custom_components.opendisplay_studio.sdk import format_temperature, format_value
 from custom_components.opendisplay_studio.sdk.locale import (
     DEFAULT_LANGUAGE,
@@ -37,24 +38,45 @@ def _shape(value: object) -> object:
     return None
 
 
-@pytest.mark.parametrize("path", FILES, ids=lambda path: path.stem)
-def test_every_language_file_has_what_english_has(path: object) -> None:
-    words = json.loads(path.read_text("utf-8"))  # type: ignore[attr-defined]
+def test_german_has_what_english_has() -> None:
+    words = json.loads((LOCALE_DIRECTORY / "de.json").read_text("utf-8"))
 
     assert _shape(words) == _shape(ENGLISH)
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.stem)
-def test_every_language_has_seven_weekdays_and_twelve_months(path: object) -> None:
-    words = json.loads(path.read_text("utf-8"))  # type: ignore[attr-defined]
+def test_every_language_has_only_words_that_english_has(path: Path) -> None:
+    assert _shape(locale(path.stem)) == _shape(ENGLISH)
+
+
+def test_a_word_that_polish_lacks_is_english(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    words = json.loads((LOCALE_DIRECTORY / "pl.json").read_text("utf-8"))
+    del words["month"]["short"]
+    del words["states"]
+    (tmp_path / "pl.json").write_text(json.dumps(words), "utf-8")
+    (tmp_path / "en.json").write_text(json.dumps(ENGLISH), "utf-8")
+    monkeypatch.setattr(sdk.locale, "LOCALE_DIRECTORY", tmp_path)
+    # Read anew here, and not kept for the tests that follow.
+    monkeypatch.setattr(sdk.locale, "_read", sdk.locale._read.__wrapped__)
+
+    assert day_heading(WEDNESDAY, "pl", "short") == "śr., 12 Aug"
+    assert state_word("on", "pl") == state_word("on", "en")
+    assert month_name(8, "pl", "of") == "sierpnia"
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.stem)
+def test_every_language_has_seven_weekdays_and_twelve_months(path: Path) -> None:
+    words = locale(path.stem)
 
     assert len(words["weekday"]["short"]) == len(words["weekday"]["full"]) == 7
     assert all(len(forms) == 12 for forms in words["month"].values())
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.stem)
-def test_every_pattern_uses_only_fields_the_code_fills(path: object) -> None:
-    words = json.loads(path.read_text("utf-8"))  # type: ignore[attr-defined]
+def test_every_pattern_uses_only_fields_the_code_fills(path: Path) -> None:
+    words = locale(path.stem)
     fields = {"weekday": "Wed", "day": 12, "month": "Aug", "year": 2026}
 
     for pattern in words["format"].values():

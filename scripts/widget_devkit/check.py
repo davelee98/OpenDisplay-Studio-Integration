@@ -74,6 +74,9 @@ MARGIN = 40
 FAR_MARGIN = 240
 NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
 AXIS_OF_EDGE = {"left": "width", "right": "width", "top": "height", "bottom": "height"}
+# The built-in Inklets may lack texts in these languages, and show them in English. An
+# author who begins a language is told what it lacks.
+UNFINISHED_LANGUAGES = frozenset({"pl"})
 
 
 class Trouble(Enum):
@@ -197,7 +200,12 @@ async def check_widget(
     """Look for everything that is wrong with an Inklet."""
     folder = packages.folder(widget_id)
     languages = own_languages(folder)
-    findings = missing_translations(packages.registry.package(widget_id), languages)
+    to_finish = [
+        language
+        for language in languages
+        if not (packages.builtin and language in UNFINISHED_LANGUAGES)
+    ]
+    findings = missing_translations(packages.registry.package(widget_id), to_finish)
     try:
         states = load_states(folder)
         palette = load_preview(folder).palette

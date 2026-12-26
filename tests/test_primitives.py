@@ -390,9 +390,8 @@ def visible_fields() -> dict[str, set[str]]:
     return types_with
 
 
-@pytest.mark.parametrize("language", ["pl", "de"])
-def test_every_primitive_and_field_is_translated(language: str) -> None:
-    texts = translations_of(language)
+def test_every_primitive_and_field_is_translated() -> None:
+    texts = translations_of("de")
 
     for definition in DEFAULT_PRIMITIVES.definitions:
         kind = definition["type"]
@@ -402,7 +401,7 @@ def test_every_primitive_and_field_is_translated(language: str) -> None:
             if field.get("visible", True):
                 key = field["key"]
                 assert f"{kind}.{key}" in texts or f"common.{key}" in texts, (
-                    f"{kind}.{key} has no {language} label"
+                    f"{kind}.{key} has no German label"
                 )
 
 

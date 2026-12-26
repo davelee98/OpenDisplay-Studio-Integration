@@ -1380,12 +1380,12 @@ async def test_after_a_restart(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-def test_every_language_and_an_icon_for_each_of_them() -> None:
+def test_english_german_and_an_icon_for_each_of_them() -> None:
     folder = SERVICES_FILE.parent
     keys = {(domain, key) for key, domain in ENTITIES.items()}
     icons = json.loads((folder / "icons.json").read_text("utf-8"))["entity"]
     assert {(domain, key) for domain in icons for key in icons[domain]} == keys
-    for language in ("en", "de", "pl"):
+    for language in ("en", "de"):
         file = folder / f"translations/{language}.json"
         names = json.loads(file.read_text("utf-8"))["entity"]
         assert {(domain, key) for domain in names for key in names[domain]} == keys

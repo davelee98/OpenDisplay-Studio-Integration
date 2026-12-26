@@ -1199,12 +1199,15 @@ def test_every_language_explains_the_actions_and_their_errors() -> None:
     folder = SERVICES_FILE.parent
     declared = load_yaml_dict(str(SERVICES_FILE))
     files = [folder / "strings.json", *(folder / "translations").glob("*.json")]
-    texts = [json.loads(file.read_text(encoding="utf-8")) for file in files]
+    texts = {file.stem: json.loads(file.read_text("utf-8")) for file in files}
 
-    assert {file.stem for file in files} == {"strings", "en", "de", "pl"}
-    assert texts[0] == json.loads((folder / "translations/en.json").read_text("utf-8"))
-    for translated in texts:
-        assert translated["exceptions"].keys() == texts[0]["exceptions"].keys()
+    assert texts.keys() == {"strings", "en", "de", "pl"}
+    assert texts["strings"] == texts["en"]
+    # Home Assistant shows English for what Polish lacks.
+    assert texts["pl"]["exceptions"].keys() <= texts["en"]["exceptions"].keys()
+    assert texts["pl"]["services"].keys() <= declared.keys()
+    for translated in (texts["en"], texts["de"]):
+        assert translated["exceptions"].keys() == texts["en"]["exceptions"].keys()
         services = translated["services"]
         assert services.keys() == declared.keys()
         for name, service in services.items():

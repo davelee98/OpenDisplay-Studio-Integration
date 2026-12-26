@@ -156,9 +156,9 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Narrow screens | When Studio is narrower than 900 px, a bar at the bottom has a tab for each panel, which opens from there, in both editors. A button opens the Home Assistant menu | Change the height of an open panel, edit or delete the selection from the canvas, and scroll the lists by finger (R 7.2b) |
 | ODL tab | Read-only ODL YAML with absolute coordinates. With an automatic layout, a notice says that the positions reflect the current layout | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
 | Dashboard YAML | Dashboard files can be exported and imported as YAML. The YAML tab edits the complete dashboard, unsaved changes included. Apply validates it, asks about new web addresses and updates Design in one undo step. Cancel discards the draft, and leaving with changes asks first. Reloading the page asks too, but the Home Assistant sidebar does not. A mistake is shown with its line, or its element and field, and an unknown setting is refused | Keep. Preserve settings the inspector does not show in visual layout editing (L 5) |
-| Languages | Panel in English, German and Polish. Dashboard settings let you change the language of the Inklets at any time | Keep |
+| Languages | Panel in English, German and Polish. A text without a Polish translation is shown in English. Dashboard settings let you change the language of the Inklets at any time | Keep |
 | Time format | Choose 12 or 24 hours once for all Inklets. A new dashboard follows the Home Assistant profile. An older one keeps its individual switches until you choose | Keep |
-| Languages of Inklets | English, German and Polish | More languages (R 20.5) |
+| Languages of Inklets | English, German and Polish. A text without a Polish translation is shown in English | More languages (R 20.5) |
 
 ## Studio refresh and pause
 

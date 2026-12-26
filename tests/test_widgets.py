@@ -177,7 +177,7 @@ class TestBuiltInCatalog:
     def test_every_label_and_text_is_translated(self, widget_id: str) -> None:
         package = DEFAULT_REGISTRY.package(widget_id)
 
-        assert missing_translations(package, ["de", "en", "pl"]) == []
+        assert missing_translations(package, ["de", "en"]) == []
 
 
 class TestManifest:
