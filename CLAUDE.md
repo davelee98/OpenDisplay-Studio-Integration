@@ -9,6 +9,8 @@ below before changing code.
 2. [`FEATURES.md`](FEATURES.md): **what** each feature does and should do.
 3. [`ROADMAP.md`](ROADMAP.md): the **steps**, their order, and how each feature must behave.
 
+**Read [TESTS.md](TESTS.md) before writing, changing, running or reviewing tests.**
+
 Tell the user about a disagreement and update the lower document in the same change. Any other doc
 that disagrees with these or with this file is wrong; update it too. Only a roadmap step is
 permission to build.
@@ -28,8 +30,7 @@ Use `studio_v2` for this work in each checkout. Check the remote and branch befo
 
 Change reusable layout rules and their fixtures in `odl-layout`. Its `LAYOUT.md` defines
 the engine. Studio consumes the public Python API and keeps its own YAML validation and
-TypeScript types aligned. Verify text metrics against actual renderer output. Test the
-matching library revisions together in Studio against the approved L0.2a pixel baseline.
+TypeScript types aligned. L0.2a is the approved pixel baseline for Studio integration.
 The native engine moves to `odl-taffy` under L0.2c. Raise Studio's pin only after wheel coverage
 passes L0.2c and L6.1. Record revisions and integration results here in the Studio repository.
 Each repository releases independently. Check installed versions and Studio's manifest
@@ -47,7 +48,6 @@ before relying on a library change. The branch name alone does not select a depe
   "Deviations from LVGL" in the roadmap.
 - **One change = one roadmap step.** Follow the order of the open phases in the roadmap, start a
   phase only when the phases it depends on are done, and tick the step in the same change.
-- **Test first.** No feature or fix without a test that fails before and passes after.
 - **No Liquid, TRMNL, HTML or browser rendering.** Everything on a display is ODL drawn by
   `odl-renderer` in the backend.
 - **Say `dashboard`** for what the user designs, in UI text, code, file names, tests and docs.
@@ -95,8 +95,7 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
 
 - TypeScript types and Python validation change together.
 - `schemaVersion` stays 1, without migrations, until the first public release of the dashboard
-  model. After that, every change needs a migration in `dashboards.py` and a test with a stored
-  fixture of the old version.
+  model. After that, every change needs a migration in `dashboards.py`.
 - A stored dashboard that stops validating is never dropped or overwritten. It is kept and shown as
   broken until it validates again, or the user deletes it or saves a valid edit.
 - A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions
@@ -165,7 +164,7 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
 - One element per file, `ods-<name>.ts`. `ods-app` owns the dashboard, selection, clipboard and
   history. Children get properties, send typed events (`bubbles`, `composed`) and never change the
   dashboard.
-- Pure logic lives in modules without a framework, with Vitest tests next to them.
+- Pure logic lives in modules without a framework.
 - Handlers are named private methods. Split a long `render()` into `render<Part>()` methods.
 - No `any`, `@ts-ignore`, `@ts-expect-error` or IIFEs. `as` only at a real boundary (WebSocket
   result, DOM query).
@@ -183,38 +182,25 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
   errors raise `DashboardValidationError` and name the item and field.
 - The minimum HA version is in `hacs.json`. Check HA internals against it.
 
-## Tests and commands
+## Commands
 
-Test what the user or the Media Source sees: a pixel, `itemBounds`, a rendered state, the result of
-a shortcut. Do not test that a function was called. Check claims about `odl-renderer` against its
-source or a real render. Snapshots exist for linux and win32; update both on purpose and say so.
-
-Minimize test runs. Locally, run only the backend and browser tests that the change affects. GitHub
-runs the full suites on the pull request. Do not repeat what already passed on the same code. No
-deliberate load tests: never slow the machine down on purpose or repeat runs to provoke rare
-failures.
-
-`studio_v2` needs the development libraries: replace the `pip` line below with
-`python -m scripts.dev_environment` and use its Python (see the README).
+Use the [development environment](README.md#working-on-the-layout-and-renderer-libraries)
+on `studio_v2`.
 
 ```bash
 # backend (repo root)
-python -m pip install -r requirements_test.txt
 python -m ruff check . && python -m ruff format --check .
 python -m mypy custom_components/opendisplay_studio scripts
-python -m pytest
 
 # frontend (frontend-src/)
 npm ci
 npm run lint          # ESLint, Prettier --check, tsc
 npm run format        # fix formatting
-npm test              # Vitest
 npm run build         # writes the committed bundle; commit it with its source
-npm run test:e2e      # Playwright
 ```
 
-Linters, type checks, `npm test`, the build and the affected tests pass before a pull request is
-opened. All of them pass on GitHub before it is merged.
+Linters, type checks and the build pass before a pull request is opened and on GitHub before
+it is merged.
 
 ## Release
 

@@ -1384,6 +1384,8 @@ its own report and test results.
 `tests/widgets/golden` show the development renderer, so run them in the environment above.
 They are drawn on Linux, and text looks different on Windows.
 
+Read [TESTS.md](TESTS.md) before writing, changing, running or reviewing tests.
+
 See [ARCHITECTURE.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ARCHITECTURE.md) for the render boundary,
 [WIDGET_CONTRACT.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/WIDGET_CONTRACT.md) for the widget contract and
 [ROADMAP.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ROADMAP.md) for what is done and what is next.

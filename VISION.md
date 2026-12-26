@@ -13,6 +13,7 @@ is going. It describes the goal, **not what Studio does today**.
 | Why, and where to? | This file |
 | What do we build, in which order? | [`ROADMAP.md`](ROADMAP.md) |
 | How do we build it? | [`CLAUDE.md`](CLAUDE.md) |
+| How do we test it? | [`TESTS.md`](TESTS.md) |
 | What works today, and what is the target? | [`FEATURES.md`](FEATURES.md) |
 
 - **Each statement has an ID** (`V1`, `D2`, `N1`), so that a roadmap step, a review or a commit can
