@@ -33,17 +33,21 @@ const HIDDEN_ATTRIBUTES = [
   "unit_of_measurement",
 ];
 
+/** Whether a field chooses one of the attributes of the entity that is picked. */
+const choosesAttribute = ({ selector }: WidgetFieldDefinition): boolean =>
+  ATTRIBUTE_SELECTOR in selector;
+
 /**
  * What a list of attributes or states reads from the pick: the entity they belong to. The list
  * of states has the values of the attribute when the pick shows one instead of its state.
  */
 export const pickContext = (
-  { selector }: WidgetFieldDefinition,
+  field: WidgetFieldDefinition,
   pick: WidgetPick | undefined
 ): Record<string, string> | undefined => {
   if (!pick) return undefined;
-  if (ATTRIBUTE_SELECTOR in selector) return { filter_entity: "id" };
-  if (!(STATE_SELECTOR in selector)) return undefined;
+  if (choosesAttribute(field)) return { filter_entity: "id" };
+  if (!(STATE_SELECTOR in field.selector)) return undefined;
   return pick.attribute
     ? { filter_entity: "id", filter_attribute: "attribute" }
     : { filter_entity: "id" };
@@ -218,16 +222,32 @@ export const idsFromPicks = (
 
 /**
  * The picks for the ids the user chose. A thing that stays picked keeps its
- * per-source fields (label, colour); the order is the order of the ids.
+ * per-source fields (label, colour); the order is the order of the ids. One thing that takes
+ * the place of another takes its fields too: they say what the place is for. Only an attribute
+ * belongs to the entity that was there.
  */
 export const picksFromIds = (
+  source: WidgetSourceDefinition,
   previous: WidgetPick[],
   chosen: unknown
 ): WidgetPick[] => {
-  const ids = Array.isArray(chosen) ? chosen : [chosen];
-  return ids
-    .filter((id): id is string => typeof id === "string" && id !== "")
-    .map((id) => previous.find((pick) => pick.id === id) ?? { id });
+  const ids = (Array.isArray(chosen) ? chosen : [chosen]).filter(
+    (id): id is string => typeof id === "string" && id !== ""
+  );
+  const changed = previous.filter((pick, index) => pick.id !== ids[index]);
+  const replaced =
+    ids.length === previous.length && changed.length === 1
+      ? changed[0]
+      : undefined;
+  const attributes = source.perSource
+    .filter(choosesAttribute)
+    .map((field) => field.key);
+  const kept = Object.fromEntries(
+    Object.entries(replaced ?? {}).filter(([key]) => !attributes.includes(key))
+  );
+  return ids.map(
+    (id) => previous.find((pick) => pick.id === id) ?? { ...kept, id }
+  );
 };
 
 /** Replaces one per-source field of one pick; an empty text clears the field. */

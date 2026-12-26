@@ -132,6 +132,16 @@ def _last_sent(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
     return told
 
 
+def _describe_battery(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
+    """Return how full the battery of a display is, None if it has none."""
+    studio = _studio(hass)
+    battery = studio.display_batteries.get(device_id)
+    if battery is None:
+        return None
+    is_mark_shown = studio.display_settings.has_battery_mark(device_id)
+    return {**battery.as_dict(), "isMarkShown": is_mark_shown}
+
+
 def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str, Any]:
     """Return what the panel is told about a display."""
     studio = _studio(hass)
@@ -141,6 +151,7 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
     return {
         **display,
         "power": power_source(hass, device_id),
+        "battery": _describe_battery(hass, device_id),
         "schedule": schedule and schedule.as_dict(),
         **({"error": error} if error else {}),
         "dashboard": _usual_dashboard(hass, device_id, schedule),
@@ -196,6 +207,12 @@ def websocket_subscribe_displays(
     """Tell what each display shows by itself and what waits, now and at each change."""
     studio = _studio(hass)
     told: list[dict[str, Any]] | None = None
+    # Whether the battery of each display was low then, None without one.
+    were_low: dict[str, bool | None] = {}
+
+    def is_low(device_id: str) -> bool | None:
+        battery = studio.display_batteries.get(device_id)
+        return None if battery is None else battery.is_low
 
     @callback
     def tell(*_change: Any) -> None:
@@ -207,6 +224,7 @@ def websocket_subscribe_displays(
         if displays == told:
             return
         told = displays
+        were_low.update({one["deviceId"]: is_low(one["deviceId"]) for one in displays})
         event: dict[str, Any] = {"displays": displays}
         if not studio.schedules.is_readable:
             event["error"] = "schedules_unreadable"
@@ -214,6 +232,12 @@ def websocket_subscribe_displays(
             event["pausesError"] = "pauses_unreadable"
         message = websocket_api.event_message(msg["id"], event)
         connection.send_message(message)
+
+    @callback
+    def tell_of_battery(device_id: str) -> None:
+        """Tell when a battery gets low or is charged, and not each percent."""
+        if is_low(device_id) != were_low.get(device_id):
+            tell()
 
     rules = RuleChecks(hass, tell)
     stops = [
@@ -231,6 +255,7 @@ def websocket_subscribe_displays(
         ),
         studio.schedules.async_listen(tell),
         studio.display_settings.async_listen(tell),
+        studio.display_batteries.async_listen(tell_of_battery),
         studio.dashboards.notify_on_change(tell),
         studio.auto_refresh.async_listen(tell),
         studio.pending_sends.async_listen(tell),
@@ -312,6 +337,30 @@ async def websocket_set_display_margins(
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): "opendisplay_studio/set_display_battery_mark",
+        vol.Required("device_id"): str,
+        vol.Required("shown"): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_set_display_battery_mark(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Choose whether a display shows a mark while its battery is low."""
+    device_id = msg["device_id"]
+    settings = _studio(hass).display_settings
+    with answered_errors(connection, msg, "invalid_settings"):
+        name = known_name(hass, device_id)
+        await settings.async_set_battery_mark(device_id, name, is_shown=msg["shown"])
+        shown = settings.has_battery_mark(device_id)
+        connection.send_result(msg["id"], {"shown": shown})
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): "opendisplay_studio/pause_display",
         vol.Required("device_id"): str,
         # Not a time, because the clock of the browser may be wrong. None is no end.
@@ -361,5 +410,6 @@ def async_register_display_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_subscribe_displays)
     websocket_api.async_register_command(hass, websocket_set_display_schedule)
     websocket_api.async_register_command(hass, websocket_set_display_margins)
+    websocket_api.async_register_command(hass, websocket_set_display_battery_mark)
     websocket_api.async_register_command(hass, websocket_pause_display)
     websocket_api.async_register_command(hass, websocket_resume_display)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from .const import DOMAIN
 from .devices import (
@@ -12,6 +12,7 @@ from .devices import (
     sent_picture_size,
 )
 from .display_entries import DisplayEntries, EntryKind
+from .listeners import Listeners
 from .margins import (
     NO_MARGINS,
     Fit,
@@ -25,9 +26,12 @@ from .send_checks import last_display_size
 from .validation import ROTATIONS, DashboardValidationError, fail
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Collection
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+
+# What the user changed. The log of the sends has the same words.
+type SettingsChange = Literal["margins", "battery_mark"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +42,8 @@ class DisplaySettings:
     margins: Margins = NO_MARGINS
     # How far OpenDisplay turned that picture for the display then.
     configured_rotation: int = 0
+    # Whether pictures get a mark while the battery of the display is low.
+    has_battery_mark: bool = True
 
     def margins_at(self, rotation: int) -> Margins:
         """Return the margins of a picture that OpenDisplay turns by `rotation`."""
@@ -51,9 +57,14 @@ def parse_settings(display: str, value: object) -> DisplaySettings:
     rotation = value.get("configuredRotation", 0)
     if isinstance(rotation, bool) or rotation not in ROTATIONS:
         fail(f"{display}: configuredRotation must be 0, 90, 180 or 270")
+    has_battery_mark = value.get(BATTERY_MARK_KEY, True)
+    if not isinstance(has_battery_mark, bool):
+        fail(f"{display}: {BATTERY_MARK_KEY} must be true or false")
     margins = value.get("margins")
     return DisplaySettings(
-        NO_MARGINS if margins is None else parse_margins(display, margins), rotation
+        NO_MARGINS if margins is None else parse_margins(display, margins),
+        rotation,
+        has_battery_mark,
     )
 
 
@@ -62,23 +73,41 @@ SETTINGS: Final = EntryKind(
     parse=parse_settings,
     damaged_entry=(
         "The settings of a display cannot be used. They are kept unchanged, and "
-        "dashboards are drawn there as if its frame hid nothing"
+        "dashboards are drawn there as if its frame hid nothing and the mark of a low "
+        "battery was on"
     ),
     damaged_file=(
         "Could not read the settings of the displays. Dashboards are drawn as if no "
-        "frame hid anything"
+        "frame hid anything and the mark of a low battery was on everywhere"
     ),
 )
 SETTINGS_KEY: Final = f"{DOMAIN}.{SETTINGS.name}"
 MARGIN_KEYS: Final = frozenset({"margins", "configuredRotation"})
+# Only stored while the user does not want the mark.
+BATTERY_MARK_KEY: Final = "lowBatteryMark"
+MARK_KEYS: Final = frozenset({BATTERY_MARK_KEY})
 
 
 class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
-    """Keeps what the frame of each display hides."""
+    """Keeps what the frame of each display hides, and whether it shows a mark."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Know no settings."""
         super().__init__(hass, SETTINGS)
+        self._change_listeners = Listeners[str, SettingsChange](
+            "Could not tell what changed in the settings of a display"
+        )
+
+    def async_listen_to_changes(
+        self, listener: Callable[[str, SettingsChange], None]
+    ) -> CALLBACK_TYPE:
+        """Call `listener` with the display and with what the user changed for it."""
+        return self._change_listeners.add(listener)
+
+    def has_battery_mark(self, device_id: str) -> bool:
+        """Return whether a display shows the mark while its battery is low."""
+        settings = self.get(device_id)
+        return settings is None or settings.has_battery_mark
 
     def margins(self, device_id: str) -> Margins:
         """
@@ -122,6 +151,28 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
             **({"marginsError": error} if error else {}),
         }
 
+    def _others(
+        self, device_id: str, stored: object, keys: Collection[str]
+    ) -> dict[str, Any]:
+        """
+        Return what stays in an entry when the user changes what `keys` say.
+
+        That is also what a newer Studio put there. Of a damaged entry, for which
+        `stored` is None, what Studio knows stays, if that can be used by itself.
+        """
+        if isinstance(stored, dict):
+            return {key: value for key, value in stored.items() if key not in keys}
+        damaged = self._data["displays"].get(device_id)
+        if not isinstance(damaged, dict):
+            return {}
+        kept = (MARGIN_KEYS | MARK_KEYS).difference(keys)
+        others = {key: value for key, value in damaged.items() if key in kept}
+        try:
+            parse_settings(device_id, others)
+        except DashboardValidationError:
+            return {}
+        return others
+
     async def async_set_margins(
         self,
         device_id: str,
@@ -141,8 +192,7 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
         check_room(name, parsed, size)
 
         def change(stored: object) -> dict[str, Any] | None:
-            known: Mapping[str, Any] = stored if isinstance(stored, dict) else {}
-            others = {key: known[key] for key in known if key not in MARGIN_KEYS}
+            others = self._others(device_id, stored, MARGIN_KEYS)
             if parsed == NO_MARGINS:
                 return others or None
             return {
@@ -152,6 +202,30 @@ class DisplaySettingsStore(DisplayEntries[DisplaySettings]):
             }
 
         await self._async_store(device_id, name, change)
+        self._change_listeners.tell(device_id, "margins")
+
+    async def async_set_battery_mark(
+        self, device_id: str, name: str, *, is_shown: bool
+    ) -> None:
+        """Store whether a display shows the mark. `name` is for the error."""
+        before = DisplaySettings()
+
+        def change(stored: object) -> dict[str, Any] | None:
+            nonlocal before
+            # Another change may have been saved while this one waited.
+            before = self.get(device_id) or before
+            others = self._others(device_id, stored, MARK_KEYS)
+            if is_shown:
+                return others or None
+            return {**others, BATTERY_MARK_KEY: False}
+
+        await self._async_store(device_id, name, change)
+        after = self.get(device_id) or DisplaySettings()
+        if after.margins != before.margins:
+            # Those of a damaged entry count again.
+            self._change_listeners.tell(device_id, "margins")
+        elif after.has_battery_mark != before.has_battery_mark:
+            self._change_listeners.tell(device_id, "battery_mark")
 
 
 def fit_on(
@@ -178,3 +252,16 @@ def fit_on(
     display = dashboard["display"]
     size = (display["width"], display["height"])
     return fit_between(size, turned(margins, display["rotation"]))
+
+
+def needs_battery_mark(hass: HomeAssistant, device_id: str | None) -> bool:
+    """Return whether a picture for a display gets the mark of a low battery now."""
+    if device_id is None:
+        return False
+    studio = hass.data[DOMAIN]
+    battery = studio.display_batteries.get(device_id)
+    return (
+        battery is not None
+        and battery.is_low
+        and studio.display_settings.has_battery_mark(device_id)
+    )

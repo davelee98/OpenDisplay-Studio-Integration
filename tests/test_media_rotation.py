@@ -14,6 +14,7 @@ from PIL import Image
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.display_battery import DisplayBatteries
 from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
 )
@@ -55,6 +56,7 @@ def use_media_source(hass: HomeAssistant, dashboard: dict[str, Any]) -> RenderCa
         renderer=OdlRenderService(cast("Any", None), concurrency=1),
         cache=cache,
         dashboards=store,
+        display_batteries=DisplayBatteries(hass),
     )
     return cache
 

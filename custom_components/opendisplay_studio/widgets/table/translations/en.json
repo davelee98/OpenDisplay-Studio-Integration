@@ -1,0 +1,18 @@
+{
+  "name": "Table",
+  "description": "One row for each room or thing, with up to four values side by side.",
+  "sources.rows": "First column, one entity per row",
+  "sources.rows.label": "Name",
+  "sources.rows.icon": "Icon",
+  "sources.rows.value2": "Second column",
+  "sources.rows.value3": "Third column",
+  "sources.rows.value4": "Fourth column",
+  "sections.titles": "Column titles",
+  "options.nameTitle": "Names",
+  "options.title1": "First column",
+  "options.title2": "Second column",
+  "options.title3": "Third column",
+  "options.title4": "Fourth column",
+  "options.showTotal": "Show total",
+  "runtime.total": "Total"
+}

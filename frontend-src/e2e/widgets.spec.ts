@@ -139,6 +139,61 @@ test.describe("a new widget", () => {
   });
 });
 
+test("a table opens its first row, where the entities of the other columns are", async ({
+  page,
+}) => {
+  await libraryItem(page, "Table").click();
+  await page
+    .getByLabel("First column, one entity per row")
+    .fill("sensor.kitchen_temperature, sensor.kitchen_power");
+
+  const rows = page.locator("details.pick-fields");
+  const second = rows.first().getByRole("button", { name: "Second column" });
+  await expect(second).toBeVisible();
+  await expect(rows.last().getByLabel("Name")).toBeHidden();
+
+  await second.click();
+  await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+  await expect(second).toHaveText("sensor.kitchen_power");
+  await rows.first().getByLabel("Name").fill("Kitchen");
+
+  const widgets = await savedWidgets(page);
+  expect(widgets.at(-1)?.sources.rows).toEqual([
+    {
+      id: "sensor.kitchen_temperature",
+      label: "Kitchen",
+      value2: "sensor.kitchen_power",
+    },
+    { id: "sensor.kitchen_power" },
+  ]);
+});
+
+test("a row of a table keeps its name and other columns when its entity changes", async ({
+  page,
+}) => {
+  await libraryItem(page, "Table").click();
+  const entities = page.getByLabel("First column, one entity per row");
+  await entities.fill("sensor.kitchen_temperature, sensor.kitchen_power");
+  const row = page.locator("details.pick-fields").first();
+  await row.getByLabel("Name").fill("Kitchen");
+  await row.getByRole("button", { name: "Second column" }).click();
+  await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+
+  // Home Assistant's picker also reports the whole list with one entity replaced.
+  await entities.fill("sensor.hall_temperature, sensor.kitchen_power");
+
+  await expect(row.getByLabel("Name")).toHaveValue("Kitchen");
+  const widgets = await savedWidgets(page);
+  expect(widgets.at(-1)?.sources.rows).toEqual([
+    {
+      id: "sensor.hall_temperature",
+      label: "Kitchen",
+      value2: "sensor.kitchen_power",
+    },
+    { id: "sensor.kitchen_power" },
+  ]);
+});
+
 test("the kitchen sensor card shows the entity it was given", async ({
   page,
 }) => {

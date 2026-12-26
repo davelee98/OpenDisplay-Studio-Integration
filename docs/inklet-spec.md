@@ -148,8 +148,8 @@ agenda/widget.yml: sources[0].selector: must hold exactly one Home Assistant sel
 
 - whether an option's `default` is valid for its selector *(tested)*;
 - whether the name of a selector is known *(tested)*;
-- whether `data` names a provider that exists. Only the `data` key of a source and `homeData` are
-  checked.
+- whether the top-level `data` names a provider that exists. Only the `data` key of a source or of a
+  `perSource` field and `homeData` are checked.
 
 ### Sources
 
@@ -165,8 +165,38 @@ Schema: [`widgets/manifest.py`][manifest]. Validation of picks: [`widgets/option
 | `data` | string | No | none | The provider that reads each pick. It must exist, or the package is rejected |
 | `perSource` | list of fields | No | `[]` | Extra fields stored with each pick |
 
-A `perSource` field has only `key`, `label` and `selector`. It has no default and is always
-optional.
+A `perSource` field has `key`, `label` and `selector`, and may have `data`. It has no default and is
+always optional.
+
+**Entities in a field.** With `data`, the provider reads what the field holds, as it does for the
+pick itself. So one pick can name several entities, such as the temperature, the humidity and the
+battery of a room. [Table][w-table] works like that:
+
+```yaml
+sources:
+  - key: rooms
+    label: Rooms
+    selector: { entity: { multiple: true } }
+    data: entity_state
+    perSource:
+      - key: humidity
+        label: Humidity
+        selector: { entity: { filter: { domain: sensor } } }
+        data: entity_state
+```
+
+- The renderer finds the value in `context.field_data["rooms"][i]["humidity"]`. A field without
+  `data` in the manifest, or that the user left empty, has no key there. `context.data` is the same
+  as without such fields.
+- The field holds one id of at most 255 characters. A selector with `multiple` is a load error.
+- It counts like a pick everywhere: the same entity with the same provider is fetched once, a change
+  of it refreshes the picture, a failure is a warning with its last data or its placeholder, and
+  `next_change` of the provider is asked.
+- `context.old_data["rooms"][i]` is the oldest reading of the pick and its fields together.
+- A field that has an `entity` selector but no `data` is only stored, as before.
+- `@pick.` belongs to the entity of the pick itself. A provider gets `None` for the entity in a
+  field.
+- An older Studio rejects the package, so name the version with `minStudioVersion`.
 
 **Single or multiple.** The panel allows several picks when the selector's configuration has a key
 called `multiple`, whatever its value. `max` does not affect the picker, so a source for one entity
@@ -306,7 +336,7 @@ or add them, so each manifest declares them.
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
 | `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
-| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list, Status list and To-do list have it |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list, Status list, Table and To-do list have it |
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.
@@ -487,7 +517,8 @@ stopped. Work that it started in a thread goes on too. Parameter values must be 
 [fails](#failure-behaviour) *(tested)*. Hidden Inklets request nothing.
 
 **In the renderer**, `context.data[key][i]` belongs to `context.sources[key][i]`. A source without
-`data` in the manifest has no key in `context.data`.
+`data` in the manifest has no key in `context.data`. `context.field_data[key][i]` belongs to the same
+pick, see [Entities in a field](#sources).
 
 **Last data.** Studio keeps a copy of what each request returned last, for the same parameters and
 language ([`last_data.py`][last-data]). When the provider fails later, the renderer gets a copy of
@@ -793,6 +824,7 @@ A frozen dataclass:
 | `sources` | `dict[str, list[dict]]` | The picks: `id` plus the `perSource` fields that are set |
 | `data` | `dict[str, list[Any]]` | What the providers returned, in the order of the picks |
 | `old_data` | `dict[str, list[datetime \| None]]` | In the order of `data`: when the data was read, in local time, or `None` for data of this render |
+| `field_data` | `dict[str, list[dict[str, Any]]]` | In the order of `data`: what the providers returned for the [entities in the fields](#sources) of the pick, by field. Only for sources that have such fields |
 | `old_data_from(key)` | method | The oldest of these times for one source key, or `None` when all of it is new |
 | `now` | `datetime` | Local time, the same for every Inklet of a render |
 | `strings` | `dict[str, str]` | Runtime strings, without the prefix `runtime.` |
@@ -982,7 +1014,7 @@ renderer's own fonts, in the font the user chose.
 | `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
 | `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
-| `truncate(value, width, size)` | Cuts text with an ellipsis |
+| `truncate(value, width, size, mark="…")` | Cuts text with an ellipsis, or with `mark` such as `CUT_MARK` |
 | `without_line_breaks(value)` | `value` without its line breaks |
 | `CUT_MARK` | The dots that a text with `truncate` ends with when the layout cuts it |
 | `REACH` | How many pixels too much still look right and give no hint |
@@ -1034,7 +1066,7 @@ sensor Inklets.
 |---|---|
 | `Reading(name, icon, value, unit, color, is_attribute=False)` | What one entity shows. `text` joins value and unit. An attribute can be long, so cut it |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
-| `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
+| `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"` and when it is too large for a number, such as `7e1234567`. Other states give `display_state` |
 | `value_of(data, decimals, language="en")` | The value in the data of `entity_state` as `readings_of` shows it, without its unit |
 | `number_text(text, language)` | Write a numeric string with the decimal sign of the dashboard language. |
 | `format_temperature(value, unit, decimals, language="en")` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
@@ -1276,7 +1308,8 @@ primitive, so both use the same controls:
 | Anything else | Home Assistant's `ha-form` |
 
 An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
-Below the picker, each pick has an expandable row with its `perSource` fields.
+Below the picker, each pick has an expandable row with its `perSource` fields. When exactly one pick
+is replaced by another in its place, the new one keeps those fields, except an attribute.
 
 **Properties panel.** Order: `Layout` (position, size, padding, visibility; not in a Basic
 dashboard), `Data sources`, then the option sections, of which the first is open. A section with
@@ -1354,6 +1387,7 @@ fails.
 | `options` | Yes, may be `{}` | Overrides of the defaults. Only `check` validates them |
 | `sources` | Yes, may be `{}` | Picks by source key |
 | `data` | Yes, may be `{}` | What the provider would return for each pick, in the same order |
+| `field_data` | When a pick has an [entity in a field](#sources) | By source key, one map per pick in the same order: field to what its provider would return. `{}` for a pick without one |
 | `old_data` | No | Reading times by source key |
 
 For each source in `old_data`, list one entry per pick in order. Use the ISO 8601 time
@@ -1463,6 +1497,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
 | [`sun-and-moon`][w-sun] | none | 360 × 160 | 120 × 64 | `sun-and-moon:sky` | `show` (`both`, `sun`, `moon`), `showDayLength`, `size` |
+| [`table`][w-table] | `rows`, 20, each with up to three more entities | 360 × 200 | 160 × 80 | `entity_state` | `nameTitle`, `title1` to `title4`, `showTotal`, `showDividers`, `showUnit`, `decimals` |
 | [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
 | [`todo-list`][w-todo] | `lists`, 10 | 280 × 200 | 160 × 80 | `todo_items` | `maxItems`, `showCompleted`, `showDue`, `emptyText`, `overdueColor` |
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
@@ -1765,6 +1800,7 @@ _To be written._
 [w-todo]: ../custom_components/opendisplay_studio/widgets/todo_list
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather
+[w-table]: ../custom_components/opendisplay_studio/widgets/table
 [w-energy]: ../custom_components/opendisplay_studio/widgets/energy_overview
 [waste-provider]: ../custom_components/opendisplay_studio/widgets/waste_collection/provider.py
 [home-energy]: ../custom_components/opendisplay_studio/data_providers/home_energy.py

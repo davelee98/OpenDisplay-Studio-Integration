@@ -140,6 +140,7 @@ const localizedSource = (
   perSource: (source.perSource ?? []).map((field) => ({
     key: field.key,
     selector: field.selector,
+    data: field.data,
     label: texts[`sources.${source.key}.${field.key}`] ?? field.label,
   })),
 });

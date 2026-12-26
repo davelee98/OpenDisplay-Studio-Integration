@@ -1,0 +1,21 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: small, width: 296, height: 128}
+  - {name: narrow, width: 200, height: 160}
+docs:
+  - {title: "The climate of three rooms in color", state: rooms, size: quadrant, palette: spectra6, options: {color: blue}}
+  - {title: "The same in black and white", state: rooms, size: quadrant}
+  - {title: "Power by room with a total", state: power, size: quadrant, palette: spectra6}
+  - {title: "One entity, before anything else is set", state: one-entity, size: quadrant}
+  - {title: "More rows than fit, in German", state: eight-rows-german, size: small}
+  - {title: "Four columns with icons, in Polish", state: icons-polish, size: half horizontal, palette: spectra6}
+  - {title: "A narrow frame leaves out columns from the right", state: icons-polish, size: narrow}
+  - {title: "No total without every value", state: unavailable, size: quadrant}
+  - {title: "White on black without dividers", state: power, size: quadrant, options: {color: white, background: black, showDividers: false}}
+  - {title: "Without a frame", state: rooms, size: small, options: {showFrame: false}}
+  - {title: "Nothing chosen yet", state: missing-sources, size: small}

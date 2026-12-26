@@ -8,7 +8,7 @@ again after it. So a battery that got low stays low until it was charged.
 from __future__ import annotations
 
 from math import isfinite
-from typing import TYPE_CHECKING, Final, NamedTuple
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from .devices import loaded_display, power_source
 from .followed_entities import async_follow_entities, find_entities
@@ -34,6 +34,10 @@ class Battery(NamedTuple):
     level: int | None
     # Also with an unknown level, for a display that sleeps since.
     is_low: bool
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return what the panel is told."""
+        return {"level": self.level, "isLow": self.is_low}
 
 
 def _read_level(state: State | None) -> int | None:
@@ -67,6 +71,7 @@ class DisplayBatteries:
         """Know no battery until the start."""
         self._hass = hass
         self._batteries: dict[str, Battery] = {}
+        self._sensors: dict[str, str] = {}
         self._guarded = GuardedReadings(hass)
         # The displays on a cable, as far as known. Their sensors may still be there.
         self._wired: set[str] = set()
@@ -81,6 +86,10 @@ class DisplayBatteries:
         """Return the battery of a display, or None if it has none or no sensor."""
         return self._batteries.get(device_id)
 
+    def sensor(self, device_id: str) -> str | None:
+        """Return the entity ID of the battery sensor of a display, if it has one."""
+        return self._sensors.get(device_id)
+
     def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
         """Call `listener` with the device ID after each change of a battery."""
         return self._listeners.add(listener)
@@ -88,10 +97,10 @@ class DisplayBatteries:
     def _look(self) -> None:
         """Read all sensors. There are few, and mostly one of them has changed."""
         before = self._batteries
-        sensors = find_entities(self._hass, *BATTERY_ENTITY)
+        self._sensors = find_entities(self._hass, *BATTERY_ENTITY)
         self._batteries = {
             device_id: self._read(device_id, entity_id)
-            for device_id, entity_id in sensors.items()
+            for device_id, entity_id in self._sensors.items()
             if not self._is_wired(device_id)
         }
         for device_id in {**before, **self._batteries}:

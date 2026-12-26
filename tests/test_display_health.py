@@ -49,6 +49,13 @@ NOTHING_KNOWN = {
     "firmware": None,
     "model": '7.5" BWR',
 }
+# See `test_last_deliveries.py`.
+NOTHING_SENT = {
+    "lastConfirmed": None,
+    "lastHandedOver": None,
+    "lastProblem": None,
+    "waiting": None,
+}
 
 
 class Page:
@@ -132,6 +139,7 @@ async def test_everything_that_is_known(
         "signal": -67,
         "firmware": "2.7.1",
         "model": '7.5" BWR',
+        **NOTHING_SENT,
     }
     assert health["neverReached"] == []
 
@@ -146,7 +154,7 @@ async def test_what_nobody_knows_is_told_as_unknown(
     [told] = (await page.open())["displays"]
 
     assert told.pop("capabilities")
-    assert told == {"deviceId": hall, **NOTHING_KNOWN}
+    assert told == {"deviceId": hall, **NOTHING_KNOWN, **NOTHING_SENT}
 
 
 async def test_a_display_that_bluetooth_never_heard(
@@ -276,6 +284,7 @@ async def test_a_display_that_is_not_loaded_keeps_what_is_still_known(
         "firmware": "2.7.1",
         "model": '7.5" BWR',
         "capabilities": None,
+        **NOTHING_SENT,
     }
 
 
