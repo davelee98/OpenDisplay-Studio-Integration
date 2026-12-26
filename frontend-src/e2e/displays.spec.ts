@@ -345,7 +345,7 @@ test.describe("under More", () => {
 
     await expect(card(page)).toContainText("Studio only");
     await expect(card(page)).toContainText(
-      "Studio sends over their picture after the longest interval at the latest."
+      "Studio sends over their picture after the longest interval at the latest, unless the display is paused."
     );
   });
 });
