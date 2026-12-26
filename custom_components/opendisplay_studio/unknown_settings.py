@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+from custom_components.opendisplay_studio.bindings import BINDINGS
 from custom_components.opendisplay_studio.dashboard_files import export_file
 from custom_components.opendisplay_studio.items import (
     CONTAINER_KIND,
@@ -18,9 +19,9 @@ from custom_components.opendisplay_studio.items import (
 )
 from custom_components.opendisplay_studio.validation import fail
 
-# Validation leaves these out on purpose: templates when there are none, and the former
-# background of a group when the container is no group.
-OPTIONAL_KEYS: Final = frozenset({"expressions"})
+# Validation leaves these out on purpose: templates and bindings when there are none,
+# and the former background of a group when the container is no group.
+OPTIONAL_KEYS: Final = frozenset({"expressions", BINDINGS})
 OPTIONAL_CONTAINER_KEYS: Final = OPTIONAL_KEYS | {"savedBackground"}
 # What a migration of an Inklet can rename. Validation refuses unknown keys in both.
 MIGRATED_KEYS: Final = frozenset({"options", "sources"})

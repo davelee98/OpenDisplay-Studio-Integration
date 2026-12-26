@@ -1558,6 +1558,8 @@ export const strings = {
       `${name}: drawing the widget took longer than ${budget} ms`,
     widgetFailed: (name: string, message: string): string =>
       `${name}: the widget could not be drawn. ${message}`,
+    entityMissing: (name: string, entity: string): string =>
+      `${name}: Home Assistant has no entity ${entity}`,
     elementFailed: (name: string, message: string): string =>
       `${name}: left out, because it cannot be drawn. ${message}`,
     fontNotInstalled: (

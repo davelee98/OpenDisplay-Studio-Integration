@@ -70,7 +70,8 @@ For both preview and Media Source resolution, the backend performs the same
 steps:
 
 1. validate the dashboard, which also turns the regions of Basic into frames;
-2. evaluate the expressions and find the fonts;
+2. put in the values of entities ([bindings](#bindings)), evaluate the expressions and find the
+   fonts;
 3. collect what data the widgets need, each source once, and read it from Home Assistant;
 4. calculate the automatic layouts, and turn the tree with its relative coordinates into a flat
    list with absolute ones;
@@ -132,6 +133,21 @@ picture last got to each display, together with its last sends, in a file of its
 written 10 seconds after a result, at most every 15 minutes, and at a normal stop. On a display with
 [rules](#rules) it is written 1 second after another dashboard than before got there. What waits
 ends with Home Assistant, or when the config entry of Studio is unloaded for more than a minute.
+
+### Bindings
+
+A field can follow an entity without a template. What it shows is then stored in the `bindings` map
+of the element, beside the literal, as a template is stored in `expressions`. `bindings.py` checks
+the map, and `bound_values.py` replaces each binding by a plain value before the layout.
+
+- The literal stays as it is. A field has a template or a binding, never both.
+- All states are read once, before anything is measured. So the layout, the picture and the Code
+  view, which shows the value, always agree.
+- Nothing that was drawn from an entity is stored, also not its last known value.
+- Which fields can have a binding is part of the definition of a primitive (`entityValue`).
+
+Only the text of a Text element has it today. [Studio functionality](docs/studio-functionality.md)
+says what is shown in each case.
 
 ### Margins
 
@@ -477,7 +493,8 @@ none of Studio. The others, such as "Last seen", battery, chip temperature and t
 at the next refresh. This is a list of what counts, so that a new entity is safe. Studio cannot know
 what other entities follow: a template sensor or another integration that shows the battery, "Last
 seen" or "Last update" can make the display due after each send, at the pace of the shortest
-interval. An entity that is `unavailable` counts after five minutes.
+interval. An entity that is missing or `unavailable` counts after five minutes, one that is `unknown`
+at once.
 
 A refresh that has not ended after 15 minutes counts as a failure. The longer and longer waits after
 failures leave the turns to the other displays when one display hangs each time. A picture for a
