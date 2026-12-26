@@ -1217,6 +1217,8 @@ integrations, then restart Home Assistant. A restart is always needed after a pa
 
 ### Report a problem
 
+Check [known issues](KNOWN-ISSUES.md) for workarounds before reporting a problem.
+
 Download a report and attach it to your
 [issue](https://github.com/Misiu/OpenDisplay-Studio-Integration/issues): open **Settings →
 Devices & services → OpenDisplay Studio**, and choose **Download diagnostics** in the menu
