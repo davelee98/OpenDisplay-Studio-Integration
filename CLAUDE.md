@@ -188,9 +188,10 @@ Test what the user or the Media Source sees: a pixel, `itemBounds`, a rendered s
 a shortcut. Do not test that a function was called. Check claims about `odl-renderer` against its
 source or a real render. Snapshots exist for linux and win32; update both on purpose and say so.
 
-Minimize test runs. While you work, run only the tests that the change affects. Run all checks once,
-at the end, and do not repeat what already passed on the same code. No deliberate load tests: never
-slow the machine down on purpose or repeat runs to provoke rare failures.
+Minimize test runs. Locally, run only the backend and browser tests that the change affects. GitHub
+runs the full suites on the pull request. Do not repeat what already passed on the same code. No
+deliberate load tests: never slow the machine down on purpose or repeat runs to provoke rare
+failures.
 
 `studio_v2` needs the development libraries: replace the `pip` line below with
 `python -m scripts.dev_environment` and use its Python (see the README).
@@ -211,7 +212,8 @@ npm run build         # writes the committed bundle; commit it with its source
 npm run test:e2e      # Playwright
 ```
 
-All of them pass before a change is finished.
+Linters, type checks, `npm test`, the build and the affected tests pass before a pull request is
+opened. All of them pass on GitHub before it is merged.
 
 ## Release
 
