@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     dial,
     line_height,
+    needs_number,
     number_of,
     number_text,
     readings_of,
@@ -248,6 +249,11 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     look = Look.of(context)
     if not context.sources["entities"]:
         return compose(context, look.message(context.box, context.t("choose_entity")))
+    entity = context.data["entities"][0]
+    if needs_number(entity):
+        return compose(
+            context, look.message(context.box, context.t("choose_attribute"))
+        )
     options = context.options
     reading = readings_of(context, look.ink)[0]
     plan = _fitted_plan(context, reading)
@@ -257,7 +263,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     elements = compose(context, {"type": "column", **look.frame(), "children": []})
     if plan.radius < 1:
         return elements
-    number = number_of(context.data["entities"][0]["state"])
+    number = number_of(entity["state"])
     track = Stroke(look.ink, 2)
     elements += dial.outline_band(
         scale, scale.start, scale.end, thickness=thickness, stroke=track

@@ -14,3 +14,6 @@ Several of them make a dashboard of temperatures: the outdoor and indoor tempera
 flow and the return of a boiler, the hot water tank, the processor of a computer. Give each
 its own scale. In a small frame the numbers of the scale give way first, then the name, so
 the dial stays as big as it can be.
+
+**Attribute** shows an attribute of the entity instead of its state. A thermostat, water heater,
+humidifier or weather entity needs one, such as the target temperature, because its state is a word.

@@ -15,3 +15,6 @@ of your display. A filled arc takes the color of each range it passes.
 The ticks are one for every tenth of the scale, and under the ends of the arc are the
 lowest and the highest value. In a small frame the ticks and then the limits and the name
 are left out, so the dial itself is as big as it can be.
+
+**Attribute** shows an attribute of the entity instead of its state. A thermostat, water heater,
+humidifier or weather entity needs one, such as the current humidity, because its state is a word.

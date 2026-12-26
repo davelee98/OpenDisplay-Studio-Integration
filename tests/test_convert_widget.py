@@ -304,6 +304,45 @@ async def test_a_source_that_is_unavailable_is_converted_as_it_is_drawn(
     await assert_same(call, draw, [SENSOR_CARD])
 
 
+@pytest.mark.parametrize(
+    "widget_id", ["sensor-card", "sensor-list", "gauge", "thermometer"]
+)
+@pytest.mark.parametrize(
+    ("attribute", "shown"),
+    [
+        ("current_temperature", "20.5"),
+        ("hvac_action", ""),
+        ("access_token", ""),
+        ("stream", ""),
+        ("gone", ""),
+    ],
+)
+async def test_an_attribute_becomes_fixed_values(  # noqa: PLR0913
+    call: Call,
+    draw: Studio,
+    hass: HomeAssistant,
+    *,
+    widget_id: str,
+    attribute: str,
+    shown: str,
+) -> None:
+    attributes = {
+        "current_temperature": 20.5,
+        "hvac_action": "heating",
+        "access_token": "s3cret",
+        "stream": "/api/hls/s3cret/master_playlist.m3u8",
+    }
+    hass.states.async_set("climate.hall", "heat", attributes)
+    picks = {"entities": [{"id": "climate.hall", "attribute": attribute}]}
+
+    group = await assert_same(
+        call, draw, [widget_item(widget_id, sources=picks, frame=FRAME)]
+    )
+
+    assert shown in str(group["children"])
+    assert "s3cret" not in str(group)
+
+
 # -- refusals ---------------------------------------------------------------
 
 
