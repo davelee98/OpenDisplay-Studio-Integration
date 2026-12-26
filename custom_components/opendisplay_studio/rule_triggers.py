@@ -19,7 +19,7 @@ from homeassistant.helpers.trigger import (
     async_validate_trigger_config,
 )
 
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 from .rules import MAX_TRIGGERS, RuleRefusedError
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE
 
 # How long Home Assistant has to check the triggers of a rule, which may load an
-# integration.
+# integration, and then to listen to one.
 CHECK_SECONDS: Final = 30
 # Entities whose state is the time at which somebody pressed them last.
 PRESSED_DOMAINS: Final = frozenset({"button", "event", "input_button"})
@@ -64,8 +64,7 @@ async def async_validated(
         async with asyncio.timeout(CHECK_SECONDS):
             return list(await async_validate_trigger_config(hass, listed))
     except TimeoutError as err:
-        message = f"Home Assistant did not answer within {CHECK_SECONDS} seconds"
-        raise _refused(message) from err
+        raise _took_too_long() from err
     except Exception as err:
         # The library that checks has changed, and an integration can raise anything.
         raise _refused(_words_of(err)) from err
@@ -100,15 +99,38 @@ async def async_listen_to(
     options: dict[str, Any] = (
         {} if CAN_ARM_BEFORE_THE_START else {"home_assistant_start": is_start}
     )
-    try:
-        stop = await async_initialize_triggers(
+    arming = hass.async_create_background_task(
+        async_initialize_triggers(
             hass, [trigger], action, DOMAIN, name, note, **options
-        )
+        ),
+        "Listen to a trigger of a rule",
+    )
+    if not (await asyncio.wait([arming], timeout=CHECK_SECONDS))[0]:
+        # It is not cancelled, because one that works after all has to be stopped.
+        arming.add_done_callback(_stop_late_one)
+        raise _took_too_long()
+    try:
+        stop = arming.result()
     except Exception as err:
         raise _refused(_words_of(err)) from err
     if errors:
         raise _refused(errors[0])
     return stop or _nothing_to_stop
+
+
+def _stop_late_one(arming: asyncio.Task[CALLBACK_TYPE | None]) -> None:
+    """Listen no longer to a trigger that began to work after it was refused."""
+    if arming.cancelled() or arming.exception() is not None:
+        return
+    stop_trigger(arming.result() or _nothing_to_stop)
+
+
+def stop_trigger(stop: CALLBACK_TYPE) -> None:
+    """End a trigger, whatever its integration raises."""
+    try:
+        stop()
+    except Exception as err:  # noqa: BLE001 - an integration can raise anything
+        LOGGER.warning("A trigger could not be ended: %s", type(err).__name__)
 
 
 def _nothing_to_stop() -> None:
@@ -141,6 +163,10 @@ def press_in(variables: dict[str, Any]) -> Literal["pressed", "came_back"] | Non
 
 def _words_of(error: Exception) -> str:
     return str(error) or type(error).__name__
+
+
+def _took_too_long() -> RuleRefusedError:
+    return _refused(f"Home Assistant did not answer within {CHECK_SECONDS} seconds")
 
 
 def _refused(message: str) -> RuleRefusedError:

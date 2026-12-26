@@ -1539,6 +1539,34 @@ class TestAPause:
         assert wall.times == [(0.1, "N"), (20, "L"), (50, "N")]
         assert sleeping.shown[wall.hall] == await wall.picture("N")
 
+    @pytest.mark.parametrize("resume_at", [None, 25, 40])
+    async def test_a_picture_that_is_over_is_dropped(
+        self, wall: Wall, sleeping: SleepingDisplays, resume_at: int | None
+    ) -> None:
+        """In the pause, and after one that ended before or after the rule did."""
+        await wall.show_normal(quietHours=QUIET)
+        await wall.add("L", 10)
+        await wall.until(20)
+        sleeping.asleep.add(wall.hall)
+        await wall.fire("L")
+        await wall.pause(None)
+        if resume_at is not None:
+            await wall.until(resume_at)
+            await wall.resume()
+        await wall.until(45)
+        sleeping.drop(wall.hall)
+        await wall.until(46)
+        in_pause = wall.times[2:] if resume_at is None else []
+        assert in_pause == []
+        await wall.resume()
+        await wall.until(50)
+        sleeping.wake(wall.hall)
+        await wall.until(HOUR)
+
+        # What is over is never sent again.
+        assert [name for _, name in wall.times].count("L") == 1
+        assert sleeping.shown[wall.hall] == await wall.picture("N")
+
 
 class TestThePanel:
     async def test_what_runs_is_told_and_can_be_ended(
@@ -1771,17 +1799,15 @@ class Story:
                 await self.wall.until(time_of_t)
         await self.wall.until(minute)
 
-    def note_start(
-        self, name: str, minute: float, *, is_press: bool = False, is_late: bool = False
-    ) -> None:
-        """Note a start. `is_late` says that Home Assistant was off then."""
+    def note_start(self, name: str, minute: float, *, is_press: bool = False) -> None:
+        """Note a start, also if Home Assistant was off then."""
         last = self.starts.get(name)
         is_shown = self.newest_rule(minute) == name and not (
             name == "K" and self.is_draft
         )
         goes_on = last is not None and is_shown and minute - last < HOUR
         self.starts[name] = minute
-        if not goes_on or is_press or is_late:
+        if not goes_on or is_press:
             self.begins[name] = minute
 
     async def _start(self) -> None:
@@ -1819,7 +1845,7 @@ class Story:
         started_at = round(end + 0.1, 1)
         for time_of_t in self.TIMES:
             if begin < time_of_t <= started_at:
-                self.note_start("T", time_of_t, is_late=True)
+                self.note_start("T", time_of_t)
         await be_off(self.wall, self.problems, begin, end)
 
     async def _display(self) -> None:

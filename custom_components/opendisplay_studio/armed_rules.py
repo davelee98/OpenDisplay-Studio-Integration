@@ -31,6 +31,7 @@ from .rule_triggers import (
     async_listen_to,
     async_validated,
     press_in,
+    stop_trigger,
 )
 from .rules import Rule, RuleRefusedError
 
@@ -207,7 +208,8 @@ class ArmedRules:
         return {rule.id: rule for rule in rules if rule.is_enabled}
 
     def _disarm(self, key: RuleKey) -> None:
-        _stop_all(self._armed.pop(key).stops)
+        for stop in self._armed.pop(key).stops:
+            stop_trigger(stop)
 
     def _note_watched(self, device_id: str) -> None:
         """Tell whether no start can be missed, because all triggers were tried."""
@@ -285,13 +287,15 @@ class ArmedRules:
                 )
                 stops.append(stop)
         except RuleRefusedError as err:
-            _stop_all(stops)
+            for stop in stops:
+                stop_trigger(stop)
             return str(err)
         if self._armed.get(key) is armed:
             armed.stops += stops
             armed.times += fixed_times(checked)
         else:
-            _stop_all(stops)
+            for stop in stops:
+                stop_trigger(stop)
         return None
 
     @callback
@@ -365,14 +369,6 @@ class ArmedRules:
         if self._cancel_retry is not None:
             self._cancel_retry()
             self._cancel_retry = None
-
-
-def _stop_all(stops: list[CALLBACK_TYPE]) -> None:
-    for stop in stops:
-        try:
-            stop()
-        except Exception as err:  # noqa: BLE001 - an integration can raise anything
-            LOGGER.warning("A trigger could not be ended: %s", type(err).__name__)
 
 
 def _may_run_now(before: Rule | None, now: Rule) -> bool:

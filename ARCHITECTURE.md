@@ -272,9 +272,10 @@ helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fi
   and for one rule when it is changed, deleted or turned off, or its display is removed. A rule is
   armed anew only if its triggers change, because a "for 5 minutes" begins again then.
 - Each trigger is checked and armed by itself, so one that is refused harms no other one, also of
-  the same rule. It is tried again 5 seconds after the last config entry was loaded, after the
-  start, and when the rule is saved. The log says once that a rule does not work, but not why: the
-  words of Home Assistant can hold a part of a template. Only the panel gets them.
+  the same rule. One that takes longer than 30 seconds is refused too, and stopped if it works
+  later. Studio tries again 5 seconds after the last config entry was loaded, after the start, and
+  when the rule is saved. The log says once that a rule does not work, but not why: the words of
+  Home Assistant can hold a part of a template. Only the panel gets them.
 - A picture that a rule sends has a context whose parent is that of the trigger. So the logbook
   knows where it came from, and it is no send of a person.
 - `press_in` decides whether somebody pressed a button or touched the display: the entity that fired
@@ -292,33 +293,38 @@ seconds of the last drawing it does not, because OpenDisplay tells of a touch ma
 its display. After 12 changes within an hour its triggers start nothing until the first of them is
 an hour ago. The log says so once, and again only after the rule was quiet for an hour. A press and
 a fixed time that is made up for never count, and what only lasts longer is no change. Nothing of
-this is stored.
+this is stored. Of the starts that were ignored on a display, the last one of a rule without an end
+is made up for when its hour is over. Else the display would say for good that a door is open. It
+counts from when the rule fired: another rule or a picture that came later is newer, and a rule
+with an end that still runs stays on top. It is forgotten if the user changes the rule or ends what
+runs.
 
 **Fixed times that were missed.** `rule_clock.py` is pure and knows the fixed times of the `time`
 triggers. It knows none for a helper, a sensor or a template. `checkedAt` in the file below is up to
 when Studio heard all triggers of a display. When Studio begins, a rule whose fixed time came after
 that starts as if it had fired then, at most 8 days back. So Morning is shown if Home Assistant was
-off at six, for as long as it would still run. The newest start wins, as ever. Other triggers are
-never made up for. A rule with an end that is new, is turned on, or gets other triggers or another
-end starts the same way: Morning made at seven is shown today.
+off at six, for as long as it would still run. The newest start wins, as ever. A rule that was shown
+at that time only lasts longer, as if Studio had run. Other triggers are never made up for. A rule
+with an end that is new, is turned on, or gets other triggers or another end starts the same way:
+Morning made at seven is shown today.
 
 **What runs** is only `{kind: "rule", ruleId, startedAt}`, and `shownSince` if it was started again
 since it is shown. The dashboard and the end always follow from the rule as it is now, so nothing
-has to be done when it is edited, or when the time zone changes. `what_runs.py` is pure. `what_should_show` returns the dashboard of the newest rule that is
-not over and whose dashboard can be shown (it is there, Ready, valid and has the right size), else
-that of an older one, else the normal dashboard. A start puts a rule on top and counts anew. One
-without an end removes the earlier ones without an end. `until` is the next time that the clock says
-so after the start.
+has to be done when it is edited, or when the time zone changes. `what_runs.py` is pure.
+`what_should_show` returns the dashboard of the newest rule that is not over and whose dashboard can
+be shown (it is there, Ready, valid and has the right size), else that of an older one, else the
+normal dashboard. A start puts a rule on top and counts anew. One without an end removes the earlier
+ones without an end. `until` is the next time that the clock says so after the start.
 
 `running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`:
 `{"displays": {<owner>: {"running": [...], "checkedAt": <time>}}}`. The owner is the device ID so
 far. What it does not know in that file stays there: other keys, and what runs with another `kind`.
 A display where nothing runs has no `running`, and one without rules no `checkedAt`. Without that,
-nothing is made up for. The file is written 1 second after a change, then at most once a minute, and at a
-normal stop. After a power failure `checkedAt` can be old, but a rule that started since then is in
-the file. If it is damaged, nothing runs. One that cannot be read at all, like that of a newer major
-version, is never written over: rules run then, but only until the next restart. A timer looks at
-the next end, and at least every 15 minutes while anything runs.
+nothing is made up for. The file is written 1 second after a change, then at most once a minute, and
+at a normal stop. After a power failure `checkedAt` can be old, but a rule that started since then
+is in the file. If it is damaged, nothing runs. One that cannot be read at all, like that of a newer
+major version, is never written over: rules run then, but only until the next restart. A timer looks
+at the next end, and at least every 15 minutes while anything runs.
 
 A **change** (`due_changes.py`, pure) is another dashboard that the display has not got yet. It is
 in a hurry (`at_once`) when a rule starts that has an end or is urgent, and when somebody pressed a

@@ -2344,8 +2344,8 @@ the same display.
     many rules there are and what kinds of triggers they have. No rule starts anything yet.
   - [x] **15.2b** Home Assistant's triggers start the rules. A rule that is shown and fires again
     only lasts longer, a press draws anew. After 12 changes in an hour a rule is ignored until the
-    hour is over. Fixed times that Home Assistant missed are made up for. Rules cannot be made in
-    the panel before 15.2c.
+    hour is over. If it has no end, its last start is made up for then. Fixed times that Home
+    Assistant missed are made up for. Rules cannot be made in the panel before 15.2c.
   - [ ] **15.2c** Rules on the tab `Displays`.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
@@ -2353,7 +2353,7 @@ the same display.
   trigger. At expiry or retry, recompute what is due and discard any expired request in Studio.
   - [x] **15.3a** What runs, which dashboard follows from it, the end and the restart, with the
     tests of 15.6 and 15.9 for that. A command ends what runs.
-- [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
+- [x] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
   and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
   restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.
   With a 15-minute minimum, refresh just before quiet hours start. During quiet hours trigger

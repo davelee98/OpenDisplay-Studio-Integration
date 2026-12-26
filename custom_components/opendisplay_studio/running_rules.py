@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
 
 from homeassistant.core import HassJob, callback
 from homeassistant.helpers import device_registry as dr
@@ -71,6 +71,16 @@ PRESS_TIME: Final = timedelta(seconds=10)
 LATENESS: Final = timedelta(seconds=2)
 
 
+class _IgnoredStart(NamedTuple):
+    """The start of a rule without an end that fired too often."""
+
+    rule: Rule
+    at: datetime
+    # What somebody asked for after this number is newer.
+    asked: int
+    context: Context | None
+
+
 class RunningRules:
     """
     Keeps what runs, also over a restart, and which change a display still has to get.
@@ -104,7 +114,11 @@ class RunningRules:
         self._drawn_change: dict[str, int] = {}
         # Which dashboard of Studio got to a display last.
         self._arrived: dict[str, str] = {}
+        # What ran when Studio was loaded, until all missed times are made up for.
+        self._ran: dict[str, tuple[Running, ...]] = {}
         self.limit = RuleLimit(hass)
+        # The last start on each display that the limit kept back.
+        self._ignored_starts: dict[str, _IgnoredStart] = {}
         self._listeners = Listeners[str]("Could not tell which rule runs")
         self._stops: list[CALLBACK_TYPE] = []
         self._cancel_timer: CALLBACK_TYPE | None = None
@@ -182,10 +196,12 @@ class RunningRules:
         self._stops = [
             studio.sent_pictures.async_listen(self._note_delivery),
             studio.pauses.async_listen(self.check_change),
+            self.limit.async_listen(self._note_limit),
             self._hass.bus.async_listen(
                 dr.EVENT_DEVICE_REGISTRY_UPDATED, self._note_device
             ),
         ]
+        self._ran = dict(self._running)
         self.look_at_all()
 
     @callback
@@ -198,6 +214,7 @@ class RunningRules:
         self.limit.close()
         self._targets.clear()
         self._changes.clear()
+        self._ignored_starts.clear()
 
     @property
     def is_open(self) -> bool:
@@ -221,6 +238,7 @@ class RunningRules:
             return
         if is_watched:
             self._watched.add(owner)
+            self._ran.pop(owner, None)
         else:
             self._checked_at[owner] = dt_util.utcnow() - LATENESS
             self._watched.remove(owner)
@@ -237,12 +255,16 @@ class RunningRules:
         return self._not_over(owner, self._running.get(owner, ()))
 
     def _not_over(
-        self, owner: str, running: tuple[Running, ...]
+        self,
+        owner: str,
+        running: tuple[Running, ...],
+        moment: datetime | None = None,
     ) -> tuple[Running, ...]:
+        """Return what is not over now, or was not at a moment."""
         return still_running(
             running,
             lambda rule_id: self._find_rule(owner, rule_id),
-            dt_util.utcnow(),
+            moment or dt_util.utcnow(),
             dt_util.get_default_time_zone(),
         )
 
@@ -252,8 +274,11 @@ class RunningRules:
 
         None if it has no normal dashboard and no rule runs.
         """
+        return self._target_of(device_id, self._still_running(device_id))
+
+    def _target_of(self, device_id: str, running: tuple[Running, ...]) -> Target | None:
         return what_should_show(
-            self._still_running(device_id),
+            running,
             lambda rule_id: self._find_rule(device_id, rule_id),
             self._studio.schedules.normal_dashboard_id(device_id),
             lambda dashboard_id: (
@@ -319,35 +344,76 @@ class RunningRules:
             return False
         # What is over by now ends first, also if its timer comes later.
         self.look_again(owner)
-        now = dt_util.utcnow()
-        last = next(
-            (one for one in self._running.get(owner, ()) if one.rule_id == rule_id),
-            None,
-        )
-        if at is not None:
-            if last is not None and last.started_at >= at:
-                return False
-        elif not is_press:
-            if self._goes_on(owner, last, now):
-                return False
-            if self.limit.ignores((owner, rule_id), rule.name):
-                return False
-        new = Running(rule_id, now if at is None else min(at, now))
-        if not self._not_over(owner, (new,)):
+        if not is_press and not self._is_new_start(owner, rule, at, context):
             return False
-        asked = self._number()
-        new = replace(new, asked=asked)
-        is_hurried = is_press or rule.is_urgent or rule.has_end
-        wanted = Change(
-            asked,
-            "at_once" if is_hurried else "paced",
-            Cause("rule", rule.name),
-            since=asked,
+        wanted = _change_by(
+            rule,
+            self._number(),
             is_press=is_press,
             has_fired=at is None,
-            rule_id=None if is_press else rule_id,
             context=context,
         )
+        return self._begin(owner, rule, at or dt_util.utcnow(), wanted)
+
+    def _is_new_start(
+        self, owner: str, rule: Rule, at: datetime | None, context: Context | None
+    ) -> bool:
+        """Return whether a trigger does more than let its rule last longer."""
+        if at is not None:
+            running = self._running.get(owner, ())
+            if any(one.rule_id == rule.id and one.started_at >= at for one in running):
+                return False
+            return not self._goes_on(owner, rule.id, at)
+        now = dt_util.utcnow()
+        if self._goes_on(owner, rule.id, now):
+            change = self._changes.get(owner)
+            if change is not None:
+                self._changes[owner] = replace(change, has_fired=True)
+            return False
+        if not self.limit.ignores((owner, rule.id), rule.name):
+            return True
+        if not rule.has_end:
+            ignored = _IgnoredStart(rule, now, self._number(), context)
+            self._ignored_starts[owner] = ignored
+        return False
+
+    def _goes_on(self, owner: str, rule_id: str, moment: datetime) -> bool:
+        """
+        Let a rule last longer that was shown already when it fired.
+
+        Returns false if it was not, or if it would be over by now.
+        """
+        ran = {
+            one.rule_id: one
+            for one in (*self._ran.get(owner, ()), *self._running.get(owner, ()))
+            if one.started_at <= moment
+        }
+        by_start = sorted(ran.values(), key=lambda one: one.started_at)
+        shown = self._target_of(owner, self._not_over(owner, tuple(by_start), moment))
+        last = shown.running if shown else None
+        if last is None or last.rule_id != rule_id:
+            return False
+        longer = last.lasting_from(moment)
+        if moment - last.started_at >= AGAIN_TIME or not self._not_over(
+            owner, (longer,)
+        ):
+            return False
+        self._running[owner] = with_started(
+            self._running.get(owner, ()),
+            longer,
+            lambda one: self._find_rule(owner, one),
+        )
+        self._look(owner)
+        self._plan_save()
+        self._listeners.tell(owner)
+        return True
+
+    def _begin(self, owner: str, rule: Rule, moment: datetime, wanted: Change) -> bool:
+        """Start a rule as of a moment. Return whether it asks for a picture."""
+        started_at = min(moment, dt_util.utcnow())
+        new = Running(rule.id, started_at, asked=wanted.since)
+        if not self._not_over(owner, (new,)):
+            return False
         shown, was_waiting = self._targets.get(owner), owner in self._changes
         self._look(owner, started=(new, wanted))
         self._plan_save()
@@ -356,30 +422,33 @@ class RunningRules:
         is_another = (shown and shown.dashboard_id) != (target and target.dashboard_id)
         return owner in self._changes and (is_another or not was_waiting)
 
-    def _goes_on(self, owner: str, last: Running | None, now: datetime) -> bool:
-        """Let a rule last longer that is shown already. Return false if it is not."""
-        shown = self._targets.get(owner)
-        if last is None or shown is None or shown.running is None:
-            return False
-        is_shown = shown.running.rule_id == last.rule_id
-        if not is_shown or now - last.started_at >= AGAIN_TIME:
-            return False
-        self._running[owner] = with_started(
-            self._running[owner],
-            last.lasting_from(now),
-            lambda one: self._find_rule(owner, one),
-        )
-        change = self._changes.get(owner)
-        if change is not None:
-            self._changes[owner] = replace(change, has_fired=True)
-        self._plan_look()
-        self._plan_save()
-        self._listeners.tell(owner)
-        return True
+    @callback
+    def _note_limit(self, owner: str) -> None:
+        """
+        Make up for the last start that was ignored, once its rule may start again.
+
+        Else a display would show for good that a door is open after it was closed. It
+        counts from when the rule fired, so whatever was started or sent since then is
+        newer.
+        """
+        # The rule may have been changed meanwhile.
+        self.look_again(owner)
+        ignored = self._ignored_starts.get(owner)
+        if ignored is None:
+            return
+        rule, at, asked, context = ignored
+        if self.limit.ignored_until((owner, rule.id)) is not None:
+            return
+        del self._ignored_starts[owner]
+        if not self._is_new_start(owner, rule, at, context):
+            return
+        wanted = _change_by(rule, asked, context=context)
+        self._begin(owner, rule, at, wanted)
 
     @callback
     def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
         """End what runs, because the user wants the normal dashboard."""
+        self._ignored_starts.pop(owner, None)
         had_unknown = self._forget_unknown(owner)
         if not self._running.get(owner):
             if had_unknown:
@@ -412,6 +481,7 @@ class RunningRules:
         self._targets.pop(owner, None)
         self._changes.pop(owner, None)
         self._checked_at.pop(owner, None)
+        self._ignored_starts.pop(owner, None)
         if self._running.pop(owner, None):
             self._plan_save()
 
@@ -525,6 +595,10 @@ class RunningRules:
         `started` is what begins now and how it wants to be shown. With `ended_for` the
         user ends everything.
         """
+        ignored = self._ignored_starts.get(owner)
+        if ignored and self._find_rule(owner, ignored.rule.id) != ignored.rule:
+            # The user has changed it since, so it waits for its trigger.
+            del self._ignored_starts[owner]
         before = self._running.get(owner, ())
         left = () if ended_for else self._not_over(owner, before)
         ids = {one.rule_id for one in left}
@@ -878,6 +952,28 @@ class RunningRules:
         if unknown or running:
             return {**more, "running": [*unknown, *running]}
         return more
+
+
+def _change_by(
+    rule: Rule,
+    asked: int,
+    *,
+    is_press: bool = False,
+    has_fired: bool = True,
+    context: Context | None = None,
+) -> Change:
+    """Return the change that the start of a rule asks for."""
+    is_hurried = is_press or rule.is_urgent or rule.has_end
+    return Change(
+        asked,
+        "at_once" if is_hurried else "paced",
+        Cause("rule", rule.name),
+        since=asked,
+        is_press=is_press,
+        has_fired=has_fired,
+        rule_id=None if is_press else rule.id,
+        context=context,
+    )
 
 
 def _is_of_newer_studio(value: object) -> bool:
