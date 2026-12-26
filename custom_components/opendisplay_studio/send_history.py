@@ -38,6 +38,8 @@ type CauseKind = Literal[
     "chosen",
     # The display showed another picture of Studio before.
     "returned",
+    # It was the turn of the next dashboard in the list of the display.
+    "turn",
     # A rule of the display started, or what it shows is over. Its name of then is the
     # detail.
     "rule",

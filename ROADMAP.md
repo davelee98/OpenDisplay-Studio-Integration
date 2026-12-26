@@ -2404,6 +2404,13 @@ the same display.
   until a rule moves on. Automatic turns respect the minimum interval, even during quiet hours.
   Explain when a turn is too short and offer to lower the minimum before saving. Test a
   10-minute turn with a 10-minute minimum and an immediate button press during that turn.
+  - [x] **15.7a** The list is stored and checked, and its dashboards take turns. The time of each
+    counts from the arrival of its first picture. Under a rule, in a pause and while Home Assistant
+    is off the list goes on unseen, and nothing is made up for. The `select` shows the dashboard of
+    now. Choosing one of the list there shows it now, and the turns go on. Any other one takes the
+    place of the list, which is kept. Lists cannot be made in the panel before 15.7c.
+  - [ ] **15.7b** A rule goes to the next or the previous dashboard.
+  - [ ] **15.7c** Lists on the tab `Displays`.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.
 - [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
@@ -2436,7 +2443,8 @@ the same display.
     hours, 1 day, 1 week or until resumed, say until when, and have a button to resume. During a
     pause neither the details nor the editor after a send nor the guide promises an update before
     its end. What they say about a running rule comes with the rules (15.2).
-  - [ ] The tests with rules came with 15.3a and 15.2b. Those with lists come with 15.7.
+  - [ ] The tests with rules came with 15.3a and 15.2b, those with lists with 15.7a. Those with the
+    buttons of a list come with 15.7b.
 - [x] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
   everything else, and the editor and the Media Source show it for the linked display, so all

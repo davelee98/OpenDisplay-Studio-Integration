@@ -115,6 +115,7 @@ const CODES = Object.keys({
   dashboard_draft: 1,
   dashboard_broken: 1,
   invalid_schedule: 1,
+  turn_too_short: 1,
   save_unconfirmed: 1,
 } satisfies Record<ScheduleErrorCode, 1>) as ScheduleErrorCode[];
 

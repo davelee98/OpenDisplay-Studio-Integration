@@ -83,7 +83,9 @@ def _origin_of(change: Change | None) -> Origin:
     """Return how the dashboard goes out: as a change of it, or only its content."""
     if change is None:
         return "refresh"
-    return "switch" if _is_hurried(change) else "rule"
+    if _is_hurried(change):
+        return "switch"
+    return "turn" if change.is_turn else "rule"
 
 
 class DisplayRefresher:
@@ -352,10 +354,30 @@ class DisplayRefresher:
             self._state.note_change(now, change.cause)
 
     def _due(self, now: datetime, change: Change | None) -> Due:
-        if _is_hurried(change):
+        if change is not None and (change.is_hurried or change.is_turn):
             return self._state.due_at_once(now)
         longest = self._studio.schedules.longest_interval(self._device_id)
-        return self._state.due(now, longest)
+        due = self._state.due(now, longest)
+        if change is not None or self._state.failures:
+            return due
+        return self._due_before_the_turn(due)
+
+    def _due_before_the_turn(self, due: Due) -> Due:
+        """
+        Leave the content as it is if the next dashboard of the list comes soon.
+
+        That one would have to wait for the shortest interval, because of a picture that
+        is gone in minutes.
+        """
+        turn_at = self._rules.next_dashboard_at(self._device_id)
+        if turn_at is None:
+            return due
+        interval = self._studio.schedules.minimum_interval(self._device_id)
+        delivered_at = self._studio.delivery_times.last(self._device_id)
+        earliest = due.at
+        if delivered_at is not None:
+            earliest = max(earliest, delivered_at + interval)
+        return Due(turn_at) if turn_at - earliest < interval else due
 
     def _decision(self, change: Change | None) -> Send | Wait | Paused:
         is_press = change is not None and change.is_press

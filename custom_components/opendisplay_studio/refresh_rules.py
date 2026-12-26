@@ -24,7 +24,7 @@ RETRY_TIMES: Final = tuple(timedelta(minutes=minutes) for minutes in (1, 5, 15, 
 START: Final = Cause("start")
 RETRY: Final = Cause("retry")
 # With these the first drawing begins, whatever else is due by then.
-BEGINNINGS: Final = frozenset({"start", "chosen", "rule", "rule_ended"})
+BEGINNINGS: Final = frozenset({"start", "chosen", "rule", "rule_ended", "turn"})
 # How many changes during one drawing are told apart. Of more, the last ones count.
 MAX_CHANGES: Final = 100
 

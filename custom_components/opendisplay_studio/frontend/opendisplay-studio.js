@@ -5198,6 +5198,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			dashboard_draft: "This dashboard is a draft. Set it to Ready first.",
 			dashboard_broken: "This dashboard is broken and cannot be shown.",
 			invalid_schedule: "These settings do not fit together. Nothing changed.",
+			turn_too_short: "One of these dashboards would be over before the display may be updated again. Choose a longer time for it, or a shorter interval for the display.",
 			save_unconfirmed: "Studio could not check that this was saved. Reload the page to see what is stored."
 		},
 		sentPicture: {
@@ -5272,6 +5273,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				start: "Studio had just started or found the display",
 				chosen: `this dashboard was chosen or “${Xo}” was turned on`,
 				returned: "the display showed another picture before",
+				turn: "it was its turn in the list of the display",
 				retry: "the last try did not work",
 				margins: "the margins of the display were changed",
 				rule: "a rule started",
@@ -7884,6 +7886,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			dashboard_draft: "Dieses Dashboard ist ein Entwurf. Markiere es zuerst als fertig.",
 			dashboard_broken: "Dieses Dashboard ist defekt und kann nicht gezeigt werden.",
 			invalid_schedule: "Diese Einstellungen passen nicht zusammen. Es wurde nichts geändert.",
+			turn_too_short: "Eins dieser Dashboards wäre schon vorbei, bevor das Display wieder aktualisiert werden darf. Wähle dafür eine längere Zeit oder für das Display einen kürzeren Abstand.",
 			save_unconfirmed: "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist."
 		},
 		sentPicture: {
@@ -7958,6 +7961,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				start: "Studio gerade gestartet war oder das Display gerade gefunden hatte",
 				chosen: `dieses Dashboard gewählt oder „${_d}“ eingeschaltet wurde`,
 				returned: "das Display vorher ein anderes Bild gezeigt hat",
+				turn: "es in der Liste des Displays an der Reihe war",
 				retry: "der letzte Versuch fehlgeschlagen ist",
 				margins: "die Ränder des Displays geändert wurden",
 				rule: "eine Regel begonnen hat",

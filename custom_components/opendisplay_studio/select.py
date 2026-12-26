@@ -40,6 +40,8 @@ class DashboardSelect(DisplayEntity[Offer], SelectEntity):
     """
     Shows the normal dashboard of a display. Choosing another one also sends it.
 
+    If several take turns, it is the one whose turn it is.
+
     A chosen dashboard that cannot be shown any more stays, so that the state does not
     get lost. Choosing it says what is wrong with it.
     """
@@ -88,12 +90,19 @@ class DashboardSelect(DisplayEntity[Offer], SelectEntity):
 
     @override
     async def async_select_option(self, option: str) -> None:
-        """Make a dashboard the normal one of the display, and send it."""
+        """
+        Make a dashboard the normal one of the display, and send it.
+
+        One that takes turns there with others has its turn now, and the others follow.
+        Any other one stops the turns, and the list is kept.
+        """
         # The next call replaces it, perhaps while this one is still being stored.
         context = self._context
         dashboard_id = self._shown.dashboard_ids[option]
+        rules = self._studio.running_rules
         if option != self._shown.chosen:
-            await self._async_change(dashboardId=dashboard_id)
+            if not rules.show_from_list(self._device_id, dashboard_id):
+                await self._async_change(dashboardId=dashboard_id)
         elif origin_of(context) == "person":
-            self._studio.running_rules.end_all(self._device_id, "chosen")
+            rules.end_all(self._device_id, "chosen")
         await self._async_send(dashboard_id, context, force=False)

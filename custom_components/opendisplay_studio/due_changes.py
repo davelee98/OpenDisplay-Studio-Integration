@@ -95,6 +95,9 @@ class Change:
     # Whether a trigger has just fired. Nothing else goes out in the first minutes after
     # the start of Home Assistant.
     has_fired: bool = False
+    # Whether it is the turn of the dashboard in a list. What somebody else sent goes
+    # first, but the display still gets the dashboard after it.
+    is_turn: bool = False
     # The rule whose trigger asks for it, unless that was a press. It counts for the
     # limit in `rule_limit.py`.
     rule_id: str | None = None
@@ -174,5 +177,7 @@ def _was_replaced(change: Change, latest: Delivery) -> bool:
 
 
 def _is_newer(delivery: Delivery, change: Change) -> bool:
-    """Return whether somebody else asked for this after the change."""
+    """Return whether somebody else asked for this after the change, and it stays."""
+    if change.is_turn:
+        return False
     return delivery.origin in OTHERS and delivery.request > change.since

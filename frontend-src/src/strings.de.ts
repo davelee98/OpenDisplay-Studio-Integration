@@ -432,6 +432,8 @@ export const german: StringsOverride = {
         "Dieses Dashboard ist defekt und kann nicht gezeigt werden.",
       invalid_schedule:
         "Diese Einstellungen passen nicht zusammen. Es wurde nichts geändert.",
+      turn_too_short:
+        "Eins dieser Dashboards wäre schon vorbei, bevor das Display wieder aktualisiert werden darf. Wähle dafür eine längere Zeit oder für das Display einen kürzeren Abstand.",
       save_unconfirmed:
         "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist.",
     },
@@ -527,6 +529,7 @@ export const german: StringsOverride = {
           "Studio gerade gestartet war oder das Display gerade gefunden hatte",
         chosen: `dieses Dashboard gewählt oder „${keepUpToDate}“ eingeschaltet wurde`,
         returned: "das Display vorher ein anderes Bild gezeigt hat",
+        turn: "es in der Liste des Displays an der Reihe war",
         retry: "der letzte Versuch fehlgeschlagen ist",
         margins: "die Ränder des Displays geändert wurden",
         rule: "eine Regel begonnen hat",
