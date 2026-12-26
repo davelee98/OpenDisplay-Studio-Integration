@@ -151,8 +151,8 @@ it("forgets another failure once the rule is another or gone", async () => {
   for (const next of [[rule("a", { name: "New" })], []]) {
     const saves = new RuleSaves(vi.fn());
     const { hass, answers } = slowHass();
-    const send = saves.send(hass, "hall", turn(rule("a"), false));
     saves.noteDisplays([hall([rule("a")])]);
+    const send = saves.send(hass, "hall", turn(rule("a"), false));
     answers[0].refuse({ code: "save_unconfirmed" });
     await send;
     expect(saves.of("hall").failures).toHaveLength(1);

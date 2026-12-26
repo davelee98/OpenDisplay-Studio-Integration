@@ -3,6 +3,7 @@ import {
   back,
   details,
   KEPT,
+  loseSecondAnswer,
   NOW,
   openDisplays,
   row,
@@ -148,6 +149,25 @@ test("the last of two quick turns wins", async ({ page }) => {
   await expect(section(page).getByRole("alert")).toHaveCount(0);
 });
 
+test("old news do not prove that an unanswered turn was stored", async ({
+  page,
+}) => {
+  await openRules(page);
+  await loseSecondAnswer(page, SET);
+  await turn(page, "Morning").click();
+  await turn(page, "Morning").click();
+  const alert = section(page).getByRole("alert");
+  await expect(alert).toContainText(NO_ANSWER);
+  await expect(turn(page, "Morning")).toBeChecked();
+  // The page is drawn again without any news.
+  await onCommand(page, DELETE, "drop");
+  await expect(alert).toContainText(NO_ANSWER);
+
+  await setRules(page, [LAUNDRY, { ...MORNING, enabled: false }]);
+  await expect(turn(page, "Morning")).not.toBeChecked();
+  await expect(alert).toHaveCount(0);
+});
+
 for (const isStored of [true, false]) {
   test(`no answer to a switch, and it ${isStored ? "is" : "is not"} stored`, async ({
     page,
@@ -158,6 +178,8 @@ for (const isStored of [true, false]) {
     const alert = section(page).getByRole("alert");
     if (isStored) {
       await expect(turn(page, "Morning")).not.toBeChecked();
+      await expect(alert).toContainText(NO_ANSWER);
+      await changeDisplay(page, "hallway", {});
       await expect(alert).toHaveCount(0);
       return;
     }
@@ -228,13 +250,13 @@ for (const [problem, text] of [
   ["no_normal_dashboard", "This display has no usual dashboard to go back to."],
   ["invalid_trigger", "Home Assistant says: “expected a time”"],
   ["trigger_missing", "is no longer in Home Assistant"],
-  ["dashboard_unknown", "The dashboard was deleted"],
+  ["dashboard_unknown", "so this rule has no dashboard to show."],
   ["dashboard_draft", "The dashboard is a draft."],
   ["dashboard_broken", "The dashboard is broken."],
   ["display_size", "The dashboard has another size than the display."],
   [
     "too_often",
-    "Ignored until 18:40, because it changed the display 12 times in an hour.",
+    "Ignored until 18:40, because it wanted to change the display 12 times in an hour.",
   ],
   ["from_the_future", "Reload the page."],
 ] as const) {
@@ -481,7 +503,7 @@ test("in a pause the picture stays after a rule was ended", async ({
     pause: { until: "2026-12-24T19:20:00+00:00" },
   });
   const stays =
-    "The display is paused, so it keeps its picture until the pause ends.";
+    "The display is paused, so a rule changes what it shows only after the pause.";
   await expect(section(page)).toContainText(stays);
   await end(page).click();
 

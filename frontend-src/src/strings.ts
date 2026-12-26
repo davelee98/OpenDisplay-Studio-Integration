@@ -472,7 +472,7 @@ export const strings = {
       /** Only for somebody whose clock shows another time. */
       serverTimes: "These times are those of Home Assistant.",
       inPause:
-        "The display is paused, so it keeps its picture until the pause ends.",
+        "The display is paused, so a rule changes what it shows only after the pause.",
       remove: "Delete",
       removeTitle: "Delete this rule?",
       removeBody: (rule: string): string =>
@@ -490,7 +490,7 @@ export const strings = {
       /** `time` is empty if nobody knows it. */
       tooOften: (time: string): string => {
         const end = time ? `until ${time}` : "for now";
-        return `Ignored ${end}, because it changed the display 12 times in an hour.`;
+        return `Ignored ${end}, because it wanted to change the display 12 times in an hour.`;
       },
       unknownProblem:
         "This rule has a problem that this page does not know. Reload the page.",
@@ -500,7 +500,7 @@ export const strings = {
         trigger_missing:
           "Something that starts this rule is no longer in Home Assistant. Add it again, or choose something else that starts the rule.",
         dashboard_unknown:
-          "The dashboard was deleted, so this rule does nothing. Choose another one for it.",
+          "The dashboard was deleted, so this rule has no dashboard to show. Choose another one for it.",
         dashboard_draft:
           "The dashboard is a draft. Set it to Ready and save it, and the rule works.",
         dashboard_broken:

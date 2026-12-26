@@ -52,6 +52,8 @@ const isGone = (display: ScheduledDisplay, subject: string): boolean =>
 export class RuleSaves {
   private readonly saves = new Map<string, DisplaySaves<RuleChange>>();
   private readonly names = new Map<string, string>();
+  /** As they were told last. A first change of a rule starts from them. */
+  private lastDisplays: ScheduledDisplay[] = [];
   private readonly onChange: () => void;
 
   public constructor(onChange: () => void) {
@@ -80,8 +82,9 @@ export class RuleSaves {
     return { ...display, rules };
   }
 
-  /** The backend told how the displays are, so some failures are over. */
+  /** The backend just told how the displays are, so some failures are over. */
   public noteDisplays(displays: ScheduledDisplay[]): void {
+    this.lastDisplays = displays;
     // That a rule was already deleted stays true once it is gone, and says why it is.
     const wasDeleted = strings.displays.rules.failures.rule_unknown;
     for (const [subject, saves] of this.saves) {
@@ -125,6 +128,7 @@ export class RuleSaves {
       },
       this.onChange
     );
+    saves.noteDisplays(this.lastDisplays);
     this.saves.set(subject, saves);
     return saves;
   }

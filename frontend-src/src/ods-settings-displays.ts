@@ -100,6 +100,7 @@ export class OdsSettingsDisplays extends LitElement {
   /** The user went to the other level, so the focus has to follow. */
   private hasMoved = false;
   private hadFocus = false;
+  private notedNews?: DisplaysNews;
 
   private readonly watch = new DisplayWatch(this);
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
@@ -119,15 +120,23 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   protected willUpdate(): void {
-    const displays = this.watch.news?.displays ?? [];
+    this.noteNews();
+    if (!this.hasUpdated && this.firstDeviceId) this.enter(this.firstDeviceId);
+    if (this.watch.news) this.chooseLevel(this.watch.news);
+    this.hadFocus = Boolean(this.shadowRoot?.activeElement);
+  }
+
+  /** Each news once. Old ones say nothing about a command that failed after them. */
+  private noteNews(): void {
+    const { news } = this.watch;
+    if (!news || news === this.notedNews) return;
+    this.notedNews = news;
+    const { displays } = news;
     this.changes.noteDisplays(displays);
     this.marginSaves.noteDisplays(displays);
     this.markSaves.noteDisplays(displays);
     this.pauseSaves.noteDisplays(displays);
     this.ruleSaves.noteDisplays(displays);
-    if (!this.hasUpdated && this.firstDeviceId) this.enter(this.firstDeviceId);
-    if (this.watch.news) this.chooseLevel(this.watch.news);
-    this.hadFocus = Boolean(this.shadowRoot?.activeElement);
   }
 
   protected updated(): void {

@@ -247,9 +247,10 @@ file cannot be read, no display counts as paused, and `subscribe_displays` has t
 
 In the panel, `ods-display-pause` pauses and resumes, and `pause-saves.ts` stores that. Like
 `margin-saves.ts` it is a `DisplaySaves` (`display-saves.ts`): one save for each display. After no
-answer it stays in doubt until the backend tells that the display has the value. The error about a
-pause also goes once the backend tells another pause than when it failed. For a new length that is
-another end than before, because the old pause can have an end too (`replaces` in `PauseChange`).
+answer it stays in doubt until the backend tells that the display has the value, in news that come
+after the failure (`noteNews` in `ods-settings-displays`). The error about a pause also goes once
+the backend tells another pause than when it failed. For a new length that is another end than
+before, because the old pause can have an end too (`replaces` in `PauseChange`).
 `display-pause.ts` is pure and has the lengths and the sentences. A pause is over when the backend
 says so, never by the clock of the browser. `nextUpdateText` has what the details say about the next
 update, and `afterSendText` what follows a send in the editor. Both know what a pause holds back.

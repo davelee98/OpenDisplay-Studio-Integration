@@ -135,7 +135,7 @@ describe("what is wrong with a rule", () => {
     no_normal_dashboard: "no usual dashboard",
     invalid_trigger: "so that does not start it",
     trigger_missing: "no longer in Home Assistant",
-    dashboard_unknown: "The dashboard was deleted",
+    dashboard_unknown: "so this rule has no dashboard to show.",
     dashboard_draft: "Set it to Ready",
     dashboard_broken: "The dashboard is broken",
     display_size: "another size than the display",
@@ -169,7 +169,7 @@ describe("what is wrong with a rule", () => {
       problem: "too_often",
       ignoredUntil,
     });
-    const why = "because it changed the display 12 times in an hour.";
+    const why = "because it wanted to change the display 12 times in an hour.";
     expect(problemText(rule("2026-12-25T10:40:00Z"), CLOCK)).toBe(
       `Ignored until 10:40, ${why}`
     );

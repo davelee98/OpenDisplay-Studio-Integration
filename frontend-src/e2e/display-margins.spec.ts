@@ -259,11 +259,15 @@ test.describe("the pixels that the frame hides", () => {
     await expect.poll(() => callCount(page, SET)).toBe(1);
     await expect(saveButton(page)).toBeDisabled();
     await expect(field(page, "Top")).toHaveValue("15");
-    await expect(fields(page).locator("ha-alert")).toHaveCount(0);
+    const alert = fields(page).locator("ha-alert");
+    await expect(alert).toHaveCount(0);
 
     await field(page, "Top").fill("16");
     await expect(saveButton(page)).toBeEnabled();
-    await expect(fields(page).locator("ha-alert")).toHaveCount(0);
+    await expect(alert).toContainText("No answer came");
+    // The news that come with the new connection settle it.
+    await changeDisplay(page, "hallway", {});
+    await expect(alert).toHaveCount(0);
   });
 
   test("stay in doubt while the display does not have them", async ({

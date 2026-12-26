@@ -5219,7 +5219,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			chooseUsual: "Choose a usual dashboard to end this rule.",
 			usualNotShown: "The usual dashboard cannot be shown now. Choose another one above to end this rule.",
 			serverTimes: "These times are those of Home Assistant.",
-			inPause: "The display is paused, so it keeps its picture until the pause ends.",
+			inPause: "The display is paused, so a rule changes what it shows only after the pause.",
 			remove: "Delete",
 			removeTitle: "Delete this rule?",
 			removeBody: (e) => `“${e}” will no longer change what the display shows. This action cannot be undone.`,
@@ -5230,12 +5230,12 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				let t = "Home Assistant does not accept something that starts this rule, so that does not start it. Choose it again.";
 				return e ? `${t} Home Assistant says: “${e}”` : t;
 			},
-			tooOften: (e) => `Ignored ${e ? `until ${e}` : "for now"}, because it changed the display 12 times in an hour.`,
+			tooOften: (e) => `Ignored ${e ? `until ${e}` : "for now"}, because it wanted to change the display 12 times in an hour.`,
 			unknownProblem: "This rule has a problem that this page does not know. Reload the page.",
 			problems: {
 				no_normal_dashboard: "This display has no usual dashboard to go back to. Choose one above.",
 				trigger_missing: "Something that starts this rule is no longer in Home Assistant. Add it again, or choose something else that starts the rule.",
-				dashboard_unknown: "The dashboard was deleted, so this rule does nothing. Choose another one for it.",
+				dashboard_unknown: "The dashboard was deleted, so this rule has no dashboard to show. Choose another one for it.",
 				dashboard_draft: "The dashboard is a draft. Set it to Ready and save it, and the rule works.",
 				dashboard_broken: "The dashboard is broken. The list of dashboards says what is wrong with it.",
 				display_size: "The dashboard has another size than the display. Change the dashboard, or choose another one for this rule."
@@ -8042,7 +8042,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 			chooseUsual: "Wähle ein übliches Dashboard, um diese Regel zu beenden.",
 			usualNotShown: "Das übliche Dashboard kann gerade nicht gezeigt werden. Wähle oben ein anderes, um diese Regel zu beenden.",
 			serverTimes: "Diese Zeiten sind die von Home Assistant.",
-			inPause: "Das Display ist pausiert. Deshalb behält es sein Bild, bis die Pause endet.",
+			inPause: "Das Display ist pausiert. Deshalb ändert eine Regel erst nach der Pause, was es zeigt.",
 			remove: "Löschen",
 			removeTitle: "Diese Regel löschen?",
 			removeBody: (e) => `„${e}“ ändert dann nicht mehr, was das Display zeigt. Das kann nicht rückgängig gemacht werden.`,
@@ -8053,12 +8053,12 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				let t = "Home Assistant akzeptiert etwas nicht, das diese Regel starten soll. Davon startet sie nicht. Wähle es neu.";
 				return e ? `${t} Home Assistant meldet: „${e}“` : t;
 			},
-			tooOften: (e) => `${e ? `Bis ${e}` : "Vorerst"} ignoriert, weil sie das Display 12-mal in einer Stunde geändert hat.`,
+			tooOften: (e) => `${e ? `Bis ${e}` : "Vorerst"} ignoriert, weil sie das Display 12-mal in einer Stunde ändern wollte.`,
 			unknownProblem: "Diese Regel hat ein Problem, das diese Seite nicht kennt. Lade die Seite neu.",
 			problems: {
 				no_normal_dashboard: "Dieses Display hat kein übliches Dashboard, das es wieder zeigen könnte. Wähle oben eins.",
 				trigger_missing: "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr. Füge es wieder hinzu oder wähle etwas anderes, das die Regel startet.",
-				dashboard_unknown: "Das Dashboard wurde gelöscht. Deshalb tut diese Regel nichts. Wähle ein anderes für sie.",
+				dashboard_unknown: "Das Dashboard wurde gelöscht. Deshalb hat diese Regel kein Dashboard, das sie zeigen kann. Wähle ein anderes für sie.",
 				dashboard_draft: "Das Dashboard ist ein Entwurf. Markiere es als fertig und speichere es, dann funktioniert die Regel.",
 				dashboard_broken: "Das Dashboard ist defekt. In der Liste der Dashboards steht, was damit nicht stimmt.",
 				display_size: "Das Dashboard hat eine andere Größe als das Display. Ändere das Dashboard oder wähle ein anderes für diese Regel."
@@ -30791,7 +30791,7 @@ var $N = class extends WM {
 	return n ? JSON.stringify(vN(n) ? bN(n) : n) : "";
 }, aP = (e, t) => t !== eP && !e.rules.some(({ id: e }) => e === t), oP = class {
 	constructor(e) {
-		this.saves = /* @__PURE__ */ new Map(), this.names = /* @__PURE__ */ new Map(), this.onChange = e;
+		this.saves = /* @__PURE__ */ new Map(), this.names = /* @__PURE__ */ new Map(), this.lastDisplays = [], this.onChange = e;
 	}
 	of(e) {
 		return {
@@ -30814,6 +30814,7 @@ var $N = class extends WM {
 		};
 	}
 	noteDisplays(e) {
+		this.lastDisplays = e;
 		let t = k.displays.rules.failures.rule_unknown;
 		for (let [n, r] of this.saves) {
 			let i = e.filter((e) => r.of(e.deviceId).failure !== t || !aP(e, n));
@@ -30836,7 +30837,7 @@ var $N = class extends WM {
 			noAnswerHere: () => k.displays.noAnswerHere,
 			told: (t) => iP(t, e)
 		}, this.onChange);
-		return this.saves.set(e, t), t;
+		return t.noteDisplays(this.lastDisplays), this.saves.set(e, t), t;
 	}
 }, sP = (e, t) => {
 	let n = Dw(e);
@@ -30952,8 +30953,14 @@ var $N = class extends WM {
 		window.removeEventListener("keydown", this.onKeyDown), super.disconnectedCallback();
 	}
 	willUpdate() {
-		let e = this.watch.news?.displays ?? [];
-		this.changes.noteDisplays(e), this.marginSaves.noteDisplays(e), this.markSaves.noteDisplays(e), this.pauseSaves.noteDisplays(e), this.ruleSaves.noteDisplays(e), !this.hasUpdated && this.firstDeviceId && this.enter(this.firstDeviceId), this.watch.news && this.chooseLevel(this.watch.news), this.hadFocus = !!this.shadowRoot?.activeElement;
+		this.noteNews(), !this.hasUpdated && this.firstDeviceId && this.enter(this.firstDeviceId), this.watch.news && this.chooseLevel(this.watch.news), this.hadFocus = !!this.shadowRoot?.activeElement;
+	}
+	noteNews() {
+		let { news: e } = this.watch;
+		if (!e || e === this.notedNews) return;
+		this.notedNews = e;
+		let { displays: t } = e;
+		this.changes.noteDisplays(t), this.marginSaves.noteDisplays(t), this.markSaves.noteDisplays(t), this.pauseSaves.noteDisplays(t), this.ruleSaves.noteDisplays(t);
 	}
 	updated() {
 		let e = this.hadFocus && !this.shadowRoot?.activeElement;

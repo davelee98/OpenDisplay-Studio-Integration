@@ -462,7 +462,7 @@ export const german: StringsOverride = {
         "Das übliche Dashboard kann gerade nicht gezeigt werden. Wähle oben ein anderes, um diese Regel zu beenden.",
       serverTimes: "Diese Zeiten sind die von Home Assistant.",
       inPause:
-        "Das Display ist pausiert. Deshalb behält es sein Bild, bis die Pause endet.",
+        "Das Display ist pausiert. Deshalb ändert eine Regel erst nach der Pause, was es zeigt.",
       remove: "Löschen",
       removeTitle: "Diese Regel löschen?",
       removeBody: (rule: string): string =>
@@ -479,7 +479,7 @@ export const german: StringsOverride = {
       },
       tooOften: (time: string): string => {
         const end = time ? `Bis ${time}` : "Vorerst";
-        return `${end} ignoriert, weil sie das Display 12-mal in einer Stunde geändert hat.`;
+        return `${end} ignoriert, weil sie das Display 12-mal in einer Stunde ändern wollte.`;
       },
       unknownProblem:
         "Diese Regel hat ein Problem, das diese Seite nicht kennt. Lade die Seite neu.",
@@ -489,7 +489,7 @@ export const german: StringsOverride = {
         trigger_missing:
           "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr. Füge es wieder hinzu oder wähle etwas anderes, das die Regel startet.",
         dashboard_unknown:
-          "Das Dashboard wurde gelöscht. Deshalb tut diese Regel nichts. Wähle ein anderes für sie.",
+          "Das Dashboard wurde gelöscht. Deshalb hat diese Regel kein Dashboard, das sie zeigen kann. Wähle ein anderes für sie.",
         dashboard_draft:
           "Das Dashboard ist ein Entwurf. Markiere es als fertig und speichere es, dann funktioniert die Regel.",
         dashboard_broken:
