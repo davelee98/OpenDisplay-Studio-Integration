@@ -6,8 +6,12 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.helpers.template import Template
+from homeassistant.helpers.template import Template, TemplateEnvironment
+from jinja2 import TemplateSyntaxError, nodes
 
+from .bindings import BINDINGS
+from .items import every_item
+from .outside_access import UncheckedField
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .validation import DashboardValidationError
@@ -30,10 +34,16 @@ class Resolution:
     domains: set[str] = field(default_factory=set)
     all_states: bool = False
     uses_time: bool = False
+    # The fields whose template or entity was left out.
+    unchecked: tuple[UncheckedField, ...] = ()
 
 
 class _Failed(Exception):  # noqa: N818
     """One expression did not produce a usable value."""
+
+
+def _expression_warning(item: dict[str, Any], key: str, message: str) -> RenderWarning:
+    return item_warning(item, WarningCode.EXPRESSION_FAILED, field=key, message=message)
 
 
 def _coerce(definition: dict[str, Any], value: object) -> object:
@@ -77,11 +87,7 @@ class _Resolver:
         return info.result()
 
     def _warn(self, item: dict[str, Any], key: str, message: str) -> None:
-        self.resolution.warnings.append(
-            item_warning(
-                item, WarningCode.EXPRESSION_FAILED, field=key, message=message
-            )
-        )
+        self.resolution.warnings.append(_expression_warning(item, key, message))
 
     def _resolve_item(self, item: dict[str, Any], *, relative: bool) -> dict[str, Any]:
         resolved = deepcopy(item)
@@ -160,6 +166,62 @@ def has_expressions(items: list[dict[str, Any]]) -> bool:
     return any(
         item.get("expressions") or has_expressions(item.get("children", []))
         for item in items
+    )
+
+
+def _template_error(environment: TemplateEnvironment, template: str) -> str | None:
+    """
+    Say what is wrong with a template, without running, compiling or quoting it.
+
+    Compiling is not harmless: Jinja then calculates what is constant, and the filters
+    of Home Assistant that read a state count as such.
+    """
+    try:
+        tree = environment.parse(template)
+        for node in tree.find_all((nodes.Filter, nodes.Test)):
+            is_filter = isinstance(node, nodes.Filter)
+            known = environment.filters if is_filter else environment.tests
+            if node.name not in known:
+                return f"a filter or test in line {node.lineno} is unknown"
+    except TemplateSyntaxError as err:
+        return f"the syntax is wrong in line {err.lineno}"
+    except RecursionError:
+        return "the template is nested too deeply"
+    return None
+
+
+def _literal(item: dict[str, Any]) -> dict[str, Any]:
+    left_out = {"expressions", BINDINGS}
+    literal = {key: value for key, value in item.items() if key not in left_out}
+    if "children" in item:
+        literal["children"] = [_literal(child) for child in item["children"]]
+    return literal
+
+
+def without_values_of_home(
+    hass: HomeAssistant, items: list[dict[str, Any]]
+) -> Resolution:
+    """
+    Return the tree with the values stored beside its templates and bindings.
+
+    Templates are only parsed, and nobody looks whether the entity of a binding exists,
+    so nothing here depends on a state. This is the only place that decides it: what
+    else follows the home by itself has to be left out here too.
+    """
+    # An own one, so nothing gets into the templates that Home Assistant keeps.
+    environment = TemplateEnvironment(hass)
+    unchecked = []
+    warnings = []
+    for item in every_item(items):
+        for key, template in item.get("expressions", {}).items():
+            unchecked.append(UncheckedField(item["id"], key))
+            if message := _template_error(environment, template):
+                warnings.append(_expression_warning(item, key, message))
+        unchecked += [UncheckedField(item["id"], key) for key in item.get(BINDINGS, {})]
+    return Resolution(
+        items=[_literal(item) for item in items],
+        warnings=warnings,
+        unchecked=tuple(unchecked),
     )
 
 

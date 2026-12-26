@@ -19,6 +19,11 @@ def params_key(params: dict[str, Any]) -> ParamsKey:
     return tuple(sorted(params.items()))
 
 
+def missing_source(source_id: str) -> dict[str, Any]:
+    """Return what a widget sees for a source that could not be read."""
+    return {"id": source_id, "missing": True}
+
+
 def response_items(response: object, source_id: str, key: str) -> list[dict[str, Any]]:
     """Return the list under `key` in a service response for one entity."""
     if not isinstance(response, dict):
@@ -123,7 +128,7 @@ class DataProvider(ABC):
 
     def placeholder(self, source_id: str) -> Any:
         """Return what a widget sees for a source that could not be read."""
-        return {"id": source_id, "missing": True}
+        return missing_source(source_id)
 
 
 def built_in_providers() -> dict[str, DataProvider]:

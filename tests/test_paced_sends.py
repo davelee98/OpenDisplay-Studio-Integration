@@ -44,6 +44,7 @@ from .test_send_dashboard import (
     upload_error,
 )
 from .test_unchanged_pictures import HacsLatestWins, HacsUploads, media, outside
+from .work_of_a_moment import WorkOfAMoment
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Coroutine
@@ -88,6 +89,7 @@ class Home:
         self.drawn: list[str] = []
         self.held: dict[str, asyncio.Event] = {}
         self.begun: asyncio.Queue[str] = asyncio.Queue()
+        self._work = WorkOfAMoment(hass)
 
     async def until(self, minute: float) -> None:
         """Let the timers run until a time after ten."""
@@ -97,6 +99,10 @@ class Home:
 
     async def settle(self) -> None:
         await self.hass.async_block_till_done(wait_background_tasks=True)
+
+    async def settle_beside_uploads(self) -> None:
+        """Do all that can be done now, while uploads and drawings are held."""
+        await self._work.wait()
 
     async def wait_for(self, is_so: Callable[[], object]) -> None:
         """Wait beside a send that hangs. The clock of the loop stands still."""
@@ -135,6 +141,7 @@ async def home(
 ) -> AsyncIterator[Home]:
     freezer.move_to(TEN)
     value = Home(hass, studio, freezer)
+    monkeypatch.setattr(hass.loop, "run_in_executor", value._work.run_in_executor)
     draw = sending.async_render_for_displays
 
     async def noted(hass: HomeAssistant, stored: Any, **options: Any) -> Any:

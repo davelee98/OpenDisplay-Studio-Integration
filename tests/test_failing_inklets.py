@@ -889,6 +889,7 @@ class TestLoadingInStudio:
     ) -> None:
         # The panel offers to remove only what the user added.
         failed = LoadError("gauge", "it is broken", BUILT_IN)
+        # All tests share this catalog, so it must be as before afterwards.
         monkeypatch.setattr(hass.data[DOMAIN].widgets, "errors", [failed])
 
         result = (await call("list_widgets"))["result"]

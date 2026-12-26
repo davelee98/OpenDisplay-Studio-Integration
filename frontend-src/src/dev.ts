@@ -1602,8 +1602,7 @@ const fetchMockFile = async (path: string): Promise<Response> => {
     path.split("?")[0].replace("/api/opendisplay_studio/fonts/", "")
   );
   const font = mockFonts.find((candidate) => candidate.name === name);
-  // The icon font is asked for from the network: a test can answer it, and the dev server
-  // does not know it.
+  // The icon font is asked for from the network: a test can answer it.
   if (path.includes("/icon-font")) return fetch(path);
   if (!path.includes("/fonts/") || !font) {
     return new Response(null, { status: 404 });

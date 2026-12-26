@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Any, Final, NamedTuple
 
+from .dashboard_list import ListEntry, parse_list
 from .rules import DamagedRule, Rule, parse_rules
 from .validation import MAX_ID_LENGTH, boolean, clock_time, fail, integer, string
 
@@ -48,16 +49,37 @@ class QuietHours(NamedTuple):
 
 @dataclass(frozen=True, slots=True)
 class Schedule:
-    """What a display shows by itself, and how often. None stands for the default."""
+    """
+    What a display shows by itself, and how often. None stands for the default.
+
+    Its normal dashboard is one, or a list of them that take turns. A list beside a
+    chosen dashboard is kept, but not used.
+    """
 
     dashboard_id: str | None = None
-    # Whether Studio keeps the display up to date with that dashboard.
+    # Whether Studio keeps the display up to date with its dashboard.
     is_automatic: bool = False
     minimum_minutes: int | None = None
     longest_minutes: int | None = None
     quiet_hours: QuietHours | None = None
     # In the order in which they were made. Damaged ones do nothing.
     rules: tuple[Rule | DamagedRule, ...] = ()
+    # The dashboards that take turns, and what is wrong with stored ones that cannot be
+    # used.
+    entries: tuple[ListEntry, ...] = ()
+    list_errors: tuple[str, ...] = ()
+
+    @property
+    def uses_list(self) -> bool:
+        """Whether the dashboards of the list take turns."""
+        return self.dashboard_id is None and bool(self.entries)
+
+    @property
+    def normal_dashboards(self) -> frozenset[str]:
+        """The dashboards that are shown if nothing takes their place."""
+        if self.dashboard_id is not None:
+            return frozenset([self.dashboard_id])
+        return frozenset(entry.dashboard_id for entry in self.entries)
 
     def rule(self, rule_id: str) -> Rule | DamagedRule | None:
         """Return a rule by its ID."""
@@ -71,8 +93,10 @@ class Schedule:
         is lost that cannot be used.
         """
         quiet = self.quiet_hours
+        entries = [entry.as_dict() for entry in self.entries]
         return {
             "dashboardId": self.dashboard_id,
+            **({"list": entries} if entries else {}),
             "automatic": self.is_automatic,
             "minimumMinutes": self.minimum_minutes,
             "longestMinutes": self.longest_minutes,
@@ -109,6 +133,7 @@ def parse_schedule(display: str, value: object) -> Schedule:
     if not isinstance(value, dict):
         fail(f"{display}: the schedule must be an object")
     dashboard_id = value.get("dashboardId")
+    stored_list = parse_list(display, value.get("list"))
     minimum = _minutes(
         value.get("minimumMinutes"), f"{display}: minimumMinutes", MINIMUM_MINUTES
     )
@@ -119,14 +144,18 @@ def parse_schedule(display: str, value: object) -> Schedule:
         dashboard_id=None
         if dashboard_id is None
         else string(dashboard_id, f"{display}: dashboardId", MAX_ID_LENGTH),
+        entries=stored_list.entries,
+        list_errors=stored_list.errors,
         is_automatic=boolean(value.get("automatic", False), f"{display}: automatic"),
         minimum_minutes=minimum,
         longest_minutes=longest,
         quiet_hours=_quiet_hours(value.get("quietHours"), f"{display}: quietHours"),
         rules=parse_rules(display, value.get("rules")),
     )
-    if schedule.is_automatic and schedule.dashboard_id is None:
-        fail(f"{display}: automatic needs a dashboardId")
+    # A damaged list must not take the rules with it.
+    has_list = schedule.uses_list or bool(schedule.list_errors)
+    if schedule.is_automatic and schedule.dashboard_id is None and not has_list:
+        fail(f"{display}: automatic needs a dashboardId or a list")
     if minimum is not None:
         check_longest(display, schedule, timedelta(minutes=minimum))
     return schedule
@@ -144,10 +173,15 @@ def with_changes(entry: object, changes: dict[str, Any]) -> dict[str, Any]:
     """
     Return a stored entry with what the user changed. Other keys are kept.
 
-    The first dashboard that is chosen for a display turns the refreshing on. Another
-    one leaves the switch as it is.
+    The first dashboard or list that is chosen for a display turns the refreshing on.
+    Another one leaves the switch as it is.
     """
     known = entry if isinstance(entry, dict) else {}
-    if known.get("dashboardId") is None and changes.get("dashboardId") is not None:
+    had_none = known.get("dashboardId") is None and not known.get("list")
+    if had_none and (changes.get("dashboardId") or changes.get("list")):
         changes = {"automatic": True, **changes}
-    return {**Schedule().as_dict(), **known, **changes}
+    changed = {**Schedule().as_dict(), **known, **changes}
+    if changed.get("list") is None:
+        # Without a list the entry looks as before the first one.
+        changed.pop("list", None)
+    return changed

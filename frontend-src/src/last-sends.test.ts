@@ -57,6 +57,7 @@ const CAUSES: Record<SendCause, string> = {
   start: "Studio had just started or found the display",
   chosen: "this dashboard was chosen or “Keep up to date” was turned on",
   returned: "the display showed another picture before",
+  turn: "it was its turn in the list of the display",
   retry: "the last try did not work",
   margins: "the margins of the display were changed",
   resent: "somebody sent an earlier picture again",

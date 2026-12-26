@@ -1278,6 +1278,11 @@ npm run build
 npm run test:e2e
 ```
 
+`npm run test:e2e` builds the test page in `frontend-src/dist-e2e/` on every run and
+serves it on `127.0.0.1:4173` for four Playwright workers. Each worker runs a separate
+headless Chromium process with its own clipboard. For manual testing with live updates,
+use `npm run dev:e2e` and stop it before running the browser tests.
+
 After adding, renaming or removing a Python file of the integration, also of an Inklet, run
 `python -m scripts.shipped_files`. The problem report names only the files on that list.
 
@@ -1370,7 +1375,8 @@ run.
 
 On pull requests, `.github/workflows/validate.yml` also runs hassfest, HACS and the frontend
 checks. One `npm ci` supplies a tar archive of `node_modules` for the frontend and four
-isolated Playwright shards. The frontend runs ESLint, Prettier and Vitest, checks types
+Playwright shards. Each shard builds the test page once and runs up to four spec files
+at a time. The frontend runs ESLint, Prettier and Vitest, checks types
 with `tsc` during the build and verifies the committed bundle. Each failing shard uploads
 its own report and test results.
 

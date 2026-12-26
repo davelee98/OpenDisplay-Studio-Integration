@@ -165,6 +165,7 @@ class DisplayEntity[Shown](Entity):
         for stop in (
             studio.dashboards.notify_on_change(self._look_again),
             studio.schedules.async_listen(self._look_again),
+            studio.running_rules.places.async_listen(self._look_again),
             studio.pauses.async_listen(self._look_again),
             studio.sent_pictures.async_listen(self._look_again),
             _async_listen_to_entries(self.hass, self._look_again),

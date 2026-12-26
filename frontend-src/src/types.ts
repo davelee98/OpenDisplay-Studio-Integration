@@ -1179,13 +1179,31 @@ export interface QuietHours {
 
 /** What a display shows by itself, and how often. `null` stands for the default. */
 export interface DisplaySchedule {
-  /** Its usual dashboard. */
+  /** Its usual dashboard. Without one the dashboards in `list` take turns. */
   dashboardId: string | null;
-  /** Whether Studio keeps the display up to date with that dashboard. */
+  /** Beside a usual dashboard it is kept, but not used. */
+  list?: ListEntry[];
+  /** Whether Studio keeps the display up to date with its dashboard. */
   automatic: boolean;
   minimumMinutes: number | null;
   longestMinutes: number | null;
   quietHours: QuietHours | null;
+}
+
+/** One of the dashboards that take turns on a display. */
+export interface ListEntry {
+  /** The backend gives it one, because a dashboard can be there more than once. */
+  id: string;
+  dashboardId: string;
+  /** How long it is shown. `null` if it stays until something moves on. */
+  minutes: number | null;
+}
+
+/** Whose turn it is in the list of a display. */
+export interface ListTurn {
+  entryId: string;
+  /** Unknown if it stays. */
+  endsAt?: string;
 }
 
 /** Why a picture for a display does not go out yet. */
@@ -1214,6 +1232,7 @@ export type ScheduleErrorCode =
   | "dashboard_draft"
   | "dashboard_broken"
   | "invalid_schedule"
+  | "turn_too_short"
   | "save_unconfirmed";
 
 /** The dashboard that a display shows by itself, as it is stored now. */
@@ -1272,7 +1291,7 @@ export type RuleChange =
 
 /** Why the backend refuses to store or delete a rule. */
 export type RuleErrorCode =
-  | Exclude<ScheduleErrorCode, "invalid_schedule">
+  | Exclude<ScheduleErrorCode, "invalid_schedule" | "turn_too_short">
   | "no_normal_dashboard"
   | "invalid_rule"
   | "invalid_trigger"
@@ -1339,7 +1358,10 @@ export interface ScheduledDisplay {
   schedule: DisplaySchedule | null;
   /** Why the stored schedule cannot be used; then there is none here. */
   error?: string;
+  /** The usual one, or the one in the list whose turn it is. */
   dashboard: UsualDashboard | null;
+  /** Only while the dashboards of a list take turns. */
+  turn?: ListTurn;
   rules: StoredRule[];
   defaults: { minimumMinutes: number; longestMinutes: number };
   limits: {
@@ -1391,6 +1413,7 @@ export type SendCause =
   | "start"
   | "chosen"
   | "returned"
+  | "turn"
   | "retry"
   | "margins"
   | "resent"

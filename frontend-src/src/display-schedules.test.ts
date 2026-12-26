@@ -115,6 +115,7 @@ const CODES = Object.keys({
   dashboard_draft: 1,
   dashboard_broken: 1,
   invalid_schedule: 1,
+  turn_too_short: 1,
   save_unconfirmed: 1,
 } satisfies Record<ScheduleErrorCode, 1>) as ScheduleErrorCode[];
 
@@ -210,6 +211,19 @@ describe("a change", () => {
     });
     const isOff = displayWith({ dashboardId: "day", automatic: false });
     expect(changesToStore(isOff, change)).toEqual(change);
+  });
+
+  it("leaves them off when a dashboard takes the place of a list", () => {
+    const list = [{ id: "one", dashboardId: "day", minutes: 30 }];
+    const change = { dashboardId: "weather" };
+
+    const isOff = displayWith({ dashboardId: null, automatic: false, list });
+    expect(changesToStore(isOff, change)).toEqual(change);
+    const isEmpty = displayWith({ dashboardId: null, list: [] });
+    expect(changesToStore(isEmpty, change)).toEqual({
+      ...change,
+      automatic: true,
+    });
   });
 
   it("raises the longest interval that would be below the shortest one", () => {

@@ -21,10 +21,13 @@ SETTLE_TIME: Final = timedelta(seconds=5)
 DRAWING_INTERVAL: Final = timedelta(minutes=1)
 # How long after a failure it is tried again, for the first ones. The last time stays.
 RETRY_TIMES: Final = tuple(timedelta(minutes=minutes) for minutes in (1, 5, 15, 30, 60))
+# A display that was away for this long is tried again as soon as it is back. One that
+# is only loaded again may do so because of the picture, and must not begin a loop.
+AWAY_TIME: Final = timedelta(minutes=1)
 START: Final = Cause("start")
 RETRY: Final = Cause("retry")
 # With these the first drawing begins, whatever else is due by then.
-BEGINNINGS: Final = frozenset({"start", "chosen", "rule", "rule_ended"})
+BEGINNINGS: Final = frozenset({"start", "chosen", "rule", "rule_ended", "turn"})
 # How many changes during one drawing are told apart. Of more, the last ones count.
 MAX_CHANGES: Final = 100
 
@@ -42,6 +45,54 @@ class Due(NamedTuple):
 
 
 @dataclass(slots=True)
+class Retries:
+    """How often something failed since it last worked, and when that was."""
+
+    count: int = 0
+    at: datetime | None = None
+
+    def note(self, now: datetime) -> None:
+        """Wait longer each time."""
+        self.count += 1
+        self.at = now
+
+    def forget(self) -> None:
+        """Do not wait for the next attempt any longer."""
+        self.count, self.at = 0, None
+
+    def retry_at(self, now: datetime) -> datetime | None:
+        """Return when to try again, or None if there is nothing to wait for."""
+        if self.at is None:
+            return None
+        # A clock that went back must not make it later.
+        self.at = min(self.at, now)
+        retry_at = self.at + RETRY_TIMES[min(self.count, len(RETRY_TIMES)) - 1]
+        return retry_at if retry_at > now else None
+
+
+@dataclass(slots=True)
+class DisplayRetries(Retries):
+    """
+    The failures of a display, whichever picture it was to get.
+
+    They outlast a dashboard: when it is the turn of the next one in a list, the display
+    is still the same. Only what says that it may work again forgets them.
+    """
+
+    away_since: datetime | None = None
+
+    def note_away(self, now: datetime) -> None:
+        """Note that Home Assistant has not loaded the display."""
+        self.away_since = self.away_since or now
+
+    def note_there(self, now: datetime) -> None:
+        """Note that it is loaded. If it was away for long it is tried at once."""
+        if self.away_since is not None and abs(now - self.away_since) >= AWAY_TIME:
+            self.forget()
+        self.away_since = None
+
+
+@dataclass(slots=True)
 class RefreshState:
     """What is known about the picture that a display should show."""
 
@@ -55,9 +106,11 @@ class RefreshState:
     next_change_at: datetime | None = None
     # When Studio last began to draw it for this display.
     drawn_at: datetime | None = None
-    # How often it could not be sent since it last worked, and when that was.
-    failures: int = 0
-    failed_at: datetime | None = None
+    # Why it did not get there: it could not be drawn, or the display did not take it.
+    drawing: Retries = field(default_factory=Retries)
+    display: DisplayRetries = field(default_factory=DisplayRetries)
+    # Whether this dashboard was tried in vain since it is due.
+    has_failed: bool = False
 
     def note_change(self, now: datetime, cause: Cause) -> None:
         """Note that the picture may be out of date."""
@@ -71,22 +124,39 @@ class RefreshState:
         if cause != RETRY:
             self.changes.append((now, cause))
 
-    def begin_again(self, now: datetime, cause: Cause) -> None:
-        """Note that the display gets this dashboard anew, whatever was before."""
-        self.forget_failures()
+    def begin_again(
+        self, now: datetime, cause: Cause, *, is_next_turn: bool = False
+    ) -> None:
+        """
+        Note that the display gets this dashboard anew, whatever was before.
+
+        The next turn in a list is nobody's choice, so it is no reason to try a display
+        earlier that fails.
+        """
+        self.drawing.forget()
+        if not is_next_turn:
+            self.display.forget()
+        self.has_failed = False
         self.changed_at = None
         self.note_change(now, cause)
 
-    def note_failure(self, now: datetime) -> None:
-        """Note that the display did not get the picture."""
-        self.note_change(now, RETRY)
-        self.failures += 1
-        self.failed_at = now
+    @property
+    def is_failing(self) -> bool:
+        """Whether something waits because it failed before."""
+        return self.drawing.count + self.display.count > 0
 
-    def forget_failures(self) -> None:
-        """Do not wait for the next attempt any longer."""
-        self.failures = 0
-        self.failed_at = None
+    def note_failure(self, now: datetime, *, is_of_display: bool = True) -> None:
+        """Note that the display did not get the picture, or that it was not drawn."""
+        self.note_change(now, RETRY)
+        (self.display if is_of_display else self.drawing).note(now)
+        self.has_failed = True
+
+    def forget_failures(self, *, is_of_display: bool = True) -> None:
+        """Forget those of this dashboard, and those of the display if that is meant."""
+        self.drawing.forget()
+        if is_of_display:
+            self.display.forget()
+        self.has_failed = False
 
     def note_begun(self, now: datetime) -> None:
         """
@@ -123,10 +193,9 @@ class RefreshState:
         due_at = max(min(checks, default=now), now)
         if self.drawn_at is not None:
             due_at = max(due_at, self.drawn_at + DRAWING_INTERVAL)
-        if self.failed_at is not None:
-            retry_at = self.failed_at + self._retry_time()
-            if retry_at > now and retry_at >= due_at:
-                return Due(retry_at, "retry")
+        retry_at = self._retry_at(now)
+        if retry_at is not None and retry_at >= due_at:
+            return Due(retry_at, "retry")
         return Due(due_at)
 
     def due_at_once(self, now: datetime) -> Due:
@@ -137,20 +206,20 @@ class RefreshState:
         user.
         """
         self._pull_back(now)
-        if self.failed_at is not None:
-            retry_at = self.failed_at + self._retry_time()
-            if retry_at > now:
-                return Due(retry_at, "retry")
+        retry_at = self._retry_at(now)
+        if retry_at is not None:
+            return Due(retry_at, "retry")
         if self.cause.kind == "chosen" and self.changed_at is not None:
             return Due(max(self.changed_at + SETTLE_TIME, now))
         return Due(now)
 
-    def _retry_time(self) -> timedelta:
-        return RETRY_TIMES[min(self.failures, len(RETRY_TIMES)) - 1]
+    def _retry_at(self, now: datetime) -> datetime | None:
+        moments = (self.drawing.retry_at(now), self.display.retry_at(now))
+        return max((one for one in moments if one is not None), default=None)
 
     def why(self, longest: timedelta) -> Cause:
         """Return what makes the display due first."""
-        if self.failures:
+        if self.has_failed:
             return RETRY
         checks = self._checks(longest)
         if not checks or (self.changed_at and self.cause.kind in BEGINNINGS):
@@ -174,7 +243,7 @@ class RefreshState:
 
         The clock went back, and the display must not wait until it has caught up.
         """
-        for name in ("changed_at", "last_change_at", "drawn_at", "failed_at"):
+        for name in ("changed_at", "last_change_at", "drawn_at"):
             moment = getattr(self, name)
             if moment is not None and moment > now:
                 setattr(self, name, now)

@@ -15,15 +15,12 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Any, Final, Literal, NamedTuple
 
-from .delivery_record import as_moment
+from .delivery_record import stored_time
 from .rules import Rule
 
 type FindRule = Callable[[str], Rule | None]
 
 RULE_KEYS: Final = frozenset({"kind", "ruleId", "startedAt", "shownSince"})
-# No rule ran before that, so an earlier start is damaged. Times near the end of the
-# calendar cannot be told in every time zone.
-YEARS: Final = range(2000, 9999)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,17 +76,12 @@ def restored_running(value: object) -> Running | None:
     if not isinstance(value, dict):
         return None
     rule_id = value.get("ruleId")
-    started_at = _stored_moment(value.get("startedAt"))
+    started_at = stored_time(value.get("startedAt"))
     if not isinstance(rule_id, str) or started_at is None:
         return None
-    began_at = _stored_moment(value.get("shownSince"))
+    began_at = stored_time(value.get("shownSince"))
     more = {key: value[key] for key in value if key not in RULE_KEYS}
     return Running(rule_id, started_at, began_at=began_at, more=more)
-
-
-def _stored_moment(value: object) -> datetime | None:
-    moment = as_moment(value) if isinstance(value, str) else None
-    return moment if moment and moment.year in YEARS else None
 
 
 def next_time(moment: datetime, clock: time, zone: tzinfo) -> datetime:

@@ -150,6 +150,28 @@ class ItemFailures:
     log: FailureLog
     dashboard_id: str | None
     warnings: list[RenderWarning]
+    # The message of an error can hold a value, a folder or the id of an entity.
+    tells_messages: bool = True
+
+    @classmethod
+    def of_drawing(
+        cls,
+        log: FailureLog,
+        dashboard_id: str | None,
+        warnings: list[RenderWarning],
+        *,
+        is_check: bool,
+    ) -> ItemFailures:
+        """
+        Return them for one drawing, or for the check of a proposal.
+
+        The warnings of a check are told to an assistant. A failure there is none of a
+        dashboard that is in use, so `log` does not remember it.
+        """
+        if is_check:
+            trial = FailureLog(is_trial=True)
+            return cls(trial, dashboard_id, warnings, tells_messages=False)
+        return cls(log, dashboard_id, warnings)
 
     def report(self, item: dict[str, Any], error: BaseException) -> None:
         """Log the failure of an item and add its warning."""
@@ -160,7 +182,8 @@ class ItemFailures:
             if item["kind"] == "widget"
             else WarningCode.ELEMENT_FAILED
         )
-        self.warnings.append(item_warning(item, code, message=message))
+        told = message if self.tells_messages else _type_name(error)
+        self.warnings.append(item_warning(item, code, message=told))
 
     def report_hanging(self, item: dict[str, Any], error: HangingRunError) -> None:
         """Add the warning of an Inklet that hangs; `log_hanging` told the log once."""

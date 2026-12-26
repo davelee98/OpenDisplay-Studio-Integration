@@ -19,8 +19,9 @@ if TYPE_CHECKING:
 # somebody who presses a button in Studio, or uses its entities, see `origin_of`; the
 # action of Studio is an automation. The others are Studio itself: a refresh keeps the
 # display up to date. A rule that stays goes out as `rule`. One with an end or in a
-# hurry goes out as `switch`, and so does the return to the dashboard before it.
-type Origin = Literal["person", "automation", "refresh", "rule", "switch"]
+# hurry goes out as `switch`, and so does the return to the dashboard before it. The
+# next dashboard of a list goes out as `turn`.
+type Origin = Literal["person", "automation", "refresh", "turn", "rule", "switch"]
 type WaitReason = Literal[
     "minimum_interval", "uploading", "queued_picture", "automation", "quiet_hours"
 ]
@@ -35,7 +36,7 @@ MINIMUM_INTERVALS: Final[dict[Power, timedelta]] = {
 
 # Those of Studio itself. Nobody keeps their requests: the display stays due, and is
 # drawn anew when it may be updated.
-OWN: Final[frozenset[Origin]] = frozenset(["refresh", "rule", "switch"])
+OWN: Final[frozenset[Origin]] = frozenset(["refresh", "turn", "rule", "switch"])
 OTHERS: Final[frozenset[Origin]] = frozenset(["person", "automation"])
 
 # Whose sends an origin lets go first: it waits while they draw, and while OpenDisplay
@@ -44,6 +45,7 @@ GOES_AFTER: Final[dict[Origin, frozenset[Origin]]] = {
     "person": frozenset(),
     "automation": frozenset(["person"]),
     "refresh": OTHERS,
+    "turn": OTHERS,
     # What an automation asked for before the rule is void, see `RunningRules.start`.
     "rule": frozenset(["person"]),
     "switch": frozenset(["person"]),
@@ -94,7 +96,7 @@ class DisplayState(NamedTuple):
     automation_at: datetime | None = None
     # When OpenDisplay got the picture of Studio itself that waits for the display.
     refresh_queued_at: datetime | None = None
-    # They hold only a refresh, in this time zone.
+    # They hold only a refresh, in this time zone. A list goes on in them.
     quiet_hours: QuietHours | None = None
     zone: tzinfo = UTC
     pause: Paused | None = None

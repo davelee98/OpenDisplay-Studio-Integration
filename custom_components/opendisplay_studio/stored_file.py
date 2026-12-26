@@ -84,6 +84,17 @@ class SparingSave:
         self._store.async_delay_save(self._data, delay.total_seconds())
 
     @callback
+    def plan_unless_saved_since(self, interval: timedelta) -> None:
+        """
+        Write the file soon if that was not done for some time, else do nothing.
+
+        For what also follows from an older file.
+        """
+        last = self._saved_at
+        if last is None or abs(dt_util.utcnow() - last) >= interval:
+            self.plan()
+
+    @callback
     def plan_soon(self) -> None:
         """Write the file soon, also if that was done a short time ago."""
         self._is_planned = True

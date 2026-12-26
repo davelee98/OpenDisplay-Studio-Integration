@@ -402,7 +402,8 @@ def test_validate_shares_frontend_dependencies() -> None:
     assert browser["strategy"]["fail-fast"] is False
     assert browser["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
     shard = "--shard=${{ matrix.shard }}/${{ strategy.job-total }}"
-    assert any(shard in step.get("run", "") for step in browser["steps"])
+    command = f"npm run test:e2e -- {shard}"
+    assert any(step.get("run") == command for step in browser["steps"])
 
 
 def test_home_assistant_files_are_private_to_each_test(hass, tmp_path: Path) -> None:

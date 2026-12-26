@@ -47,6 +47,18 @@ class OdlElementError(OdlRenderError):
         )
 
 
+class _NoWeb:
+    """Stands in for the session of a picture that may not load anything."""
+
+    def __getattr__(self, name: str) -> Any:
+        """Refuse every request."""
+        message = "This picture may not load anything from the web"
+        raise PermissionError(message)
+
+
+NO_WEB: Final = _NoWeb()
+
+
 def _holds(value: object, wanted: object) -> bool:
     """Return whether `wanted` is somewhere in the value of an element."""
     if isinstance(value, dict):
@@ -253,13 +265,15 @@ class OdlRenderService:
         margin: int = 0,
         show_margin: bool = False,
         window: Box | None = None,
+        uses_web: bool = True,
     ) -> OdlRenderResult:
         """
         Render ODL, check the size, then turn the picture clockwise by `rotation`.
 
         `width` and `height` include a `margin` drawn around the display. It is cut
         off the PNG, unless `show_margin` keeps it for the editor to look at. Without it
-        only the `window` of the display is drawn, if one is given.
+        only the `window` of the display is drawn, if one is given. Pictures are loaded
+        before; without `uses_web` the renderer cannot do it by itself either.
         """
         requested_at = monotonic()
 
@@ -270,7 +284,7 @@ class OdlRenderService:
                 "height": height,
                 "background": background,
                 "accent_color": accent_color,
-                "session": self._session,
+                "session": self._session if uses_web else NO_WEB,
                 "data_provider": history,
                 "font_dirs": self._font_dirs,
             }

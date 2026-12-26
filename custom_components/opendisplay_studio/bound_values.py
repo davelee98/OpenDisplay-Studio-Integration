@@ -40,7 +40,8 @@ def bound_values(
 
     All states are read now, without waiting, so the layout, the picture and the Code
     view show the same. Nothing is read for what the user has hidden. This is the only
-    place that reads a state for a binding: without it, the literals are drawn.
+    place that reads a state for a binding. `without_values_of_home` stands in for it
+    where no state may be read.
     """
     bound = BoundValues(items=items)
     if any(item.get(BINDINGS) for item in every_item(items)):

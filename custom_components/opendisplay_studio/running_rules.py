@@ -1,6 +1,8 @@
 """
 Which rules run on each display, and what it should show because of them.
 
+If none does, that is its normal dashboard, or the one in its list whose turn it is.
+
 It draws and sends nothing. `AutoRefresh` hears of a change and asks here which
 dashboard a display should show, and how fast it has to get there.
 """
@@ -18,7 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
-from .delivery_record import as_moment
+from .delivery_record import stored_time
 from .devices import display_name
 from .due_changes import (
     Change,
@@ -29,7 +31,9 @@ from .due_changes import (
     is_overtaken,
     new_change,
     showing,
+    was_replaced,
 )
+from .list_places import ListPlaces
 from .listeners import Listeners
 from .rule_limit import RuleLimit
 from .rules import Rule
@@ -38,7 +42,6 @@ from .send_history import Cause
 from .send_rules import OTHERS
 from .stored_file import SparingSave
 from .what_runs import (
-    YEARS,
     Running,
     Target,
     ends_at,
@@ -54,6 +57,7 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, Context, Event, HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .dashboard_list import Place
     from .delivery_record import Delivery
     from .send_history import CauseKind
 
@@ -63,6 +67,8 @@ RUNNING_VERSION: Final = 1
 # SD card.
 SAVE_DELAY: Final = timedelta(seconds=1)
 SAVE_INTERVAL: Final = timedelta(minutes=1)
+# Whose turn it is follows from an older file too, so that is not written at each turn.
+SAVE_TURNS_INTERVAL: Final = timedelta(minutes=15)
 # A rule whose dashboard is shown and that fires again so soon only lasts longer.
 AGAIN_TIME: Final = timedelta(hours=1)
 # A touch is told many times a second. Of those only the first one draws anew.
@@ -86,6 +92,8 @@ class _IgnoredStart(NamedTuple):
 class RunningRules:
     """
     Keeps what runs, also over a restart, and which change a display still has to get.
+
+    `places` has the lists of dashboards that take turns. They go on under a rule.
 
     What runs belongs to an owner, which is the display itself so far. A change belongs
     to a display, because each one gets there by itself. It is not stored: after a
@@ -119,6 +127,9 @@ class RunningRules:
         # What ran when Studio was loaded, with the rules of then. It is needed until
         # all missed times are made up for.
         self._ran: dict[str, list[tuple[Running, Rule]]] = {}
+        self.places = ListPlaces(hass, self._plan_save, self._plan_save_of_turn)
+        # Whether a turn has passed that is not in the file.
+        self._has_unsaved_turn = False
         self.limit = RuleLimit(hass)
         # The last start on each display that the limit kept back.
         self._ignored_starts: dict[str, _IgnoredStart] = {}
@@ -173,7 +184,14 @@ class RunningRules:
 
     def _restore(self, device_id: str, entry: object) -> bool:
         """Take in what is stored for a display. Return false if it is damaged."""
-        stored = entry.get("running", []) if isinstance(entry, dict) else None
+        if not isinstance(entry, dict):
+            return False
+        if "place" in entry and not self.places.restore(device_id, entry["place"]):
+            LOGGER.warning(
+                "Could not read whose turn it is in the list of dashboards of a "
+                "display. It begins with the first one"
+            )
+        stored = entry.get("running", [])
         if not isinstance(stored, list):
             return False
         known = [value for value in stored if not _is_of_newer_studio(value)]
@@ -181,9 +199,8 @@ class RunningRules:
         readable = tuple(one for one in running if one is not None)
         if readable:
             self._running[device_id] = readable
-        text = entry.get("checkedAt") if isinstance(entry, dict) else None
-        checked_at = as_moment(text) if isinstance(text, str) else None
-        if checked_at is not None and checked_at.year in YEARS:
+        checked_at = stored_time(entry.get("checkedAt"))
+        if checked_at is not None:
             self._checked_at[device_id] = checked_at
         return len(readable) == len(running)
 
@@ -198,6 +215,7 @@ class RunningRules:
         studio = self._studio
         self._stops = [
             studio.sent_pictures.async_listen(self._note_delivery),
+            studio.sent_pictures.async_listen_to_senders(self.note_hold),
             studio.pauses.async_listen(self.check_change),
             self.limit.async_listen(self._note_limit),
             self._hass.bus.async_listen(
@@ -213,6 +231,7 @@ class RunningRules:
             for owner, running in self._running.items()
         }
         self.look_at_all()
+        self.places.begin()
 
     @callback
     def close(self) -> None:
@@ -221,6 +240,9 @@ class RunningRules:
             stop()
         self._stops = []
         self._stop_timer()
+        if self._has_unsaved_turn:
+            # Home Assistant writes it when it stops.
+            self._plan_save()
         self.limit.close()
         self._targets.clear()
         self._changes.clear()
@@ -525,6 +547,20 @@ class RunningRules:
         return True
 
     @callback
+    def show_from_list(self, owner: str, dashboard_id: str) -> bool:
+        """
+        Go to a dashboard that takes turns on a display, because somebody chose it.
+
+        Returns false if it does not.
+        """
+        if not self.places.go_to(owner, dashboard_id):
+            return False
+        self.end_all(owner, "chosen")
+        self.look_again(owner)
+        self._listeners.tell(owner)
+        return True
+
+    @callback
     def _note_device(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
         """Forget what runs on a display that was removed. Its rules stay."""
         if event.data["action"] != "remove":
@@ -535,6 +571,7 @@ class RunningRules:
         self._checked_at.pop(owner, None)
         self._ignored_starts.pop(owner, None)
         self._ran.pop(owner, None)
+        self.places.forget(owner)
         if self._running.pop(owner, None):
             self._plan_save()
 
@@ -554,14 +591,15 @@ class RunningRules:
 
     @callback
     def end_what_is_over(self, owner: str) -> None:
-        """Do the same if the time of a rule is over, and tell of it."""
+        """Do the same if the time of a rule or a turn is over, and tell of it."""
         is_over = self._still_running(owner) != self._running.get(owner, ())
-        if is_over and self.look_again(owner):
+        if (is_over or self.places.is_over(owner)) and self.look_again(owner):
             self._listeners.tell(owner)
 
     @callback
     def look_at_all(self) -> None:
-        """Do the same for each display that has a schedule."""
+        """Do the same for each display that has a schedule, if a dashboard changed."""
+        self.places.note_dashboards()
         for owner in {**self._studio.schedules.all(), **self._running}:
             self.look_again(owner)
 
@@ -591,10 +629,13 @@ class RunningRules:
         `picture` is what brings it, or None if nothing had to be sent.
         """
         change = self._changes.get(device_id)
-        if change is None:
-            return
         if picture is None or picture.status != "queued":
+            moment = dt_util.utcnow() if picture is None else picture.counts_from
+            if (target := self._targets.get(device_id)) is not None:
+                self._note_arrival(device_id, target.dashboard_id, moment)
             self._set_change(device_id, None)
+            return
+        if change is None:
             return
         # It may even have arrived before this answer that it waits.
         change = replace(change, brought_by=picture.generation)
@@ -618,18 +659,82 @@ class RunningRules:
     @callback
     def _note_delivery(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001
         device_id = delivery.device_id
+        if delivery.counts_from is not None:
+            self._note_arrival(device_id, delivery.dashboard_id, delivery.counts_from)
         change = self._changes.get(device_id)
         if change is not None:
             latest = self._latest(device_id)
             self._set_change(device_id, after_news(change, delivery, latest))
+            if latest is not None and was_replaced(change, latest):
+                self._note_replaced(device_id)
+        self._go_on_with_turn(delivery)
         if (
             delivery.counts_from is not None
             and delivery.dashboard_id != self._arrived.get(device_id)
-            and self._rules_of(device_id)
         ):
             self._arrived[device_id] = delivery.dashboard_id
-            # Without it nobody would know after a power failure what is there.
-            self._studio.delivery_times.save_soon()
+            if delivery.origin != "turn" and self._rules_of(device_id):
+                # Without it nobody would know after a power failure what is there.
+                self._studio.delivery_times.save_soon()
+
+    def _note_arrival(
+        self, device_id: str, dashboard_id: str, moment: datetime | None = None
+    ) -> None:
+        """Let the time of a dashboard in the list count from its first picture."""
+        self.places.note_shown(device_id, dashboard_id, moment)
+        self._plan_look()
+
+    def _note_replaced(self, device_id: str) -> None:
+        """Let a picture stay for the rest of a turn that somebody sent past Studio."""
+        target = self._target_from_list(device_id)
+        if target is not None:
+            self._note_arrival(device_id, target.dashboard_id)
+
+    def _target_from_list(self, device_id: str) -> Target | None:
+        """Return what a display should show if the next turn changes it."""
+        target = self._targets.get(device_id)
+        return target if target is not None and _is_from_list(target) else None
+
+    def _go_on_with_turn(self, delivery: Delivery) -> None:
+        """
+        Take in what became of a picture while a dashboard waits for its turn.
+
+        That may also be the last one of the dashboard before, or one that took the
+        place of the return after a rule. The dashboard still has its turn after it.
+        """
+        device_id = delivery.device_id
+        target = self._target_from_list(device_id)
+        if target is None or self.places.outstanding(device_id) is None:
+            return
+        if delivery.counts_from is not None:
+            self._let_turn_wait(device_id)
+        if device_id not in self._changes:
+            self._set_change(device_id, self._change_by_turn(device_id, target, None))
+            self._listeners.tell(device_id)
+
+    @callback
+    def note_hold(self, device_id: str) -> None:
+        """
+        Let the time of a turn stand still while the display is about to get a picture.
+
+        That is so while anybody sends to it, or if it only waits for other displays.
+        Else an upload that takes longer than a turn would leave out dashboards, and
+        with bad luck the same ones each time.
+        """
+        is_held = self._target_from_list(device_id) is not None and (
+            self._studio.sent_pictures.is_busy(device_id)
+            or self._studio.auto_refresh.waits_for_others(device_id)
+        )
+        if self.places.hold(device_id, is_held=is_held):
+            self._plan_look()
+
+    def _let_turn_wait(self, device_id: str) -> None:
+        """Let the time of the next dashboard not pass during the shortest interval."""
+        delivered_at = self._studio.delivery_times.last(device_id)
+        if delivered_at is not None:
+            interval = self._studio.schedules.minimum_interval(device_id)
+            self.places.note_wait(device_id, delivered_at + interval)
+            self._plan_look()
 
     def _as_paused(self, device_id: str, change: Change) -> Change:
         is_paused = self._studio.pauses.current(device_id) is not None
@@ -649,6 +754,7 @@ class RunningRules:
         user ends everything.
         """
         now = dt_util.utcnow()
+        self.places.look(owner)
         self._forget_changed(owner, now)
         before = self._running.get(owner, ())
         left = () if ended_for else self._not_over(owner, before, now)
@@ -673,6 +779,9 @@ class RunningRules:
         else:
             change = self._next_change(owner, target, ended, ended_for)
         self._targets[owner] = target
+        self.note_hold(owner)
+        if target is not None and (change is None or change.is_turn):
+            change = self._change_by_turn(owner, target, change)
         self._set_change(owner, change)
         self._plan_look()
         if target is not None and target.running is not None:
@@ -702,19 +811,59 @@ class RunningRules:
                 return change
             return replace(change, is_return=True)
         if shown.is_normal and target.is_normal and not is_wanted:
-            # The user chose another one. It is refreshed like any other, unless the
-            # display may still show what is over.
-            chosen = change and replace(
-                change,
-                number=self._number(),
-                cause=Cause("chosen"),
-                brought_by=None,
-                rule_id=None,
-            )
-            return chosen and new_change(
-                chosen, target.dashboard_id, self._latest(device_id)
-            )
+            return self._change_to_normal(device_id, target, change)
         return self._change_back(device_id, shown, target, ended, ended_for)
+
+    def _change_to_normal(
+        self, device_id: str, target: Target, change: Change | None
+    ) -> Change | None:
+        """
+        Return what is left of a change if another dashboard is the normal one now.
+
+        The user chose that, or it is its turn in a list. The first is refreshed like
+        any other, unless the display may still show what is over.
+        """
+        if change is None or change.is_turn:
+            return None
+        place = self.places.outstanding(device_id)
+        change = replace(
+            change,
+            number=self._number(),
+            cause=_cause_of(place) if place else Cause("chosen"),
+            brought_by=None,
+            rule_id=None,
+        )
+        return new_change(change, target.dashboard_id, self._latest(device_id))
+
+    def _change_by_turn(
+        self, device_id: str, target: Target, change: Change | None
+    ) -> Change | None:
+        """
+        Return the change to the dashboard whose turn it is, if it has not arrived.
+
+        `change` is the one that there was for it already.
+        """
+        place = self.places.outstanding(device_id)
+        if place is None or not _is_from_list(target):
+            return None
+        if change is not None:
+            return change
+        latest = self._latest(device_id)
+        # After a failure anything may be there.
+        has_failed = latest is not None and latest.has_failed
+        is_there = self._showing(device_id).dashboards == {target.dashboard_id}
+        if is_there and not has_failed:
+            self.places.note_shown(device_id, target.dashboard_id)
+            return None
+        self._let_turn_wait(device_id)
+        return Change(self._number(), "paced", _cause_of(place), is_turn=True)
+
+    def next_dashboard_at(self, device_id: str) -> datetime | None:
+        """Return when a display gets the next dashboard of its list, if known."""
+        target = self._targets.get(device_id)
+        if target is None or not _is_from_list(target):
+            return None
+        return self.places.next_dashboard_at(device_id)
 
     def _number(self) -> int:
         return self._studio.sent_pictures.number_request()
@@ -886,8 +1035,8 @@ class RunningRules:
         ]
         if target.rule is not None and not any(rule.has_end for rule in rules):
             return False
-        if causes & {"rule", "chosen"}:
-            # One that was chosen was the normal one, perhaps also that of a rule.
+        if causes & {"rule", "chosen", "turn"}:
+            # Two of them bring a normal one, perhaps also that of a rule.
             return "rule" in causes
         # The log may have forgotten the start, or it came at the end of another rule,
         # as a normal one does too. Then only the rule tells.
@@ -942,13 +1091,14 @@ class RunningRules:
 
     def _plan_look(self) -> None:
         """
-        Look again at the next end.
+        Look again at the next end of a rule or a turn.
 
         The clock can jump, so nothing waits for longer than `LONGEST_TIMER` as long as
         anything runs.
         """
         self._stop_timer()
-        if not self.is_open or not self._running:
+        turns = self.places.next_turns()
+        if not self.is_open or not (self._running or turns):
             return
         zone = dt_util.get_default_time_zone()
         ends = [
@@ -959,7 +1109,7 @@ class RunningRules:
             and (end := ends_at(rule, one.started_at, zone)) is not None
         ]
         now = dt_util.utcnow()
-        wait = min([LONGEST_TIMER, *(end - now for end in ends)])
+        wait = min([LONGEST_TIMER, *(end - now for end in (*ends, *turns))])
         self._cancel_timer = async_call_later(
             self._hass, max(wait, timedelta()), HassJob(self._note_time)
         )
@@ -967,7 +1117,9 @@ class RunningRules:
     @callback
     def _note_time(self, _now: datetime) -> None:
         self._cancel_timer = None
-        for owner in list(self._running):
+        for owner in {**self._running, **self._studio.schedules.all()}:
+            # Nobody tells of an upload that never ends.
+            self.note_hold(owner)
             self.end_what_is_over(owner)
         self._plan_look()
 
@@ -975,8 +1127,14 @@ class RunningRules:
         if self._is_readable:
             self._save.plan()
 
+    def _plan_save_of_turn(self) -> None:
+        self._has_unsaved_turn = True
+        if self._is_readable:
+            self._save.plan_unless_saved_since(SAVE_TURNS_INTERVAL)
+
     def _data(self) -> dict[str, Any]:
         """Return what is written now, without displays that were removed."""
+        self._has_unsaved_turn = False
         devices = dr.async_get(self._hass)
         stored = self._stored.get("displays", {})
         entries = {
@@ -995,6 +1153,9 @@ class RunningRules:
             known.pop("checkedAt", None)
         elif checked_at is not None:
             known["checkedAt"] = checked_at.isoformat()
+        known.pop("place", None)
+        if (place := self.places.stored(device_id)) is not None:
+            known["place"] = place
         more = {key: value for key, value in known.items() if key != "running"}
         values = known.get("running")
         unknown = [
@@ -1028,6 +1189,15 @@ def _change_by(
         rule_id=None if is_press else rule.id,
         context=context,
     )
+
+
+def _is_from_list(target: Target) -> bool:
+    """Return whether the next turn of a list changes it: no rule names a dashboard."""
+    return target.rule is None or target.rule.dashboard_id is None
+
+
+def _cause_of(place: Place) -> Cause:
+    return Cause("chosen" if place.is_chosen else "turn")
 
 
 def _is_of_newer_studio(value: object) -> bool:

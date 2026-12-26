@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, cast
 
 from homeassistant.core import callback
@@ -56,9 +55,6 @@ if TYPE_CHECKING:
         | Literal["other_display", "paused", "retry", "starting"]
     )
 
-# A display that was away for this long is tried again as soon as it is back. One that
-# is only loaded again may do so because of the picture, and must not begin a loop.
-AWAY_TIME: Final = timedelta(minutes=1)
 # What the checks of the action say, for those that have another name here.
 HOLD_REASONS: Final = {
     "dashboard_unknown": "dashboard_missing",
@@ -75,6 +71,14 @@ class Waiting(NamedTuple):
     send_at: datetime | None = None
 
 
+class _NotSentError(Exception):
+    """The picture was drawn, but the display did not get it."""
+
+    def __init__(self, reason: HomeAssistantError) -> None:
+        super().__init__()
+        self.reason = reason
+
+
 def _is_hurried(change: Change | None) -> bool:
     return change is not None and change.is_hurried
 
@@ -83,7 +87,9 @@ def _origin_of(change: Change | None) -> Origin:
     """Return how the dashboard goes out: as a change of it, or only its content."""
     if change is None:
         return "refresh"
-    return "switch" if _is_hurried(change) else "rule"
+    if _is_hurried(change):
+        return "switch"
+    return "turn" if change.is_turn else "rule"
 
 
 class DisplayRefresher:
@@ -109,7 +115,9 @@ class DisplayRefresher:
         self._dashboard_id = dashboard_id
         self._tell = tell
         self.waiting: Waiting | None = None
-        self._state = RefreshState()
+        self._state = RefreshState(
+            display=self._studio.auto_refresh.retries_of(device_id)
+        )
         self._state.note_change(dt_util.utcnow(), cause)
         self._entities = ShownEntities(hass, self._note_change, self.look_again)
         self._version = self._current_version()
@@ -119,7 +127,6 @@ class DisplayRefresher:
         self._begun_at: datetime | None = None
         # The picture that OpenDisplay keeps for the display, see `Delivery.generation`.
         self._queued: int | None = None
-        self._away_since: datetime | None = None
         self._is_resting = False
         # The last change of the dashboard that was taken in, and whether it was still
         # to do at the last look.
@@ -132,6 +139,11 @@ class DisplayRefresher:
     def dashboard_id(self) -> str:
         """Which dashboard the display is kept up to date with."""
         return self._dashboard_id
+
+    @property
+    def waits_for_others(self) -> bool:
+        """Whether only other displays keep a picture away."""
+        return self.waiting is not None and self.waiting.reason == "other_display"
 
     @property
     def drawn_at(self) -> datetime | None:
@@ -198,11 +210,19 @@ class DisplayRefresher:
     @callback
     def draw_anew(self, cause: Cause) -> None:
         """Be due, because the user changed what the picture is made of."""
-        self._state.forget_failures()
+        self._forget_failures()
         self._state.note_change(dt_util.utcnow(), cause)
         # What is being drawn is out of date already.
         self._stop_drawing()
         self.look_again()
+
+    def _forget_failures(self) -> None:
+        """
+        Do not wait for the next attempt any longer.
+
+        While another dashboard is shown, that one decides about the display.
+        """
+        self._state.forget_failures(is_of_display=not self._is_resting)
 
     def _note_change(self, entity_id: str) -> None:
         """Note that an entity changed that the picture shows."""
@@ -227,7 +247,7 @@ class DisplayRefresher:
             self._queued = picture.generation
         else:
             self._queued = None
-            self._state.forget_failures()
+            self._forget_failures()
         self.look_again()
 
     def _is_shown(self, outcome: Outcome) -> bool:
@@ -263,7 +283,7 @@ class DisplayRefresher:
         # The picture of another sender that replaced it is no failure.
         was_lost = picture.status == "dropped" and picture.reason != "replaced"
         if picture.status == "delivered":
-            self._state.forget_failures()
+            self._forget_failures()
         elif was_lost and self._is_latest(picture):
             self._state.note_failure(dt_util.utcnow())
 
@@ -294,7 +314,7 @@ class DisplayRefresher:
             self._note_failure("The last attempt did not end in time")
         if self._studio.pauses.current(self._device_id) is not None:
             # Nothing is tried in a pause, and after it nothing waits for that.
-            self._state.forget_failures()
+            self._forget_failures()
         change = self._rules.change(self._device_id)
         if change is None and not self.is_automatic:
             self._wait(None)
@@ -347,15 +367,35 @@ class DisplayRefresher:
         is_new = change.number != self._change_number
         self._change_number = change.number
         if is_new and (change.is_press or not had_change):
-            self._state.begin_again(now, change.cause)
+            self._state.begin_again(now, change.cause, is_next_turn=change.is_next_turn)
         elif self._state.changed_at is None:
             self._state.note_change(now, change.cause)
 
     def _due(self, now: datetime, change: Change | None) -> Due:
-        if _is_hurried(change):
+        if change is not None and (change.is_hurried or change.is_turn):
             return self._state.due_at_once(now)
         longest = self._studio.schedules.longest_interval(self._device_id)
-        return self._state.due(now, longest)
+        due = self._state.due(now, longest)
+        if change is not None or self._state.is_failing:
+            return due
+        return self._due_before_the_turn(due)
+
+    def _due_before_the_turn(self, due: Due) -> Due:
+        """
+        Leave the content as it is if the next dashboard of the list comes soon.
+
+        That one would have to wait for the shortest interval, because of a picture that
+        is gone in minutes.
+        """
+        turn_at = self._rules.next_dashboard_at(self._device_id)
+        if turn_at is None:
+            return due
+        interval = self._studio.schedules.minimum_interval(self._device_id)
+        delivered_at = self._studio.delivery_times.last(self._device_id)
+        earliest = due.at
+        if delivered_at is not None:
+            earliest = max(earliest, delivered_at + interval)
+        return Due(turn_at) if turn_at - earliest < interval else due
 
     def _decision(self, change: Change | None) -> Send | Wait | Paused:
         is_press = change is not None and change.is_press
@@ -391,12 +431,9 @@ class DisplayRefresher:
             key = str(err.translation_key)
             reason = cast("HoldReason", HOLD_REASONS.get(key, key))
             if reason == "display_unavailable":
-                self._away_since = self._away_since or now
+                self._state.display.note_away(now)
             return reason
-        if self._away_since is not None:
-            if abs(now - self._away_since) >= AWAY_TIME:
-                self._state.forget_failures()
-            self._away_since = None
+        self._state.display.note_there(now)
         return None
 
     def _wait(
@@ -405,6 +442,7 @@ class DisplayRefresher:
         waiting = reason and Waiting(reason, self._dashboard_id, send_at)
         if waiting != self.waiting:
             self.waiting = waiting or None
+            self._rules.note_hold(self._device_id)
             self._tell()
 
     def _stop_timer(self) -> None:
@@ -458,10 +496,14 @@ class DisplayRefresher:
         """Send the dashboard. The end of the turn makes this look again."""
         try:
             await self._async_send(cause, change)
+        except _NotSentError as err:
+            self._note_failure(without_addresses(err.reason))
         except (HomeAssistantError, DashboardCompileError, OdlRenderError) as err:
-            self._note_failure(without_addresses(err))
+            self._note_failure(without_addresses(err), is_of_display=False)
         except Exception as err:  # noqa: BLE001 - nobody else would hear of it
-            self._note_failure(f"\n{traceback_without_addresses(err)}")
+            self._note_failure(
+                f"\n{traceback_without_addresses(err)}", is_of_display=False
+            )
         finally:
             if self._begun_at is begun_at:
                 self._begun_at = None
@@ -480,14 +522,18 @@ class DisplayRefresher:
         )
         outcome = sent.outcomes[self._device_id]
         if isinstance(outcome, HomeAssistantError):
-            raise outcome
+            raise _NotSentError(outcome)
         if not self._is_shown(outcome):
             # Somebody else was faster, or it has to wait now. It stays due.
             self._state.note_change(dt_util.utcnow(), cause)
 
-    def _note_failure(self, reason: str) -> None:
-        """Try again later, and log only the first failure of a row."""
-        log = LOGGER.debug if self._state.failures else LOGGER.warning
+    def _note_failure(self, reason: str, *, is_of_display: bool = True) -> None:
+        """
+        Try again later, and log only the first failure of a row.
+
+        If it is of the display, the next dashboard of a list would fail too.
+        """
+        log = LOGGER.debug if self._state.is_failing else LOGGER.warning
         log(
             'The display "%s" could not be kept up to date with dashboard %s. Studio '
             "tries again: %s",
@@ -495,4 +541,4 @@ class DisplayRefresher:
             self._dashboard_id,
             reason,
         )
-        self._state.note_failure(dt_util.utcnow())
+        self._state.note_failure(dt_util.utcnow(), is_of_display=is_of_display)

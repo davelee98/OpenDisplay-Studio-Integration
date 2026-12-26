@@ -65,13 +65,15 @@ class ContainedDrawing:
         *,
         fit: Fit | None = None,
         mark: Iterable[dict[str, Any]] = (),
+        is_check: bool = False,
     ) -> None:
         """
         Prepare the elements for a picture with a margin around the display.
 
         `run_job` runs the drawing of a placeholder. With a `fit` the elements are made
         smaller for the frame of the display. The elements of a `mark` lie above
-        everything else and belong to no item.
+        everything else and belong to no item. With `is_check` the warnings tell nothing
+        about the home.
         """
         self._display = dashboard["display"]
         self._language = dashboard["language"]
@@ -94,8 +96,11 @@ class ContainedDrawing:
         ]
         self._parts: list[Part] = []
         self.warnings: list[RenderWarning] = list(compiled.warnings)
-        self._failures = ItemFailures(
-            registry.failure_log, dashboard.get("id"), self.warnings
+        self._failures = ItemFailures.of_drawing(
+            registry.failure_log,
+            dashboard.get("id"),
+            self.warnings,
+            is_check=is_check,
         )
 
     async def async_draw(self, draw: Draw) -> OdlRenderResult:
