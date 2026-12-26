@@ -1181,7 +1181,8 @@ export type SendCause =
   | "chosen"
   | "returned"
   | "retry"
-  | "margins";
+  | "margins"
+  | "resent";
 
 /** What became of it. The first two are not final. */
 export type SendResult =
@@ -1201,6 +1202,7 @@ export type SendFailure =
   | "dashboard_broken"
   | "dashboard_draft"
   | "dashboard_unknown"
+  | "display_changed"
   | "display_failed"
   | "display_size"
   | "display_unavailable"
@@ -1214,6 +1216,9 @@ export type SendFailure =
 /** Why the same picture was not sent, if the display does not show it yet. */
 export type SendUnchangedReason = "already_waiting";
 
+/** Whether the picture can be sent again. If not: it gave way to newer ones, or a restart. */
+export type SentPictureState = "kept" | "no_room" | "restarted";
+
 /** One send to a display, or several in a row that did not change it for the same reason. */
 export interface LastSend {
   id: string;
@@ -1226,13 +1231,15 @@ export interface LastSend {
   /** The name as it was then. Empty for the card, and for one that was deleted meanwhile. */
   dashboardName: string;
   cause: SendCause;
-  /** The ID of the entity that changed. */
+  /** The ID of the entity that changed, or the time of a picture that was sent again. */
   detail: string | null;
   result: SendResult;
   reason: SendFailure | DropReason | SendUnchangedReason | null;
   /** What OpenDisplay said about a failure, in its own language. */
   words: string | null;
   count: number;
+  /** `null` if nothing was drawn, or not yet. */
+  picture: SentPictureState | null;
 }
 
 /** The last sends to one display, the newest first, told at first and at each change. */

@@ -37,7 +37,12 @@ from custom_components.opendisplay_studio.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderError
-from custom_components.opendisplay_studio.send_history import CAUSES, REASONS, RESULTS
+from custom_components.opendisplay_studio.send_history import (
+    CAUSES,
+    PICTURES,
+    REASONS,
+    RESULTS,
+)
 from custom_components.opendisplay_studio.sending import (
     SendRequest,
     async_send_dashboard,
@@ -158,6 +163,7 @@ async def test_all_that_is_known_of_a_send(
         "words": None,
         "endedAt": at(0).isoformat(),
         "count": 1,
+        "picture": "kept",
     }
 
 
@@ -850,6 +856,7 @@ class TestAfterARestart:
         await home.ask(x)
         await home.until(1)
         before = await log.sends()
+        assert before[0].pop("picture") == "kept"
 
         times = await self.start(hass)
 
@@ -1152,4 +1159,5 @@ def test_the_panel_knows_every_word() -> None:
 
     assert words_of("SendCause") == CAUSES
     assert words_of("SendResult") == RESULTS
+    assert words_of("SentPictureState") == PICTURES
     assert words_of("SendFailure", "DropReason", "SendUnchangedReason") == REASONS
