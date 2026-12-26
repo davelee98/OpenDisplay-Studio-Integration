@@ -94,6 +94,33 @@ export const chromeStyles = css`
   }
 `;
 
+/** One of a few actions in a popover, below each other. */
+export const popoverEntryStyles = css`
+  .popover-entry {
+    width: 100%;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--studio-text);
+    font-size: 13px;
+    text-align: start;
+  }
+  .popover-entry:hover,
+  .popover-entry:focus-visible {
+    background: var(--studio-accent-soft);
+    outline: 0;
+  }
+  .popover-entry ha-icon {
+    --mdc-icon-size: 18px;
+    color: var(--studio-muted);
+  }
+`;
+
 /** A hint over the editor. A long text scrolls, and Close stays in sight. */
 export const hintStyles = css`
   .hint {

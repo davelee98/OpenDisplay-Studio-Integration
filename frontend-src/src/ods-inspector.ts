@@ -59,7 +59,7 @@ import {
   formSelector,
   shownOptions,
   idsFromPicks,
-  choosesAttribute,
+  pickContext,
   picksFromIds,
   withPickFields,
   widgetFieldAsPrimitive,
@@ -924,10 +924,10 @@ export class OdsInspector extends LitElement {
     field: WidgetFieldDefinition,
     value: unknown,
     change: (key: string, value: unknown) => void,
-    pickId?: string
+    pick?: WidgetPick
   ): TemplateResult {
     const spec = widgetFieldAsPrimitive(field);
-    if (!spec) return this.renderFormField(field, value, change, pickId);
+    if (!spec) return this.renderFormField(field, value, change, pick);
     const wide = spec.shape === "number" ? "value-field" : "value-field wide";
     return html`
       <div class=${wide}>
@@ -954,32 +954,33 @@ export class OdsInspector extends LitElement {
   }
 
   /**
-   * A field that needs one of Home Assistant's pickers keeps its own form. The list of
-   * attributes is told of which entity they are.
+   * A field that needs one of Home Assistant's pickers keeps its own form. The lists of
+   * attributes and states are told of which entity they are.
    */
   private renderFormField(
     field: WidgetFieldDefinition,
     value: unknown,
     change: (key: string, value: unknown) => void,
-    pickId?: string
+    pick?: WidgetPick
   ): TemplateResult {
-    const entityId = choosesAttribute(field) ? pickId : undefined;
-    const schema = this.formSchema(field);
-    if (entityId) schema.context = { filter_entity: "id" };
+    const context = pickContext(field, pick);
+    const schema = { ...this.formSchema(field), context };
+    const known = context ? pick : undefined;
     // A list that is given another entity drops a value that this one lacks. With a new
     // list for each entity, selecting another widget changes nothing.
     return html`
       <div class="value-field wide">
         ${keyed(
-          entityId,
+          known?.id,
           html`
             <ha-form
               .hass=${this.hass}
-              .data=${{ id: entityId, [field.key]: value }}
+              .data=${{ ...known, [field.key]: value }}
               .schema=${[schema]}
               .computeLabel=${formFieldLabel}
               @value-changed=${(event: OdsEvent<"widget-options-change">) =>
-                change(field.key, event.detail.value[field.key])}
+                // An emptied list has no value, which would change nothing.
+                change(field.key, event.detail.value[field.key] ?? "")}
             ></ha-form>
           `
         )}
@@ -1026,7 +1027,7 @@ export class OdsInspector extends LitElement {
               pick[field.key],
               (key, value) =>
                 this.setPickField(item, source, pick.id, key, value),
-              pick.id
+              pick
             )
           )}
         </div>
@@ -1130,7 +1131,11 @@ export class OdsInspector extends LitElement {
   private renderOptionSection(
     { widget: { options } }: WidgetItem,
     section: WidgetOptionSection,
-    { shown, open }: { shown: Set<string>; open: boolean }
+    {
+      shown,
+      open,
+      pick,
+    }: { shown: Set<string>; open: boolean; pick?: WidgetPick }
   ): TemplateResult | typeof nothing {
     const isShown = ({ key }: WidgetFieldDefinition): boolean => shown.has(key);
     if (!section.fields.some(isShown)) return nothing;
@@ -1150,7 +1155,8 @@ export class OdsInspector extends LitElement {
                 ? this.renderWidgetField(
                     field,
                     options[field.key],
-                    (key, value) => this.setWidgetOption(key, value)
+                    (key, value) => this.setWidgetOption(key, value),
+                    pick
                   )
                 : nothing
             )}
@@ -1189,10 +1195,16 @@ export class OdsInspector extends LitElement {
     const { options } = definition;
     const { timeFormat } = this.dashboard;
     const shown = shownOptions(options, item.widget.options, timeFormat);
+    // An option that lists states means those of what the widget is about.
+    const pick = item.widget.sources[definition.sources[0]?.key ?? ""]?.[0];
     return html`
       ${this.renderSources(item, definition)}
       ${options.map((section, index) =>
-        this.renderOptionSection(item, section, { shown, open: index === 0 })
+        this.renderOptionSection(item, section, {
+          shown,
+          open: index === 0,
+          pick,
+        })
       )}
     `;
   }

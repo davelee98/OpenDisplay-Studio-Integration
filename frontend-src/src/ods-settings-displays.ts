@@ -7,6 +7,7 @@ import type { GuideNews } from "./guide-session";
 import { INTEGRATIONS_PAGE } from "./integrations-page";
 import { MarginSaves } from "./margin-saves";
 import "./ods-display-card";
+import { PauseSaves } from "./pause-saves";
 import { ScheduleChanges } from "./schedule-changes";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
@@ -60,11 +61,13 @@ export class OdsSettingsDisplays extends LitElement {
   private readonly watch = new DisplayWatch(this);
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
   private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
+  private readonly pauseSaves = new PauseSaves(() => this.requestUpdate());
 
   protected willUpdate(): void {
     const displays = this.watch.news?.displays ?? [];
     this.changes.noteDisplays(displays);
     this.marginSaves.noteDisplays(displays);
+    this.pauseSaves.noteDisplays(displays);
   }
 
   private async onChange(
@@ -88,6 +91,17 @@ export class OdsSettingsDisplays extends LitElement {
     const failure = await marginSaves.send(hass, deviceId, margins);
     // Without an answer they may be stored, so the pictures may be old as well.
     this.marginsSaved?.(deviceId);
+    this.tellIfLeft(display, failure);
+  }
+
+  private async onPauseChange(
+    display: ScheduledDisplay,
+    event: OdsEvent<"pause-change">
+  ): Promise<void> {
+    const { hass, pauseSaves } = this;
+    if (!hass) return;
+    const { change } = event.detail;
+    const failure = await pauseSaves.send(hass, display.deviceId, change);
     this.tellIfLeft(display, failure);
   }
 
@@ -115,6 +129,8 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   private renderCard(display: ScheduledDisplay): TemplateResult {
+    const arePausesLost = Boolean(this.watch.news?.pausesError);
+    const pauseSave = this.pauseSaves.of(display.deviceId);
     return html`
       <li>
         <ods-display-card
@@ -124,6 +140,9 @@ export class OdsSettingsDisplays extends LitElement {
           .dashboards=${this.dashboards}
           .failure=${this.changes.failureOf(display.deviceId)}
           .marginSave=${this.marginSaves.of(display.deviceId)}
+          .pauseSave=${arePausesLost ? undefined : pauseSave}
+          @pause-change=${(event: OdsEvent<"pause-change">) =>
+            this.onPauseChange(display, event)}
           @margins-save=${(event: OdsEvent<"margins-save">) =>
             this.onMarginsSave(display, event)}
           @schedule-change=${(event: OdsEvent<"schedule-change">) =>

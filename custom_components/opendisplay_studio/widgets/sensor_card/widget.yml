@@ -1,7 +1,7 @@
 api: 1
 id: sensor-card
 name: Sensor card
-version: 2.2.0
+version: 2.3.0
 description: The value of one entity as a tile that follows the shape of its frame.
 icon: mdi:gauge
 category: Sensors
@@ -26,6 +26,16 @@ sources:
       - key: icon
         label: Icon
         selector: { text: {} }
+      - key: attribute
+        label: Attribute
+        selector: { attribute: {} }
+  - key: secondary
+    label: Second line
+    selector:
+      entity: {}
+    max: 1
+    data: entity_state
+    perSource:
       - key: attribute
         label: Attribute
         selector: { attribute: {} }
@@ -67,6 +77,10 @@ options:
         selector:
           select:
             options: [auto, small, medium, large]
+      - key: secondaryText
+        label: Text of the second line
+        default: ""
+        selector: { text: {} }
   - section: thresholds
     fields:
       - key: alertBelow
@@ -81,6 +95,54 @@ options:
         label: Alert color
         default: accent
         selector: { opendisplay_color: {} }
+  - section: stateColors
+    fields:
+      - key: coloredStates
+        label: Number of states
+        default: none
+        selector:
+          select:
+            options: [none, "1", "2", "3", "4"]
+      - key: state1
+        label: State 1
+        default: ""
+        selector: { state: {} }
+        showWhen: { coloredStates: ["1", "2", "3", "4"] }
+      - key: stateColor1
+        label: Color 1
+        default: accent
+        selector: { opendisplay_color: {} }
+        showWhen: { coloredStates: ["1", "2", "3", "4"] }
+      - key: state2
+        label: State 2
+        default: ""
+        selector: { state: {} }
+        showWhen: { coloredStates: ["2", "3", "4"] }
+      - key: stateColor2
+        label: Color 2
+        default: accent
+        selector: { opendisplay_color: {} }
+        showWhen: { coloredStates: ["2", "3", "4"] }
+      - key: state3
+        label: State 3
+        default: ""
+        selector: { state: {} }
+        showWhen: { coloredStates: ["3", "4"] }
+      - key: stateColor3
+        label: Color 3
+        default: accent
+        selector: { opendisplay_color: {} }
+        showWhen: { coloredStates: ["3", "4"] }
+      - key: state4
+        label: State 4
+        default: ""
+        selector: { state: {} }
+        showWhen: { coloredStates: ["4"] }
+      - key: stateColor4
+        label: Color 4
+        default: accent
+        selector: { opendisplay_color: {} }
+        showWhen: { coloredStates: ["4"] }
   - section: appearance
     fields:
       - key: showFrame

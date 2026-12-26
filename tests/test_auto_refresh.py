@@ -243,6 +243,25 @@ class TestWhenItIsDrawn:
         await kept.until(10)
         assert len(uploads.displays) == 2
 
+    async def test_when_the_second_line_of_a_card_changes(
+        self, kept: Kept, uploads: Uploads
+    ) -> None:
+        kept.hass.states.async_set("sensor.power", "400")
+        kept.hass.states.async_set("sensor.today", "8.42")
+        value = design("Energy", deviceId=kept.home.hall)
+        sources = {
+            "entities": [{"id": "sensor.power"}],
+            "secondary": [{"id": "sensor.today"}],
+        }
+        value["items"] = [widget_item("sensor-card", sources=sources)]
+        await kept.show(await kept.studio.dashboards.async_create(value))
+        assert len(uploads.displays) == 1
+
+        kept.hass.states.async_set("sensor.today", "8.56")
+        await kept.until(10)
+
+        assert len(uploads.displays) == 2
+
     async def test_a_busy_sensor_that_changes_no_pixel(
         self, kept: Kept, uploads: Uploads
     ) -> None:

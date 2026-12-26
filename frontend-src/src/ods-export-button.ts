@@ -3,7 +3,7 @@ import { customElement, query, state } from "lit/decorators.js";
 import type { DashboardFileFormat } from "./dashboard-file";
 import { emit } from "./events";
 import { strings } from "./strings";
-import { baseStyles, chromeStyles } from "./studio-styles";
+import { baseStyles, chromeStyles, popoverEntryStyles } from "./studio-styles";
 import { REOPEN_GUARD_MS } from "./ods-popover";
 
 /** The formats to choose from, with the icon of each. */
@@ -20,39 +20,17 @@ export class OdsExportButton extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    popoverEntryStyles,
     css`
       :host {
         display: inline-flex;
-      }
-      .format {
-        width: 100%;
-        min-height: 40px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 0 8px;
-        border: 0;
-        border-radius: 7px;
-        background: transparent;
-        color: var(--studio-text);
-        font-size: 13px;
-        text-align: start;
-      }
-      .format:hover,
-      .format:focus-visible {
-        background: var(--studio-accent-soft);
-        outline: 0;
-      }
-      .format ha-icon {
-        --mdc-icon-size: 18px;
-        color: var(--studio-muted);
       }
     `,
   ];
 
   /** Where the button is on screen while the formats are shown. */
   @state() private anchor?: DOMRect;
-  @query(".format") private firstFormat?: HTMLElement;
+  @query(".popover-entry") private firstFormat?: HTMLElement;
 
   private closedAt = 0;
 
@@ -86,7 +64,7 @@ export class OdsExportButton extends LitElement {
           ({ format, icon }) => html`
             <button
               type="button"
-              class="format"
+              class="popover-entry"
               @click=${() => this.choose(format)}
             >
               <ha-icon icon=${icon}></ha-icon>

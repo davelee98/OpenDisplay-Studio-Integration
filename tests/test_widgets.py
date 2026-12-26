@@ -150,6 +150,7 @@ class TestBuiltInCatalog:
             "device-card",
             "todo-list",
             "energy-overview",
+            "status-strip",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -811,6 +812,23 @@ class TestSensorCard:
         compiled = await compile_widget(hass, item)
 
         assert texts(compiled) == ["21.5"]
+
+    async def test_a_stored_card_has_no_second_line_and_no_color_by_state(
+        self, hass: HomeAssistant
+    ) -> None:
+        self.states(hass)
+        stored = widget_item(
+            "sensor-card", sources={"entities": [{"id": "sensor.kitchen"}]}
+        )
+        stored["widget"]["version"] = "2.2.0"
+
+        item = validate_dashboard(dashboard([stored]), DEFAULT_REGISTRY)["items"][0]
+        compiled = await compile_widget(hass, stored)
+
+        assert item["widget"]["sources"]["secondary"] == []
+        assert item["widget"]["options"]["secondaryText"] == ""
+        assert item["widget"]["options"]["coloredStates"] == "none"
+        assert texts(compiled) == ["Kitchen", "21.456", "°C"]
 
     async def test_a_label_overrides_the_entity_name(self, hass: HomeAssistant) -> None:
         self.states(hass)

@@ -532,6 +532,10 @@ const defineForm = (): void => {
         input.setAttribute("aria-label", fieldLabel);
         const entityKey = field.context?.filter_entity;
         if (entityKey) input.dataset.entity = String(this.formData[entityKey]);
+        const attributeKey = field.context?.filter_attribute;
+        if (attributeKey) {
+          input.dataset.attribute = String(this.formData[attributeKey]);
+        }
         const isBoolean = "boolean" in selector;
         const numberConfig = selector.number as
           { min?: number; max?: number; step?: number } | undefined;
@@ -556,7 +560,12 @@ const defineForm = (): void => {
         if (isBoolean) input.checked = Boolean(current);
         else if (Array.isArray(current)) input.value = current.join(", ");
         else input.value = String(current ?? "");
-        input.addEventListener(isBoolean ? "change" : "input", () =>
+        input.addEventListener(isBoolean ? "change" : "input", () => {
+          if ("state" in selector && input.value === "") {
+            // As in the real one, an emptied list of states has no value at all.
+            this.updateValue(name, undefined);
+            return;
+          }
           this.updateValue(
             name,
             picksSeveral
@@ -565,8 +574,8 @@ const defineForm = (): void => {
                   .map((id) => id.trim())
                   .filter(Boolean)
               : controlValue(input)
-          )
-        );
+          );
+        });
         label.append(input);
         return label;
       }
@@ -1693,6 +1702,12 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/set_display_margins") {
       return displays.setMargins(message) as T;
+    }
+    if (
+      message.type === "opendisplay_studio/pause_display" ||
+      message.type === "opendisplay_studio/resume_display"
+    ) {
+      return displays.changePause(message) as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);

@@ -291,9 +291,10 @@ def _fresh_values(
         source["key"]: source["data"]
         for source in manifest["sources"]
         if "data" in source
-    } | manifest["homeData"]
+    }
+    wanted |= manifest["homeData"] | manifest["displayData"]
     for key, provider_name in wanted.items():
-        # Data about the home has no pick.
+        # Data about the home or the display has no pick.
         picks = context.sources.get(key) or [{"id": HOME}]
         times = context.old_data.get(key) or [None] * len(picks)
         for pick, value, old in zip(

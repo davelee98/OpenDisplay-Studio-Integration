@@ -44,6 +44,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
 | <a href="#sensor-list"><img src="images/sensor-list-1.png" width="150" alt="Sensor list"></a> | [**Sensor list**](#sensor-list) | The values of several entities, one line each. |
 | <a href="#status-list"><img src="images/status-list-1.png" width="150" alt="Status list"></a> | [**Status list**](#status-list) | What is open, on or unlocked: doors, windows, lights and locks, one line each. |
+| <a href="#status-strip"><img src="images/status-strip-1.png" width="150" alt="Status strip"></a> | [**Status strip**](#status-strip) | When the picture was made, and the battery and signal of the display it is on. |
 | <a href="#sun-and-moon"><img src="images/sun-and-moon-1.png" width="150" alt="Sun and moon"></a> | [**Sun and moon**](#sun-and-moon) | Sunrise, sunset, day length and the phase of the moon for your home. |
 | <a href="#table"><img src="images/table-1.png" width="150" alt="Table"></a> | [**Table**](#table) | One row for each room or thing, with up to four values side by side. |
 | <a href="#thermometer"><img src="images/thermometer-1.png" width="150" alt="Thermometer"></a> | [**Thermometer**](#thermometer) | A temperature on a classic round dial with a needle. |
@@ -1121,11 +1122,23 @@ Home Assistant's word for it, or the usual unit, where Studio knows it. Web addr
 are not shown. The name stays that of the entity, so give it a **Label**
 such as "Target".
 
+**Second line** is a small line under the value. Pick an entity for it, write a text, or do both: the
+text stands before the value, as in "Feels like 18.2 °C". Without a text the entity shows its name.
+Its **Attribute** field works as above, so one card can show the target and the current temperature
+of a thermostat. When there is little room the text is cut first, and a card that is too low leaves
+the line out.
+
+**Color by state** gives the value and the icon a color for up to four states, such as red for
+"Unlocked". Choose the number of states first. The list has Home Assistant's names, and the color
+stays right in every language. **Alert below** and **Alert above** come first when both apply. Any
+other state has the color of the card. A black and white display shows no difference.
+
 ### Sources
 
 | Source | What to pick | Per pick |
 |---|---|---|
 | Entity | one entity | Label, Icon, Attribute |
+| Second line (optional) | one entity | Attribute |
 
 ### Options
 
@@ -1140,6 +1153,7 @@ such as "Target".
 | Show separator | `showSeparator` | on / off | on |
 | Alignment | `align` | one of `auto`, `left`, `center`, `right` | `auto` |
 | Value size | `valueSize` | one of `auto`, `small`, `medium`, `large` | `auto` |
+| Text of the second line | `secondaryText` | text | empty |
 
 **Thresholds**
 
@@ -1148,6 +1162,20 @@ such as "Target".
 | Alert below | `alertBelow` | text | empty |
 | Alert above | `alertAbove` | text | empty |
 | Alert color | `alertColor` | color | `accent` |
+
+**Color by state**
+
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Number of states | `coloredStates` | one of `none`, `1`, `2`, `3`, `4` | `none` |  |
+| State 1 | `state1` | state | empty | `coloredStates` is `1` or `2` or `3` or `4` |
+| Color 1 | `stateColor1` | color | `accent` | `coloredStates` is `1` or `2` or `3` or `4` |
+| State 2 | `state2` | state | empty | `coloredStates` is `2` or `3` or `4` |
+| Color 2 | `stateColor2` | color | `accent` | `coloredStates` is `2` or `3` or `4` |
+| State 3 | `state3` | state | empty | `coloredStates` is `3` or `4` |
+| Color 3 | `stateColor3` | color | `accent` | `coloredStates` is `3` or `4` |
+| State 4 | `state4` | state | empty | `coloredStates` is `4` |
+| Color 4 | `stateColor4` | color | `accent` | `coloredStates` is `4` |
 
 ### Examples
 
@@ -1158,6 +1186,7 @@ such as "Target".
 <tr><td align="center" valign="top"><img src="images/sensor-card-8.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td><td align="center" valign="top"><img src="images/sensor-card-9.png" alt="In Barlow Condensed, a big value in a narrow tile" width="160"><br><sub>In Barlow Condensed, a big value in a narrow tile</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-card-10.png" alt="In IBM Plex Mono" width="380"><br><sub>In IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/sensor-card-11.png" alt="In Atkinson Hyperlegible" width="240"><br><sub>In Atkinson Hyperlegible</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-card-12.png" alt="In Inter on a strip" width="380"><br><sub>In Inter on a strip</sub></td><td align="center" valign="top"><img src="images/sensor-card-13.png" alt="The target temperature of a thermostat, which is an attribute" width="380"><br><sub>The target temperature of a thermostat, which is an attribute</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sensor-card-14.png" alt="A second line with another entity" width="380"><br><sub>A second line with another entity</sub></td><td align="center" valign="top"><img src="images/sensor-card-15.png" alt="A second line with a text, in the color for the state of a lock" width="380"><br><sub>A second line with a text, in the color for the state of a lock</sub></td></tr>
 </table>
 
 ---
@@ -1362,6 +1391,65 @@ unavailable, such as "+5 more, 2 active". An open door is never left out for a c
 <tr><td align="center" valign="top"><img src="images/status-list-4.png" alt="Nothing is active" width="296"><br><sub>Nothing is active</sub></td><td align="center" valign="top"><img src="images/status-list-5.png" alt="Two columns in Polish" width="380"><br><sub>Two columns in Polish</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/status-list-6.png" alt="More entities than fit, in German" width="296"><br><sub>More entities than fit, in German</sub></td><td align="center" valign="top"><img src="images/status-list-7.png" alt="White on black without icons" width="380"><br><sub>White on black without icons</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/status-list-8.png" alt="Without frame and dividers" width="380"><br><sub>Without frame and dividers</sub></td><td align="center" valign="top"><img src="images/status-list-9.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Status strip
+
+*When the picture was made, and the battery and signal of the display it is on.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 296 × 32 px | 96 × 20 px | `status-strip` |
+
+<p align="center"><img src="images/status-strip-1.png" alt="At the edge of a 296 × 128 display" width="296"><br><sub>At the edge of a 296 × 128 display</sub></p>
+
+Put it at an edge of your dashboard. There is nothing to pick or set up: it shows the battery and the
+signal of the display that the picture is for. When you send a dashboard to several displays, each
+one shows its own. The editor shows those of the display that the dashboard is linked to. Without a
+display there is only the time.
+
+**The time** is when the picture was made, with the date, because a picture can stay for days. A
+display that sleeps gets it a little later, when it wakes up. It is not a clock, and tells how old
+everything on the display is.
+
+**The battery** is low from 15 % on, until it has 20 % again, as for the mark in the corner of the
+picture. The symbol then has an exclamation mark. That mark is over the dashboard, in the top right
+corner. If it covers a part of the strip, put the strip at another edge.
+
+**The signal** is what Bluetooth in Home Assistant last heard of the display, as 0 to 4 bars.
+
+What the display does not report is left out, such as the battery of a display with a cable. The
+signal of a display that sleeps is left out too, some minutes after it was last heard.
+
+A narrow frame leaves out the word "Updated" first, then the date, the signal and the number of the
+battery. The time and the battery symbol stay.
+
+### Sources
+
+None. There is nothing to pick for this widget.
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show the time of the last update | `showTime` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on | `showTime` is on |
+| Show the battery | `showBattery` | on / off | on |  |
+| Show the signal | `showSignal` | on / off | on |  |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/status-strip-2.png" alt="The battery is low, on a display with red" width="296"><br><sub>The battery is low, on a display with red</sub></td><td align="center" valign="top"><img src="images/status-strip-3.png" alt="Below a Calendar on a display of 800 × 480" width="380"><br><sub>Below a Calendar on a display of 800 × 480</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-strip-4.png" alt="German" width="380"><br><sub>German</sub></td><td align="center" valign="top"><img src="images/status-strip-5.png" alt="Polish" width="380"><br><sub>Polish</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-strip-6.png" alt="12 hours" width="380"><br><sub>12 hours</sub></td><td align="center" valign="top"><img src="images/status-strip-7.png" alt="White on black" width="380"><br><sub>White on black</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-strip-8.png" alt="A display on a cable has no battery" width="296"><br><sub>A display on a cable has no battery</sub></td><td align="center" valign="top"><img src="images/status-strip-9.png" alt="A dashboard without a display shows only the time" width="296"><br><sub>A dashboard without a display shows only the time</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-strip-10.png" alt="Half as wide, without the word" width="200"><br><sub>Half as wide, without the word</sub></td><td align="center" valign="top"><img src="images/status-strip-11.png" alt="Narrow, without the date and the signal" width="128"><br><sub>Narrow, without the date and the signal</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-strip-12.png" alt="The smallest frame" width="96"><br><sub>The smallest frame</sub></td></tr>
 </table>
 
 ---

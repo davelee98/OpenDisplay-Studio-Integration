@@ -12,7 +12,7 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
 )
 from scripts.widget_devkit.scenario import context_for, draw, load_states
-from tests.widgets.text_boxes import outside, overlapping, text_boxes
+from tests.widgets.text_boxes import REACH, outside, overlapping, text_boxes
 
 # The frame of the cards of the "Sensory" dashboard, in the palette it uses.
 FRAME = (200, 300)
@@ -225,3 +225,344 @@ def test_a_small_card_shows_everything_inside_its_frame(size: tuple[int, int]) -
     assert {"21.4", "°C"} <= text_boxes(elements).keys()
     assert outside(elements, size) == []
     assert overlapping(elements) == []
+
+
+# The second line and the colors by state. A card stored before has neither.
+
+LOCK = {"state": "unlocked", "display_state": "Unlocked", "unit": "", "icon": "lock"}
+FEELS_LIKE = {
+    "id": "sensor.feels_like",
+    "missing": False,
+    "name": "Feels like temperature",
+    "state": "21.34",
+    "display_state": "21.34",
+    "unit": "°C",
+    "icon": "thermometer",
+    "device_class": "temperature",
+    "available": True,
+    "last_changed": "",
+}
+
+
+def drawn_elements(
+    state: dict[str, Any], size: tuple[int, int], palette: str = "spectra6"
+) -> list[dict[str, Any]]:
+    context = context_for(DEFAULT_REGISTRY, "sensor-card", state, size, palette)
+    elements: list[dict[str, Any]] = DEFAULT_REGISTRY.renderer("sensor-card")(context)
+    return elements
+
+
+def with_second(card: dict[str, Any], /, **changes: Any) -> dict[str, Any]:
+    """The card with a second entity whose data has these changes."""
+    second = {**FEELS_LIKE, **changes}
+    return {
+        **card,
+        "sources": {**card["sources"], "secondary": [{"id": second["id"]}]},
+        "data": {**card["data"], "secondary": [second]},
+    }
+
+
+def with_reading(card: dict[str, Any], /, **changes: Any) -> dict[str, Any]:
+    """The card with other data of its main entity."""
+    main = {**card["data"]["entities"][0], **changes}
+    return {**card, "data": {**card["data"], "entities": [main]}}
+
+
+def text_starting(elements: list[dict[str, Any]], start: str) -> dict[str, Any]:
+    found = [e for e in elements if str(e.get("value", "")).startswith(start)]
+    assert len(found) == 1, elements
+    return found[0]
+
+
+@pytest.mark.parametrize("shape", sorted(SHAPES))
+def test_a_text_is_the_second_line(shape: str) -> None:
+    size = SHAPES[shape]
+    state = card_state("Haustür", "24.1", secondaryText="Next to\nthe stairs")
+
+    elements = drawn_elements(state, size)
+
+    line = text_starting(elements, "Next to the stairs")
+    value = text_starting(elements, "24,1")
+    boxes = text_boxes(elements)
+    assert boxes["Next to the stairs"].y >= boxes["24,1"].bottom - REACH
+    assert line["size"] < value["size"]
+    assert outside(elements, size) == []
+    assert overlapping(elements) == []
+
+
+@pytest.mark.parametrize("shape", sorted(SHAPES))
+def test_a_second_entity_follows_the_text(shape: str) -> None:
+    state = with_second(card_state("Balkon", "24.1", secondaryText="Gefühlt"))
+
+    elements = drawn_elements(state, SHAPES[shape])
+
+    # The decimals and the decimal sign are those of the card.
+    text_starting(elements, "Gefühlt 21,3 °C")
+
+
+def test_a_second_entity_without_a_text_has_its_name() -> None:
+    state = with_second(card_state("Balkon", "24.1"))
+
+    elements = drawn_elements(state, (400, 240))
+
+    text_starting(elements, "Feels like temperature 21,3 °C")
+
+
+def test_the_second_line_keeps_its_unit_when_the_card_hides_the_one_of_the_value() -> (
+    None
+):
+    state = with_second(card_state("Balkon", "24.1", showUnit=False))
+
+    elements = drawn_elements(state, (400, 240))
+
+    text_starting(elements, "Feels like temperature 21,3 °C")
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"state": "unavailable", "display_state": "Unavailable", "available": False},
+        {"state": "unknown", "display_state": "Unknown", "available": False},
+        {
+            "missing": True,
+            "state": "unavailable",
+            "display_state": "—",
+            "available": False,
+        },
+    ],
+)
+def test_a_second_entity_without_a_value_is_a_dash(changes: dict[str, Any]) -> None:
+    state = with_second(card_state("B", "24.1", secondaryText="Feels"), **changes)
+
+    elements = drawn_elements(state, (400, 240))
+
+    line = text_starting(elements, "Feels")
+    assert line["value"] == "Feels —"
+
+
+def test_the_text_of_the_second_line_is_cut_before_its_value() -> None:
+    state = with_second(
+        card_state("Balkon", "24.1", secondaryText="What it feels like in the shade")
+    )
+
+    elements = drawn_elements(state, (160, 400))
+
+    line = text_starting(elements, "What")
+    assert line["value"].endswith("… 21,3 °C")
+
+
+def test_only_the_value_is_left_when_there_is_no_room_for_the_text() -> None:
+    state = with_second(
+        card_state("Balkon", "24.1", secondaryText="Outside"),
+        state="a word that is as wide as this",
+        display_state="a word that is as wide as this",
+        unit="",
+    )
+
+    elements = drawn_elements(state, (120, 160))
+
+    text_starting(elements, "a word")
+
+
+@pytest.mark.parametrize("second", ["text", "entity"])
+@pytest.mark.parametrize(
+    "size", [(120, 80), (120, 90), (121, 81), (127, 87), (134, 90)]
+)
+def test_a_small_card_stays_inside_its_frame_with_a_second_line(
+    size: tuple[int, int], second: str
+) -> None:
+    state = card_state("Kitchen", "21.4", secondaryText="Feels like")
+    if second == "entity":
+        state = with_second(state)
+
+    elements = drawn_elements(state, size)
+
+    assert {"21,4", "°C"} <= text_boxes(elements).keys()
+    assert outside(elements, size) == []
+    assert overlapping(elements) == []
+
+
+@pytest.mark.parametrize("size", [(120, 40), (90, 62), (400, 44)])
+def test_the_second_line_goes_first_when_the_card_is_too_low(
+    size: tuple[int, int],
+) -> None:
+    state = card_state("Kitchen", "21.4")
+    with_line = with_second(card_state("Kitchen", "21.4", secondaryText="Feels like"))
+
+    assert drawn_elements(with_line, size) == drawn_elements(state, size)
+
+
+def test_an_empty_second_line_is_no_line() -> None:
+    state = card_state("Kitchen", "21.4")
+
+    for text in ("", "  "):
+        blank = card_state("Kitchen", "21.4", secondaryText=text)
+        assert drawn_elements(blank, FRAME) == drawn_elements(state, FRAME)
+
+
+def test_the_limits_of_the_card_are_not_for_the_second_line() -> None:
+    state = with_second(
+        card_state("B", "24.1", alertAbove="23", alertColor="red", secondaryText="Now")
+    )
+
+    elements = drawn_elements(state, (400, 240))
+
+    assert text_starting(elements, "24,1")["color"] == "red"
+    assert text_starting(elements, "Now")["color"] == "black"
+
+
+COLORED = {
+    "coloredStates": "2",
+    "state1": "unlocked",
+    "stateColor1": "red",
+    "state2": "locked",
+    "stateColor2": "green",
+}
+
+
+def lock_colors(
+    state: str, shown: str, palette: str = "spectra6", **options: Any
+) -> set[str]:
+    """The colors of the value and the icon of a lock."""
+    card = with_reading(
+        card_state("Door", "", **{**COLORED, **options}),
+        **{**LOCK, "state": state, "display_state": shown},
+    )
+    elements = drawn_elements(card, (400, 240), palette)
+    icon = next(element for element in elements if element["type"] == "icon")
+    return {text_starting(elements, shown)["color"], icon["color"]}
+
+
+def test_the_value_and_the_icon_have_the_color_of_the_state() -> None:
+    assert lock_colors("unlocked", "Entriegelt") == {"red"}
+    assert lock_colors("locked", "Verriegelt") == {"green"}
+    assert lock_colors("jammed", "Blockiert") == {"black"}
+
+
+def test_the_state_counts_and_not_the_word_on_the_card() -> None:
+    assert lock_colors("jammed", "unlocked") == {"black"}
+
+
+def test_only_as_many_states_count_as_the_user_asked_for() -> None:
+    assert lock_colors("locked", "Locked", coloredStates="1") == {"black"}
+    assert lock_colors("unlocked", "Unlocked", coloredStates="none") == {"black"}
+
+
+def test_the_first_of_two_colors_for_one_state_wins() -> None:
+    assert lock_colors("locked", "Locked", state1="locked") == {"red"}
+
+
+def test_a_state_that_is_not_chosen_yet_colors_nothing() -> None:
+    card = with_reading(
+        card_state("Door", "", coloredStates="1", stateColor1="red"),
+        state="",
+        display_state="—",
+    )
+
+    assert text_starting(drawn_elements(card, (400, 240)), "—")["color"] == "black"
+
+
+def test_a_state_in_the_color_of_the_card_stays_readable() -> None:
+    colors = lock_colors("unlocked", "Unlocked", stateColor1="white", showFrame=True)
+
+    assert colors == {"black"}
+
+
+def test_the_accent_is_no_red_on_a_display_without_colors() -> None:
+    colors = lock_colors("unlocked", "Unlocked", "bw", stateColor1="accent")
+
+    assert colors == {"black"}
+
+
+def test_the_limit_wins_over_the_color_of_the_state() -> None:
+    state = card_state(
+        "B",
+        "24.1",
+        alertAbove="23",
+        alertColor="red",
+        coloredStates="1",
+        state1="24.1",
+        stateColor1="blue",
+    )
+
+    assert text_starting(drawn_elements(state, FRAME), "24,1")["color"] == "red"
+    below = card_state(
+        "B", "24.1", coloredStates="1", state1="24.1", stateColor1="blue"
+    )
+    assert text_starting(drawn_elements(below, FRAME), "24,1")["color"] == "blue"
+
+
+def test_the_state_of_an_attribute_is_colored() -> None:
+    card = with_reading(
+        card_state("Hall", "", coloredStates="1", state1="heating", stateColor1="red"),
+        attribute="hvac_action",
+        state="heating",
+        display_state="Heizt",
+        unit="",
+    )
+
+    assert text_starting(drawn_elements(card, (400, 240)), "Heizt")["color"] == "red"
+
+
+WIDE_UNITS = [
+    ("0.31", "EUR/kWh"),
+    ("12.4", "µg/m³"),
+    ("1013.25", "hPa"),
+    ("12345.6", "kWh"),
+]
+SQUARE_AND_WIDE = [
+    (160, 160),
+    (176, 200),
+    (200, 212),
+    (240, 240),
+    (280, 240),
+    (200, 128),
+    (240, 160),
+    (280, 160),
+    (400, 120),
+]
+
+
+@pytest.mark.parametrize("size", [*SQUARE_AND_WIDE, (120, 200), (160, 400)])
+@pytest.mark.parametrize(("value", "unit"), WIDE_UNITS)
+def test_a_wide_unit_leaves_room_for_the_second_line(
+    size: tuple[int, int], value: str, unit: str
+) -> None:
+    card = card_state("Balcony", value, decimals="auto", secondaryText="Feels like")
+    state = with_second(with_reading(card, unit=unit))
+
+    elements = drawn_elements(state, size)
+
+    shown = text_starting(elements, value.replace(".", ","))
+    assert text_starting(elements, unit)["size"] <= shown["size"]
+    assert text_starting(elements, "Fe")["size"] <= shown["size"]
+    assert outside(elements, size) == []
+    assert overlapping(elements) == []
+
+
+def test_a_unit_that_does_not_fit_beside_the_value_drops_the_line() -> None:
+    def card(**options: Any) -> dict[str, Any]:
+        state = card_state("Balcony", "0.31", decimals="auto", **options)
+        return with_reading(state, unit="EUR/kWh")
+
+    low = (140, 100)
+
+    with_line = drawn_elements(card(secondaryText="Now"), low)
+
+    assert with_line == drawn_elements(card(), low)
+
+
+@pytest.mark.parametrize("size", [(375, 297), (240, 240), (160, 400), (280, 160)])
+def test_the_second_line_is_never_larger_than_the_value(size: tuple[int, int]) -> None:
+    word = "Heating, cooling, automatic"
+    card = with_reading(
+        card_state("Hall", "", secondaryText="Now"),
+        state=word,
+        display_state=word,
+        unit="",
+    )
+
+    elements = drawn_elements(card, size)
+
+    value = text_starting(elements, "Heating")
+    assert text_starting(elements, "Now")["size"] <= value["size"]

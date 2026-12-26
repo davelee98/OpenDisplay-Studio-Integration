@@ -26,6 +26,8 @@ export interface DeliveryState {
   closed?: Delivery;
   /** The last picture sent from this page, and its widgets that ask for sources. */
   sent?: SentDashboard;
+  /** That picture did not reach the display, or another one took its place there. */
+  isSentLost?: boolean;
 }
 
 export interface DeliveryMessage {
@@ -92,6 +94,71 @@ const endedUnseen = (
   return latest && hasWaited && latest.status !== "queued" ? latest : undefined;
 };
 
+/** What the news say of the last picture sent from this page, as far as they know it. */
+const sentAsTold = (
+  { delivery }: SentDashboard,
+  { latest, waiting, ended }: DeliveryNews
+): Delivery =>
+  [ended, latest, ...waiting].find((one) => isSameUpload(one, delivery)) ??
+  delivery;
+
+const mayBeThere = ({ status }: Delivery): boolean =>
+  status === "delivered" || status === "unconfirmed";
+
+/** The numbers cannot tell, because a picture that waits may arrive after a newer one. */
+const hasFollowed = (other: Delivery, sent: Delivery): boolean =>
+  mayBeThere(other) &&
+  Date.parse(other.settledAt ?? "") >= Date.parse(sent.settledAt ?? "");
+
+/** Whether the news say that the display does not have this picture, and will not get it. */
+const isLost = (
+  sent: Delivery,
+  { latest, waiting, ended }: DeliveryNews
+): boolean => {
+  if (sent.status === "queued") {
+    return !waiting.some((one) => isSameUpload(one, sent));
+  }
+  const isFollowed = [latest, ended].some(
+    (one) => one && !isSameUpload(one, sent) && hasFollowed(one, sent)
+  );
+  return !mayBeThere(sent) || isFollowed;
+};
+
+/** Notes what became of the sent picture. Once it is lost, it stays so. */
+const withSentFate = (state: DeliveryState): DeliveryState => {
+  const { sent, isSentLost } = state;
+  const news = liveNews(state);
+  if (!sent || !news || isSentLost) return state;
+  const delivery = sentAsTold(sent, news);
+  return {
+    ...state,
+    sent: { ...sent, delivery },
+    isSentLost: isLost(delivery, news),
+  };
+};
+
+/** Whether another picture is on its way, which would take the place of this one. */
+const isAnotherComing = (
+  sent: Delivery,
+  { latest, waiting }: DeliveryNews
+): boolean => {
+  const isOther = (one: Delivery) => !isSameUpload(one, sent);
+  const isBegun = latest?.status === "sending" || latest?.status === "queued";
+  if (latest && isBegun && isOther(latest)) return true;
+  return sent.status !== "queued" && waiting.some(isOther);
+};
+
+/**
+ * Whether the display has the last picture sent from this page or still gets it, and no
+ * other one is about to follow.
+ */
+export const isSentThere = (state: DeliveryState): boolean => {
+  const { sent, isSentLost } = state;
+  if (!sent || isSentLost) return false;
+  const news = liveNews(state);
+  return !news || !isAnotherComing(sent.delivery, news);
+};
+
 export const afterNews = (
   state: DeliveryState,
   news: DeliveryNews
@@ -101,13 +168,15 @@ export const afterNews = (
     news.ended ??
     endedUnseen(state.seenWaiting, latest) ??
     (isSameUpload(latest, state.news?.latest) ? state.ended : undefined);
-  return withValidAnswer({
-    ...state,
-    news,
-    isListening: true,
-    seenWaiting: waiting,
-    ended,
-  });
+  return withValidAnswer(
+    withSentFate({
+      ...state,
+      news,
+      isListening: true,
+      seenWaiting: waiting,
+      ended,
+    })
+  );
 };
 
 /** Nobody would tell now that a wait is over, so nothing is said of it any more. */
@@ -130,12 +199,15 @@ export const afterAnswer = (
 ): DeliveryState => {
   const { delivery } = answer;
   const isFirstToTell = delivery.status === "queued" && !liveNews(state);
-  return withValidAnswer({
-    ...state,
-    answer,
-    seenWaiting: isFirstToTell ? [delivery] : state.seenWaiting,
-    sent: answer,
-  });
+  return withValidAnswer(
+    withSentFate({
+      ...state,
+      answer,
+      seenWaiting: isFirstToTell ? [delivery] : state.seenWaiting,
+      sent: answer,
+      isSentLost: answer.isReplaced,
+    })
+  );
 };
 
 /** The answer goes first, then the newest that waits, then how the last wait ended. */

@@ -1,0 +1,11 @@
+{
+  "name": "Status strip",
+  "description": "When the picture was made, and the battery and signal of the display it is on.",
+  "categories.General": "General",
+  "options.showTime": "Show the time of the last update",
+  "options.showBattery": "Show the battery",
+  "options.showSignal": "Show the signal",
+  "runtime.updated": "Updated {time}",
+  "runtime.nothing_chosen": "Choose what to show",
+  "runtime.nothing_known": "Battery and signal not known"
+}

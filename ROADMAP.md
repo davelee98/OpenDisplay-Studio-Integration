@@ -792,11 +792,11 @@ Built-in widgets, each a package following phase 8, with translations `en` and
 renderer is pure Python producing ODL — **no Liquid, no HTML, no browser
 rendering**. The 0.9.5 widgets are reference for data handling only.
 
-- [x] **9.1 Sensor card** (replaces `temperature`). Sources: one or more
-  entities (any domain), per-source `label` and `icon` override. Options:
-  layout `single | list | grid`, show icon/name/unit, decimals, value size,
-  accent color for values out of `min`/`max` thresholds. Single entity = big
-  value tile (today's Temperature look); several = aligned list or grid.
+- [x] **9.1 Sensor card** (replaces `temperature`). Source: one entity of any
+  domain, with a `label` and `icon` of its own. Options: show icon/name/unit,
+  decimals, value size, a color for values out of the thresholds. The tile
+  follows the shape of its frame. Several entities are a Sensor list, or
+  several cards in a group or a layout.
   Migration: stored `temperature` items become `sensor-card` with
   `sources.entities = [entity]` and matching options; the `temperature` package
   is removed.
@@ -928,7 +928,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   - [x] **9.13a** Agenda says how many events it leaves out.
   - [x] **9.13b** Table: rows with a name and up to four entities, column titles, a
     total.
-  - [ ] **9.13c** Sensor card: a second line and colors by state.
+  - [x] **9.13c** Sensor card: a second line and colors by state.
   - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.
   - [ ] **9.13e** Column grid with margin and gap that snapping can use.
   - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the
@@ -2383,7 +2383,10 @@ the same display.
     pause survives a restart. An automation gets `paused`, and nothing of it is sent later. A
     display that is not loaded or has another size is still an error. Time in a pause does not count
     for the 24 hours of 15.10.
-  - [ ] **15.9b** Pause and resume in the panel, on the card of the display and in the editor.
+  - [x] **15.9b** Pause and resume in the panel. The card of the display pauses for 1 hour, 4 hours,
+    1 day, 1 week or until resumed, says until when, and has a button to resume. During a pause
+    neither the card nor the editor after a send nor the guide promises an update before its end.
+    What the card says about a running rule comes with the rules (15.2).
   - [ ] The tests with rules came with 15.3a, except those with real triggers, which come with
     15.2b. Those with lists come with 15.7.
 - [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
@@ -2535,6 +2538,11 @@ acceptance of phase 9.
   of its attributes need two Inklets.
 - [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
+  *Done so far:* the Inklet `status-strip`, and `displayData` in `widget.yml` for every package that
+  needs data about the display itself. A picture for several displays is drawn for each of them
+  then, with its own battery and signal.
+  *Still open (18.3b), and needed before a release:* the time alone must not send a picture. Until
+  then a display with this Inklet gets a new picture at every check.
 - [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
   *Done as `room-status`.* "Busy" is a filled block and "Free" an outline, so they differ without

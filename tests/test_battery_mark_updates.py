@@ -13,6 +13,7 @@ from .test_battery_mark import SET, measure
 from .test_display_rules import LAUNDRY, SCHEDULE
 from .test_display_rules import SET as SET_RULE
 from .test_send_dashboard import Uploads, add_display
+from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -71,6 +72,25 @@ async def test_a_low_battery_sends_nothing_by_itself_and_one_picture_later(
     assert uploads.pictures[kept.home.hall] == full
     await pass_time(kept, 122)
     assert len(uploads.calls) == 3
+
+
+async def test_a_status_strip_makes_nothing_due(kept: Kept, uploads: Uploads) -> None:
+    """Else each send would cause the next one, because it can change the battery."""
+    measure(kept.hass, "Hall", 80)
+    dashboard = await kept.save()
+    strip = widget_item("status-strip", item_id="strip")
+    dashboard = await kept.change(dashboard, items=[*dashboard["items"], strip])
+    await kept.show(dashboard)
+    shown = uploads.pictures[kept.home.hall]
+
+    measure(kept.hass, "Hall", 60)
+    await pass_time(kept, 59)
+    assert len(uploads.calls) == 1
+
+    await pass_time(kept, 2)
+    assert len(uploads.calls) == 2
+    assert uploads.pictures[kept.home.hall] != shown
+    assert causes(kept)[0] == "longest_interval"
 
 
 async def test_a_change_of_the_dashboard_brings_it_too(

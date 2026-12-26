@@ -21,6 +21,7 @@ const COLOR_SELECTOR = "opendisplay_color";
 const RANGES_SELECTOR = "opendisplay_ranges";
 const FONT_SELECTOR = "opendisplay_font";
 const ATTRIBUTE_SELECTOR = "attribute";
+const STATE_SELECTOR = "state";
 /** Attributes that the backend refuses to show, and others that say nothing on a picture. */
 const HIDDEN_ATTRIBUTES = [
   "access_token",
@@ -33,8 +34,24 @@ const HIDDEN_ATTRIBUTES = [
 ];
 
 /** Whether a field chooses one of the attributes of the entity that is picked. */
-export const choosesAttribute = (field: WidgetFieldDefinition): boolean =>
-  ATTRIBUTE_SELECTOR in field.selector;
+const choosesAttribute = ({ selector }: WidgetFieldDefinition): boolean =>
+  ATTRIBUTE_SELECTOR in selector;
+
+/**
+ * What a list of attributes or states reads from the pick: the entity they belong to. The list
+ * of states has the values of the attribute when the pick shows one instead of its state.
+ */
+export const pickContext = (
+  field: WidgetFieldDefinition,
+  pick: WidgetPick | undefined
+): Record<string, string> | undefined => {
+  if (!pick) return undefined;
+  if (choosesAttribute(field)) return { filter_entity: "id" };
+  if (!(STATE_SELECTOR in field.selector)) return undefined;
+  return pick.attribute
+    ? { filter_entity: "id", filter_attribute: "attribute" }
+    : { filter_entity: "id" };
+};
 
 /**
  * A field's selector as `ha-form` understands it: the palette colour picker is ours,
@@ -299,8 +316,8 @@ export const widgetsAwaitingSources = (
   withOffsets(items).flatMap(({ item, concealed }) => {
     if (concealed || item.kind !== "widget") return [];
     const definition = definitions.find(({ id }) => id === item.widget.type);
-    if (!definition?.sources.some((source) => source.required)) return [];
-    return Object.values(item.widget.sources).some((picks) => picks.length)
-      ? []
-      : [item];
+    const isWaiting = definition?.sources.some(
+      ({ key, required }) => required && !item.widget.sources[key]?.length
+    );
+    return isWaiting ? [item] : [];
   });
