@@ -1705,7 +1705,6 @@ export const strings = {
       fonts: "Fonts",
       widgets: "Widgets",
     },
-    soon: "Coming soon",
     about: {
       overview: "A look at what you have built so far.",
       displays:
@@ -1713,7 +1712,7 @@ export const strings = {
       fonts:
         "Fonts decide how every text is drawn. Install a font once, then pick it in any Font field of an element or a widget.",
       widgets:
-        "Widgets read your entities, calendars and forecasts and draw them for you. Packages in the widgets folder show up here.",
+        "Widgets read your entities, calendars and forecasts and draw them for you. Add a package to get more of them.",
     },
     abilities: {
       install: "Install",
@@ -1721,7 +1720,6 @@ export const strings = {
       remove: "Remove",
       reload: "Reload",
       add: "Add a package",
-      switch: "Turn on or off",
     },
     overview: {
       dashboards: "Dashboards",
@@ -1780,6 +1778,137 @@ export const strings = {
       defaultSize: "Default size",
       errors: "Packages that did not load",
       list: "Installed widgets",
+      packages: {
+        eyebrow: "Widgets",
+        dropHint: "Drop a package here, one .zip file",
+        limit: (size: string): string => `Up to ${size}`,
+        reading: "Reading…",
+        busy: "Please wait…",
+        notZip: (name: string): string => `“${name}” is not a .zip file.`,
+        onlyOne: "Add one package at a time.",
+        author: (name: string): string => `Author: ${name}`,
+        authorAsSaid: "as the file says",
+        noAuthor: "Author not provided",
+        authorBefore: (name: string): string => `Author until now: ${name}`,
+        noAuthorBefore: "Author until now: not provided",
+        installed: (version: string): string => `Installed: ${version}`,
+        unknownVersion: "unknown",
+        isNew: (version: string): string => `New: ${version}`,
+        usedIn: (count: number, names: string): string =>
+          `Used in ${count} ${count === 1 ? "dashboard" : "dashboards"}: ${names}`,
+        trust: "Only install packages from people you trust.",
+        trustBody:
+          "A package is a program. It runs inside Home Assistant and can read and change everything there, also passwords and devices. OpenDisplay Studio cannot check what it does.",
+        installTitle: (name: string): string => `Install “${name}”?`,
+        install: "Install",
+        updateTitle: (name: string): string => `Update “${name}”?`,
+        update: "Update",
+        olderTitle: (name: string): string =>
+          `Install an older version of “${name}”?`,
+        installOlder: "Install older version",
+        olderNote: (version: string): string =>
+          `This is older than the installed ${version}. Settings made with the newer one ` +
+          "may not work.",
+        replaceTitle: (name: string): string => `Replace “${name}”?`,
+        replace: "Replace",
+        sameNote:
+          "It has the same version number as the installed one, but the files differ.",
+        unknownNote:
+          "Studio cannot read which version is installed. It is replaced as a whole.",
+        identicalTitle: (name: string): string =>
+          `“${name}” is already installed`,
+        identicalNote:
+          "The installed package has exactly these files. If the widget is not in the Library, choose “Reload widgets”.",
+        checkoutTitle: (name: string): string =>
+          `“${name}” cannot be replaced here`,
+        checkoutNote: (folder: string): string =>
+          "The installed folder is a checkout of Git, whose history would be lost. Move " +
+          `the folder /config/opendisplay_studio/widgets/${folder} to another place by ` +
+          "hand, then add the package again.",
+        againNote:
+          "What is installed has changed meanwhile, for example in another window. Please look again.",
+        breaksTitle: (name: string): string => `Install “${name}” anyway?`,
+        breaksBody:
+          "What is listed here cannot be used with this version. Nothing of it is lost: it works again with the version you have now.",
+        breaksWithNewBody:
+          "What is listed here cannot be used with this package. Nothing of it is lost: it works again when you remove the package.",
+        installAnyway: "Install anyway",
+        removeLabel: (name: string): string => `Remove ${name}`,
+        removeTitle: (name: string): string => `Remove “${name}”?`,
+        removeBody:
+          "Its folder is deleted from Home Assistant. Keep the .zip file if you may want it back. If something still uses the package, Studio asks you once more.",
+        remove: "Remove",
+        inUseTitle: (name: string): string => `Remove “${name}” anyway?`,
+        inUseBody:
+          "What is listed here still uses it. Dashboards and templates keep its settings and show a placeholder until you add the package again.",
+        removeAnyway: "Remove anyway",
+        losses: {
+          dashboards: "Dashboards",
+          templates: "Templates",
+          widgets: "Other widgets that need this package",
+        },
+        installing: (name: string): string => `“${name}” is being installed…`,
+        removing: (name: string): string => `“${name}” is being removed…`,
+        workingBody:
+          "This can take up to a minute and a half. You can close this window: the work goes on, and Studio tells you when it is done.",
+        isInstalled: (name: string): string => `“${name}” is installed.`,
+        inLibrary: "You find it in the Library.",
+        isUpdated: (name: string, version: string): string =>
+          `“${name}” is updated to version ${version}.`,
+        isOtherVersion: (name: string, version: string): string =>
+          `“${name}” is installed in version ${version}.`,
+        isRemoved: (name: string): string => `“${name}” is removed.`,
+        brokenNow: "Dashboards that cannot be shown now",
+        failedNow: "Packages that do not load any more",
+        installedNotLoaded: (name: string): string =>
+          `“${name}” is installed, but it did not load.`,
+        removedNotLoaded: (name: string): string =>
+          `“${name}” is removed, but the widgets did not load again.`,
+        hangs: (folder: string, seconds: string): string =>
+          `The package “${folder}” did not finish loading within ${seconds} seconds, so ` +
+          "the widgets from before are still used. Repair or remove it, then choose " +
+          "“Reload widgets”.",
+        oldStillUsed:
+          "The widgets from before are still used. Choose “Reload widgets” to try again.",
+        failsInPlace:
+          "You can remove it in the list of the widgets, or add a repaired version.",
+        maybeInstalled: (name: string): string =>
+          `Studio does not know whether “${name}” was installed.`,
+        maybeRemoved: (name: string): string =>
+          `Studio does not know whether “${name}” was removed.`,
+        connectionLost:
+          "The connection to Home Assistant was lost. The work goes on there unless Home Assistant was stopped, and the list of the widgets changes when it is done.",
+        notAdded: (name: string): string => `“${name}” cannot be installed.`,
+        notInstalled: (name: string): string =>
+          `“${name}” was not installed. Nothing has changed.`,
+        notRemoved: (name: string): string =>
+          `“${name}” was not removed. Nothing has changed.`,
+        waitsForAnswer: (name: string): string =>
+          `Studio has a question about “${name}”. You find it in the settings, under Widgets.`,
+        reason: "Reason:",
+        noAnswer: "Home Assistant did not answer. Try again.",
+        errors: {
+          invalid_package:
+            "The file is not a package that Studio can use. Its author can repair it.",
+          package_too_large:
+            "A package can have up to 2 MB as a .zip file, and 8 MB and 200 files when it is unpacked.",
+          several_packages:
+            "The file holds several packages. Add one package at a time.",
+          needs_newer_studio:
+            "It needs a newer version of OpenDisplay Studio. Update Studio first.",
+          reserved_id:
+            "Its ID belongs to a widget that comes with OpenDisplay Studio. The author has to choose another ID.",
+          changed_upload:
+            "The file is not the one you confirmed. Choose it again.",
+          is_checkout:
+            "The installed folder is a checkout of Git, whose history would be lost. Move it out of the folder of the widgets by hand.",
+          load_failed: "It could not be loaded. Its author can repair it.",
+          not_found:
+            "There is no such package any more. Choose “Reload widgets” to see what is there.",
+          write_failed:
+            "Home Assistant could not write its files. The disk may be full, or a right may be missing.",
+        } as Record<string, string>,
+      },
     },
   },
 

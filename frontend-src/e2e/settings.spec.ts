@@ -353,8 +353,11 @@ test("each tab says what it is for and what can be done there", async ({
   await openTab(page, "Widgets");
 
   await expect(about).toContainText("Widgets read your entities");
-  await expect(about.locator("li.soon")).toHaveCount(3);
-  await expect(about.locator("li.soon").first()).toContainText("Coming soon");
+  await expect(about.locator("li")).toHaveText([
+    /Add a package/,
+    /Remove/,
+    /Reload/,
+  ]);
 });
 
 test("a widget in the list has a picture of it", async ({ page }) => {
@@ -367,21 +370,16 @@ test("a widget in the list has a picture of it", async ({ page }) => {
   await expect(gauge.locator(".picture img")).toHaveAttribute("alt", "Gauge");
 });
 
-test("adding a package is shown but not yet possible, and a widget card has no footer", async ({
+test("a widget that comes with Studio cannot be removed, and its card has no footer", async ({
   page,
 }) => {
   await openSettings(page);
   await openTab(page, "Widgets");
 
-  await expect(
-    page.locator("ods-settings-widgets .toolbar ha-button[disabled]")
-  ).toContainText("Add package");
-  await expect(
-    page.locator("ods-settings-widgets .toolbar .soon")
-  ).toContainText("Coming soon");
+  await expect(page.getByText("Coming soon")).toHaveCount(0);
   const gauge = page.locator("ods-settings-widgets li[data-widget=gauge]");
   await expect(gauge.getByRole("switch")).toHaveCount(0);
-  await expect(gauge.locator("ha-button")).toHaveCount(0);
+  await expect(gauge.getByRole("button")).toHaveCount(0);
 });
 
 test("the properties of an element have no Hidden switch and no remove button", async ({

@@ -1684,7 +1684,6 @@ export const german: StringsOverride = {
       fonts: "Schriftarten",
       widgets: "Widgets",
     },
-    soon: "Demnächst",
     about: {
       overview: "Ein Blick auf das, was Sie bisher gebaut haben.",
       displays:
@@ -1692,7 +1691,7 @@ export const german: StringsOverride = {
       fonts:
         "Schriftarten bestimmen, wie jeder Text gezeichnet wird. Installieren Sie eine Schriftart einmal und wählen Sie sie dann im Feld Schriftart eines Elements oder Widgets.",
       widgets:
-        "Widgets lesen Ihre Entitäten, Kalender und Vorhersagen und zeichnen sie für Sie. Pakete im Widget-Ordner erscheinen hier.",
+        "Widgets lesen deine Entitäten, Kalender und Vorhersagen und zeichnen sie für dich. Mit einem Paket kommen weitere dazu.",
     },
     abilities: {
       install: "Installieren",
@@ -1700,7 +1699,6 @@ export const german: StringsOverride = {
       remove: "Entfernen",
       reload: "Neu laden",
       add: "Pakete hinzufügen",
-      switch: "Ein- und ausschalten",
     },
     overview: {
       dashboards: "Dashboards",
@@ -1761,6 +1759,141 @@ export const german: StringsOverride = {
       defaultSize: "Standardgröße",
       errors: "Pakete, die nicht geladen wurden",
       list: "Installierte Widgets",
+      packages: {
+        eyebrow: "Widgets",
+        dropHint: "Ein Paket hier ablegen, eine .zip-Datei",
+        limit: (size: string): string => `Bis zu ${size}`,
+        reading: "Wird gelesen …",
+        busy: "Bitte warten …",
+        notZip: (name: string): string => `„${name}“ ist keine .zip-Datei.`,
+        onlyOne: "Füge immer nur ein Paket auf einmal hinzu.",
+        author: (name: string): string => `Autor: ${name}`,
+        authorAsSaid: "laut der Datei",
+        noAuthor: "Autor nicht angegeben",
+        authorBefore: (name: string): string => `Autor bisher: ${name}`,
+        noAuthorBefore: "Autor bisher: nicht angegeben",
+        installed: (version: string): string => `Installiert: ${version}`,
+        unknownVersion: "unbekannt",
+        isNew: (version: string): string => `Neu: ${version}`,
+        usedIn: (count: number, names: string): string =>
+          `In ${count} ${count === 1 ? "Dashboard" : "Dashboards"} verwendet: ${names}`,
+        trust: "Installiere nur Pakete von Leuten, denen du vertraust.",
+        trustBody:
+          "Ein Paket ist ein Programm. Es läuft in Home Assistant und kann dort alles lesen und ändern, auch Passwörter und Geräte. OpenDisplay Studio kann nicht prüfen, was es tut.",
+        installTitle: (name: string): string => `„${name}“ installieren?`,
+        install: "Installieren",
+        updateTitle: (name: string): string => `„${name}“ aktualisieren?`,
+        update: "Aktualisieren",
+        olderTitle: (name: string): string =>
+          `Ältere Version von „${name}“ installieren?`,
+        installOlder: "Ältere Version installieren",
+        olderNote: (version: string): string =>
+          `Diese Version ist älter als die installierte ${version}. Einstellungen aus ` +
+          "der neueren funktionieren vielleicht nicht.",
+        replaceTitle: (name: string): string => `„${name}“ ersetzen?`,
+        replace: "Ersetzen",
+        sameNote:
+          "Die Versionsnummer ist dieselbe wie beim installierten Paket, aber die Dateien sind andere.",
+        unknownNote:
+          "Studio kann nicht lesen, welche Version installiert ist. Sie wird als Ganzes ersetzt.",
+        identicalTitle: (name: string): string =>
+          `„${name}“ ist schon installiert`,
+        identicalNote:
+          "Das installierte Paket hat genau diese Dateien. Fehlt das Widget in der Bibliothek, wähle „Widgets neu laden“.",
+        checkoutTitle: (name: string): string =>
+          `„${name}“ kann hier nicht ersetzt werden`,
+        checkoutNote: (folder: string): string =>
+          "Der installierte Ordner ist ein Git-Checkout, dessen Verlauf verloren ginge. " +
+          `Verschiebe den Ordner /config/opendisplay_studio/widgets/${folder} von Hand ` +
+          "an einen anderen Ort und füge das Paket dann noch einmal hinzu.",
+        againNote:
+          "Was installiert ist, hat sich inzwischen geändert, zum Beispiel in einem anderen Fenster. Bitte sieh noch einmal nach.",
+        breaksTitle: (name: string): string =>
+          `„${name}“ trotzdem installieren?`,
+        breaksBody:
+          "Was hier steht, lässt sich mit dieser Version nicht verwenden. Nichts davon geht verloren: Mit der jetzigen Version funktioniert es wieder.",
+        breaksWithNewBody:
+          "Was hier steht, lässt sich mit diesem Paket nicht verwenden. Nichts davon geht verloren: Es funktioniert wieder, wenn du das Paket entfernst.",
+        installAnyway: "Trotzdem installieren",
+        removeLabel: (name: string): string => `${name} entfernen`,
+        removeTitle: (name: string): string => `„${name}“ entfernen?`,
+        removeBody:
+          "Der Ordner des Pakets wird in Home Assistant gelöscht. Behalte die .zip-Datei, falls du es zurückhaben möchtest. Wird das Paket noch verwendet, fragt Studio noch einmal nach.",
+        remove: "Entfernen",
+        inUseTitle: (name: string): string => `„${name}“ trotzdem entfernen?`,
+        inUseBody:
+          "Was hier steht, verwendet es noch. Dashboards und Vorlagen behalten seine Einstellungen und zeigen einen Platzhalter, bis du das Paket wieder hinzufügst.",
+        removeAnyway: "Trotzdem entfernen",
+        losses: {
+          dashboards: "Dashboards",
+          templates: "Vorlagen",
+          widgets: "Andere Widgets, die dieses Paket brauchen",
+        },
+        installing: (name: string): string => `„${name}“ wird installiert …`,
+        removing: (name: string): string => `„${name}“ wird entfernt …`,
+        workingBody:
+          "Das kann bis zu anderthalb Minuten dauern. Du kannst dieses Fenster schließen: Die Arbeit geht weiter, und Studio sagt dir, wenn sie fertig ist.",
+        isInstalled: (name: string): string => `„${name}“ ist installiert.`,
+        inLibrary: "Du findest es in der Bibliothek.",
+        isUpdated: (name: string, version: string): string =>
+          `„${name}“ ist auf Version ${version} aktualisiert.`,
+        isOtherVersion: (name: string, version: string): string =>
+          `„${name}“ ist in Version ${version} installiert.`,
+        isRemoved: (name: string): string => `„${name}“ ist entfernt.`,
+        brokenNow: "Dashboards, die jetzt nicht angezeigt werden können",
+        failedNow: "Pakete, die nicht mehr geladen werden",
+        installedNotLoaded: (name: string): string =>
+          `„${name}“ ist installiert, wurde aber nicht geladen.`,
+        removedNotLoaded: (name: string): string =>
+          `„${name}“ ist entfernt, aber die Widgets wurden nicht neu geladen.`,
+        hangs: (folder: string, seconds: string): string =>
+          `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
+          "Deshalb werden noch die Widgets von vorher verwendet. Repariere oder entferne " +
+          "es und wähle dann „Widgets neu laden“.",
+        oldStillUsed:
+          "Es werden noch die Widgets von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu versuchen.",
+        failsInPlace:
+          "Du kannst es in der Liste der Widgets entfernen oder eine reparierte Version hinzufügen.",
+        maybeInstalled: (name: string): string =>
+          `Studio weiß nicht, ob „${name}“ installiert wurde.`,
+        maybeRemoved: (name: string): string =>
+          `Studio weiß nicht, ob „${name}“ entfernt wurde.`,
+        connectionLost:
+          "Die Verbindung zu Home Assistant ist abgebrochen. Die Arbeit geht dort weiter, außer Home Assistant wurde beendet, und die Liste der Widgets ändert sich, wenn sie fertig ist.",
+        notAdded: (name: string): string =>
+          `„${name}“ kann nicht installiert werden.`,
+        notInstalled: (name: string): string =>
+          `„${name}“ wurde nicht installiert. Nichts hat sich geändert.`,
+        notRemoved: (name: string): string =>
+          `„${name}“ wurde nicht entfernt. Nichts hat sich geändert.`,
+        waitsForAnswer: (name: string): string =>
+          `Studio hat eine Frage zu „${name}“. Du findest sie in den Einstellungen unter Widgets.`,
+        reason: "Grund (auf Englisch):",
+        noAnswer:
+          "Home Assistant hat nicht geantwortet. Versuche es noch einmal.",
+        errors: {
+          invalid_package:
+            "Die Datei ist kein Paket, das Studio verwenden kann. Der Autor kann es reparieren.",
+          package_too_large:
+            "Ein Paket darf als .zip-Datei bis zu 2 MB haben und entpackt bis zu 8 MB und 200 Dateien.",
+          several_packages:
+            "Die Datei enthält mehrere Pakete. Füge immer nur ein Paket auf einmal hinzu.",
+          needs_newer_studio:
+            "Es braucht eine neuere Version von OpenDisplay Studio. Aktualisiere zuerst Studio.",
+          reserved_id:
+            "Seine ID gehört zu einem Widget von OpenDisplay Studio. Der Autor muss eine andere ID wählen.",
+          changed_upload:
+            "Die Datei ist nicht die, die du bestätigt hast. Wähle sie noch einmal aus.",
+          is_checkout:
+            "Der installierte Ordner ist ein Git-Checkout, dessen Verlauf verloren ginge. Verschiebe ihn von Hand aus dem Ordner der Widgets.",
+          load_failed:
+            "Es konnte nicht geladen werden. Der Autor kann es reparieren.",
+          not_found:
+            "Dieses Paket gibt es nicht mehr. Wähle „Widgets neu laden“, um zu sehen, was da ist.",
+          write_failed:
+            "Home Assistant konnte seine Dateien nicht schreiben. Vielleicht ist der Speicher voll, oder ein Recht fehlt.",
+        },
+      },
     },
   },
 

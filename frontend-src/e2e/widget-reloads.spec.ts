@@ -399,3 +399,16 @@ test("a package that hangs is named", async ({ page }) => {
     )
   ).toBeVisible();
 });
+
+test("the settings tell how a reload ended", async ({ page }) => {
+  await openGallery(page);
+  await button(page, "Open settings").click();
+  await page.getByRole("tab", { name: "Widgets" }).click();
+  await button(page, "Reload widgets").click();
+  await expect(notices(page)).toBeVisible();
+
+  await onCommand(page, RELOAD, { code: "reload_failed" });
+  await button(page, "Reload widgets").click();
+
+  await expect(page.getByText("Could not reload the widgets")).toBeVisible();
+});
