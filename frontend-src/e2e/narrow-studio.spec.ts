@@ -351,6 +351,10 @@ test.describe("the sheet", () => {
     await expect(sheet(page, "Add")).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
+      page.getByRole("button", { name: "Panel height" })
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
       page.getByRole("button", { name: "Close panel" })
     ).toBeFocused();
     await page.keyboard.press("Tab");

@@ -529,15 +529,16 @@ its shortcut and asserts the resulting document and PNG.
   sizes, `radius`, `size`, stroke widths rounded to ≥ 1) scale proportionally
   about the group's fixed edge; `Shift` keeps aspect ratio. Blocked (with a lock
   reason) if any descendant has an expression-driven geometry field.
-- [ ] **7.2 Responsive.** When Studio itself is narrower than 900 px, whatever the width of the
+- [x] **7.2 Responsive.** When Studio itself is narrower than 900 px, whatever the width of the
   window, both side panels give way to one bar with tabs at the bottom. The canvas has the full
   width. From 900 px up nothing changes.
   - [x] **7.2a** The bar has `Add`, `Elements` and `Properties`, in Basic `Layout`, `Widgets` and
     `Properties`. A tab opens a sheet above the bar with the same panel as in the wide editor.
     Selecting an element never opens the sheet or moves the canvas.
-  - [ ] **7.2b** A handle sets the height of the sheet. While the sheet is closed, a floating bar
-    for the selection (`× · <name> · Edit · Delete`) appears at the bottom of the canvas. Library
-    and tree scroll by finger.
+  - [x] **7.2b** A handle sets the height of the sheet: half, high or closed. While the sheet is
+    closed, a floating bar for the selection (`× · <name> · Edit · Delete`) appears at the bottom of
+    the canvas, in Basic on `Widgets`. Library and tree scroll by finger; there a finger drags
+    nothing. No hint covers the header or the toolbars.
 
 ---
 

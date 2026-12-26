@@ -126,6 +126,22 @@ A physical display is optional for design and Media Source use.
   **Widgets** step, so a tap on the canvas selects a widget and never joins regions. With the panel
   closed, a line under **Layout** or **Widgets** marks the step. The width that counts is that of
   Studio, so an open sidebar of Home Assistant matters.
+- An open panel takes two fifths of the window. Its title can be dragged, and the line in the middle
+  of it is a button that changes between that and the highest, where only the toolbars are left of
+  the canvas. A slow drag ends in the nearest height or closes the panel, and a fling down closes it.
+  The height counts for all panels until Studio is closed. In a window up to 500 px high, such as a
+  phone held sideways, a panel always takes all but the upper toolbar, and the bar at the top has two
+  rows.
+- While something is selected and no panel is open, a bar at the bottom of the canvas has **×** to let
+  go of it, its name or the number of elements, **Edit** for its properties and **Delete**, which asks
+  as everywhere. In Basic it is there in the **Widgets** step. For an empty region **Edit** opens the
+  widgets, and there is nothing to delete.
+- In a narrow Studio the hints are over the canvas, above the zoom buttons and that bar. When a panel
+  leaves less than about 80 px of the canvas, they are at the end of the panel instead, and a hint of
+  the picture waits until there is room; the sign on the **Properties** tab stays. No hint covers the
+  bar at the top or the toolbars. A long one scrolls.
+- In a narrow Studio the toolbar begins with Undo and Redo. A message about work takes the place of
+  the size of the display, so that they do not move.
 - Where Home Assistant hides its sidebar, a button at the left of the header of every page opens it.
 - **Send to device** uses the settings as they are in the editor. The action
   `opendisplay_studio.send_dashboard` keeps the display of the last save.
@@ -340,6 +356,8 @@ moves it. The points of a small line or polygon do not.
   moves the view, and a tap selects or deselects. Two fingers zoom from 25 % to 500 % around the
   point between them. If the first one was dragging something, that is taken back without an undo
   step. The handles reach further outside on a touch screen. There is no selection box by finger.
+  In the library and the tree a finger scrolls and drags nothing. A tap adds or selects, and the
+  buttons and menu commands that move an element up and down change the order.
   Each press counts by itself, so a laptop with a mouse and a touch screen has both. Only one drag
   runs at a time: a press of another pointer takes it back, as leaving Design does.
   When the phone is turned or a panel opens while a finger is down, a view that was fitted is

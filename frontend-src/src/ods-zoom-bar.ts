@@ -50,7 +50,7 @@ export class OdsZoomBar extends LitElement {
       }
       :host([narrow]) .zoom-controls {
         right: 8px;
-        bottom: 8px;
+        bottom: calc(8px + var(--selection-bar-room, 0px));
       }
       :host([narrow]) .zoom-controls button:nth-of-type(2),
       :host([narrow]) .zoom-controls button:nth-of-type(4) {

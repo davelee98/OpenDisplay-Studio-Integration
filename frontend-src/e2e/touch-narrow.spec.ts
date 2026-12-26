@@ -189,38 +189,65 @@ test.describe("a finger on the sheet", () => {
     await expect(undo(page)).toBeDisabled();
   });
 
-  test("adds a tile where it lets go of it", async ({ page }) => {
+  test("scrolls the library over its tiles and adds nothing, and a tap adds", async ({
+    page,
+  }) => {
     await tap(page, middleOf(await boxOf(tab(page, "Add"))));
     await settle(page);
     const count = await rows(page).count();
-    const tile = middleOf(await boxOf(libraryItem(page, "Text")));
-    const display = await canvasBox(page);
-    const place = middleOf(display);
-    await dragWithFinger(page, tile, place.x - tile.x, place.y - tile.y);
-    await expect(rows(page)).toHaveCount(count + 1);
-    expect(await canvasBox(page)).toEqual(display);
-    await undo(page).click();
+    const list = page.locator("ods-library .catalog-scroll");
+    const tile = middleOf(await boxOf(libraryItem(page, "Rectangle")));
+    await dragWithFinger(page, tile, 0, -120);
+    await expect
+      .poll(() => list.evaluate((part) => part.scrollTop))
+      .toBeGreaterThan(40);
+    await expect(page.locator("ods-library .catalog-drag-ghost")).toHaveCount(
+      0
+    );
+    // Sideways, and onto the canvas, it adds nothing either.
+    await dragWithFinger(page, tile, 60, -300);
+    await settle(page);
     await expect(rows(page)).toHaveCount(count);
     await expect(undo(page)).toBeDisabled();
+
+    // The first tap after scrolling can stop it, so it waits.
+    await page.waitForTimeout(500);
+    await list.evaluate((part) => part.scrollTo(0, 0));
+    await tap(page, middleOf(await boxOf(libraryItem(page, "Rectangle"))));
+    await expect(rows(page)).toHaveCount(count + 1);
   });
 
-  test("lets go of a tile when another finger comes", async ({ page }) => {
-    await tap(page, middleOf(await boxOf(tab(page, "Add"))));
+  test("scrolls the tree over its rows, selects with a tap and moves no row", async ({
+    page,
+  }) => {
+    for (let added = 0; added < 12; added += 1) {
+      await tab(page, "Add").click();
+      await libraryItem(page, "Rectangle").click();
+    }
+    await tab(page, "Elements").click();
     await settle(page);
-    const count = await rows(page).count();
-    const tile = middleOf(await boxOf(libraryItem(page, "Text")));
-    const place = middleOf(await canvasBox(page));
-    const touch = await fingersOn(page);
-    await touch("touchStart", tile);
-    await moveFingers(touch, [tile], [place]);
-    const ghost = page.locator("ods-library .catalog-drag-ghost");
-    await expect(ghost).toBeVisible();
-    await touch("touchStart", place, await besideDisplay(page));
-    await expect(ghost).toHaveCount(0);
-    await touch("touchEnd");
-    await settle(page);
-    await expect(rows(page)).toHaveCount(count);
-    await expect(undo(page)).toBeDisabled();
+    const order = () =>
+      rows(page).evaluateAll((all) =>
+        all.map((row) => (row as HTMLElement).dataset.itemId)
+      );
+    const before = await order();
+    const list = page.locator("ods-structure .layer-list");
+    await list.evaluate((part) => part.scrollTo(0, 0));
+    const at = middleOf(await boxOf(rows(page).nth(4)));
+    await dragWithFinger(page, at, 0, -90);
+    await expect
+      .poll(() => list.evaluate((part) => part.scrollTop))
+      .toBeGreaterThan(40);
+    // The list ends here, and a finger that goes on still moves no row.
+    await list.evaluate((part) => part.scrollTo(0, 5000));
+    await dragWithFinger(page, at, 0, -60);
+    expect(await order()).toEqual(before);
+    await expect(page.locator(".drop-before, .drop-after")).toHaveCount(0);
+
+    await page.waitForTimeout(500);
+    const row = rows(page).last();
+    await tap(page, middleOf(await boxOf(row)));
+    await expect(row).toHaveAttribute("aria-selected", "true");
   });
 });
 

@@ -228,6 +228,18 @@ export class OdsHeader extends LitElement {
           flex-wrap: wrap;
         }
       }
+      /* A phone held sideways has the width, but not the height for a third row. */
+      @media (max-height: 500px) {
+        @container (min-width: 520px) and (max-width: 840px) {
+          .topbar {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas: "breadcrumb switch" "actions actions";
+          }
+          .display-button {
+            grid-area: actions;
+          }
+        }
+      }
       @container (max-width: 600px) {
         ods-export-button {
           display: none;

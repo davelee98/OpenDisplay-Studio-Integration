@@ -240,6 +240,14 @@ export class OdsInspector extends LitElement {
       .section-body {
         padding: 0 14px 12px;
       }
+      .example-hint {
+        margin: 0;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--studio-border);
+        color: var(--studio-muted);
+        font-size: 11px;
+        line-height: 1.45;
+      }
       .changed-dot {
         flex: none;
         width: 6px;
@@ -1115,7 +1123,7 @@ export class OdsInspector extends LitElement {
       ${
         this.preview?.exampleItems.includes(item.id)
           ? html`
-              <p>${strings.inspector.exampleHint}</p>
+              <p class="example-hint">${strings.inspector.exampleHint}</p>
             `
           : nothing
       }

@@ -862,6 +862,23 @@ export class OdsCanvas extends LitElement {
         gap: 8px;
         padding: 0 8px;
       }
+      /*
+       * Undo and Redo begin the bar, and a message takes the place of the size, so that none
+       * of the buttons before it moves.
+       */
+      .workspace.narrow .history-controls {
+        order: -3;
+        margin-inline-start: 0;
+      }
+      .workspace.narrow .try-display {
+        order: -2;
+      }
+      .workspace.narrow .history-controls + .tool-toggle {
+        margin-inline-start: auto;
+      }
+      .workspace.narrow .workspace-meta:has(.work:not(:empty)) .size {
+        display: none;
+      }
       .workspace.narrow .canvas-stage {
         container: stage / size;
       }
@@ -2761,7 +2778,7 @@ export class OdsCanvas extends LitElement {
       this.historyContext
     );
     return html`
-      <span>${strings.common.sizeInPixels(width, height)}</span>
+      <span class="size">${strings.common.sizeInPixels(width, height)}</span>
       <button
         class="tool-toggle try-display"
         aria-label=${label}

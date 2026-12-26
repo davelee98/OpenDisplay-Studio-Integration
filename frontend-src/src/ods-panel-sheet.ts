@@ -7,11 +7,23 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { focusedElement, focusOnce, isInside } from "./dom";
 import { emit, type PanelTabId } from "./events";
+import { clamp } from "./math";
 import type { PanelTab } from "./panel-tabs";
+import { trackPointerGesture } from "./pointer-gesture";
+import {
+  heightAfterDrag,
+  sheetSizes,
+  Speed,
+  type SheetHeight,
+  type SheetSizes,
+} from "./sheet-heights";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
+
+const DRAG_THRESHOLD = 4;
 
 /**
  * Places the panels of the editor around the canvas. The wide editor has them at both sides.
@@ -19,7 +31,7 @@ import { baseStyles, chromeStyles } from "./studio-styles";
  * above the bar. The panels are the same elements in both, so nothing in them gets lost.
  *
  * The panels are in the slots `start` and `end`, and the canvas is between them. The owner
- * decides what each tab shows in its slot.
+ * decides what each tab shows in its slot. The slot `selection` lies over a narrow canvas.
  */
 @customElement("ods-panel-sheet")
 export class OdsPanelSheet extends LitElement {
@@ -37,11 +49,42 @@ export class OdsPanelSheet extends LitElement {
       }
       :host([narrow]) {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto auto;
+        grid-template-rows: minmax(0, 1fr);
+      }
+      /* The sheet gets its size as long as that leaves the toolbars of the canvas. */
+      .narrow {
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows:
+          minmax(var(--least-canvas, 0px), 1fr) minmax(0, var(--sheet-size))
+          auto;
+      }
+      .canvas-room {
+        position: relative;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      ::slotted([slot="selection"]) {
+        position: absolute;
+        inset-inline: 8px;
+        bottom: 8px;
+        width: fit-content;
+        max-width: calc(100% - 16px);
+        margin-inline: auto;
+      }
+      /* The middle is all that a phone held sideways has for the display. */
+      @media (max-height: 500px) {
+        ::slotted([slot="selection"]) {
+          margin-inline-start: 0;
+        }
       }
       .sheet {
-        height: var(--panel-sheet-height);
+        grid-row: 2;
         min-height: 0;
+        overflow: hidden;
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
         border-top: 1px solid var(--studio-border);
@@ -57,14 +100,45 @@ export class OdsPanelSheet extends LitElement {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        position: relative;
         padding-inline: 14px 6px;
         border-bottom: 1px solid var(--studio-border);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+      }
+      .sheet > header:active {
+        cursor: grabbing;
+      }
+      .handle {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: calc(50% - 40px);
+        width: 80px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: inherit;
+        outline-offset: -4px;
+      }
+      .handle::before {
+        content: "";
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--studio-muted);
+      }
+      .handle:hover::before {
+        background: var(--studio-accent);
       }
       h2 {
         margin: 0;
         font-size: 14px;
       }
       .tabs {
+        grid-row: 3;
         height: var(--panel-bar-height);
         display: grid;
         grid-auto-columns: minmax(0, 1fr);
@@ -135,21 +209,39 @@ export class OdsPanelSheet extends LitElement {
   @property({ attribute: false }) public tabs: PanelTab[] = [];
   /** The tab whose panel is shown; without one the sheet is closed. */
   @property({ attribute: false }) public open?: PanelTabId;
+  @property({ attribute: false }) public height: SheetHeight = "half";
 
   /** The tab the arrow keys went to last. Tab goes to it, and not to each one. */
   @state() private reachedTab?: PanelTabId;
 
+  /** The size of the sheet while its handle is dragged, in px. */
+  @state() private draggedSize?: number;
+
+  @query(".canvas-room") private canvasRoom?: HTMLElement;
   @query(".sheet") private sheet?: HTMLElement;
   @query(".tabs") private bar?: HTMLElement;
 
   /** Whether the bar or the sheet has the focus, which hiding a panel would lose. */
   private hadFocus = false;
+  private stopGesture?: () => void;
+  private suppressClick = false;
+  private readonly roomObserver = new ResizeObserver(() => this.tellRoom());
+  private observedRoom?: HTMLElement;
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.endDrag();
+    this.roomObserver.disconnect();
+    this.observedRoom = undefined;
+  }
 
   private get openTab(): PanelTab | undefined {
     return this.tabs.find(({ id }) => id === this.open);
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
+    // The sheet that was dragged is gone, or shows something else.
+    if (changed.has("open") || changed.has("narrow")) this.endDrag();
     if (!changed.has("open")) return;
     this.reachedTab = this.open ?? changed.get("open") ?? this.reachedTab;
     const focused = focusedElement();
@@ -159,10 +251,112 @@ export class OdsPanelSheet extends LitElement {
   }
 
   protected updated(changed: PropertyValues<this>): void {
+    this.observeRoom();
     if (!changed.has("open") || !this.narrow || !this.hadFocus) return;
     if (this.openTab && this.sheet) focusOnce(this.sheet);
     else this.focusTab(this.reachedTab);
   }
+
+  // --- the room for the canvas and the sheet ---------------------------------------------------
+
+  /** A narrow Studio that was wide in the meantime has another element for the canvas. */
+  private observeRoom(): void {
+    const room = this.canvasRoom ?? undefined;
+    if (room === this.observedRoom) return;
+    this.roomObserver.disconnect();
+    this.observedRoom = room;
+    if (room) this.roomObserver.observe(room);
+  }
+
+  /** A size that the owner sets, without its unit. */
+  private sizeOf(
+    property: "--toolbars" | "--least-canvas" | "--half-sheet"
+  ): number {
+    const size = getComputedStyle(this).getPropertyValue(property);
+    return Number.parseFloat(size) || 0;
+  }
+
+  private tellRoom(): void {
+    const { canvasRoom, bar } = this;
+    if (!canvasRoom || !bar) return;
+    const withoutToolbars = canvasRoom.clientHeight - this.sizeOf("--toolbars");
+    emit(this, "canvas-room-change", {
+      height: Math.max(0, withoutToolbars),
+      below: this.clientHeight - canvasRoom.clientHeight,
+      tabBar: bar.offsetHeight,
+    });
+  }
+
+  private get sizes(): SheetSizes {
+    const taken = this.sizeOf("--least-canvas") + (this.bar?.offsetHeight ?? 0);
+    const half = (this.sizeOf("--half-sheet") / 100) * window.innerHeight;
+    return sheetSizes(half, this.clientHeight - taken);
+  }
+
+  // --- the handle ------------------------------------------------------------------------------
+
+  /** The whole title of the sheet can be dragged, because the handle is small. */
+  private startDrag(event: PointerEvent): void {
+    const pressed = event.target;
+    const isOnClose =
+      pressed instanceof Element && pressed.closest(".icon-button");
+    if (event.button !== 0 || isOnClose || !this.sheet) return;
+    const { sizes } = this;
+    const before = this.sheet.offsetHeight;
+    const speed = new Speed(event);
+    this.stopGesture = trackPointerGesture({
+      origin: event,
+      threshold: DRAG_THRESHOLD,
+      onActivate: () => {
+        this.suppressClick = true;
+      },
+      onMove: (move) => {
+        speed.add(move);
+        const size = before + event.clientY - move.clientY;
+        this.draggedSize = clamp(size, 0, sizes.high);
+      },
+      onEnd: (end, activated) => {
+        this.stopGesture = undefined;
+        if (activated) this.letGo(speed.at(end.timeStamp), sizes);
+      },
+      onCancel: () => this.endDrag(),
+    });
+  }
+
+  private letGo(speed: number, sizes: SheetSizes): void {
+    const height = heightAfterDrag(this.draggedSize ?? 0, speed, sizes);
+    this.draggedSize = undefined;
+    window.setTimeout(() => {
+      this.suppressClick = false;
+    }, 0);
+    if (height === "closed") this.close();
+    else emit(this, "panel-height-change", { height });
+  }
+
+  /** Puts the sheet back. After the drag has ended by itself, its click is still to come. */
+  private endDrag(): void {
+    if (!this.stopGesture) return;
+    this.stopGesture();
+    this.stopGesture = undefined;
+    this.draggedSize = undefined;
+    this.suppressClick = false;
+  }
+
+  private onHandleClick(): void {
+    // The click that follows a drag is not one on the handle.
+    if (this.suppressClick) return;
+    emit(this, "panel-height-change", {
+      height: this.height === "high" ? "half" : "high",
+    });
+  }
+
+  private get sheetSize(): string {
+    if (!this.openTab) return "0px";
+    if (this.draggedSize !== undefined) return `${this.draggedSize}px`;
+    return this.height === "high" ? "100dvh" : "var(--half-sheet)";
+  }
+
+  // --- the tabs --------------------------------------------------------------------------------
 
   /** The tab whose panel or button an element is in. */
   public panelOf(element: Element): PanelTabId | undefined {
@@ -227,8 +421,15 @@ export class OdsPanelSheet extends LitElement {
         aria-label=${label}
         ?hidden=${!openTab}
       >
-        <header>
+        <header @pointerdown=${this.startDrag}>
           <h2>${label}</h2>
+          <button
+            class="handle"
+            title=${strings.panels.height}
+            aria-label=${strings.panels.height}
+            aria-expanded=${this.height === "high" ? "true" : "false"}
+            @click=${this.onHandleClick}
+          ></button>
           <button
             class="icon-button"
             title=${strings.panels.close}
@@ -274,6 +475,19 @@ export class OdsPanelSheet extends LitElement {
     `;
   }
 
+  private renderBar(): TemplateResult {
+    return html`
+      <div
+        class="tabs"
+        role="tablist"
+        aria-label=${strings.panels.label}
+        @keydown=${this.onBarKeyDown}
+      >
+        ${this.tabs.map((tab) => this.renderTab(tab))}
+      </div>
+    `;
+  }
+
   protected render(): TemplateResult {
     if (!this.narrow) {
       return html`
@@ -283,15 +497,12 @@ export class OdsPanelSheet extends LitElement {
       `;
     }
     return html`
-      <slot></slot>
-      ${this.renderSheet()}
-      <div
-        class="tabs"
-        role="tablist"
-        aria-label=${strings.panels.label}
-        @keydown=${this.onBarKeyDown}
-      >
-        ${this.tabs.map((tab) => this.renderTab(tab))}
+      <div class="narrow" style=${styleMap({ "--sheet-size": this.sheetSize })}>
+        <div class="canvas-room">
+          <slot></slot>
+          <slot name="selection"></slot>
+        </div>
+        ${this.renderSheet()} ${this.renderBar()}
       </div>
     `;
   }

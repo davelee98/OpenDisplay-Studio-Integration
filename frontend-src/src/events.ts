@@ -8,7 +8,9 @@ import type { DropPlace } from "./drop-place";
 import type { AskedSize } from "./layout-resize";
 import type { CellRectangle } from "./grid-layout";
 import type { GuideAction } from "./guide";
+import type { CanvasRoom } from "./hint-place";
 import type { SendTarget } from "./send-targets";
+import type { SheetHeight } from "./sheet-heights";
 import type { ContainerLayout } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
@@ -173,6 +175,9 @@ export interface OdsEventMap {
   // the bar of a narrow Studio
   /** Shows a panel in place of the one that is open; without one the sheet closes. */
   "panel-open": { panel?: PanelTabId };
+  "panel-height-change": { height: SheetHeight };
+  /** The sheet, or another size of the window, leaves the canvas more or less room. */
+  "canvas-room-change": CanvasRoom;
   // library
   "library-collapse": { collapsed: boolean };
   "catalog-add": { value: string };

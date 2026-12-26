@@ -473,6 +473,9 @@ test("the basic editor marks example data even after deselection", async ({
 }) => {
   await createBasicDashboard(page, "Examples");
   await addWidgetToFirstRegion(page);
+  const hint = page.locator("ods-inspector .example-hint");
+  await expect(hint).toHaveCSS("font-size", "11px");
+  await expect(hint).toHaveCSS("padding-left", "14px");
   await page.locator("ods-region-layer .slot").nth(1).click();
   const badge = page.locator("ods-canvas ods-example-badge");
   await expect(badge).toBeVisible();

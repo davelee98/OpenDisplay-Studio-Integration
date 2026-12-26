@@ -5634,7 +5634,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		label: "Panels",
 		add: "Add",
 		properties: "Properties",
-		close: "Close panel"
+		close: "Close panel",
+		height: "Panel height",
+		edit: "Edit"
 	},
 	library: {
 		sections: {
@@ -8218,7 +8220,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		label: "Bereiche",
 		add: "Hinzufügen",
 		properties: "Eigenschaften",
-		close: "Bereich schließen"
+		close: "Bereich schließen",
+		height: "Höhe des Bereichs",
+		edit: "Bearbeiten"
 	},
 	library: {
 		containers: "Container",
@@ -9613,7 +9617,9 @@ var Wo = 60, Go = 3600, Ko = (e, t) => {
 		label: "Panele",
 		add: "Dodaj",
 		properties: "Właściwości",
-		close: "Zamknij panel"
+		close: "Zamknij panel",
+		height: "Wysokość panelu",
+		edit: "Edytuj"
 	},
 	library: {
 		containers: "Kontenery",
@@ -16723,6 +16729,13 @@ var XE = 4, ZE = 64, QE = 56, $E = (e, t) => e?.row === t?.row && e?.column === 
         font-size: calc(26px * var(--ui, 1));
         font-weight: 700;
       }
+      /* The display can have any color, so they bring their own. */
+      .outline .letter,
+      .size {
+        padding: 0 calc(5px * var(--ui, 1));
+        border-radius: calc(5px * var(--ui, 1));
+        background: var(--studio-surface);
+      }
       .size {
         color: var(--studio-muted);
         font: calc(10px * var(--ui, 1)) var(--code-font-family, monospace);
@@ -16751,11 +16764,16 @@ var XE = 4, ZE = 64, QE = 56, $E = (e, t) => e?.row === t?.row && e?.column === 
         box-shadow: inset 0 0 0 calc(1px * var(--ui, 1)) var(--studio-accent);
       }
       .slot.empty {
+        --empty-in-use: color-mix(
+          in srgb,
+          var(--studio-accent) 14%,
+          var(--studio-surface)
+        );
         border: calc(1px * var(--ui, 1)) dashed var(--studio-accent);
         background: color-mix(in srgb, var(--studio-surface) 70%, transparent);
       }
       .slot.empty:hover {
-        background: var(--studio-accent-soft);
+        background: var(--empty-in-use);
         box-shadow: none;
       }
       .slot.selected {
@@ -16763,7 +16781,7 @@ var XE = 4, ZE = 64, QE = 56, $E = (e, t) => e?.row === t?.row && e?.column === 
         box-shadow: none;
       }
       .slot.empty.selected {
-        background: var(--studio-accent-soft);
+        background: var(--empty-in-use);
       }
       .slot:not(.empty) {
         touch-action: none;
@@ -17362,7 +17380,7 @@ var aD = [
       }
       :host([narrow]) .zoom-controls {
         right: 8px;
-        bottom: 8px;
+        bottom: calc(8px + var(--selection-bar-room, 0px));
       }
       :host([narrow]) .zoom-controls button:nth-of-type(2),
       :host([narrow]) .zoom-controls button:nth-of-type(4) {
@@ -18149,6 +18167,23 @@ var sD = 3, cD = 1, lD = .36, uD = .18, dD = 8, fD = (e, t) => ({
       .workspace.narrow .workspace-meta {
         gap: 8px;
         padding: 0 8px;
+      }
+      /*
+       * Undo and Redo begin the bar, and a message takes the place of the size, so that none
+       * of the buttons before it moves.
+       */
+      .workspace.narrow .history-controls {
+        order: -3;
+        margin-inline-start: 0;
+      }
+      .workspace.narrow .try-display {
+        order: -2;
+      }
+      .workspace.narrow .history-controls + .tool-toggle {
+        margin-inline-start: auto;
+      }
+      .workspace.narrow .workspace-meta:has(.work:not(:empty)) .size {
+        display: none;
       }
       .workspace.narrow .canvas-stage {
         container: stage / size;
@@ -19198,7 +19233,7 @@ var sD = 3, cD = 1, lD = .36, uD = .18, dD = 8, fD = (e, t) => ({
 	renderSize() {
 		let { width: e, height: t } = this.dashboard.display, { label: n, icon: r } = bh(mh("try-display"), this.historyContext);
 		return P`
-      <span>${k.common.sizeInPixels(e, t)}</span>
+      <span class="size">${k.common.sizeInPixels(e, t)}</span>
       <button
         class="tool-toggle try-display"
         aria-label=${n}
@@ -30576,6 +30611,18 @@ var Xj = class extends I {
           flex-wrap: wrap;
         }
       }
+      /* A phone held sideways has the width, but not the height for a third row. */
+      @media (max-height: 500px) {
+        @container (min-width: 520px) and (max-width: 840px) {
+          .topbar {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas: "breadcrumb switch" "actions actions";
+          }
+          .display-button {
+            grid-area: actions;
+          }
+        }
+      }
       @container (max-width: 600px) {
         ods-export-button {
           display: none;
@@ -31564,17 +31611,8 @@ var cM = (e, t) => `${e.name} ${il(e)}`.toLocaleLowerCase().includes(t), lM = (e
       }
       .layer-row {
         cursor: default;
+        touch-action: pan-y;
         user-select: none;
-      }
-      .layer-row .drag {
-        width: 24px;
-        height: 28px;
-        color: var(--studio-muted);
-        cursor: grab;
-        touch-action: none;
-      }
-      .layer-row .drag:active {
-        cursor: grabbing;
       }
       .layer-row .chevron {
         width: 16px;
@@ -31726,7 +31764,7 @@ var cM = (e, t) => `${e.name} ${il(e)}`.toLocaleLowerCase().includes(t), lM = (e
 	}
 	onRowPointerDown(e, t) {
 		let n = e.composedPath()[0];
-		e.button !== 0 || !(n instanceof HTMLElement) || n.closest("button, input") || this.policy.allows("structure", [t.id]) && this.startDrag(e, t.id);
+		e.button !== 0 || lS(e) || !(n instanceof HTMLElement) || n.closest("button, input") || this.policy.allows("structure", [t.id]) && this.startDrag(e, t.id);
 	}
 	cancelDrag() {
 		this.draggingId || this.stopGesture?.(), this.clearDrag();
@@ -32204,6 +32242,14 @@ var vM = 340, yM = 560, bM = () => ({
       }
       .section-body {
         padding: 0 14px 12px;
+      }
+      .example-hint {
+        margin: 0;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--studio-border);
+        color: var(--studio-muted);
+        font-size: 11px;
+        line-height: 1.45;
       }
       .changed-dot {
         flex: none;
@@ -32771,7 +32817,7 @@ var vM = 340, yM = 560, bM = () => ({
 	renderSources(e, t) {
 		return t.sources.length === 0 ? F : P`
       ${this.preview?.exampleItems.includes(e.id) ? P`
-              <p>${k.inspector.exampleHint}</p>
+              <p class="example-hint">${k.inspector.exampleHint}</p>
             ` : F}
       <details class="inspector-section" open>
         <summary>${k.inspector.dataSources}</summary>
@@ -33245,7 +33291,8 @@ var EM = (e, t) => {
         border-radius: 8px;
         background: var(--studio-surface);
         cursor: grab;
-        touch-action: none;
+        /* A finger scrolls the list, and a tap adds the element. */
+        touch-action: pan-y;
         user-select: none;
       }
       .catalog-item:hover {
@@ -33347,7 +33394,7 @@ var EM = (e, t) => {
 		return (e instanceof ShadowRoot ? e.host : this).getBoundingClientRect();
 	}
 	startDrag(e, t, n) {
-		if (e.button !== 0) return;
+		if (e.button !== 0 || lS(e)) return;
 		e.preventDefault();
 		let r = e.currentTarget.getBoundingClientRect(), i = e.clientX - r.left, a = e.clientY - r.top, o = this.watchEscape(), s = _S({
 			origin: e,
@@ -33624,10 +33671,30 @@ K([R({ attribute: !1 })], MM.prototype, "widgets", void 0), K([R({ attribute: !1
 	reflect: !0
 })], MM.prototype, "inSheet", void 0), K([R({ type: Boolean })], MM.prototype, "widgetsOnly", void 0), K([z()], MM.prototype, "searchText", void 0), K([z()], MM.prototype, "foldedSections", void 0), K([z()], MM.prototype, "ghost", void 0), MM = K([L("ods-library")], MM);
 //#endregion
-//#region src/ods-panel-sheet.ts
-var NM = class extends I {
+//#region src/sheet-heights.ts
+var NM = .5, PM = 80, FM = (e, t) => ({
+	half: Math.min(e, t),
+	high: t
+}), IM = (e, t, { half: n, high: r }) => t >= NM ? "closed" : t <= -.5 ? "high" : e < n / 2 ? "closed" : e > (n + r) / 2 ? "high" : "half", LM = class {
+	constructor(e) {
+		this.moments = [e];
+	}
+	add({ clientY: e, timeStamp: t }) {
+		this.moments = [...this.recent(t), {
+			clientY: e,
+			timeStamp: t
+		}];
+	}
+	at(e) {
+		let t = this.recent(e), [n] = t, r = t.at(-1);
+		return !n || !r || r.timeStamp === n.timeStamp ? 0 : (r.clientY - n.clientY) / (r.timeStamp - n.timeStamp);
+	}
+	recent(e) {
+		return this.moments.filter(({ timeStamp: t }) => e - t <= PM);
+	}
+}, RM = 4, zM = class extends I {
 	constructor(...e) {
-		super(...e), this.narrow = !1, this.tabs = [], this.hadFocus = !1;
+		super(...e), this.narrow = !1, this.tabs = [], this.height = "half", this.hadFocus = !1, this.suppressClick = !1, this.roomObserver = new ResizeObserver(() => this.tellRoom());
 	}
 	static {
 		this.styles = [
@@ -33644,11 +33711,42 @@ var NM = class extends I {
       }
       :host([narrow]) {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto auto;
+        grid-template-rows: minmax(0, 1fr);
+      }
+      /* The sheet gets its size as long as that leaves the toolbars of the canvas. */
+      .narrow {
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows:
+          minmax(var(--least-canvas, 0px), 1fr) minmax(0, var(--sheet-size))
+          auto;
+      }
+      .canvas-room {
+        position: relative;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      ::slotted([slot="selection"]) {
+        position: absolute;
+        inset-inline: 8px;
+        bottom: 8px;
+        width: fit-content;
+        max-width: calc(100% - 16px);
+        margin-inline: auto;
+      }
+      /* The middle is all that a phone held sideways has for the display. */
+      @media (max-height: 500px) {
+        ::slotted([slot="selection"]) {
+          margin-inline-start: 0;
+        }
       }
       .sheet {
-        height: var(--panel-sheet-height);
+        grid-row: 2;
         min-height: 0;
+        overflow: hidden;
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
         border-top: 1px solid var(--studio-border);
@@ -33664,14 +33762,45 @@ var NM = class extends I {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        position: relative;
         padding-inline: 14px 6px;
         border-bottom: 1px solid var(--studio-border);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+      }
+      .sheet > header:active {
+        cursor: grabbing;
+      }
+      .handle {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: calc(50% - 40px);
+        width: 80px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: inherit;
+        outline-offset: -4px;
+      }
+      .handle::before {
+        content: "";
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--studio-muted);
+      }
+      .handle:hover::before {
+        background: var(--studio-accent);
       }
       h2 {
         margin: 0;
         font-size: 14px;
       }
       .tabs {
+        grid-row: 3;
         height: var(--panel-bar-height);
         display: grid;
         grid-auto-columns: minmax(0, 1fr);
@@ -33738,17 +33867,78 @@ var NM = class extends I {
     `
 		];
 	}
+	disconnectedCallback() {
+		super.disconnectedCallback(), this.endDrag(), this.roomObserver.disconnect(), this.observedRoom = void 0;
+	}
 	get openTab() {
 		return this.tabs.find(({ id: e }) => e === this.open);
 	}
 	willUpdate(e) {
-		if (!e.has("open")) return;
+		if ((e.has("open") || e.has("narrow")) && this.endDrag(), !e.has("open")) return;
 		this.reachedTab = this.open ?? e.get("open") ?? this.reachedTab;
 		let t = g_();
 		this.hadFocus = t !== void 0 && [this.sheet, this.bar].some((e) => e && __(e, t));
 	}
 	updated(e) {
-		!e.has("open") || !this.narrow || !this.hadFocus || (this.openTab && this.sheet ? p_(this.sheet) : this.focusTab(this.reachedTab));
+		this.observeRoom(), !(!e.has("open") || !this.narrow || !this.hadFocus) && (this.openTab && this.sheet ? p_(this.sheet) : this.focusTab(this.reachedTab));
+	}
+	observeRoom() {
+		let e = this.canvasRoom ?? void 0;
+		e !== this.observedRoom && (this.roomObserver.disconnect(), this.observedRoom = e, e && this.roomObserver.observe(e));
+	}
+	sizeOf(e) {
+		let t = getComputedStyle(this).getPropertyValue(e);
+		return Number.parseFloat(t) || 0;
+	}
+	tellRoom() {
+		let { canvasRoom: e, bar: t } = this;
+		if (!e || !t) return;
+		let n = e.clientHeight - this.sizeOf("--toolbars");
+		H(this, "canvas-room-change", {
+			height: Math.max(0, n),
+			below: this.clientHeight - e.clientHeight,
+			tabBar: t.offsetHeight
+		});
+	}
+	get sizes() {
+		let e = this.sizeOf("--least-canvas") + (this.bar?.offsetHeight ?? 0);
+		return FM(this.sizeOf("--half-sheet") / 100 * window.innerHeight, this.clientHeight - e);
+	}
+	startDrag(e) {
+		let t = e.target, n = t instanceof Element && t.closest(".icon-button");
+		if (e.button !== 0 || n || !this.sheet) return;
+		let { sizes: r } = this, i = this.sheet.offsetHeight, a = new LM(e);
+		this.stopGesture = _S({
+			origin: e,
+			threshold: RM,
+			onActivate: () => {
+				this.suppressClick = !0;
+			},
+			onMove: (t) => {
+				a.add(t);
+				let n = i + e.clientY - t.clientY;
+				this.draggedSize = x(n, 0, r.high);
+			},
+			onEnd: (e, t) => {
+				this.stopGesture = void 0, t && this.letGo(a.at(e.timeStamp), r);
+			},
+			onCancel: () => this.endDrag()
+		});
+	}
+	letGo(e, t) {
+		let n = IM(this.draggedSize ?? 0, e, t);
+		this.draggedSize = void 0, window.setTimeout(() => {
+			this.suppressClick = !1;
+		}, 0), n === "closed" ? this.close() : H(this, "panel-height-change", { height: n });
+	}
+	endDrag() {
+		this.stopGesture && (this.stopGesture(), this.stopGesture = void 0, this.draggedSize = void 0, this.suppressClick = !1);
+	}
+	onHandleClick() {
+		this.suppressClick || H(this, "panel-height-change", { height: this.height === "high" ? "half" : "high" });
+	}
+	get sheetSize() {
+		return this.openTab ? this.draggedSize === void 0 ? this.height === "high" ? "100dvh" : "var(--half-sheet)" : `${this.draggedSize}px` : "0px";
 	}
 	panelOf(e) {
 		if (this.sheet && __(this.sheet, e)) return this.open;
@@ -33790,8 +33980,15 @@ var NM = class extends I {
         aria-label=${t}
         ?hidden=${!e}
       >
-        <header>
+        <header @pointerdown=${this.startDrag}>
           <h2>${t}</h2>
+          <button
+            class="handle"
+            title=${k.panels.height}
+            aria-label=${k.panels.height}
+            aria-expanded=${this.height === "high" ? "true" : "false"}
+            @click=${this.onHandleClick}
+          ></button>
           <button
             class="icon-button"
             title=${k.panels.close}
@@ -33832,10 +34029,8 @@ var NM = class extends I {
       </button>
     `;
 	}
-	render() {
-		return this.narrow ? P`
-      <slot></slot>
-      ${this.renderSheet()}
+	renderBar() {
+		return P`
       <div
         class="tabs"
         role="tablist"
@@ -33843,6 +34038,17 @@ var NM = class extends I {
         @keydown=${this.onBarKeyDown}
       >
         ${this.tabs.map((e) => this.renderTab(e))}
+      </div>
+    `;
+	}
+	render() {
+		return this.narrow ? P`
+      <div class="narrow" style=${V({ "--sheet-size": this.sheetSize })}>
+        <div class="canvas-room">
+          <slot></slot>
+          <slot name="selection"></slot>
+        </div>
+        ${this.renderSheet()} ${this.renderBar()}
       </div>
     ` : P`
         <slot name="start"></slot>
@@ -33854,10 +34060,125 @@ var NM = class extends I {
 K([R({
 	type: Boolean,
 	reflect: !0
-})], NM.prototype, "narrow", void 0), K([R({ attribute: !1 })], NM.prototype, "tabs", void 0), K([R({ attribute: !1 })], NM.prototype, "open", void 0), K([z()], NM.prototype, "reachedTab", void 0), K([B(".sheet")], NM.prototype, "sheet", void 0), K([B(".tabs")], NM.prototype, "bar", void 0), NM = K([L("ods-panel-sheet")], NM);
+})], zM.prototype, "narrow", void 0), K([R({ attribute: !1 })], zM.prototype, "tabs", void 0), K([R({ attribute: !1 })], zM.prototype, "open", void 0), K([R({ attribute: !1 })], zM.prototype, "height", void 0), K([z()], zM.prototype, "reachedTab", void 0), K([z()], zM.prototype, "draggedSize", void 0), K([B(".canvas-room")], zM.prototype, "canvasRoom", void 0), K([B(".sheet")], zM.prototype, "sheet", void 0), K([B(".tabs")], zM.prototype, "bar", void 0), zM = K([L("ods-panel-sheet")], zM);
 //#endregion
-//#region src/ods-new-dashboard-dialog.ts
-var PM = () => {
+//#region src/ods-selection-bar.ts
+var BM = class extends I {
+	constructor(...e) {
+		super(...e), this.label = "", this.panel = "properties", this.isEmptyRegion = !1;
+	}
+	static {
+		this.styles = [W, N`
+      :host {
+        display: block;
+      }
+      .bar {
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 1px;
+        border: 1px solid var(--studio-border);
+        border-radius: 9px;
+        background: var(--studio-surface);
+        box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
+      }
+      strong {
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding-inline-end: 8px;
+        font-size: 12px;
+      }
+      button {
+        flex: none;
+        height: 36px;
+        min-width: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--studio-text);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      button:hover:not(:disabled) {
+        background: var(--studio-accent-soft);
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.4;
+      }
+      .deselect {
+        padding: 0;
+        color: var(--studio-muted);
+      }
+      .edit {
+        color: var(--studio-accent);
+      }
+    `];
+	}
+	deselect() {
+		this.isEmptyRegion ? H(this, "region-select", { regionId: "" }) : H(this, "command", { id: "deselect" });
+	}
+	edit() {
+		H(this, "panel-open", { panel: this.panel });
+	}
+	delete() {
+		H(this, "command", { id: "delete-item" });
+	}
+	renderDeselect() {
+		let { label: e, title: t } = bh(mh("deselect"), this.context, l_());
+		return P`
+      <button
+        class="deselect"
+        aria-label=${e}
+        title=${t}
+        @click=${this.deselect}
+      >
+        <ha-icon icon="mdi:close"></ha-icon>
+      </button>
+    `;
+	}
+	renderDelete() {
+		if (this.isEmptyRegion) return F;
+		let { label: e, title: t, enabled: n } = bh(mh("delete-item"), this.context, l_());
+		return P`
+      <button title=${t} ?disabled=${!n} @click=${this.delete}>
+        ${e}
+      </button>
+    `;
+	}
+	render() {
+		return P`
+      <div class="bar" role="toolbar" aria-label=${this.label}>
+        ${this.renderDeselect()}
+        <strong title=${this.label}>${this.label}</strong>
+        <button class="edit" @click=${this.edit}>${k.panels.edit}</button>
+        ${this.renderDelete()}
+      </div>
+    `;
+	}
+};
+K([R()], BM.prototype, "label", void 0), K([R({ attribute: !1 })], BM.prototype, "context", void 0), K([R({ attribute: !1 })], BM.prototype, "panel", void 0), K([R({ type: Boolean })], BM.prototype, "isEmptyRegion", void 0), BM = K([L("ods-selection-bar")], BM);
+var VM = 48, HM = 180, UM = 40, WM = 8, GM = 60, KM = ({ height: e, below: t, tabBar: n }, r) => {
+	let i = e > HM ? VM : 0, a = r ? 48 : 0, o = WM + i + a, s = e - o - WM, c = t - n;
+	return c <= 0 || s >= GM ? {
+		bottom: t + o,
+		maxHeight: s,
+		isOverSheet: !1
+	} : {
+		bottom: n + WM,
+		maxHeight: c - UM - 16,
+		isOverSheet: !0
+	};
+}, qM = () => {
 	let e = k.basic;
 	return [{
 		value: "basic",
@@ -33870,7 +34191,7 @@ var PM = () => {
 		title: e.advanced,
 		hint: e.advancedHint
 	}];
-}, FM = class extends I {
+}, JM = class extends I {
 	constructor(...e) {
 		super(...e), this.dashboards = [], this.devices = [], this.saving = !1, this.showsAdvanced = !1;
 	}
@@ -33920,7 +34241,7 @@ var PM = () => {
 		H(this, "new-dashboard-change", { value: e.detail.value });
 	}
 	modeChosen(e) {
-		let t = PM().find(({ value: t }) => t === e.detail.value);
+		let t = qM().find(({ value: t }) => t === e.detail.value);
 		t && H(this, "new-dashboard-mode", { mode: t.value });
 	}
 	close() {
@@ -33941,7 +34262,7 @@ var PM = () => {
 		return P`
       <span class="form-label">${e.modeTitle}</span>
       <ods-choice-tiles
-        .tiles=${PM()}
+        .tiles=${qM()}
         .value=${this.dashboard.mode}
         .label=${e.modeTitle}
         @tile-choose=${this.modeChosen}
@@ -34077,21 +34398,21 @@ var PM = () => {
     `;
 	}
 };
-K([R({ attribute: !1 })], FM.prototype, "hass", void 0), K([R({ attribute: !1 })], FM.prototype, "dashboard", void 0), K([R({ attribute: !1 })], FM.prototype, "dashboards", void 0), K([R({ attribute: !1 })], FM.prototype, "devices", void 0), K([R({ attribute: !1 })], FM.prototype, "starter", void 0), K([R({ type: Boolean })], FM.prototype, "saving", void 0), FM = K([L("ods-new-dashboard-dialog")], FM);
+K([R({ attribute: !1 })], JM.prototype, "hass", void 0), K([R({ attribute: !1 })], JM.prototype, "dashboard", void 0), K([R({ attribute: !1 })], JM.prototype, "dashboards", void 0), K([R({ attribute: !1 })], JM.prototype, "devices", void 0), K([R({ attribute: !1 })], JM.prototype, "starter", void 0), K([R({ type: Boolean })], JM.prototype, "saving", void 0), JM = K([L("ods-new-dashboard-dialog")], JM);
 //#endregion
 //#region src/ods-app.ts
-var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clipboard", RM = 228, zM = 36, BM = 9, VM = 8, HM = () => {
+var YM = (e, t) => d(e.items, t).map((e) => e.id), XM = "opendisplay_studio.clipboard", ZM = 228, QM = 36, $M = 9, eN = 8, tN = () => {
 	try {
-		let e = window.localStorage.getItem(LM), t = e ? JSON.parse(e) : void 0;
-		return UM(t) ? t : void 0;
+		let e = window.localStorage.getItem(XM), t = e ? JSON.parse(e) : void 0;
+		return nN(t) ? t : void 0;
 	} catch {
 		return;
 	}
-}, UM = (e) => typeof e == "object" && !!e && "items" in e && Array.isArray(e.items), WM = (e) => {
+}, nN = (e) => typeof e == "object" && !!e && "items" in e && Array.isArray(e.items), rN = (e) => {
 	try {
-		window.localStorage.setItem(LM, JSON.stringify(e));
+		window.localStorage.setItem(XM, JSON.stringify(e));
 	} catch {}
-}, GM = 300, KM = 1e3, qM = "debug_grid", JM = (e, t) => e === "left" ? {
+}, iN = 300, aN = 1e3, oN = "debug_grid", sN = (e, t) => e === "left" ? {
 	dx: -t,
 	dy: 0
 } : e === "right" ? {
@@ -34103,9 +34424,9 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 } : {
 	dx: 0,
 	dy: t
-}, YM = ["current", "widgets"], XM = ({ of: e }, t) => e === t || JSON.stringify([e.layout, e.display]) === JSON.stringify([t.layout, t.display]), $ = class extends I {
+}, cN = ["current", "widgets"], lN = ({ of: e }, t) => e === t || JSON.stringify([e.layout, e.display]) === JSON.stringify([t.layout, t.display]), $ = class extends I {
 	constructor(...e) {
-		super(...e), this.dashboards = [], this.brokenDashboards = [], this.view = "dashboards", this.closedWarnings = [], this.itemsReplaced = !1, this.widgets = [], this.widgetErrors = [], this.notice = "", this.sending = !1, this.severalGotId = "", this.applyingYaml = !1, this.yamlRound = 0, this.importRound = 0, this.primitives = [], this.selection = [], this.enteredGroupId = "", this.shortcutsOpen = !1, this.renameRequestId = "", this.clipboard = HM(), this.loading = !0, this.saving = !1, this.saveAgain = !1, this.dirty = !1, this.conflictError = "", this.error = "", this.draggingCatalog = !1, this.undoCount = 0, this.redoCount = 0, this.pendingDeleteIds = [], this.isConversionSlow = !1, this.refusal = "", this.layoutRound = 0, this.restoreRound = 0, this.leftCollapsed = !1, this.rightCollapsed = !1, this.inspectorWidth = 350, this.snapEnabled = !0, this.alignTo = "selection", this.viewport = bf, this.focusSource = new pv(this), this.studioWidth = new UT(this, (e) => this.onNarrowChange(e)), this.newDashboardOpen = !1, this.newDashboard = Kh("en"), this.openingRound = 0, this.displayDevices = [], this.unavailableDisplays = [], this.knownDisplays = {
+		super(...e), this.dashboards = [], this.brokenDashboards = [], this.view = "dashboards", this.closedWarnings = [], this.itemsReplaced = !1, this.widgets = [], this.widgetErrors = [], this.notice = "", this.sending = !1, this.severalGotId = "", this.applyingYaml = !1, this.yamlRound = 0, this.importRound = 0, this.primitives = [], this.selection = [], this.enteredGroupId = "", this.shortcutsOpen = !1, this.renameRequestId = "", this.clipboard = tN(), this.loading = !0, this.saving = !1, this.saveAgain = !1, this.dirty = !1, this.conflictError = "", this.error = "", this.draggingCatalog = !1, this.undoCount = 0, this.redoCount = 0, this.pendingDeleteIds = [], this.isConversionSlow = !1, this.refusal = "", this.layoutRound = 0, this.restoreRound = 0, this.leftCollapsed = !1, this.rightCollapsed = !1, this.inspectorWidth = 350, this.snapEnabled = !0, this.alignTo = "selection", this.viewport = bf, this.focusSource = new pv(this), this.studioWidth = new UT(this, (e) => this.onNarrowChange(e)), this.sheetHeight = "half", this.hadSelectionBar = !1, this.newDashboardOpen = !1, this.newDashboard = Kh("en"), this.openingRound = 0, this.displayDevices = [], this.unavailableDisplays = [], this.knownDisplays = {
 			devices: [],
 			unavailable: []
 		}, this.guideNews = [], this.devicesAsked = 0, this.devicesShown = 0, this.versionsOf = "", this.versionsNotice = "", this.versionsLostOf = /* @__PURE__ */ new Map(), this.versionsError = "", this.dashboardLanguages = [], this.asksForDraft = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.previewRequest = 0, this.hasPreviewFailed = !1, this.layoutRequest = 0, this.layoutArea = "", this.layoutKey = "", this.bootstrapStarted = !1, this.history = new PC(), this.widgetVersions = new NT(), this.pictures = new Cx((e, t) => this.askForPicture(e, t), () => this.requestUpdate()), this.deliveries = new vS(() => this.requestUpdate()), this.guide = new MC({
@@ -34189,9 +34510,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
         --studio-surface: var(--card-background-color, #fff);
         --studio-text: var(--primary-text-color, #202124);
         --studio-muted: var(--secondary-text-color, #68727a);
-        /* For a narrow Studio, where the hints stand clear of both. */
         --panel-bar-height: calc(49px + var(--safe-area-inset-bottom, 0px));
-        --panel-sheet-height: 40dvh;
         display: block;
         width: 100%;
         height: 100vh;
@@ -34225,8 +34544,23 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
         overflow-anchor: none;
         outline-offset: -2px;
       }
+      /* The toolbars of the canvas, and what a sheet leaves of a narrow canvas with them. */
       .layout {
+        --toolbars: 82px;
+        --least-canvas: var(--toolbars);
+        /* The height a sheet opens with; ods-panel-sheet needs it in dvh. */
+        --half-sheet: 40dvh;
         flex: 1;
+      }
+      .layout.basic {
+        --toolbars: 42px;
+      }
+      /* A phone held sideways has room for a sheet and the first toolbar, with Undo. */
+      @media (max-height: 500px) {
+        .layout {
+          --least-canvas: 42px;
+          --half-sheet: 100dvh;
+        }
       }
       .basic-left {
         min-width: 0;
@@ -34268,14 +34602,10 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
       }
       .hints.narrow {
         inset-inline: 8px;
+        overflow-y: auto;
       }
       .hints.over-bar {
         bottom: calc(56px + var(--panel-bar-height));
-      }
-      .hints.over-sheet {
-        bottom: calc(
-          56px + var(--panel-bar-height) + var(--panel-sheet-height)
-        );
       }
     `
 		];
@@ -34293,14 +34623,14 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		this.ensureBootstrap(), fd(customElements, (e) => document.createElement(e));
 	}
 	willUpdate(e) {
-		e.has("hass") && this.hass && Td(this.hass.language), [...e.keys()].some((e) => YM.includes(e)) && this.convertWidgets(), this.pictures.update(this.dashboards), this.followDeliveries();
+		e.has("hass") && this.hass && Td(this.hass.language), [...e.keys()].some((e) => cN.includes(e)) && this.convertWidgets(), this.pictures.update(this.dashboards), this.followDeliveries(), this.hadSelectionBar = !!this.selectionBar && g_() !== document.body;
 	}
 	followDeliveries() {
 		let e = this.view !== "dashboards" && this.view !== "settings";
 		this.isConnected && e ? this.deliveries.follow(this.hass, this.current) : this.deliveries.pause();
 	}
 	updated(e) {
-		e.has("hass") && (this.ensureBootstrap(), this.refreshOnStateChange(e.get("hass"))), this.guardYamlDraft(), this.fitNewCanvas(), this.refreshLayoutFrames();
+		e.has("hass") && (this.ensureBootstrap(), this.refreshOnStateChange(e.get("hass"))), this.guardYamlDraft(), this.fitNewCanvas(), this.refreshLayoutFrames(), this.hadSelectionBar && !this.selectionBar && this.keepFocusOfSelectionBar();
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), this.previewTimer && window.clearTimeout(this.previewTimer), this.stateTimer && window.clearTimeout(this.stateTimer), this.clockTimer && window.clearTimeout(this.clockTimer), this.noticeTimer && window.clearTimeout(this.noticeTimer), this.endConversion(), window.removeEventListener("keydown", this.onKeyDown), window.removeEventListener("beforeunload", this.onBeforeUnload), this.pictures.leave(), this.deliveries.pause();
@@ -34377,6 +34707,19 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 	}
 	showPanel(e) {
 		this.openPanel = e, e && this.isBasic && (this.basicStep = BT(e));
+	}
+	onPanelHeightChange(e) {
+		this.sheetHeight = e.detail.height;
+	}
+	onCanvasRoomChange(e) {
+		this.canvasRoom = e.detail;
+	}
+	get hasSelectionBar() {
+		return !this.studioWidth.isNarrow || this.openPanel || this.view !== "design" ? !1 : this.isBasic ? this.basicStep === "widgets" && this.selectedRegionId !== "" : this.selection.length > 0;
+	}
+	async keepFocusOfSelectionBar() {
+		let e = this.openPanel;
+		await this.panelSheet?.updateComplete, g_() === document.body && (e ? this.panelSheet?.focusPanel(e) : this.editor && p_(this.editor));
 	}
 	closesSheet(e) {
 		return e.key === "Escape" && this.studioWidth.isNarrow && this.view === "design" && this.openPanel !== void 0 && !this.settingsDialog && !r_(e) && !t_(e);
@@ -35125,7 +35468,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 	}
 	copy(e) {
 		let t = this.current;
-		t && (this.clipboard = Nd(t, e), WM(this.clipboard));
+		t && (this.clipboard = Nd(t, e), rN(this.clipboard));
 	}
 	cut(e) {
 		this.copy(e), this.mutate((t) => {
@@ -35143,7 +35486,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		!e || !t || this.pasteWith({ anchor: e }, { parentId: this.containerUnder(e) });
 	}
 	pasteWith(e, t) {
-		let n = this.current, r = this.clipboard ?? HM();
+		let n = this.current, r = this.clipboard ?? tN();
 		if (!n || !r) return;
 		let i = t ?? Id(n, this.selection);
 		if (this.isRefused(r.items, i.parentId)) return;
@@ -35294,7 +35637,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		this.alignTo = e.detail.target;
 	}
 	mutateInBurst(e, t, n = !1) {
-		let { burst: r, current: i } = this, a = r?.name === e && r.left === i && (n || Date.now() - r.at <= GM);
+		let { burst: r, current: i } = this, a = r?.name === e && r.left === i && (n || Date.now() - r.at <= iN);
 		this.mutate(t, !0, !a);
 		let { current: o } = this;
 		o && o !== i && (this.burst = {
@@ -35315,7 +35658,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 			this.step(e, n ? "up" : "down");
 			return;
 		}
-		let { dx: i, dy: a } = JM(t, n ? r.display.snapSize : 1);
+		let { dx: i, dy: a } = sN(t, n ? r.display.snapSize : 1);
 		this.mutateInBurst(`nudge ${e}`, (t) => {
 			Gd(t, e, i, a, Hn(t), (e) => pf(e, this.primitives).position.length === 0, this.primitives);
 		});
@@ -35350,10 +35693,10 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		return this.selection.includes(e.id) ? this.selectedItems : [e];
 	}
 	menuPosition(e, t, n) {
-		let r = this.getBoundingClientRect(), i = n.length * zM + n.filter((e) => e.separatorBefore).length * BM + 16, a = e - r.left, o = t - r.top;
+		let r = this.getBoundingClientRect(), i = n.length * QM + n.filter((e) => e.separatorBefore).length * $M + 16, a = e - r.left, o = t - r.top;
 		return {
-			x: a + RM + VM > r.width ? Math.max(VM, a - RM) : a,
-			y: o + i + VM > r.height ? Math.max(VM, r.height - i - VM) : o
+			x: a + ZM + eN > r.width ? Math.max(eN, a - ZM) : a,
+			y: o + i + eN > r.height ? Math.max(eN, r.height - i - eN) : o
 		};
 	}
 	onMenuSelect(e) {
@@ -35452,7 +35795,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 	}
 	isInsideEntered(e, t) {
 		let n = this.enteredGroupId;
-		return !n || [t, ...IM(e, t)].includes(n) || IM(e, n).includes(t);
+		return !n || [t, ...YM(e, t)].includes(n) || YM(e, n).includes(t);
 	}
 	showNewCanvas() {
 		this.preview = void 0, this.composePreview();
@@ -35580,12 +35923,12 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 	}
 	createFromCatalog(e, t, n, r) {
 		let [i, a] = e.split(":");
-		if (a === qM && this.selectExistingGrid(r)) return;
+		if (a === oN && this.selectExistingGrid(r)) return;
 		let o = this.newItem(e, t, n, r);
 		return !o && i === "primitive" && a && (this.error = k.app.unsupportedPrimitive(a)), o;
 	}
 	selectExistingGrid(e) {
-		let t = l(e.items).find((e) => e.kind === "primitive" && e.primitive.type === qM);
+		let t = l(e.items).find((e) => e.kind === "primitive" && e.primitive.type === oN);
 		return t ? (this.selectItem(t.id), !0) : !1;
 	}
 	addAt(e, t, n, r) {
@@ -35602,7 +35945,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 			this.addToRegion(e, this.selectedRegionId);
 			return;
 		}
-		let { x: t, y: n } = Eu(this.current, this.snapEnabled), { parentId: i, afterId: a } = Id(this.current, this.selection), o = c(this.current.items, i ?? ""), s = e === `primitive:${qM}`;
+		let { x: t, y: n } = Eu(this.current, this.snapEnabled), { parentId: i, afterId: a } = Id(this.current, this.selection), o = c(this.current.items, i ?? ""), s = e === `primitive:${oN}`;
 		if (o && r(o) && !s) {
 			let r = this.createFromCatalog(e, t, n, this.current);
 			r && this.addToLayout(r, o.id, a ? {
@@ -35656,7 +35999,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		let { current: n, canvas: r } = this, i = n && this.newItem(e, t.x, t.y, n);
 		if (!i || !r) return;
 		let a = r.dropPlaceAt(i, t);
-		return e === `primitive:${qM}` && a.kind !== "absolute" ? { kind: "absolute" } : a;
+		return e === `primitive:${oN}` && a.kind !== "absolute" ? { kind: "absolute" } : a;
 	}
 	get isBasic() {
 		return this.current?.mode === "basic";
@@ -35671,7 +36014,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 			return;
 		}
 		let { width: n, height: r, padding: i } = e.display;
-		this.layoutDraft && !XM(this.layoutDraft, e) && (this.layoutDraft = void 0);
+		this.layoutDraft && !lN(this.layoutDraft, e) && (this.layoutDraft = void 0);
 		let a = this.layoutDraft?.layout;
 		if (a && this.asksForDraft) return;
 		let o = a ?? t, s = JSON.stringify([
@@ -36258,7 +36601,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		let { openingRound: i, layoutRound: a } = this, o = v_(), s = { name: r.name };
 		this.conversion = s, this.conversionTimer = window.setTimeout(() => {
 			this.isConversionSlow = !0;
-		}, KM);
+		}, aN);
 		let { group: l, failure: u } = await this.elementsOf(t, n, r), d = await this.isFreeToAsk(i, o);
 		if (this.conversion !== s || (this.endConversion(), !this.isBeingEdited(n.id))) return;
 		let f = this.isStillAsked(n, a);
@@ -36642,11 +36985,12 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
       ></ods-settings>
     `;
 	}
-	layoutStyle() {
-		return V({
+	get layoutSizes() {
+		return {
 			"--toolbox-width": this.leftCollapsed ? "48px" : "255px",
-			"--inspector-width": this.rightCollapsed ? "48px" : `${this.inspectorWidth}px`
-		});
+			"--inspector-width": this.rightCollapsed ? "48px" : `${this.inspectorWidth}px`,
+			"--selection-bar-room": this.hasSelectionBar ? "48px" : "0px"
+		};
 	}
 	renderLibrary(e) {
 		return P`
@@ -36754,6 +37098,28 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
       ></ods-inspector>
     `;
 	}
+	get selectionLabel() {
+		let { selectedItems: e, selectedItem: t, current: n } = this;
+		if (e.length > 1) return k.inspector.selectedElements(e.length);
+		if (t) return t.name;
+		if (!n?.layout) return "";
+		let r = Ny(n.layout, this.selectedRegionId);
+		return k.basic.region(r);
+	}
+	renderSelectionBar() {
+		if (!this.hasSelectionBar) return F;
+		let e = this.selection.length === 0;
+		return P`
+      <ods-selection-bar
+        slot="selection"
+        .label=${this.selectionLabel}
+        .context=${this.commandContext()}
+        .panel=${e ? "widgets" : "properties"}
+        .isEmptyRegion=${e}
+        @region-select=${this.onRegionSelect}
+      ></ods-selection-bar>
+    `;
+	}
 	renderDialogs() {
 		return P`
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
@@ -36765,11 +37131,14 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		return P`
       <ods-panel-sheet
         class="layout"
-        style=${this.layoutStyle()}
+        style=${V(this.layoutSizes)}
         .narrow=${this.studioWidth.isNarrow}
         .tabs=${this.panelTabs}
         .open=${this.openPanel}
+        .height=${this.sheetHeight}
         @panel-open=${this.onPanelOpen}
+        @panel-height-change=${this.onPanelHeightChange}
+        @canvas-room-change=${this.onCanvasRoomChange}
         @item-select=${this.onItemSelect}
         @selection-change=${this.onSelectionChange}
         @group-enter=${this.onGroupEnter}
@@ -36779,7 +37148,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
         @command=${this.onCommand}
       >
         ${this.renderLibrary(!1)} ${this.renderCanvas(e)}
-        ${this.renderInspector(e)}
+        ${this.renderInspector(e)} ${this.renderSelectionBar()}
       </ods-panel-sheet>
       ${this.renderDialogs()}
     `;
@@ -36817,17 +37186,20 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		return P`
       <ods-panel-sheet
         class="layout basic"
-        style=${this.layoutStyle()}
+        style=${V(this.layoutSizes)}
         .narrow=${this.studioWidth.isNarrow}
         .tabs=${this.panelTabs}
         .open=${this.openPanel}
+        .height=${this.sheetHeight}
         @panel-open=${this.onPanelOpen}
+        @panel-height-change=${this.onPanelHeightChange}
+        @canvas-room-change=${this.onCanvasRoomChange}
         @item-select=${this.onItemSelect}
         @selection-change=${this.onSelectionChange}
         @command=${this.onCommand}
       >
         ${this.renderBasicLeft(e)} ${this.renderCanvas(e)}
-        ${this.renderInspector(e)}
+        ${this.renderInspector(e)} ${this.renderSelectionBar()}
       </ods-panel-sheet>
       ${this.renderDialogs()}
     `;
@@ -36968,7 +37340,7 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 	renderNarrowWarning() {
 		if (this.view !== "design" || !this.studioWidth.isNarrow) return F;
 		let e = (this.preview?.warnings ?? []).filter((e) => !this.closedWarnings.includes(Aw(e))), [t] = e;
-		return t ? P`
+		return !t || this.hintPlace?.isOverSheet ? F : P`
       <div class="hint narrow-warning">
         <ha-alert
           alert-type="warning"
@@ -36980,17 +37352,31 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
           </div>
         </ha-alert>
       </div>
-    ` : F;
+    `;
+	}
+	get hintPlace() {
+		if (!(!this.studioWidth.isNarrow || this.view !== "design")) return this.canvasRoom && KM(this.canvasRoom, this.hasSelectionBar);
+	}
+	get hintPlaceStyle() {
+		let e = this.hintPlace;
+		if (!e) return {};
+		let { bottom: t, maxHeight: n } = e;
+		return {
+			bottom: `${t}px`,
+			"max-height": `${n}px`
+		};
 	}
 	renderHints() {
-		let { isNarrow: e } = this.studioWidth, t = e && this.view === "design";
+		let { isNarrow: e } = this.studioWidth;
 		return P`
       <div class=${Om({
 			hints: !0,
 			narrow: e,
-			"over-bar": t,
-			"over-sheet": t && this.openPanel !== void 0
-		})} style=${this.layoutStyle()}>
+			"over-bar": e && this.view === "design"
+		})} style=${V({
+			...this.layoutSizes,
+			...this.hintPlaceStyle
+		})}>
         <ods-delivery-status
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
@@ -37068,6 +37454,6 @@ var IM = (e, t) => d(e.items, t).map((e) => e.id), LM = "opendisplay_studio.clip
 		return this.view === "dashboards" || !e ? this.renderGallery() : this.renderEditor(e);
 	}
 };
-K([R({ attribute: !1 })], $.prototype, "hass", void 0), K([z()], $.prototype, "dashboards", void 0), K([z()], $.prototype, "brokenDashboards", void 0), K([z()], $.prototype, "view", void 0), K([z()], $.prototype, "closedWarnings", void 0), K([z()], $.prototype, "widgets", void 0), K([z()], $.prototype, "widgetErrors", void 0), K([z()], $.prototype, "notice", void 0), K([z()], $.prototype, "sending", void 0), K([z()], $.prototype, "sent", void 0), K([z()], $.prototype, "severalGotId", void 0), K([z()], $.prototype, "sendChoice", void 0), K([z()], $.prototype, "importing", void 0), K([z()], $.prototype, "yamlDraft", void 0), K([z()], $.prototype, "yamlProblem", void 0), K([z()], $.prototype, "applyingYaml", void 0), K([z()], $.prototype, "leavingYaml", void 0), K([z()], $.prototype, "primitives", void 0), K([z()], $.prototype, "current", void 0), K([z()], $.prototype, "selection", void 0), K([z()], $.prototype, "enteredGroupId", void 0), K([z()], $.prototype, "menu", void 0), K([z()], $.prototype, "shortcutsOpen", void 0), K([z()], $.prototype, "renameRequestId", void 0), K([z()], $.prototype, "preview", void 0), K([z()], $.prototype, "loading", void 0), K([z()], $.prototype, "saving", void 0), K([z()], $.prototype, "dirty", void 0), K([z()], $.prototype, "conflict", void 0), K([z()], $.prototype, "conflictError", void 0), K([z()], $.prototype, "error", void 0), K([z()], $.prototype, "galleryFailure", void 0), K([z()], $.prototype, "draggingCatalog", void 0), K([z()], $.prototype, "undoCount", void 0), K([z()], $.prototype, "redoCount", void 0), K([z()], $.prototype, "pendingDeleteIds", void 0), K([z()], $.prototype, "pendingLayout", void 0), K([z()], $.prototype, "pendingLayoutChoice", void 0), K([z()], $.prototype, "pendingSettings", void 0), K([z()], $.prototype, "pendingConversion", void 0), K([z()], $.prototype, "isConversionSlow", void 0), K([z()], $.prototype, "refusal", void 0), K([z()], $.prototype, "layoutNote", void 0), K([z()], $.prototype, "leftCollapsed", void 0), K([z()], $.prototype, "rightCollapsed", void 0), K([z()], $.prototype, "inspectorWidth", void 0), K([z()], $.prototype, "snapEnabled", void 0), K([z()], $.prototype, "alignTo", void 0), K([z()], $.prototype, "viewport", void 0), K([z()], $.prototype, "openPanel", void 0), K([z()], $.prototype, "newDashboardOpen", void 0), K([z()], $.prototype, "newDashboard", void 0), K([z()], $.prototype, "newStarter", void 0), K([z()], $.prototype, "settingsDialog", void 0), K([z()], $.prototype, "triedDashboard", void 0), K([z()], $.prototype, "displayDevices", void 0), K([z()], $.prototype, "unavailableDisplays", void 0), K([z()], $.prototype, "uploadSettings", void 0), K([z()], $.prototype, "knownDisplays", void 0), K([z()], $.prototype, "guideNews", void 0), K([z()], $.prototype, "dashboardDialog", void 0), K([z()], $.prototype, "dashboardDraft", void 0), K([z()], $.prototype, "deleting", void 0), K([z()], $.prototype, "versionsOf", void 0), K([z()], $.prototype, "versionsNotice", void 0), K([z()], $.prototype, "versionsLostOf", void 0), K([z()], $.prototype, "versionsError", void 0), K([z()], $.prototype, "dashboardLanguages", void 0), K([z()], $.prototype, "layoutLimits", void 0), K([z()], $.prototype, "layoutFrames", void 0), K([z()], $.prototype, "layoutDraft", void 0), K([z()], $.prototype, "basicStep", void 0), K([z()], $.prototype, "selectedRegionId", void 0), K([z()], $.prototype, "moveMessage", void 0), K([B("ods-canvas")], $.prototype, "canvas", void 0), K([B("ods-gallery")], $.prototype, "gallery", void 0), K([B("ods-header")], $.prototype, "header", void 0), K([B(".shell")], $.prototype, "editor", void 0), K([B("ods-inspector")], $.prototype, "inspector", void 0), K([B("ods-library")], $.prototype, "library", void 0), K([B("ods-panel-sheet")], $.prototype, "panelSheet", void 0), K([B("[slot=start]")], $.prototype, "startPanel", void 0), $ = K([L("ods-app")], $);
+K([R({ attribute: !1 })], $.prototype, "hass", void 0), K([z()], $.prototype, "dashboards", void 0), K([z()], $.prototype, "brokenDashboards", void 0), K([z()], $.prototype, "view", void 0), K([z()], $.prototype, "closedWarnings", void 0), K([z()], $.prototype, "widgets", void 0), K([z()], $.prototype, "widgetErrors", void 0), K([z()], $.prototype, "notice", void 0), K([z()], $.prototype, "sending", void 0), K([z()], $.prototype, "sent", void 0), K([z()], $.prototype, "severalGotId", void 0), K([z()], $.prototype, "sendChoice", void 0), K([z()], $.prototype, "importing", void 0), K([z()], $.prototype, "yamlDraft", void 0), K([z()], $.prototype, "yamlProblem", void 0), K([z()], $.prototype, "applyingYaml", void 0), K([z()], $.prototype, "leavingYaml", void 0), K([z()], $.prototype, "primitives", void 0), K([z()], $.prototype, "current", void 0), K([z()], $.prototype, "selection", void 0), K([z()], $.prototype, "enteredGroupId", void 0), K([z()], $.prototype, "menu", void 0), K([z()], $.prototype, "shortcutsOpen", void 0), K([z()], $.prototype, "renameRequestId", void 0), K([z()], $.prototype, "preview", void 0), K([z()], $.prototype, "loading", void 0), K([z()], $.prototype, "saving", void 0), K([z()], $.prototype, "dirty", void 0), K([z()], $.prototype, "conflict", void 0), K([z()], $.prototype, "conflictError", void 0), K([z()], $.prototype, "error", void 0), K([z()], $.prototype, "galleryFailure", void 0), K([z()], $.prototype, "draggingCatalog", void 0), K([z()], $.prototype, "undoCount", void 0), K([z()], $.prototype, "redoCount", void 0), K([z()], $.prototype, "pendingDeleteIds", void 0), K([z()], $.prototype, "pendingLayout", void 0), K([z()], $.prototype, "pendingLayoutChoice", void 0), K([z()], $.prototype, "pendingSettings", void 0), K([z()], $.prototype, "pendingConversion", void 0), K([z()], $.prototype, "isConversionSlow", void 0), K([z()], $.prototype, "refusal", void 0), K([z()], $.prototype, "layoutNote", void 0), K([z()], $.prototype, "leftCollapsed", void 0), K([z()], $.prototype, "rightCollapsed", void 0), K([z()], $.prototype, "inspectorWidth", void 0), K([z()], $.prototype, "snapEnabled", void 0), K([z()], $.prototype, "alignTo", void 0), K([z()], $.prototype, "viewport", void 0), K([z()], $.prototype, "openPanel", void 0), K([z()], $.prototype, "sheetHeight", void 0), K([z()], $.prototype, "canvasRoom", void 0), K([z()], $.prototype, "newDashboardOpen", void 0), K([z()], $.prototype, "newDashboard", void 0), K([z()], $.prototype, "newStarter", void 0), K([z()], $.prototype, "settingsDialog", void 0), K([z()], $.prototype, "triedDashboard", void 0), K([z()], $.prototype, "displayDevices", void 0), K([z()], $.prototype, "unavailableDisplays", void 0), K([z()], $.prototype, "uploadSettings", void 0), K([z()], $.prototype, "knownDisplays", void 0), K([z()], $.prototype, "guideNews", void 0), K([z()], $.prototype, "dashboardDialog", void 0), K([z()], $.prototype, "dashboardDraft", void 0), K([z()], $.prototype, "deleting", void 0), K([z()], $.prototype, "versionsOf", void 0), K([z()], $.prototype, "versionsNotice", void 0), K([z()], $.prototype, "versionsLostOf", void 0), K([z()], $.prototype, "versionsError", void 0), K([z()], $.prototype, "dashboardLanguages", void 0), K([z()], $.prototype, "layoutLimits", void 0), K([z()], $.prototype, "layoutFrames", void 0), K([z()], $.prototype, "layoutDraft", void 0), K([z()], $.prototype, "basicStep", void 0), K([z()], $.prototype, "selectedRegionId", void 0), K([z()], $.prototype, "moveMessage", void 0), K([B("ods-canvas")], $.prototype, "canvas", void 0), K([B("ods-gallery")], $.prototype, "gallery", void 0), K([B("ods-header")], $.prototype, "header", void 0), K([B(".shell")], $.prototype, "editor", void 0), K([B("ods-inspector")], $.prototype, "inspector", void 0), K([B("ods-library")], $.prototype, "library", void 0), K([B("ods-panel-sheet")], $.prototype, "panelSheet", void 0), K([B("ods-selection-bar")], $.prototype, "selectionBar", void 0), K([B("[slot=start]")], $.prototype, "startPanel", void 0), $ = K([L("ods-app")], $);
 //#endregion
 export { $ as OdsApp };
