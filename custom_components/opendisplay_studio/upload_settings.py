@@ -16,7 +16,7 @@ from .const import DITHER_MODES, LOGGER, REFRESH_MODES
 from .devices import OPENDISPLAY_DOMAIN, UPLOAD_ACTION
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping
 
     from homeassistant.core import HomeAssistant
 
@@ -72,13 +72,19 @@ async def async_offered_choices(hass: HomeAssistant) -> dict[str, tuple[str, ...
 async def async_accepted_settings(
     hass: HomeAssistant, dashboard: dict[str, Any]
 ) -> dict[str, str]:
+    """Return the settings of a dashboard that the installed action can take."""
+    return await async_only_offered(hass, upload_settings(dashboard))
+
+
+async def async_only_offered(
+    hass: HomeAssistant, chosen: Mapping[str, str]
+) -> dict[str, str]:
     """
-    Return the settings of a dashboard that the installed action can take.
+    Return the data of the action without what the installed one does not offer.
 
     OpenDisplay refuses the whole upload for a value that it does not know. Without the
     value its own default applies, and an imported dashboard can still be sent.
     """
-    chosen = upload_settings(dashboard)
     if not chosen:
         return {}
     offered = await async_offered_settings(hass)

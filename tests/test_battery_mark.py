@@ -364,6 +364,31 @@ class TestSeveralDisplays:
         assert picture.getpixel((PLATE[0] + 4, 10)) == BLACK
 
 
+async def test_an_earlier_picture_is_sent_again_with_the_mark_that_it_had(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads, call: Call
+) -> None:
+    hall = add_display(hass, "Hall")
+    dashboard = await save(studio, deviceId=hall)
+    measure(hass, "Hall", 5)
+    await send(hass, dashboard["id"])
+    low = uploads.pictures[hall]
+    measure(hass, "Hall", 90)
+    await send(hass, dashboard["id"])
+    assert uploads.pictures[hall] != low
+    earlier = studio.send_log.sends(hall)[-1]
+    assert earlier.kept is not None
+
+    answer = await call(
+        "resend_picture",
+        device_id=hall,
+        send_id=earlier.id,
+        digest=earlier.kept.digest,
+    )
+
+    assert answer["success"], answer
+    assert uploads.pictures[hall] == low
+
+
 class TestWhenSomethingCannotBeDrawn:
     @pytest.mark.usefixtures("studio")
     async def test_the_mark_stays_beside_an_item_that_fails(

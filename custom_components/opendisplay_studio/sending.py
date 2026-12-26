@@ -21,11 +21,14 @@ from .devices import (
     Drawing,
     async_upload,
     display_name,
+    display_size,
     image_states,
     picture_key,
     png_digest,
 )
+from .kept_pictures import KeptPicture
 from .send_history import REASONS, Cause
+from .send_log import harmless
 from .send_rules import (
     SENDING_LIMIT,
     DisplayState,
@@ -35,7 +38,7 @@ from .send_rules import (
     decide,
     is_stuck,
 )
-from .upload_settings import async_accepted_settings
+from .upload_settings import async_accepted_settings, async_only_offered
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Iterator
@@ -45,7 +48,7 @@ if TYPE_CHECKING:
 
     from . import OpenDisplayStudioData
     from .delivery_record import Delivery
-    from .send_history import CauseKind, LoggedSend
+    from .send_history import LoggedSend
     from .send_rules import Origin
     from .sent_pictures import SentPictures, Upload
 
@@ -495,8 +498,14 @@ async def _async_send_due(
             request.asked,
         )
 
+    drawings = {
+        device_id: drawing_of(rendered[device_id].picture.png) for device_id in sends
+    }
+    # Before the first upload, so that also those that are stopped or fail have it.
     for device_id, send in sends.items():
-        drawing = drawing_of(rendered[device_id].picture.png)
+        _keep_picture(hass, send, drawings[device_id], dashboard)
+    for device_id, send in sends.items():
+        drawing = drawings[device_id]
         try:
             settled = (
                 None
@@ -525,6 +534,22 @@ async def _async_send_due(
     return next(iter(rendered.values()))
 
 
+@harmless
+def _keep_picture(
+    hass: HomeAssistant, send: LoggedSend, drawing: Drawing, dashboard: dict[str, Any]
+) -> None:
+    """Keep the picture of a dashboard as it is sent now, for another send of it."""
+    picture = KeptPicture(
+        drawing.png,
+        drawing.digest,
+        drawing.settings,
+        display_size(hass, send.device_id),
+        dashboard["display"]["rotation"],
+        send.at,
+    )
+    _studio(hass).kept_pictures.keep(send, picture)
+
+
 def _is_on_its_way(outcome: Outcome) -> bool:
     """Return whether a send did what it was asked for, as far as anybody knows."""
     return not isinstance(outcome, (HomeAssistantError, Replaced, Postponed, Paused))
@@ -541,32 +566,39 @@ def _note_served(
 async def async_send_picture(
     hass: HomeAssistant,
     device_id: str,
-    draw: Callable[[], Awaitable[bytes]],
-    context: Context,
-    cause: CauseKind,
-) -> None:
+    get_picture: Callable[[], Awaitable[KeptPicture]],
+    request: SendRequest,
+    dashboard: dict[str, str] | None = None,
+) -> SentDashboard:
     """
-    Draw and upload a picture that a person asked for, or raise what went wrong.
+    Upload a picture that is no dashboard as it is now, for a person.
 
-    It is not of a dashboard. It replaces what the display shows, so the next send of a
-    dashboard always goes out.
+    It replaces what the display shows, so the next send of a dashboard always goes out.
     A picture that was asked for later is never replaced.
-    `cause` tells the log what it was.
+    `dashboard` has the ID and the name of the one that an older picture is of.
     """
-    request = SendRequest("person", force=True, context=context, cause=Cause(cause))
+    shown = dashboard or {"id": "", "name": ""}
     with (
         _noted_sending(hass, [device_id], request.origin),
-        _logged(hass, [device_id], request) as sends,
+        _logged(hass, [device_id], request, shown["id"], shown["name"]) as sends,
     ):
         send = sends[device_id]
         number = _sent_pictures(hass).number_request()
-        png = await draw()
+        picture = await get_picture()
+        _studio(hass).kept_pictures.keep(send, picture)
         drawing = Drawing(
-            png, png_digest(png), {}, request=number, origin=request.origin
+            picture.png,
+            picture.digest,
+            await async_only_offered(hass, picture.settings),
+            # Without the ID of the dashboard: what an automation asked for with newer
+            # data must not be dropped, and the display does not count as up to date.
+            dashboard_name=shown["name"],
+            request=number,
+            origin=request.origin,
         )
         outcome = await _async_upload(hass, send, drawing, request, Shutdown(hass))
         _log_end(hass, send, outcome)
-        _delivery_of(outcome)
+    return SentDashboard(None, {device_id: outcome})
 
 
 async def _async_settled(

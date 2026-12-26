@@ -408,6 +408,11 @@ export const strings = {
         `${often}, last because ${why}`,
       entityChanged: (name: string): string => `${name} changed`,
       anEntityChanged: "an entity changed",
+      /** `time` is empty if nobody knows it. */
+      resent: (time: string): string =>
+        time
+          ? `somebody sent the picture of ${time} again`
+          : "somebody sent an earlier picture again",
       causes: {
         person: "somebody asked for it",
         orientation_card:
@@ -423,11 +428,12 @@ export const strings = {
         returned: "the display showed another picture before",
         retry: "the last try did not work",
         margins: "the margins of the display were changed",
-      } satisfies Record<Exclude<SendCause, "entity">, string>,
+      } satisfies Record<Exclude<SendCause, "entity" | "resent">, string>,
       failures: {
         dashboard_broken: "the dashboard is broken",
         dashboard_draft: "the dashboard is a draft",
         dashboard_unknown: "the dashboard was deleted",
+        display_changed: "the display needs a picture of another size now",
         display_failed: "OpenDisplay could not send the picture",
         display_size: "the dashboard has another size than the display",
         display_unavailable: "Home Assistant could not reach the display",

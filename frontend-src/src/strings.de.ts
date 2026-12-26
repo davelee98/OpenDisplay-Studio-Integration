@@ -405,6 +405,10 @@ export const german: StringsOverride = {
         `${often}, zuletzt, weil ${why}`,
       entityChanged: (name: string): string => `sich ${name} geändert hat`,
       anEntityChanged: "sich eine Entität geändert hat",
+      resent: (time: string): string =>
+        time
+          ? `jemand das Bild von ${time} erneut gesendet hat`
+          : "jemand ein früheres Bild erneut gesendet hat",
       causes: {
         person: "jemand das wollte",
         orientation_card: "jemand wissen wollte, wo beim Display oben ist",
@@ -426,6 +430,8 @@ export const german: StringsOverride = {
         dashboard_broken: "Das Dashboard ist defekt",
         dashboard_draft: "Das Dashboard ist ein Entwurf",
         dashboard_unknown: "Das Dashboard wurde gelöscht",
+        display_changed:
+          "Das Display braucht jetzt ein Bild in einer anderen Größe",
         display_failed: "OpenDisplay konnte das Bild nicht senden",
         display_size: "Das Dashboard hat eine andere Größe als das Display",
         display_unavailable:
