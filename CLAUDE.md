@@ -48,6 +48,8 @@ before relying on a library change. The branch name alone does not select a depe
 - **One change = one roadmap step.** Follow the order of the open phases in the roadmap, start a
   phase only when the phases it depends on are done, and tick the step in the same change.
 - **Test first.** No feature or fix without a test that fails before and passes after.
+- **Log known limits.** Append each limit or defect that is known and accepted to the end of
+  [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) in the same change. Do not read that file unless asked to.
 - **No Liquid, TRMNL, HTML or browser rendering.** Everything on a display is ODL drawn by
   `odl-renderer` in the backend.
 - **Say `dashboard`** for what the user designs, in UI text, code, file names, tests and docs.
