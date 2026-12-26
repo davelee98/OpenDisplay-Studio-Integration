@@ -24,7 +24,14 @@ from .test_display_data import with_strip
 from .test_display_entities import AUTOMATION
 from .test_paced_sends import at
 from .test_resend_picture import History
-from .test_running_rules import HOUR, QUIET, be_off, load_what_runs, store_what_runs
+from .test_running_rules import (
+    HOUR,
+    QUIET,
+    be_off,
+    load_what_runs,
+    store_what_runs,
+    what_ran,
+)
 from .test_send_dashboard import (
     HacsUploadError,
     add_display,
@@ -345,7 +352,7 @@ class TestAPressBeforeThat:
     ) -> None:
         await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
         wall.dashboards["X"] = await wall.kept.save("X")
-        await wall.add("L", HOUR)
+        await wall.add("L", 3 * HOUR)
         await wall.until(20)
         sleeping.asleep.add(wall.hall)
         sleeping.error = HacsUploadError("BLE timeout") if fails else None
@@ -353,14 +360,15 @@ class TestAPressBeforeThat:
         sleeping.error = None
         await wall.until(20.5)
         await wall.send("X")
-        await wall.until(25)
+        # Within an hour the same rule only lasts longer.
+        await wall.until(81)
         await wall.start("L")
-        await wall.until(30)
+        await wall.until(90)
         assert wall.times[-1] == (20.5, "X")
         sleeping.wake(wall.hall)
-        await wall.until(35)
+        await wall.until(95)
 
-        assert wall.times[-1] == (30, "L")
+        assert wall.times[-1] == (90, "L")
 
 
 class TestAPersonAsksAgain:
@@ -1029,7 +1037,7 @@ class TestAfterARestart:
         await wall.start("L")
         uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
         await wall.until(31)
-        assert await store_what_runs(wall) == {"displays": {}}
+        assert what_ran(await store_what_runs(wall)) == {}
         uploads.errors.clear()
         wall.times.clear()
         await self.restart(wall, problems)
@@ -1040,7 +1048,7 @@ class TestAfterARestart:
 
     @pytest.mark.usefixtures("uploads")
     async def test_home_assistant_crashed(self, wall: Wall, problems: Problems) -> None:
-        """What runs is stored soon, but the last sends only each 15 minutes."""
+        """The power failed right before the last sends were stored."""
         old = wall.studio.delivery_times._data()
         await wall.start("L")
         await wall.until(22)
@@ -1147,9 +1155,9 @@ class TestAfterARestart:
         await wall.until(22)
         await wall.send("X")
         await self.restart(wall, problems)
-        await wall.until(40)
+        await wall.until(81)
         await wall.start("G")
-        await wall.until(HOUR)
+        await wall.until(2 * HOUR)
 
         assert [name for _, name in wall.times] == ["N", "G", "X", "G"]
 

@@ -19,6 +19,8 @@ from .send_rules import OTHERS, OWN
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from homeassistant.core import Context
+
     from .delivery_record import Delivery
     from .send_history import Cause, LoggedSend
     from .what_runs import Running
@@ -48,7 +50,7 @@ class Showing:
             return True
         if self.request is not None:
             return self.request > running.asked
-        return self.sent_at is not None and self.sent_at > running.started_at
+        return self.sent_at is not None and self.sent_at > running.shown_since
 
 
 def showing(latest: Delivery | None, logged: LoggedSend | None) -> Showing:
@@ -93,6 +95,11 @@ class Change:
     # Whether a trigger has just fired. Nothing else goes out in the first minutes after
     # the start of Home Assistant.
     has_fired: bool = False
+    # The rule whose trigger asks for it, unless that was a press. It counts for the
+    # limit in `rule_limit.py`.
+    rule_id: str | None = None
+    # What the logbook of Home Assistant names as the origin.
+    context: Context | None = None
     # Which picture brings it, see `Delivery.generation`. None if there is none so far.
     brought_by: int | None = None
 

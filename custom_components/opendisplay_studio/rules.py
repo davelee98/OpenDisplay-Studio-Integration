@@ -65,6 +65,11 @@ class Rule:
     # Whether one without an end goes out before the shortest interval is over.
     is_urgent: bool
 
+    @property
+    def has_end(self) -> bool:
+        """Whether it shows its dashboard only for a while."""
+        return self.for_minutes is not None or self.until is not None
+
     def as_dict(self) -> dict[str, Any]:
         """Return it as it is stored and as the panel gets it."""
         return {

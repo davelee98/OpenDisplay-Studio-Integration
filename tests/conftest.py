@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio import (
     compiler,
     sending,
 )
+from custom_components.opendisplay_studio.armed_rules import ArmedRules
 from custom_components.opendisplay_studio.auto_refresh import AutoRefresh
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -110,6 +111,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         display_settings=DisplaySettingsStore(hass),
         pauses=Pauses(hass),
         running_rules=RunningRules(hass),
+        armed_rules=ArmedRules(hass),
         display_batteries=DisplayBatteries(hass),
         bluetooth_contacts=BluetoothContacts(hass),
         auto_refresh=AutoRefresh(hass),

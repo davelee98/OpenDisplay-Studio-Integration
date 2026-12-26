@@ -3,28 +3,38 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.trigger import (
     async_extract_devices,
     async_extract_entities,
+    async_initialize_triggers,
     async_validate_trigger_config,
 )
 
+from .const import DOMAIN
 from .rules import MAX_TRIGGERS, RuleRefusedError
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import CALLBACK_TYPE
 
 # How long Home Assistant has to check the triggers of a rule, which may load an
 # integration.
 CHECK_SECONDS: Final = 30
+# Entities whose state is the time at which somebody pressed them last.
+PRESSED_DOMAINS: Final = frozenset({"button", "event", "input_button"})
+# From 2026.8 on triggers can be armed right before Home Assistant tells of its start,
+# and one for the start hears that. Before, they were armed after it and told so.
+CAN_ARM_BEFORE_THE_START: Final = hasattr(HomeAssistant, "async_add_startup_job")
 
 
 async def async_checked(
@@ -35,23 +45,102 @@ async def async_checked(
 
     The given ones stay as they are, because they are what is stored.
     """
-    try:
-        # A list inside the list becomes part of it.
-        listed = cv.TRIGGER_SCHEMA(deepcopy(triggers))
-        async with asyncio.timeout(CHECK_SECONDS):
-            checked = await async_validate_trigger_config(hass, listed)
-    except TimeoutError as err:
-        message = f"Home Assistant did not answer within {CHECK_SECONDS} seconds"
-        raise _refused(message) from err
-    except Exception as err:
-        # The library that checks has changed, and an integration can raise anything.
-        raise _refused(str(err) or type(err).__name__) from err
+    checked = await async_validated(hass, triggers)
     if len(checked) > MAX_TRIGGERS:
         message = f"a rule can have at most {MAX_TRIGGERS} triggers"
         raise _refused(message)
     if not any(_is_on(trigger) for trigger in checked):
         raise _refused("a rule needs at least one trigger that is turned on")
     return checked
+
+
+async def async_validated(
+    hass: HomeAssistant, triggers: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Do the same, without the limits of a rule."""
+    try:
+        # A list inside the list becomes part of it.
+        listed = cv.TRIGGER_SCHEMA(deepcopy(triggers))
+        async with asyncio.timeout(CHECK_SECONDS):
+            return list(await async_validate_trigger_config(hass, listed))
+    except TimeoutError as err:
+        message = f"Home Assistant did not answer within {CHECK_SECONDS} seconds"
+        raise _refused(message) from err
+    except Exception as err:
+        # The library that checks has changed, and an integration can raise anything.
+        raise _refused(_words_of(err)) from err
+
+
+async def async_listen_to(
+    hass: HomeAssistant,
+    trigger: dict[str, Any],
+    action: Callable[..., None],
+    name: str,
+    *,
+    is_start: bool = False,
+) -> CALLBACK_TYPE:
+    """
+    Call `action` each time that a checked trigger fires, and return what stops this.
+
+    Raises `RuleRefusedError` if it does not work. One that is turned off never fires.
+    `name` is that of the rule, for what the trigger itself logs. `is_start` says that
+    Home Assistant has just started: before 2026.8 a trigger for that fires only then.
+    """
+    # Its variables are for the actions of an automation. Nobody would use them here,
+    # and a template in them that fails would be logged each time.
+    trigger = {key: value for key, value in trigger.items() if key != "variables"}
+    errors: list[str] = []
+
+    def note(level: int, message: str, exc_info: Any = None, **_options: Any) -> None:
+        if level >= logging.ERROR:
+            is_error = isinstance(exc_info, Exception)
+            errors.append(_words_of(exc_info) if is_error else message)
+
+    # From 2026.8 on it is deprecated, and the user would be told so.
+    options: dict[str, Any] = (
+        {} if CAN_ARM_BEFORE_THE_START else {"home_assistant_start": is_start}
+    )
+    try:
+        stop = await async_initialize_triggers(
+            hass, [trigger], action, DOMAIN, name, note, **options
+        )
+    except Exception as err:
+        raise _refused(_words_of(err)) from err
+    if errors:
+        raise _refused(errors[0])
+    return stop or _nothing_to_stop
+
+
+def _nothing_to_stop() -> None:
+    """Do nothing, because no trigger is turned on."""
+
+
+def press_in(variables: dict[str, Any]) -> Literal["pressed", "came_back"] | None:
+    """
+    Return whether somebody pressed a button or touched a display, if a trigger fired.
+
+    The state of such an entity is the time of the last press. It is the same again when
+    the entity comes back, and a trigger for any state fires then too. None if it was
+    something else.
+    """
+    fired = variables.get("trigger")
+    if not isinstance(fired, dict):
+        return None
+    entity_id = fired.get("entity_id")
+    if not isinstance(entity_id, str) or entity_id.split(".")[0] not in PRESSED_DOMAINS:
+        return None
+    before, now = fired.get("from_state"), fired.get("to_state")
+    if not isinstance(now, State):
+        # A trigger that tells of no state was made for a press.
+        return "came_back" if "to_state" in fired else "pressed"
+    if before is None or before.state in (STATE_UNAVAILABLE, now.state):
+        return "came_back"
+    is_away = now.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+    return "came_back" if is_away else "pressed"
+
+
+def _words_of(error: Exception) -> str:
+    return str(error) or type(error).__name__
 
 
 def _refused(message: str) -> RuleRefusedError:

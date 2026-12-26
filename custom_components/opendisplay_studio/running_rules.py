@@ -18,6 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
+from .delivery_record import as_moment
 from .devices import display_name
 from .due_changes import (
     Change,
@@ -30,12 +31,14 @@ from .due_changes import (
     showing,
 )
 from .listeners import Listeners
+from .rule_limit import RuleLimit
 from .rules import Rule
 from .send_checks import dashboard_problem
 from .send_history import Cause
 from .send_rules import OTHERS
 from .stored_file import SparingSave
 from .what_runs import (
+    YEARS,
     Running,
     Target,
     ends_at,
@@ -48,7 +51,7 @@ from .what_runs import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
-    from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
+    from homeassistant.core import CALLBACK_TYPE, Context, Event, HomeAssistant
 
     from . import OpenDisplayStudioData
     from .delivery_record import Delivery
@@ -60,6 +63,12 @@ RUNNING_VERSION: Final = 1
 # SD card.
 SAVE_DELAY: Final = timedelta(seconds=1)
 SAVE_INTERVAL: Final = timedelta(minutes=1)
+# A rule whose dashboard is shown and that fires again so soon only lasts longer.
+AGAIN_TIME: Final = timedelta(hours=1)
+# A touch is told many times a second. Of those only the first one draws anew.
+PRESS_TIME: Final = timedelta(seconds=10)
+# A timer may be late, so a fixed time counts as missed until this has passed.
+LATENESS: Final = timedelta(seconds=2)
 
 
 class RunningRules:
@@ -86,6 +95,16 @@ class RunningRules:
         self._changes: dict[str, Change] = {}
         # What each display should show, as of the last look.
         self._targets: dict[str, Target | None] = {}
+        # Up to when no start was missed on a display, and where that is now, because
+        # Studio listens to all triggers there.
+        self._checked_at: dict[str, datetime] = {}
+        self._watched: set[str] = set()
+        # When Studio last began to draw for a display, and the last change it drew.
+        self._drawn_at: dict[str, datetime] = {}
+        self._drawn_change: dict[str, int] = {}
+        # Which dashboard of Studio got to a display last.
+        self._arrived: dict[str, str] = {}
+        self.limit = RuleLimit(hass)
         self._listeners = Listeners[str]("Could not tell which rule runs")
         self._stops: list[CALLBACK_TYPE] = []
         self._cancel_timer: CALLBACK_TYPE | None = None
@@ -145,6 +164,10 @@ class RunningRules:
         readable = tuple(one for one in running if one is not None)
         if readable:
             self._running[device_id] = readable
+        text = entry.get("checkedAt") if isinstance(entry, dict) else None
+        checked_at = as_moment(text) if isinstance(text, str) else None
+        if checked_at is not None and checked_at.year in YEARS:
+            self._checked_at[device_id] = checked_at
         return len(readable) == len(running)
 
     @callback
@@ -172,6 +195,7 @@ class RunningRules:
             stop()
         self._stops = []
         self._stop_timer()
+        self.limit.close()
         self._targets.clear()
         self._changes.clear()
 
@@ -179,6 +203,29 @@ class RunningRules:
     def is_open(self) -> bool:
         """Whether rules can start."""
         return bool(self._stops)
+
+    def checked_at(self, owner: str) -> datetime | None:
+        """
+        Return up to when no start of a rule was missed. None if nobody knows.
+
+        A fixed time after that has to be made up for.
+        """
+        if owner in self._watched:
+            return dt_util.utcnow() - LATENESS
+        return self._checked_at.get(owner)
+
+    @callback
+    def note_watched(self, owner: str, *, is_watched: bool) -> None:
+        """Note whether Studio listens to all triggers of a display now."""
+        if is_watched == (owner in self._watched):
+            return
+        if is_watched:
+            self._watched.add(owner)
+        else:
+            self._checked_at[owner] = dt_util.utcnow() - LATENESS
+            self._watched.remove(owner)
+        if self._rules_of(owner):
+            self._plan_save()
 
     def _find_rule(self, owner: str, rule_id: str) -> Rule | None:
         """Return a rule that can run."""
@@ -255,12 +302,17 @@ class RunningRules:
         at: datetime | None = None,
         *,
         is_press: bool = False,
+        context: Context | None = None,
     ) -> bool:
         """
         Start a rule, or count it again from now if it runs already.
 
         With `at` it was missed while Studio did not run, and counts from then. Returns
         whether it asks for a picture, and false too if it cannot run or is over.
+
+        One that is shown and fires again within an hour only lasts longer, unless
+        somebody pressed a button. So a trigger that fires all the time leaves alone
+        what a person sent meanwhile.
         """
         rule = self._find_rule(owner, rule_id)
         if not self.is_open or rule is None or display_name(self._hass, owner) is None:
@@ -268,12 +320,24 @@ class RunningRules:
         # What is over by now ends first, also if its timer comes later.
         self.look_again(owner)
         now = dt_util.utcnow()
+        last = next(
+            (one for one in self._running.get(owner, ()) if one.rule_id == rule_id),
+            None,
+        )
+        if at is not None:
+            if last is not None and last.started_at >= at:
+                return False
+        elif not is_press:
+            if self._goes_on(owner, last, now):
+                return False
+            if self.limit.ignores((owner, rule_id), rule.name):
+                return False
         new = Running(rule_id, now if at is None else min(at, now))
         if not self._not_over(owner, (new,)):
             return False
         asked = self._number()
         new = replace(new, asked=asked)
-        is_hurried = is_press or rule.is_urgent or _has_end(rule)
+        is_hurried = is_press or rule.is_urgent or rule.has_end
         wanted = Change(
             asked,
             "at_once" if is_hurried else "paced",
@@ -281,6 +345,8 @@ class RunningRules:
             since=asked,
             is_press=is_press,
             has_fired=at is None,
+            rule_id=None if is_press else rule_id,
+            context=context,
         )
         shown, was_waiting = self._targets.get(owner), owner in self._changes
         self._look(owner, started=(new, wanted))
@@ -289,6 +355,27 @@ class RunningRules:
         target = self._targets.get(owner)
         is_another = (shown and shown.dashboard_id) != (target and target.dashboard_id)
         return owner in self._changes and (is_another or not was_waiting)
+
+    def _goes_on(self, owner: str, last: Running | None, now: datetime) -> bool:
+        """Let a rule last longer that is shown already. Return false if it is not."""
+        shown = self._targets.get(owner)
+        if last is None or shown is None or shown.running is None:
+            return False
+        is_shown = shown.running.rule_id == last.rule_id
+        if not is_shown or now - last.started_at >= AGAIN_TIME:
+            return False
+        self._running[owner] = with_started(
+            self._running[owner],
+            last.lasting_from(now),
+            lambda one: self._find_rule(owner, one),
+        )
+        change = self._changes.get(owner)
+        if change is not None:
+            self._changes[owner] = replace(change, has_fired=True)
+        self._plan_look()
+        self._plan_save()
+        self._listeners.tell(owner)
+        return True
 
     @callback
     def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
@@ -324,6 +411,7 @@ class RunningRules:
         owner = event.data["device_id"]
         self._targets.pop(owner, None)
         self._changes.pop(owner, None)
+        self._checked_at.pop(owner, None)
         if self._running.pop(owner, None):
             self._plan_save()
 
@@ -390,12 +478,35 @@ class RunningRules:
         self._set_change(device_id, change)
 
     @callback
+    def note_drawing(self, device_id: str, change: Change | None) -> None:
+        """
+        Note that Studio begins to draw for a display, and what for.
+
+        A change counts for the limit of its rule only now, and once: of many starts in
+        a row most are never drawn.
+        """
+        self._drawn_at[device_id] = dt_util.utcnow()
+        if change is None or change.number == self._drawn_change.get(device_id):
+            return
+        self._drawn_change[device_id] = change.number
+        if change.rule_id is not None:
+            self.limit.note_change((device_id, change.rule_id))
+
+    @callback
     def _note_delivery(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001
         device_id = delivery.device_id
         change = self._changes.get(device_id)
         if change is not None:
             latest = self._latest(device_id)
             self._set_change(device_id, after_news(change, delivery, latest))
+        if (
+            delivery.counts_from is not None
+            and delivery.dashboard_id != self._arrived.get(device_id)
+            and self._rules_of(device_id)
+        ):
+            self._arrived[device_id] = delivery.dashboard_id
+            # Without it nobody would know after a power failure what is there.
+            self._studio.delivery_times.save_soon()
 
     def _as_paused(self, device_id: str, change: Change) -> Change:
         is_paused = self._studio.pauses.current(device_id) is not None
@@ -469,7 +580,11 @@ class RunningRules:
             # The user chose another one. It is refreshed like any other, unless the
             # display may still show what is over.
             chosen = change and replace(
-                change, number=self._number(), cause=Cause("chosen"), brought_by=None
+                change,
+                number=self._number(),
+                cause=Cause("chosen"),
+                brought_by=None,
+                rule_id=None,
             )
             return chosen and new_change(
                 chosen, target.dashboard_id, self._latest(device_id)
@@ -566,8 +681,15 @@ class RunningRules:
             latest is not None and latest.origin in OTHERS and not latest.has_failed
         )
         if not is_on_its_way and not self._showing(device_id).is_of_others:
-            return None
+            # Somebody who presses its button again wants the data of now.
+            is_wanted = wanted.is_press and not self._was_just_drawn(device_id)
+            return wanted if is_wanted else None
         return new_change(wanted, target.dashboard_id, latest)
+
+    def _was_just_drawn(self, device_id: str) -> bool:
+        drawn_at = self._drawn_at.get(device_id)
+        # The clock may have gone back meanwhile.
+        return drawn_at is not None and abs(dt_util.utcnow() - drawn_at) < PRESS_TIME
 
     def _change_to(self, target: Target) -> Change:
         """
@@ -576,7 +698,7 @@ class RunningRules:
         It is as fast as the start of its rule was, and as new as that.
         """
         running, rule = target.running, target.rule
-        is_hurried = rule is not None and (rule.is_urgent or _has_end(rule))
+        is_hurried = rule is not None and (rule.is_urgent or rule.has_end)
         cause = Cause("rule", rule.name if rule else None)
         pace: Pace = "at_once" if is_hurried else "paced"
         since = running.asked if running else 0
@@ -604,7 +726,7 @@ class RunningRules:
         latest = self._latest(device_id)
         change = replace(self._change_to(target), is_return=bool(over))
         if target.rule is not None:
-            if _has_end(target.rule):
+            if target.rule.has_end:
                 # It would be over before a refresh may go, so it is sent once more.
                 change = replace(change, cause=Cause("start"))
             elif self._is_there(device_id, target):
@@ -634,7 +756,7 @@ class RunningRules:
             for rule in self._rules_of(device_id)
             if (rule.dashboard_id or normal_id) == dashboard_id
         ]
-        if target.rule is not None and not any(_has_end(rule) for rule in rules):
+        if target.rule is not None and not any(rule.has_end for rule in rules):
             return False
         if causes & {"rule", "chosen"}:
             # One that was chosen was the normal one, perhaps also that of a rule.
@@ -731,7 +853,7 @@ class RunningRules:
         stored = self._stored.get("displays", {})
         entries = {
             device_id: self._entry(device_id, stored.get(device_id))
-            for device_id in {**stored, **self._running}
+            for device_id in {**stored, **self._running, **self._studio.schedules.all()}
             if devices.async_get(device_id) is not None
         }
         displays = {device_id: entry for device_id, entry in entries.items() if entry}
@@ -739,7 +861,12 @@ class RunningRules:
 
     def _entry(self, device_id: str, stored: object) -> dict[str, Any]:
         """Return the entry of a display. What Studio does not know in it stays."""
-        known = stored if isinstance(stored, dict) else {}
+        known = dict(stored) if isinstance(stored, dict) else {}
+        checked_at = self.checked_at(device_id)
+        if not self._rules_of(device_id):
+            known.pop("checkedAt", None)
+        elif checked_at is not None:
+            known["checkedAt"] = checked_at.isoformat()
         more = {key: value for key, value in known.items() if key != "running"}
         values = known.get("running")
         unknown = [
@@ -756,7 +883,3 @@ class RunningRules:
 def _is_of_newer_studio(value: object) -> bool:
     """Return whether something else runs than a rule."""
     return isinstance(value, dict) and value.get("kind", "rule") != "rule"
-
-
-def _has_end(rule: Rule) -> bool:
-    return rule.for_minutes is not None or rule.until is not None

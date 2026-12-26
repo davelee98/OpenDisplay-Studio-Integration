@@ -41,8 +41,9 @@ class RuleChecks:
         """Know nothing of any trigger."""
         self._hass = hass
         self._tell = tell
-        # The checked triggers beside those they were made from, None for refused ones.
-        self._checked: dict[RuleKey, tuple[Triggers, Triggers | None]] = {}
+        # The checked triggers beside those they were made from, or why Home Assistant
+        # refused them.
+        self._checked: dict[RuleKey, tuple[Triggers, Triggers | str]] = {}
         self._entities: set[str] = set()
         self._task: Task[None] | None = None
         self._is_outdated = False
@@ -78,7 +79,12 @@ class RuleChecks:
                 key: (rule.triggers, triggers)
                 for (key, rule), triggers in zip(rules.items(), checked, strict=True)
             }
-            self._entities = set().union(*map(used_entities, filter(None, checked)))
+            self._entities = {
+                entity_id
+                for triggers in checked
+                if not isinstance(triggers, str)
+                for entity_id in used_entities(triggers)
+            }
             self._tell()
 
     def _rules(self) -> Iterator[tuple[RuleKey, Rule]]:
@@ -87,11 +93,11 @@ class RuleChecks:
                 if isinstance(rule, Rule):
                     yield (device_id, rule.id), rule
 
-    async def _async_checked(self, rule: Rule) -> Triggers | None:
+    async def _async_checked(self, rule: Rule) -> Triggers | str:
         try:
             return await async_checked(self._hass, rule.triggers)
-        except RuleRefusedError:
-            return None
+        except RuleRefusedError as err:
+            return str(err)
 
     @callback
     def is_coming_or_going(self, event: EventStateChangedData) -> bool:
@@ -108,23 +114,38 @@ class RuleChecks:
     def _describe(self, device_id: str, rule: Rule | DamagedRule) -> dict[str, Any]:
         if isinstance(rule, DamagedRule):
             return {"id": rule.id, "name": rule.name, "problem": "invalid_rule"}
-        problem = self._trigger_problem(device_id, rule) or self._dashboard_problem(
-            device_id, rule
-        )
-        return {**rule.as_dict(), **({"problem": problem} if problem else {})}
+        told = self._trigger_problem(device_id, rule)
+        if not told and (problem := self._dashboard_problem(device_id, rule)):
+            told = {"problem": problem}
+        return {**rule.as_dict(), **(told or self._limit_problem(device_id, rule))}
 
-    def _trigger_problem(self, device_id: str, rule: Rule) -> str | None:
-        triggers, checked = self._checked.get((device_id, rule.id), (None, None))
-        if triggers != rule.triggers:
-            return None
-        if checked is None:
-            is_missing = names_something_missing(self._hass, rule.triggers)
-            return "trigger_missing" if is_missing else "invalid_trigger"
+    def _limit_problem(self, device_id: str, rule: Rule) -> dict[str, str]:
+        """Return until when a rule is ignored that changed its display too often."""
+        until = self._studio.running_rules.limit.ignored_until((device_id, rule.id))
+        if until is None:
+            return {}
+        return {"problem": "too_often", "ignoredUntil": until.isoformat()}
+
+    def _trigger_problem(self, device_id: str, rule: Rule) -> dict[str, str]:
+        """Return what is wrong with the triggers, in Home Assistant's words if any."""
+        triggers, checked = self._checked.get((device_id, rule.id), (None, []))
+        # One that is right may still not work.
+        words = self._studio.armed_rules.problem(device_id, rule.id)
+        if triggers == rule.triggers:
+            if self._is_missing(rule, checked):
+                return {"problem": "trigger_missing"}
+            if isinstance(checked, str):
+                words = checked
+        return {"problem": "invalid_trigger", "problemText": words} if words else {}
+
+    def _is_missing(self, rule: Rule, checked: Triggers | str) -> bool:
+        """Return whether a trigger uses an entity or a device that is gone."""
+        if isinstance(checked, str):
+            return names_something_missing(self._hass, rule.triggers)
         if self._hass.state is not CoreState.running:
             # Many entities come late. While it still starts, `is_running` is true.
-            return None
-        is_missing = uses_something_missing(self._hass, checked)
-        return "trigger_missing" if is_missing else None
+            return False
+        return uses_something_missing(self._hass, checked)
 
     def _dashboard_problem(self, device_id: str, rule: Rule) -> str | None:
         if rule.dashboard_id is None:
