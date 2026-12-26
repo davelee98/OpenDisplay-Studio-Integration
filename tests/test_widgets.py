@@ -25,6 +25,10 @@ from custom_components.opendisplay_studio.dashboards import (
     validate_dashboard,
 )
 from custom_components.opendisplay_studio.group_templates import GroupTemplates
+from custom_components.opendisplay_studio.strangers_text import (
+    MAX_DESCRIPTION_SHOWN,
+    MAX_NAME_SHOWN,
+)
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widget_reload import (
     WidgetReloads,
@@ -425,6 +429,58 @@ class TestLoading:
         definitions = {item["id"]: item for item in registry.definitions("en")}
         assert definitions["pictured"]["preview"].startswith("data:image/png;base64,")
         assert definitions["plain"]["preview"] is None
+
+    def test_texts_of_a_stranger_are_shown_as_in_the_review(
+        self, tmp_path: Path
+    ) -> None:
+        manifest = HELLO_MANIFEST.format(widget_id="loud")
+        manifest = manifest.replace("name: Hello", f"name: {'Wash ' * 400}")
+        manifest = manifest.replace("Says hello.", "word " * 3000)
+        directory = package(
+            tmp_path,
+            "loud",
+            f'{manifest}author: "Jane\\u202E Doe{" and me" * 50}"\n',
+            HELLO_RENDERER.format(greeting="Hi"),
+        )
+        for language, texts in {
+            "de": {"name": "Uhr\u202e " * 100, "description": "Wort\n" * 500},
+            "fr": {"name": "\u200b", "description": 7},
+        }.items():
+            (directory / "translations" / f"{language}.json").write_text(
+                json.dumps(texts), encoding="utf-8"
+            )
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        def shown(language: str) -> dict[str, Any]:
+            definitions = registry.definitions(language)
+            return next(entry for entry in definitions if entry["id"] == "loud")
+
+        english = shown("en")
+        german = shown("de")
+        assert len(english["name"]) == MAX_NAME_SHOWN
+        assert len(english["description"]) == MAX_DESCRIPTION_SHOWN
+        assert english["author"].startswith("Jane Doe and me")
+        assert len(english["author"]) == MAX_NAME_SHOWN
+        assert german["name"] == ("Uhr " * 25)[:99] + "…"
+        assert german["description"].startswith("Wort Wort")
+        assert len(german["description"]) == MAX_DESCRIPTION_SHOWN
+        # A name that shows nothing would leave a card without one.
+        assert shown("fr")["name"] == "loud"
+        assert shown("fr")["description"] == "7"
+
+    def test_built_in_texts_are_shown_as_they_are(self) -> None:
+        for widget_id in DEFAULT_REGISTRY.widget_types:
+            found = DEFAULT_REGISTRY.package(widget_id)
+            for language, texts in found.translations.items():
+                shown = next(
+                    entry
+                    for entry in DEFAULT_REGISTRY.definitions(language)
+                    if entry["id"] == widget_id
+                )
+                for key in ("name", "description"):
+                    english = found.translations["en"].get(key, found.manifest[key])
+                    assert shown[key] == texts.get(key, english)
+                assert shown["author"] == found.manifest["author"]
 
     def test_a_package_may_say_a_shared_word_its_own_way(self, tmp_path: Path) -> None:
         directory = package(

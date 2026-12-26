@@ -1,0 +1,215 @@
+import {
+  codeFrom,
+  detailsOf,
+  isUnanswered,
+  messageFrom,
+} from "./error-message";
+import type { GuideNews } from "./guide-session";
+import { pathOf } from "./installed-packages";
+import type { NamedSentence } from "./named-sentence";
+import { strings } from "./strings";
+import type { InstalledCatalog, PackageReview, WidgetCatalog } from "./types";
+
+/** What became of a package, until the user closes it. */
+export interface PackageResult {
+  type: GuideNews["type"];
+  text: NamedSentence;
+  /** Of the package, or of the file if nobody could read it. */
+  name: string;
+  details: string[];
+  /** In the words of the backend, which may quote the package. */
+  reason?: string;
+  /** What the change took away, by what it is. */
+  losses?: Array<{ label: string; names: string[] }>;
+}
+
+export type PackageAction = "install" | "remove";
+/** The lists that a change of the packages is compared with. */
+export type PackageLists = Pick<
+  WidgetCatalog,
+  "brokenDashboards" | "widgetErrors"
+>;
+
+const texts = () => strings.settings.widgets.packages;
+
+/** Their reason tells the user more than the sentence of the panel. */
+const HAS_REASON = new Set([
+  "invalid_package",
+  "package_too_large",
+  "several_packages",
+  "needs_newer_studio",
+  "load_failed",
+  "write_failed",
+]);
+
+const reasonOf = (error: unknown): string =>
+  messageFrom(error, texts().noAnswer);
+
+/** The refusal of a file or a change. Nothing happened. */
+const refused = (
+  text: NamedSentence,
+  name: string,
+  error: unknown
+): PackageResult => {
+  const code = codeFrom(error) ?? "";
+  const known = texts().errors[code];
+  if (known === undefined) {
+    return { type: "error", text, name, details: [], reason: reasonOf(error) };
+  }
+  const result: PackageResult = { type: "error", text, name, details: [known] };
+  return HAS_REASON.has(code) ? { ...result, reason: reasonOf(error) } : result;
+};
+
+/** A file that is refused before anybody asks the backend. */
+export const wrongFile = (
+  text: NamedSentence,
+  name: string,
+  details: string[] = []
+): PackageResult => ({ type: "error", text, name, details });
+
+export const notReviewed = (fileName: string, error: unknown): PackageResult =>
+  isUnanswered(error)
+    ? wrongFile(texts().notAdded, fileName, [texts().noAnswer])
+    : refused(texts().notAdded, fileName, error);
+
+/** It is done, but the widgets from before are still there. */
+const notReloaded = (
+  text: NamedSentence,
+  name: string,
+  error: unknown
+): PackageResult => {
+  const values = detailsOf(error);
+  const folder = values.get("folder") ?? "";
+  const seconds = values.get("seconds");
+  const result: PackageResult = { type: "warning", text, name, details: [] };
+  if (seconds !== undefined) {
+    return {
+      ...result,
+      details: [texts().hangs(folder, seconds, pathOf(folder))],
+    };
+  }
+  const reason = values.get("reason");
+  return reason === undefined
+    ? { ...result, details: [texts().oldStillUsed], reason: reasonOf(error) }
+    : { ...result, details: [texts().failsInPlace], reason };
+};
+
+/**
+ * Whether the backend said that it changed nothing. Any other failure can have come after the
+ * folder was exchanged, and a disk that fails can have lost a package that was to be removed.
+ */
+const isRefusal = (action: PackageAction, code: string): boolean =>
+  texts().errors[code] !== undefined &&
+  !(action === "remove" && code === "write_failed");
+
+/** Nobody knows whether it was done. */
+const unsure = (
+  action: PackageAction,
+  name: string,
+  more: Pick<PackageResult, "details" | "reason">
+): PackageResult => {
+  const { maybeInstalled, maybeRemoved } = texts();
+  const text = action === "remove" ? maybeRemoved : maybeInstalled;
+  return { type: "warning", text, name, ...more };
+};
+
+export const notDone = (
+  action: PackageAction,
+  name: string,
+  error: unknown
+): PackageResult => {
+  const isRemoval = action === "remove";
+  const text = texts();
+  if (isUnanswered(error)) {
+    return unsure(action, name, { details: [text.connectionLost] });
+  }
+  const code = codeFrom(error) ?? "";
+  if (code === "not_reloaded") {
+    const sentence = isRemoval
+      ? text.removedNotLoaded
+      : text.installedNotLoaded;
+    return notReloaded(sentence, name, error);
+  }
+  if (!isRefusal(action, code)) {
+    const known = text.errors[code];
+    return unsure(action, name, {
+      details: known ? [known, text.lookAgain] : [text.lookAgain],
+      reason: reasonOf(error),
+    });
+  }
+  return refused(isRemoval ? text.notRemoved : text.notInstalled, name, error);
+};
+
+/** What does not work any more and did before. */
+const lossesBetween = (
+  before: PackageLists,
+  after: PackageLists
+): NonNullable<PackageResult["losses"]> => {
+  const { brokenNow, failedNow } = texts();
+  const brokenBefore = new Set(before.brokenDashboards.map(({ id }) => id));
+  const failedBefore = new Set(before.widgetErrors.map(({ folder }) => folder));
+  const dashboards = after.brokenDashboards.filter(
+    ({ id }) => !brokenBefore.has(id)
+  );
+  const packages = after.widgetErrors.filter(
+    ({ folder }) => !failedBefore.has(folder)
+  );
+  return [
+    {
+      label: brokenNow,
+      names: dashboards.map(({ id, name }) => name || id),
+    },
+    { label: failedNow, names: packages.map(({ folder }) => folder) },
+  ].filter(({ names }) => names.length > 0);
+};
+
+const done = (
+  text: NamedSentence,
+  name: string,
+  details: string[],
+  losses: NonNullable<PackageResult["losses"]>
+): PackageResult => ({
+  type: losses.length > 0 ? "warning" : "success",
+  text,
+  name,
+  details,
+  losses,
+});
+
+/** Names the package as the Library does, which may have a translation of its name. */
+export const installedResult = (
+  { name: nameInFile, version, replaces }: PackageReview,
+  before: PackageLists,
+  after: InstalledCatalog
+): PackageResult => {
+  const text = texts();
+  const widget = after.widgets.find(({ id }) => id === after.id);
+  const name = widget?.name ?? nameInFile;
+  const losses = lossesBetween(before, after);
+  if (!replaces) return done(text.isInstalled, name, [text.inLibrary], losses);
+  const sentence =
+    replaces.change === "newer" ? text.isUpdated : text.isOtherVersion;
+  return done((shown) => sentence(shown, version), name, [], losses);
+};
+
+export const removedResult = (
+  name: string,
+  before: PackageLists,
+  after: PackageLists
+): PackageResult =>
+  done(texts().isRemoved, name, [], lossesBetween(before, after));
+
+/** The same in one text, for a place that has no room for more. */
+export const plainText = ({
+  text,
+  name,
+  details,
+  reason,
+  losses = [],
+}: PackageResult): string =>
+  [
+    text(name),
+    ...details,
+    ...losses.map(({ label, names }) => `${label}: ${names.join(", ")}.`),
+    ...(reason === undefined ? [] : [`${texts().reason} ${reason}`]),
+  ].join(" ");

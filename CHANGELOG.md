@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add widgets that other people made, without copying folders by hand. Open the settings, choose
+  Widgets and Add package, or drop the ZIP file there. Studio shows what the file says about itself,
+  and what it would replace, and installs it after you confirm. If dashboards would stop working, it
+  names them and asks once more. The bin on a card removes a package again. Only install packages
+  from people you trust: they are programs, and Studio cannot check what they do.
 - Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
   copy under Templates in the Library, for every Advanced dashboard. Click or tap it to add it,
   or drag it to the display with a mouse. It has the entities it had. You can rename, export and

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -17,15 +17,13 @@ from .package_installation import (
     async_install_package,
     async_remove_package,
 )
-from .package_upload import PackageError, shown_text
+from .package_upload import PackageError
+from .strangers_text import MAX_DESCRIPTION_SHOWN, MAX_NAME_SHOWN, shown_text
 from .websocket_widgets import widget_catalog
 from .widget_reload import installed_widgets_path
 
 if TYPE_CHECKING:
     from . import OpenDisplayStudioData
-
-MAX_NAME_SHOWN: Final = 100
-MAX_DESCRIPTION_SHOWN: Final = 300
 
 
 def _report(text: str, installed_root: Path) -> dict[str, Any]:

@@ -29,6 +29,7 @@ import { framedAnswer, framedPicture } from "./dev-margins";
 import { refusal } from "./dev-refusal";
 import { MockTemplates } from "./dev-group-templates";
 import { MockPackages, type MockPackage } from "./dev-packages";
+import type { MockUpload } from "./dev-package-uploads";
 import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
@@ -1323,17 +1324,21 @@ const installedWidgets = (language: string): WidgetDefinition[] => [
   ...(packages.has("hello") ? [helloWidget()] : []),
   ...(packages.has("rooms") ? [roomsWidget()] : []),
   ...noticeWidgets(),
+  ...packages.uploads.widgets(helloWidget()),
 ];
 
-const widgetErrors = (): WidgetLoadError[] =>
-  packages.has("broken")
+const widgetErrors = (): WidgetLoadError[] => [
+  ...(packages.has("broken")
     ? [
         {
           folder: "broken",
           message: "broken/widget.yml: api: unsupported widget API 2",
+          builtin: false,
         },
       ]
-    : [];
+    : []),
+  ...packages.uploads.errors(),
+];
 
 /** What a reload answers, and `list_widgets` after it. */
 const widgetCatalog = (): WidgetCatalog => ({
@@ -1342,6 +1347,51 @@ const widgetCatalog = (): WidgetCatalog => ({
   widgetErrors: widgetErrors(),
   ...mockLibrary(),
 });
+
+const dashboardsWithWidget = (id: string) =>
+  dashboards
+    .filter(({ items }) =>
+      allItems(items).some(
+        (item) => item.kind === "widget" && item.widget.type === id
+      )
+    )
+    .map((dashboard) => ({ id: dashboard.id, name: dashboard.name }));
+
+/** Installs an upload as the backend does, without a look at what is in it. */
+const installUpload = (message: Record<string, unknown>) => {
+  const before = packages.uploads.packages.installed;
+  const { id, breaks = [], failsInPlace } = packages.uploads.install(message);
+  const broken = dashboards.filter((dashboard) =>
+    breaks.includes(dashboard.id)
+  );
+  if (broken.length > 0 && message.accept_broken !== true) {
+    packages.uploads.packages.installed = before;
+    throw refusal("dashboards_would_break", "some cannot be used", {
+      dashboards: broken.map((one) => ({ id: one.id, name: one.name })),
+      templates: [],
+      widgets: [],
+    });
+  }
+  for (const one of broken) dashboardErrors.set(one.id, "unknown option size");
+  packages.reload();
+  if (failsInPlace !== undefined) {
+    const folder = id.replaceAll("-", "_");
+    const details = { folder, reason: failsInPlace };
+    throw refusal("not_reloaded", "It is installed", details);
+  }
+  return { id, ...widgetCatalog() };
+};
+
+const removePackage = ({ folder, force }: Record<string, unknown>) => {
+  const usedBy = dashboardsWithWidget(String(folder).replaceAll("_", "-"));
+  if (usedBy.length > 0 && force !== true) {
+    const details = { usedBy, templates: [], widgets: [] };
+    throw refusal("package_in_use", "it is needed", details);
+  }
+  packages.remove(String(folder));
+  packages.reload();
+  return widgetCatalog();
+};
 
 /** The entities the backend would report for the templates of a dashboard. */
 const expressionEntities = (dashboard: Dashboard): string[] => [
@@ -1814,6 +1864,16 @@ const hass: HomeAssistant = {
       packages.reload();
       return widgetCatalog() as T;
     }
+    if (message.type === "opendisplay_studio/review_widget_package") {
+      const { uploads } = packages;
+      return uploads.review(String(message.data), dashboardsWithWidget) as T;
+    }
+    if (message.type === "opendisplay_studio/install_widget_package") {
+      return installUpload(message) as T;
+    }
+    if (message.type === "opendisplay_studio/remove_widget_package") {
+      return removePackage(message) as T;
+    }
     if (message.type === "opendisplay_studio/list_widgets") {
       return widgetCatalog() as T;
     }
@@ -1988,6 +2048,8 @@ declare global {
       setState: (entityId: string, state: string) => void;
       installPackage: (name: MockPackage) => void;
       uninstallPackage: (name: MockPackage) => void;
+      /** Copies a package to the folder by hand; the next reload finds it. */
+      copyPackage: (upload: MockUpload) => void;
       /** From the next reload on, a dashboard fails validation; no error repairs it. */
       breakDashboard: (dashboardId: string, error?: string) => void;
       /** From now on only these devices are there, each with the width and height. */
@@ -2044,6 +2106,9 @@ window.__ODS_E2E__ = {
   },
   uninstallPackage: (name) => {
     packages.uninstall(name);
+  },
+  copyPackage: (upload) => {
+    packages.uploads.put({ upload, data: "copied by hand" });
   },
   breakDashboard: (dashboardId, error) => {
     if (error === undefined) dashboardErrors.delete(dashboardId);

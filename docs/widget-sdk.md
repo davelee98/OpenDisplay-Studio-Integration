@@ -421,11 +421,40 @@ of all times it is told. A widget without any of this works as before.
 
 ## 4. Install and reload
 
-Copy the folder to `/config/opendisplay_studio/widgets/`, then press **Reload widgets**
-in the Library (or call the action `opendisplay_studio.reload_widgets`). The widget
-appears under its category with a *user* badge. A package that fails to load is listed
-with the reason under the Library's warning; the others keep working. Other windows of
+While you work on it, copy the folder to `/config/opendisplay_studio/widgets/`, then press
+**Reload widgets** in the Library (or call the action `opendisplay_studio.reload_widgets`).
+The widget appears under its category with a *user* badge. A package that fails to load is
+listed with the reason under the Library's warning; the others keep working. Other windows of
 Studio get the reloaded widgets by themselves.
+
+### Give it to others as a ZIP file
+
+Other people add your package in the settings of Studio, under **Widgets**, with **Add package**.
+For that it has to be one ZIP file:
+
+1. Set `version` and `author` in `widget.yml`. Studio shows both before the installation, and your
+   `description` and `preview.png`. Without `author` it says "Author not provided". Raise the
+   version for each release, so that Studio can tell an update.
+2. Pack the folder that holds `widget.yml`. On Windows choose **Compress to ZIP file** in its menu,
+   on a Mac **Compress**. Or run this beside the folder on any computer with Python:
+
+   ```bash
+   python -m zipfile -c my_widget.zip my_widget/
+   ```
+
+3. Try it: add the file in your own Studio. If the package is already there, Studio says what is
+   different.
+
+The download of a repository on GitHub (**Code**, **Download ZIP**) works too, if the repository has
+only one `widget.yml`. Studio takes the folder that `widget.yml` is in and leaves out everything
+beside it, `__pycache__` and names that begin with a dot. The name of the ZIP file and of the folder
+in it do not matter. A ZIP file can have 2 MB, and the package 8 MB and 200 files when it is
+unpacked. The [reference](inklet-spec.md#review-of-an-upload) has all limits.
+
+Your code first runs after the user confirmed the installation, once for a trial and once for real.
+So do nothing at import except defining things. If the trial fails, takes longer than 30 seconds or
+would break dashboards that work now, Studio says so, and an older version stays as it was. A folder
+with a `.git` in it is neither replaced nor removed in the settings, so your own checkout is safe.
 
 The code of a package stays in its folder. `renderer` and `provider` in `widget.yml` are paths inside
 it, written with `/`, such as `renderer.py` or `code/draw.py`. If one is absolute or has `..` or a

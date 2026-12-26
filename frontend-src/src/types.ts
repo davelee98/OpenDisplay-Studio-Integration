@@ -547,6 +547,39 @@ export interface WidgetDefinition {
 export interface WidgetLoadError {
   folder: string;
   message: string;
+  /** False for a package of the user. */
+  builtin: boolean;
+}
+
+/** What an upload is, compared with what is installed. */
+export type PackageChange =
+  "newer" | "older" | "same" | "identical" | "unknown";
+
+/** What an upload would take the place of. */
+export interface PackageReplaced {
+  /** Null when nobody can read it. */
+  version: string | null;
+  author: string;
+  change: PackageChange;
+  /** Another one after each change of the files. */
+  fingerprint: string;
+  /** Its folder has a `.git`, so it is not replaced. */
+  isCheckout: boolean;
+  usedBy: Array<{ id: string; name: string }>;
+}
+
+/** What an uploaded package says about itself. Nothing of it ran. */
+export interface PackageReview {
+  /** Names exactly this file. */
+  digest: string;
+  id: string;
+  name: string;
+  version: string;
+  /** Empty when the package has none, as is `description`. */
+  author: string;
+  description: string;
+  preview: string | null;
+  replaces: PackageReplaced | null;
 }
 export type FieldShape =
   | "number"
@@ -1030,6 +1063,11 @@ export interface WidgetCatalog {
   brokenDashboards: BrokenDashboard[];
   widgets: WidgetDefinition[];
   widgetErrors: WidgetLoadError[];
+}
+
+/** The answer to an installation, with the ID of the widget that was installed. */
+export interface InstalledCatalog extends WidgetCatalog {
+  id: string;
 }
 
 /** What `subscribe_widgets` tells, at first and after each reload. */

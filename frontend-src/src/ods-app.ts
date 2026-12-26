@@ -340,6 +340,7 @@ import { WidgetVersions } from "./widget-versions";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
 import type { OdsHeader } from "./ods-header";
+import { PackageWork } from "./package-work";
 import { basicStepOf, panelTabs, type PanelTab } from "./panel-tabs";
 import { StudioWidth } from "./studio-width";
 import "./ods-canvas";
@@ -360,6 +361,7 @@ import "./ods-gallery";
 import "./ods-guide-dialog";
 import "./ods-update-offer";
 import "./ods-layout-panel";
+import type { OdsSettings } from "./ods-settings";
 import "./ods-settings";
 import "./ods-header";
 import type { InspectorPart, OdsInspector } from "./ods-inspector";
@@ -821,8 +823,22 @@ export class OdsApp extends LitElement {
   private readonly focusSource = new FocusSource(this);
   private readonly templates = new TemplateLibrary(this);
   private readonly activity = new UserActivity(this);
-  /** Reloads that this panel asked for and that are not answered yet. */
+  /** Reloads that this panel asked for and that are not answered yet, also by a package. */
   private reloadsAsked = 0;
+  private readonly packages = new PackageWork({
+    hass: () => this.hass,
+    load: (ask) => this.loadPackages(ask),
+    lists: () => {
+      const { brokenDashboards, widgetErrors } = this;
+      return { brokenDashboards, widgetErrors };
+    },
+    isLooking: () => this.isAtPackages,
+    tell: (news) => this.tellNews(news),
+    withdraw: (news) => this.withdrawNews(news),
+    changed: () => this.requestUpdate(),
+  });
+  /** How the last reload failed, if that was told in the settings. */
+  private reloadNews?: GuideNews;
   private readonly catalog = new CatalogWatch(this, {
     isBusy: () =>
       this.reloadsAsked > 0 || this.hasDialog || this.activity.isUnderWay,
@@ -899,6 +915,7 @@ export class OdsApp extends LitElement {
   @query("ods-inspector") private inspector?: OdsInspector;
   @query("ods-library") private library?: OdsLibrary;
   @query("ods-panel-sheet") private panelSheet?: OdsPanelSheet;
+  @query("ods-settings") private settings?: OdsSettings;
   @query("ods-selection-bar") private selectionBar?: OdsSelectionBar;
   @query("[slot=start]") private startPanel?: HTMLElement;
 
@@ -945,6 +962,10 @@ export class OdsApp extends LitElement {
   private readonly tellNews = (news: GuideNews): void => {
     this.guideNews = [...this.guideNews, news];
   };
+
+  private withdrawNews(old: GuideNews): void {
+    this.guideNews = this.guideNews.filter((news) => news !== old);
+  }
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -4445,6 +4466,7 @@ export class OdsApp extends LitElement {
   private show(view: EditorView): void {
     // The canvas goes away, and could not put back any more what a drag has moved.
     if (this.view === "design" && view !== "design") this.canvas?.cancelDrag();
+    this.packages.forgetResult();
     this.importing = undefined;
     this.importRound += 1;
     this.closeYaml();
@@ -5077,13 +5099,15 @@ export class OdsApp extends LitElement {
   }
 
   private async reloadWidgets(): Promise<void> {
-    if (!this.hass) return;
-    this.reloadsAsked += 1;
+    const { hass } = this;
+    if (!hass) return;
+    if (this.reloadNews) this.withdrawNews(this.reloadNews);
+    this.reloadNews = undefined;
     try {
-      const result = await api.reloadWidgets(this.hass);
-      // What was asked before is about the widgets of before.
-      this.layoutRound += 1;
-      this.replaceCatalog(result);
+      const result = await this.askForReload(
+        () => api.reloadWidgets(hass),
+        (catalog) => this.takeReloaded(catalog)
+      );
       this.showNotice(
         strings.library.widgetsReloaded(
           result.widgets.length,
@@ -5091,10 +5115,73 @@ export class OdsApp extends LitElement {
         )
       );
     } catch (error) {
-      this.error = messageFrom(error, strings.library.reloadFailed);
+      const text = messageFrom(error, strings.library.reloadFailed);
+      // The settings have no place of their own for an error.
+      if (this.view === "settings") {
+        this.reloadNews = { type: "error", text };
+        this.tellNews(this.reloadNews);
+      } else {
+        this.error = text;
+      }
+    }
+  }
+
+  /** Meanwhile the panel does not ask by itself for the widgets that the answer brings. */
+  private async askForReload<Answer extends WidgetCatalog>(
+    ask: () => Promise<Answer>,
+    take: (catalog: Answer) => void
+  ): Promise<Answer> {
+    this.reloadsAsked += 1;
+    try {
+      const answer = await ask();
+      take(answer);
+      return answer;
     } finally {
       this.reloadsAsked -= 1;
     }
+  }
+
+  private takeReloaded(catalog: WidgetCatalog): void {
+    // What was asked before is about the widgets of before.
+    this.layoutRound += 1;
+    this.replaceCatalog(catalog);
+  }
+
+  /**
+   * Installs or removes a package. That can take a while, and somebody who went on to a
+   * dashboard may be in the middle of something. The panel then asks for the widgets as after
+   * a reload in another window.
+   */
+  private loadPackages<Answer extends WidgetCatalog>(
+    ask: () => Promise<Answer>
+  ): Promise<Answer> {
+    return this.askForReload(ask, (catalog) => {
+      if (this.view === "settings") this.takeReloaded(catalog);
+    });
+  }
+
+  private get isAtPackages(): boolean {
+    return this.isConnected && this.settings?.tab === "widgets";
+  }
+
+  private onPackageAdd(event: OdsEvent<"package-add">): void {
+    void this.packages.add(event.detail.files);
+  }
+
+  private onPackageRemove(event: OdsEvent<"package-remove">): void {
+    this.packages.askToRemove(event.detail);
+  }
+
+  private onPackageConfirm(): void {
+    void this.packages.confirm();
+  }
+
+  private onPackageClose(): void {
+    this.packages.close();
+  }
+
+  private onPackageResultClose(): void {
+    this.packages.forgetResult();
   }
 
   /**
@@ -5537,7 +5624,7 @@ export class OdsApp extends LitElement {
 
   private renderSettings(): TemplateResult {
     return html`
-      ${this.renderGuideNews()}
+      ${this.renderGuideNews()} ${this.renderNotice()}
       <ods-settings
         .hass=${this.hass}
         .dashboards=${this.dashboards}
@@ -5545,8 +5632,14 @@ export class OdsApp extends LitElement {
         .picturesOutdated=${this.drawAgainFor}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
+        .packages=${this.packages.state}
         @settings-close=${this.showGallery}
         @widgets-reload=${this.reloadWidgets}
+        @package-add=${this.onPackageAdd}
+        @package-remove=${this.onPackageRemove}
+        @package-confirm=${this.onPackageConfirm}
+        @package-close=${this.onPackageClose}
+        @package-result-close=${this.onPackageResultClose}
       ></ods-settings>
     `;
   }
@@ -5864,7 +5957,7 @@ export class OdsApp extends LitElement {
   }
 
   private closeGuideNews(closed: GuideNews): void {
-    this.guideNews = this.guideNews.filter((news) => news !== closed);
+    this.withdrawNews(closed);
     void this.focusPage();
   }
 
