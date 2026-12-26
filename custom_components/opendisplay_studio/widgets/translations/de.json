@@ -27,6 +27,7 @@
   "options.textSize": "Textgröße",
   "options.use24h": "24-Stunden-Uhr",
   "runtime.calendar_missing": "Kalender nicht verfügbar",
+  "runtime.choose_attribute": "Attribut mit einer Zahl wählen",
   "runtime.choose_calendar": "Kalender wählen",
   "runtime.choose_calendars": "Kalender wählen",
   "runtime.choose_entities": "Entitäten wählen",
@@ -61,6 +62,7 @@
   "sections.thresholds": "Schwellenwerte",
   "sources.calendars": "Kalender",
   "sources.entities": "Entität",
+  "sources.entities.attribute": "Attribut",
   "sources.entities.icon": "Symbol",
   "sources.entities.label": "Bezeichnung",
   "sources.weather": "Wetter-Entität"

@@ -121,6 +121,19 @@ data:
     days: "@options.days"
 ```
 
+A string that starts with `@pick.` is replaced by that `perSource` field of the pick that is read, and
+by `None` when the pick does not have it. Every source with this provider must have the field. A
+reference to an unknown field, or for a provider that `homeData` uses, is a load error. From
+[Gauge][gauge-yml]:
+
+```yaml
+data:
+  entity_state: { attribute: "@pick.attribute" }
+```
+
+A Studio without this key passes the text to the provider, so a package that uses it needs
+`minStudioVersion`.
+
 **Keys** of sources, options and `perSource` fields match `^[A-Za-z][A-Za-z0-9_]*$`. Option keys
 must be unique across all sections, and source keys across all sources and `homeData`. Duplicate `perSource` keys
 are not detected.
@@ -181,6 +194,8 @@ sources:
   `next_change` of the provider is asked.
 - `context.old_data["rooms"][i]` is the oldest reading of the pick and its fields together.
 - A field that has an `entity` selector but no `data` is only stored, as before.
+- `@pick.` belongs to the entity of the pick itself. A provider gets `None` for the entity in a
+  field.
 - An older Studio rejects the package, so name the version with `minStudioVersion`.
 
 **Single or multiple.** The panel allows several picks when the selector's configuration has a key
@@ -554,7 +569,7 @@ provider. The panel shows nothing for `homeData`.
 
 | Provider | Parameters | Reads |
 |---|---|---|
-| `entity_state` | none | The state object |
+| `entity_state` | `attribute`, default `None` | The state object, and Home Assistant's translations for the words of an attribute |
 | `device_entities` | none | The device, area and entity registries and current states |
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
 | `entity_history` | `hours`, default 24; `runs`, default `false`; `span`, default `hours`; `amounts`, default `false` | The state object, and the recorder's states or long-term statistics |
@@ -577,6 +592,34 @@ provider. The panel shows nothing for `homeData`.
 | `device_class` | Text or `None` | `None` |
 | `available` | `False` for `unavailable` and `unknown` | `False` |
 | `last_changed` | ISO 8601 text | `""` |
+
+With the parameter `attribute`, these keys are about that attribute ([source][entity-attribute]).
+The others stay those of the entity.
+
+| Key | Value | When the attribute is missing |
+|---|---|---|
+| `attribute` | Its name | same |
+| `state` | The value as text, a number with all its digits; `true` or `false`; an ISO 8601 text for a date or time | `"unavailable"` |
+| `display_state` | The value as it is shown, see below | `"—"` |
+| `unit` | The unit of a number, or `""` | `""` |
+| `device_class` | `None` | `None` |
+| `available` | `True`, whatever the state is | `False` |
+
+- A text or a switch has Home Assistant's word for it, such as `Heating`. Without one, a switch is
+  `Yes` or `No` and a text stays as it is. When the words cannot be read, there is a warning.
+- A list has its entries with commas. A date or time object is written in the dashboard's language,
+  in Home Assistant's time zone and with a 24 hour clock. A text that looks like a time stays a text.
+- `display_state` of a number has at most two decimals, as in Home Assistant.
+- An attribute does not say its unit. A number has the usual one, where Studio knows it: degrees for
+  temperatures, `%` for humidity, battery levels and the like, and the weather's own units.
+  `brightness` of a light and `volume_level` of a media player become percent. Others have no unit.
+- Missing are also: `None`, an empty text or list, a table and a number that is not finite.
+- Web addresses and secrets are not shown, so they are missing too: `access_token`, `entity_picture`
+  and `entity_picture_local`, and under any name a text with `://`, `/api/`, `token=` or `authSig=`,
+  or a list with such a text. Many addresses hold a secret, and Studio cannot tell which, so this
+  also hides harmless ones.
+- Texts have at most 255 characters, like a state.
+- An entity that is missing has the values of the table above, without `attribute`.
 
 **`entity_status`** ([source][entity-status]) returns the same keys, worded for the kind of entity.
 `display_state` is Home Assistant's own word in the dashboard's language, such as `Open` for a door
@@ -1021,12 +1064,13 @@ sensor Inklets.
 
 | Export | What it does |
 |---|---|
-| `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
+| `Reading(name, icon, value, unit, color, is_attribute=False)` | What one entity shows. `text` joins value and unit. An attribute can be long, so cut it |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
 | `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"` and when it is too large for a number, such as `7e1234567`. Other states give `display_state` |
 | `number_text(text, language)` | Write a numeric string with the decimal sign of the dashboard language. |
 | `format_temperature(value, unit, decimals, language="en")` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
 | `number_of(value)` | The number in a text, or `None` |
+| `needs_number(data)` | Whether a dial needs another attribute: the chosen one is a word, or none is chosen for a thermostat, water heater, humidifier or weather |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
 
@@ -1258,11 +1302,12 @@ primitive, so both use the same controls:
 | `opendisplay_color` | Color picker with the display's colors. An `optional` field has an Auto choice |
 | `opendisplay_font` | Font list |
 | `opendisplay_ranges` | List of ranges |
+| `attribute` in `perSource` | Home Assistant's `ha-form`, with the attributes of the picked entity except those that hold a secret or say nothing on a picture |
 | Anything else | Home Assistant's `ha-form` |
 
 An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
 Below the picker, each pick has an expandable row with its `perSource` fields. When exactly one pick
-is replaced by another in its place, the new one keeps those fields.
+is replaced by another in its place, the new one keeps those fields, except an attribute.
 
 **Properties panel.** Order: `Layout` (position, size, padding, visibility; not in a Basic
 dashboard), `Data sources`, then the option sections, of which the first is open. A section with
@@ -1514,8 +1559,8 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
 | [`WIDGET_CONTRACT.md` 98][contract-98], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
-| [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
-| [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
+| [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 50][es-50]) |
+| [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 21][es-21]) |
 | [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 80][sdk-80]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
@@ -1664,10 +1709,11 @@ _To be written._
 [w-device]: ../custom_components/opendisplay_studio/widgets/device_card/widget.yml
 [device-entities]: ../custom_components/opendisplay_studio/data_providers/device_entities.py
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
+[entity-attribute]: ../custom_components/opendisplay_studio/data_providers/entity_attribute.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
 [entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py
-[es-18]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L18
-[es-41]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L41
+[es-21]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L21
+[es-50]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L50
 [example-test]: ../tests/test_example_widget.py
 [events]: ../custom_components/opendisplay_studio/sdk/events.py
 [fitting]: ../custom_components/opendisplay_studio/sdk/fitting.py

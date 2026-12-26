@@ -128,6 +128,26 @@ describe("formSelector", () => {
 
     expect(formSelector(selector, "bw")).toBe(selector);
   });
+
+  it("never offers an attribute with a secret", () => {
+    const selector = formSelector({ attribute: {} }, "bw");
+
+    expect(selector).toEqual({
+      attribute: {
+        hide_attributes: expect.arrayContaining([
+          "access_token",
+          "entity_picture",
+          "entity_picture_local",
+        ]),
+      },
+    });
+    const own = { attribute: { hide_attributes: ["noise"] } };
+    expect(formSelector(own, "bw")).toMatchObject({
+      attribute: {
+        hide_attributes: expect.arrayContaining(["access_token", "noise"]),
+      },
+    });
+  });
 });
 
 describe("picks", () => {
@@ -148,7 +168,7 @@ describe("picks", () => {
       { id: "b", label: "Jan" },
     ];
 
-    const picks = picksFromIds(previous, ["b", "c", "a"]);
+    const picks = picksFromIds(calendars, previous, ["b", "c", "a"]);
 
     expect(picks).toEqual([
       { id: "b", label: "Jan" },
@@ -161,12 +181,12 @@ describe("picks", () => {
     const row = { id: "b", label: "Kitchen", value2: "sensor.humidity" };
     const previous = [{ id: "a", label: "Hall" }, row, { id: "c" }];
 
-    expect(picksFromIds(previous, ["a", "x", "c"])).toEqual([
+    expect(picksFromIds(calendars, previous, ["a", "x", "c"])).toEqual([
       previous[0],
       { ...row, id: "x" },
       { id: "c" },
     ]);
-    expect(picksFromIds([row], "x")).toEqual([{ ...row, id: "x" }]);
+    expect(picksFromIds(calendars, [row], "x")).toEqual([{ ...row, id: "x" }]);
   });
 
   it("start without fields when it is not clear which thing was replaced", () => {
@@ -175,24 +195,24 @@ describe("picks", () => {
       { id: "b", label: "Attic" },
     ];
 
-    expect(picksFromIds(previous, ["x", "y"])).toEqual([
+    expect(picksFromIds(calendars, previous, ["x", "y"])).toEqual([
       { id: "x" },
       { id: "y" },
     ]);
-    expect(picksFromIds(previous, ["b", "x"])).toEqual([
+    expect(picksFromIds(calendars, previous, ["b", "x"])).toEqual([
       previous[1],
       { id: "x" },
     ]);
-    expect(picksFromIds(previous, ["a", "b", "x"])).toEqual([
+    expect(picksFromIds(calendars, previous, ["a", "b", "x"])).toEqual([
       ...previous,
       { id: "x" },
     ]);
   });
 
   it("accept a single id, and none", () => {
-    expect(picksFromIds([], "x")).toEqual([{ id: "x" }]);
-    expect(picksFromIds([{ id: "x" }], "")).toEqual([]);
-    expect(picksFromIds([{ id: "x" }], undefined)).toEqual([]);
+    expect(picksFromIds(calendars, [], "x")).toEqual([{ id: "x" }]);
+    expect(picksFromIds(calendars, [{ id: "x" }], "")).toEqual([]);
+    expect(picksFromIds(calendars, [{ id: "x" }], undefined)).toEqual([]);
   });
 
   it("change one field of one pick, and drop a field that was emptied", () => {
@@ -204,6 +224,21 @@ describe("picks", () => {
     const changed = withPickFields(picks, "a", { label: "" }, calendars);
 
     expect(changed).toEqual([{ id: "a", color: "red" }, picks[1]]);
+  });
+
+  it("lose their attribute with their entity", () => {
+    const [entities] = widgetDefinition("sensor-list").sources;
+    const previous = [
+      { id: "climate.hall", label: "Hall", attribute: "temperature" },
+    ];
+
+    expect(picksFromIds(entities!, previous, ["climate.bath"])).toEqual([
+      { id: "climate.bath", label: "Hall" },
+    ]);
+    expect(picksFromIds(entities!, previous, ["climate.hall", "x"])).toEqual([
+      ...previous,
+      { id: "x" },
+    ]);
   });
 
   it("ignore a field the source does not declare", () => {

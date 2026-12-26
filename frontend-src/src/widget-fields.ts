@@ -20,15 +20,45 @@ import type {
 const COLOR_SELECTOR = "opendisplay_color";
 const RANGES_SELECTOR = "opendisplay_ranges";
 const FONT_SELECTOR = "opendisplay_font";
+const ATTRIBUTE_SELECTOR = "attribute";
+/** Attributes that the backend refuses to show, and others that say nothing on a picture. */
+const HIDDEN_ATTRIBUTES = [
+  "access_token",
+  "entity_picture",
+  "entity_picture_local",
+  "friendly_name",
+  "icon",
+  "supported_features",
+  "unit_of_measurement",
+];
+
+/** Whether a field chooses one of the attributes of the entity that is picked. */
+export const choosesAttribute = (field: WidgetFieldDefinition): boolean =>
+  ATTRIBUTE_SELECTOR in field.selector;
 
 /**
  * A field's selector as `ha-form` understands it: the palette colour picker is ours,
- * so it becomes a plain select of the colours the display can show.
+ * so it becomes a plain select of the colours the display can show. The list of
+ * attributes leaves out those that make no sense on a picture.
  */
 export const formSelector = (
   selector: Record<string, unknown>,
   palette: PaletteId
 ): Record<string, unknown> => {
+  if (ATTRIBUTE_SELECTOR in selector) {
+    const raw = selector[ATTRIBUTE_SELECTOR];
+    const config = isRecord(raw) ? raw : {};
+    const hidden: unknown = config.hide_attributes;
+    return {
+      attribute: {
+        ...config,
+        hide_attributes: [
+          ...HIDDEN_ATTRIBUTES,
+          ...(Array.isArray(hidden) ? hidden : []),
+        ],
+      },
+    };
+  }
   if (!(COLOR_SELECTOR in selector)) return selector;
   return { select: { options: [...PALETTE_COLORS[palette], ACCENT] } };
 };
@@ -176,9 +206,11 @@ export const idsFromPicks = (
 /**
  * The picks for the ids the user chose. A thing that stays picked keeps its
  * per-source fields (label, colour); the order is the order of the ids. One thing that takes
- * the place of another takes its fields too: they say what the place is for.
+ * the place of another takes its fields too: they say what the place is for. Only an attribute
+ * belongs to the entity that was there.
  */
 export const picksFromIds = (
+  source: WidgetSourceDefinition,
   previous: WidgetPick[],
   chosen: unknown
 ): WidgetPick[] => {
@@ -190,8 +222,14 @@ export const picksFromIds = (
     ids.length === previous.length && changed.length === 1
       ? changed[0]
       : undefined;
+  const attributes = source.perSource
+    .filter(choosesAttribute)
+    .map((field) => field.key);
+  const kept = Object.fromEntries(
+    Object.entries(replaced ?? {}).filter(([key]) => !attributes.includes(key))
+  );
   return ids.map(
-    (id) => previous.find((pick) => pick.id === id) ?? { ...replaced, id }
+    (id) => previous.find((pick) => pick.id === id) ?? { ...kept, id }
   );
 };
 

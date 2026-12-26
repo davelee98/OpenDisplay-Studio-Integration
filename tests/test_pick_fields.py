@@ -179,6 +179,25 @@ async def test_the_renderer_gets_the_data_of_the_fields(
     del rooms
 
 
+async def test_the_attribute_of_a_pick_is_not_for_its_fields(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    manifest = MANIFEST.replace('"rooms:room"', "entity_state").replace(
+        "      - key: label\n        label: Label\n        selector: { text: {} }\n",
+        "      - key: shown\n        label: S\n        selector: { attribute: {} }\n",
+    )
+    manifest += 'data: { entity_state: { attribute: "@pick.shown" } }\n'
+    write_package(tmp_path, manifest)
+    registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+    hass.states.async_set("sensor.a", "1", {"level": "7"})
+    hass.states.async_set("sensor.b", "2", {"level": "8"})
+
+    pick = {"id": "sensor.a", "shown": "level", "power": "sensor.b"}
+    result = await compiled(hass, registry, pick)
+
+    assert texts(result) == ["7/2", "fresh"]
+
+
 async def test_an_entity_in_several_places_is_read_once(
     hass: HomeAssistant, registry: WidgetRegistry, rooms: Rooms
 ) -> None:

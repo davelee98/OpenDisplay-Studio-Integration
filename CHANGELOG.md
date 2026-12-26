@@ -8,6 +8,11 @@
   never cut: names get shorter first, then the columns on the right go.
 - Change an entity of an Inklet and keep its settings. A new entity in the place of another one takes
   over the name, the icon, the color and the other columns of a table. Before, they were lost.
+- Show an attribute of an entity, such as the target temperature of a thermostat. Sensor card, Sensor
+  list, Gauge and Thermometer have the new field "Attribute" for each entity, with Home Assistant's
+  own list. The value has Home Assistant's word for it, or the usual unit, where Studio knows it. Web
+  addresses and secrets are not shown. Gauge and Thermometer now also accept thermostats, water
+  heaters, humidifiers and the weather.
 - The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
 - Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so

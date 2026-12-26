@@ -278,6 +278,7 @@ def _field_requests(
 ) -> list[dict[str, RequestKey]]:
     """Register the entities in the fields of each pick that the user has set."""
     providers = fields_with_data(source)
+    # Without the pick, whose attribute says nothing about the other entities.
     params = {
         provider: provider_params(job.package.manifest, provider, job.options)
         for provider in providers.values()
@@ -316,9 +317,12 @@ def _plan_widget(
         provider_name = source.get("data")
         if provider_name is None:
             continue
-        params = provider_params(manifest, provider_name, options)
         job.requests[source["key"]] = [
-            resolver.request(provider_name, pick["id"], params)
+            resolver.request(
+                provider_name,
+                pick["id"],
+                provider_params(manifest, provider_name, options, pick),
+            )
             for pick in job.picks.get(source["key"], [])
         ]
     for key, provider_name in manifest["homeData"].items():
