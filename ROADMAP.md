@@ -2382,6 +2382,7 @@ the same display.
 - [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
   displays for a set time, as large as it fits. It works like an urgent rule, so the display then
   goes back to what it should show.
+  - [x] **15.12a** The picture of a message. Nothing uses it yet.
 
 - [ ] **15.13 Display health dashboard.** A `Displays` page in Studio lists all displays known
   to Studio, even those without a schedule. Flag low batteries (15.11) and failed deliveries.
