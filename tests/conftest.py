@@ -34,6 +34,7 @@ from custom_components.opendisplay_studio.fonts import (
     FONT_FOLDER,
     FontLibrary,
 )
+from custom_components.opendisplay_studio.group_templates import GroupTemplates
 from custom_components.opendisplay_studio.http_fonts import (
     FontFileView,
     IconFontView,
@@ -101,6 +102,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
     data = OpenDisplayStudioData(
         cache=RenderCache(ttl_seconds=1, max_items=1),
         dashboards=DashboardStore(hass, DEFAULT_REGISTRY),
+        group_templates=GroupTemplates(hass, DEFAULT_REGISTRY),
         fonts=library,
         renderer=renderer,
         widgets=DEFAULT_REGISTRY,

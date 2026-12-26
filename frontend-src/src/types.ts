@@ -817,6 +817,21 @@ export interface GroupPlan extends FileReview {
   minimum: string[];
 }
 
+/** A group that the user saved, as the library lists it. A broken one has an `error`. */
+export interface GroupTemplate {
+  id: string;
+  name: string;
+  width?: number;
+  height?: number;
+  error?: string;
+}
+
+export interface GroupTemplatesNews {
+  templates: GroupTemplate[];
+  /** The file with the templates could not be read. */
+  error?: string;
+}
+
 /** Something the user has to know before going on. */
 export interface Note {
   title: string;

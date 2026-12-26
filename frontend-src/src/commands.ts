@@ -9,7 +9,7 @@ import {
 import type { Direction } from "./region-splits";
 import type { SplitChoice } from "./split-room";
 import { strings } from "./strings";
-import type { CutDirection, StudioItem } from "./types";
+import type { CutDirection, GroupTemplate, StudioItem } from "./types";
 
 /**
  * Every action a user can take, defined once. Buttons, the keyboard handler, context
@@ -28,8 +28,12 @@ export type CommandId =
   | "enter-group"
   | "exit-group"
   | "convert-widget"
+  | "save-template"
   | "export-group"
   | "insert-group"
+  | "rename-template"
+  | "export-template"
+  | "delete-template"
   | "deselect"
   | "copy"
   | "cut"
@@ -83,6 +87,8 @@ export interface CommandContext {
   basic?: boolean;
   /** Whether the regions of a basic dashboard are being filled, on its Widgets tab. */
   fillingRegions?: boolean;
+  /** The group template of the library that a menu is about. */
+  template?: GroupTemplate;
   /** The region that can be split, on the Layout tab of a basic dashboard. */
   splitting?: SplitChoice;
 }
@@ -99,6 +105,11 @@ export interface CommandActions {
   exitGroup(): void;
   /** Asks whether an Inklet may become the elements that it draws now. */
   convertWidget(itemId: string): void;
+  /** Asks for the name of a new template that is a copy of a group or a container. */
+  saveTemplate(itemId: string): void;
+  renameTemplate(template: GroupTemplate): void;
+  exportTemplate(template: GroupTemplate): void;
+  deleteTemplate(template: GroupTemplate): void;
   /** Downloads a group or a container as a file. */
   exportGroup(itemId: string): void;
   /** Asks for the file of a group and puts the group in the dashboard. */
@@ -206,6 +217,12 @@ const isOneAdvancedContainer = (context: CommandContext): boolean =>
   !context.basic &&
   context.item?.kind === "container" &&
   targetsOf(context).length === 1;
+
+const hasTemplate = ({ basic, template }: CommandContext): boolean =>
+  !basic && template !== undefined;
+
+const hasUsableTemplate = (context: CommandContext): boolean =>
+  hasTemplate(context) && context.template?.error === undefined;
 
 /** Runs `run` with the ids of the targets, unless there are none. */
 const withTargets = (
@@ -537,6 +554,18 @@ const EDITOR_COMMANDS: Command[] = [
     },
   },
   {
+    id: "save-template",
+    group: "group",
+    label: () => strings.commands.saveTemplate,
+    icon: () => "mdi:bookmark-plus-outline",
+    shortcuts: [],
+    isEnabled: isOneAdvancedContainer,
+    isRelevant: isOneAdvancedContainer,
+    run: ({ item }, actions) => {
+      if (item) actions.saveTemplate(item.id);
+    },
+  },
+  {
     id: "export-group",
     group: "group",
     label: () => strings.commands.exportGroup,
@@ -556,6 +585,42 @@ const EDITOR_COMMANDS: Command[] = [
     shortcuts: [],
     isEnabled: () => true,
     run: (_context, actions) => actions.insertGroup(),
+  },
+  {
+    id: "rename-template",
+    group: "group",
+    label: () => strings.commands.renameTemplate,
+    icon: () => "mdi:pencil-outline",
+    shortcuts: [],
+    isEnabled: hasUsableTemplate,
+    isRelevant: hasUsableTemplate,
+    run: ({ template }, actions) => {
+      if (template) actions.renameTemplate(template);
+    },
+  },
+  {
+    id: "export-template",
+    group: "group",
+    label: () => strings.commands.exportGroup,
+    icon: () => "mdi:file-export-outline",
+    shortcuts: [],
+    isEnabled: hasTemplate,
+    isRelevant: hasTemplate,
+    run: ({ template }, actions) => {
+      if (template) actions.exportTemplate(template);
+    },
+  },
+  {
+    id: "delete-template",
+    group: "group",
+    label: () => strings.commands.deleteTemplate,
+    icon: () => "mdi:delete-outline",
+    shortcuts: [],
+    isEnabled: hasTemplate,
+    isRelevant: hasTemplate,
+    run: ({ template }, actions) => {
+      if (template) actions.deleteTemplate(template);
+    },
   },
   {
     id: "deselect",
@@ -785,6 +850,7 @@ const GROUP_MENU: CommandId[] = [
   "enter-group",
   "exit-group",
   "convert-widget",
+  "save-template",
   "export-group",
 ];
 
@@ -804,7 +870,18 @@ export const TREE_MENU: MenuLayout = [
   GROUP_MENU,
 ];
 
+export const TEMPLATE_MENU: MenuLayout = [
+  ["rename-template", "export-template"],
+  ["delete-template"],
+];
+
 export const EMPTY_CANVAS_MENU: MenuLayout = [["paste", "paste-here"]];
+
+/** What takes something away. */
+const DANGEROUS: ReadonlySet<CommandId> = new Set<CommandId>([
+  "delete-item",
+  "delete-template",
+]);
 
 /** One line of a menu. */
 export interface MenuEntry {
@@ -836,7 +913,7 @@ export const menuEntries = (
           icon: view.icon,
           shortcut: view.shortcut,
           disabled: !view.enabled,
-          danger: command.id === "delete-item",
+          danger: DANGEROUS.has(command.id),
           separatorBefore: index === 0 && sectionIndex > 0,
         };
       });

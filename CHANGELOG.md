@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
+  copy under Templates in the Library, for every Advanced dashboard. Click it or drag it to the
+  display to add it, with the entities it had. You can rename, export and delete each template, and
+  your dashboards stay as they are. Studio keeps up to 100 of them.
 - Use a group in another dashboard, or give it to somebody else. "Export as file" in the context menu
   of a group or a container saves it as a file, and "Insert from file…" in the Library puts it in an
   Advanced dashboard. As in an import, Studio first tells what is missing, which web addresses it

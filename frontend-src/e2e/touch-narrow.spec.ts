@@ -193,6 +193,7 @@ test.describe("a finger on the sheet", () => {
     await tap(page, middleOf(await boxOf(tab(page, "Add"))));
     await settle(page);
     const count = await rows(page).count();
+    await libraryItem(page, "Text").scrollIntoViewIfNeeded();
     const tile = middleOf(await boxOf(libraryItem(page, "Text")));
     const display = await canvasBox(page);
     const place = middleOf(display);
@@ -208,6 +209,7 @@ test.describe("a finger on the sheet", () => {
     await tap(page, middleOf(await boxOf(tab(page, "Add"))));
     await settle(page);
     const count = await rows(page).count();
+    await libraryItem(page, "Text").scrollIntoViewIfNeeded();
     const tile = middleOf(await boxOf(libraryItem(page, "Text")));
     const place = middleOf(await canvasBox(page));
     const touch = await fingersOn(page);

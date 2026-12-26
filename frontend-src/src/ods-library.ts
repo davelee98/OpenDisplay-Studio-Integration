@@ -5,22 +5,26 @@ import { filterCatalog, groupByCategory, primitiveSections } from "./catalog";
 import { commandById, commandView, type CommandId } from "./commands";
 import { inputValue } from "./dom";
 import { emit } from "./events";
+import { findTemplates, templateName } from "./group-templates";
 import { strings } from "./strings";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
+  GroupTemplate,
   PrimitiveDefinition,
   WidgetDefinition,
   WidgetLoadError,
 } from "./types";
 
-type EntryKind = "widget" | "primitive" | "container";
+type EntryKind = "widget" | "primitive" | "container" | "template";
 
 interface CatalogEntry {
   id: string;
   name: string;
   description: string;
   icon: string;
+  /** What its tooltip says, when the description is not enough. */
+  hint?: string;
   /** An installed package, not one that ships with the integration. */
   user?: boolean;
 }
@@ -241,6 +245,32 @@ export class OdsLibrary extends LitElement {
       .insert-file:hover {
         text-decoration: underline;
       }
+      .template-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 6px;
+      }
+      .template {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px;
+      }
+      /* There is room for the size, which tells templates with like names apart. */
+      .template .catalog-item {
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+      }
+      .template .catalog-item small {
+        display: block;
+        color: var(--studio-muted);
+        font-size: 10px;
+      }
+      .template .catalog-item.broken {
+        cursor: pointer;
+      }
+      .template .catalog-item.broken ha-icon {
+        color: var(--warning-color, #ffa600);
+      }
       .empty-result {
         grid-column: 1 / -1;
         margin: 10px 2px;
@@ -307,6 +337,10 @@ export class OdsLibrary extends LitElement {
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
+  /** The groups that the user saved. */
+  @property({ attribute: false }) public templates: GroupTemplate[] = [];
+  /** The file with the templates could not be read. */
+  @property({ type: Boolean }) public templatesUnreadable = false;
   @property({ type: Boolean }) public collapsed = false;
   /** In a narrow Studio the library is in the sheet over the bar with the tabs. */
   @property({ type: Boolean, attribute: "in-sheet", reflect: true })
@@ -485,7 +519,7 @@ export class OdsLibrary extends LitElement {
     return html`
       <button
         class="catalog-item"
-        title=${strings.library.entryHint(entry.description)}
+        title=${entry.hint ?? strings.library.entryHint(entry.description)}
         @click=${() => this.addFromClick(value)}
         @pointerdown=${(event: PointerEvent) =>
           this.startDrag(event, value, entry)}
@@ -618,6 +652,93 @@ export class OdsLibrary extends LitElement {
     );
   }
 
+  private openTemplateMenu(event: Event, { id }: GroupTemplate): void {
+    const button = event.currentTarget as HTMLElement;
+    const { left, bottom } = button.getBoundingClientRect();
+    emit(this, "template-menu", {
+      templateId: id,
+      clientX: left,
+      clientY: bottom,
+    });
+  }
+
+  /** A template that cannot be used. A press on it tells why. */
+  private renderBrokenTemplate(template: GroupTemplate): TemplateResult {
+    const text = strings.templates;
+    return html`
+      <button
+        class="catalog-item broken"
+        title=${text.brokenHint(templateName(template))}
+        @click=${() =>
+          emit(this, "template-explain", { templateId: template.id })}
+      >
+        <ha-icon icon="mdi:alert-outline"></ha-icon>
+        <strong>${templateName(template)}</strong>
+        <small>${text.brokenTile}</small>
+      </button>
+    `;
+  }
+
+  private renderTemplate(template: GroupTemplate): TemplateResult {
+    const { id, width = 0, height = 0, error } = template;
+    const name = templateName(template);
+    const entry: CatalogEntry = {
+      id,
+      name,
+      icon: "mdi:bookmark-outline",
+      description: strings.common.sizeInPixels(width, height),
+      hint: strings.templates.hint(
+        name,
+        strings.common.sizeInPixels(width, height)
+      ),
+    };
+    return html`
+      <div class="template" data-template-id=${id}>
+        ${
+          error === undefined
+            ? this.renderEntry(entry, "template")
+            : this.renderBrokenTemplate(template)
+        }
+        <button
+          class="icon-button"
+          title=${strings.templates.actionsFor(name)}
+          aria-label=${strings.templates.actionsFor(name)}
+          aria-haspopup="menu"
+          @click=${(event: Event) => this.openTemplateMenu(event, template)}
+        >
+          <ha-icon icon="mdi:dots-vertical"></ha-icon>
+        </button>
+      </div>
+    `;
+  }
+
+  private renderTemplateBody(templates: GroupTemplate[]): TemplateResult {
+    if (templates.length === 0) {
+      const text = strings.templates;
+      return html`
+        <p class="empty-result">
+          ${this.templatesUnreadable ? text.unreadable : text.empty}
+        </p>
+      `;
+    }
+    return html`
+      <div class="template-list">
+        ${templates.map((template) => this.renderTemplate(template))}
+      </div>
+    `;
+  }
+
+  private renderTemplateSection(): TemplateResult | typeof nothing {
+    const found = findTemplates(this.templates, this.searchText);
+    if (this.searchText !== "" && found.length === 0) return nothing;
+    return this.renderSection(
+      "templates",
+      strings.templates.title,
+      found.length,
+      this.renderTemplateBody(found)
+    );
+  }
+
   private renderPrimitiveSection(
     id: string,
     entries: PrimitiveEntry[]
@@ -670,7 +791,8 @@ export class OdsLibrary extends LitElement {
       searching &&
       !containers.length &&
       !primitives.length &&
-      !widgets.length
+      !widgets.length &&
+      !findTemplates(this.templates, this.searchText).length
     ) {
       return html`
         <p class="empty-result">${strings.library.noMatches}</p>
@@ -678,6 +800,7 @@ export class OdsLibrary extends LitElement {
     }
     return html`
       ${searching && containers.length === 0 ? nothing : this.renderContainerSection(containers)}
+      ${this.renderTemplateSection()}
       ${primitiveSections(primitives).map((section) =>
         this.renderPrimitiveSection(section.id, section.entries)
       )}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  besideOthers,
   COPY_OFFSET,
   copyItems,
   duplicateItems,
@@ -667,5 +668,48 @@ describe("nudgeItems", () => {
     expect(
       nudgeItems(dashboard, ["a"], 1, 1, area, anyone, primitiveDefinitions)
     ).toBe(false);
+  });
+});
+
+describe("a template that comes to the dashboard", () => {
+  const panelAt = (id: string, x: number, y: number) =>
+    containerItem(id, [], { x, y });
+
+  it("keeps the place it had when nothing starts there", () => {
+    const dashboard = dashboardWith([panelAt("one", 10, 20)]);
+
+    expect(besideOthers(dashboard, panelAt("new", 10, 21))).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it("goes beside the copies that are there already", () => {
+    const dashboard = dashboardWith([
+      panelAt("one", 10, 20),
+      panelAt("two", 10 + COPY_OFFSET, 20 + COPY_OFFSET),
+    ]);
+
+    expect(besideOthers(dashboard, panelAt("new", 10, 20))).toEqual({
+      x: 2 * COPY_OFFSET,
+      y: 2 * COPY_OFFSET,
+    });
+  });
+
+  it("goes before the element it was dropped before", () => {
+    const dashboard = dashboardWith([textItem("a"), textItem("b")]);
+    const [pasted] = pasteItems(
+      dashboard,
+      { items: [panelAt("new", 0, 0)] },
+      { beforeId: "b" },
+      { anchor: { x: 30, y: 40 } },
+      primitiveDefinitions
+    );
+
+    expect(ids(dashboard.items)).toEqual(["a", pasted, "b"]);
+    expect(locate(dashboard.items, pasted)?.item).toMatchObject({
+      x: 30,
+      y: 40,
+    });
   });
 });

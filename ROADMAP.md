@@ -957,7 +957,12 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
     for a larger display is scaled down as a whole, also inside a container that arranges its
     elements, and one is never made larger. Templates stay as they are. The review names the
     elements that did not get as small as the rest.
-  - [ ] **9.13g** Save a group as a template and drop it from the Library.
+  - [x] **9.13g** Save a group as a template and drop it from the Library. The templates are
+    stored in Home Assistant, at most 100, each as the file of a group (9.13f). An insertion
+    is a copy: a click puts it where the group was, or into the selected container that
+    arranges its elements, and a drag where it is let go. Entities and web addresses are not
+    asked for again. A template that cannot be used is kept and says why. "Insert from file…"
+    can save the group as a template too, when it shows its review.
   - [ ] **9.13h** *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480
     from catalog Inklets, groups and one background, with no Inklet created just for it.
 

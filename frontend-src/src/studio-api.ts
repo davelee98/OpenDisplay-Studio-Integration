@@ -26,6 +26,7 @@ import type {
   GridLayout,
   ImportChoices,
   GroupPlan,
+  GroupTemplatesNews,
   ImportPlan,
   LayoutFrames,
   MigratedWidget,
@@ -482,6 +483,75 @@ export const prepareGroup = (
     ...(choices && { choices }),
   });
 
+/** Tells of the group templates, as `subscribeDelivery` does. */
+export const subscribeGroupTemplates = (
+  connection: HomeAssistant["connection"],
+  tell: (news: GroupTemplatesNews) => void
+): Promise<() => Promise<void>> =>
+  connection.subscribeMessage<GroupTemplatesNews>(
+    tell,
+    { type: "opendisplay_studio/subscribe_group_templates" },
+    { resubscribe: false }
+  );
+
+/** Stores the group of a file as a template, with what was chosen when it was inserted. */
+export const saveGroupTemplate = async (
+  hass: HomeAssistant,
+  name: string,
+  file: unknown,
+  choices?: ImportChoices
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/save_group_template",
+    name,
+    file,
+    // A template keeps the palette it was made for.
+    ...(choices && { choices: choicesWithoutColors(choices) }),
+  });
+};
+
+/** A template as the file of its group. A broken one has only the `record` that is stored. */
+export const getGroupTemplate = (
+  hass: HomeAssistant,
+  templateId: string
+): Promise<{ file?: unknown; record?: unknown }> =>
+  hass.callWS<{ file?: unknown; record?: unknown }>({
+    type: "opendisplay_studio/get_group_template",
+    template_id: templateId,
+  });
+
+export const renameGroupTemplate = async (
+  hass: HomeAssistant,
+  templateId: string,
+  name: string
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/rename_group_template",
+    template_id: templateId,
+    name,
+  });
+};
+
+export const deleteGroupTemplate = async (
+  hass: HomeAssistant,
+  templateId: string
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/delete_group_template",
+    template_id: templateId,
+  });
+};
+
+const choicesWithoutColors = ({
+  leaveOut,
+  entities,
+  slots,
+}: ImportChoices): Omit<ImportChoices, "colorMap"> => ({
+  leaveOut,
+  entities,
+  slots,
+});
+
 /**
  * Checks a dashboard file for a new dashboard and says what the user has to know first. With
  * `mode` it is the edited YAML of the open dashboard, which has to keep its mode.
@@ -492,17 +562,12 @@ export const readDashboardFile = (
   choices?: ImportChoices,
   mode?: Dashboard["mode"]
 ): Promise<DashboardImport> => {
-  // A new dashboard keeps the palette of the file, so there are no colors to map.
-  const applicable = choices && {
-    leaveOut: choices.leaveOut,
-    entities: choices.entities,
-    slots: choices.slots,
-  };
   return hass.callWS<DashboardImport>({
     type: "opendisplay_studio/read_dashboard_file",
     file,
     ...(mode && { mode }),
-    ...(applicable && { choices: applicable }),
+    // A new dashboard keeps the palette of the file, so there are no colors to map.
+    ...(choices && { choices: choicesWithoutColors(choices) }),
   });
 };
 
