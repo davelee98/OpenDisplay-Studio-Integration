@@ -15,6 +15,7 @@ const ENTRY: LastSend = {
   reason: null,
   words: null,
   count: 1,
+  picture: "kept",
 };
 
 /** The harness's log of the last sends. It has only what a test puts into it. */

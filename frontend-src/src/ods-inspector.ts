@@ -415,8 +415,12 @@ export class OdsInspector extends LitElement {
 
   // --- reading what the user typed -------------------------------------------
 
-  private numberFrom(event: OdsEvent<"field-change">): number | undefined {
-    const value = Math.round(Number(event.detail.value));
+  private numberFrom(
+    event: OdsEvent<"field-change">,
+    decimal = false
+  ): number | undefined {
+    const typed = Number(event.detail.value);
+    const value = decimal ? typed : Math.round(typed);
     return Number.isFinite(value) ? value : undefined;
   }
 
@@ -425,7 +429,7 @@ export class OdsInspector extends LitElement {
     field: LayoutField
   ): void {
     event.stopPropagation();
-    const value = this.numberFrom(event);
+    const value = this.numberFrom(event, field.decimal);
     if (value === undefined) return;
     if (field.stored && field.key.includes("_")) {
       emit(this, "primitive-change", { value: { [field.key]: value } });
@@ -620,6 +624,7 @@ export class OdsInspector extends LitElement {
         .value=${field.value}
         .min=${field.min}
         .max=${field.max}
+        .decimal=${field.decimal}
         .disabled=${item.locked || !editable}
         .fixed=${axis !== undefined && isFull(item, axis)}
         @field-change=${(event: OdsEvent<"field-change">) =>

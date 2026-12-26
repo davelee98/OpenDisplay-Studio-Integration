@@ -403,6 +403,18 @@ test.describe("Text", () => {
   });
 });
 
+test("an arc keeps an angle with a fraction", async ({ page }) => {
+  await libraryItem(page, "Arc").click();
+  const angle = page.getByLabel("End angle", { exact: true });
+  await angle.fill("22.5");
+  await angle.press("Tab");
+
+  // What the field shows after another element was selected comes from the dashboard.
+  await libraryItem(page, "Text").click();
+  await page.locator(".layer-row", { hasText: "Arc" }).click();
+  await expect(angle).toHaveValue("22.5");
+});
+
 test.describe("the shapes with their own geometry", () => {
   const pointInput = (page: Page, point: number, axis: "X" | "Y") =>
     page.locator(`[data-point="${point}"]`).getByLabel(axis, { exact: true });

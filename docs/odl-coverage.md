@@ -23,7 +23,7 @@ the backend validates from the same data.
 | `line` | line | x_start, y_start, x_end, y_end | fill, width, dashed, dash_length, space_length |
 | `polygon` | points | points | fill, outline |
 | `circle` | point | x, y, radius | fill, outline, width |
-| `arc` | radial | x, y, radius, start_angle, end_angle | fill (pie slice), outline, width |
+| `arc` | radial | x, y, radius, start_angle, end_angle (degrees, also with a fraction) | fill (pie slice), outline, width |
 | `ellipse` | box | x_start, y_start, x_end, y_end | fill, outline, width |
 | `icon` | point | x, y, size | value, fill, anchor, stroke_width, stroke_fill |
 | `icon_sequence` | point | x, y, size | icons, direction, spacing, fill, anchor, stroke_width, stroke_fill |

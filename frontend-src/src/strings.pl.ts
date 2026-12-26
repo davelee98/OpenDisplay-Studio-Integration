@@ -411,6 +411,10 @@ export const polish: StringsOverride = {
         `${often}, ostatnio dlatego, że ${why}`,
       entityChanged: (name: string): string => `zmieniła się encja ${name}`,
       anEntityChanged: "zmieniła się encja",
+      resent: (time: string): string =>
+        time
+          ? `ktoś ponownie wysłał obraz z ${time}`
+          : "ktoś ponownie wysłał wcześniejszy obraz",
       causes: {
         person: "ktoś o to poprosił",
         orientation_card: "ktoś chciał wiedzieć, gdzie wyświetlacz ma górę",
@@ -429,6 +433,7 @@ export const polish: StringsOverride = {
         dashboard_broken: "dashboard jest uszkodzony",
         dashboard_draft: "dashboard jest szkicem",
         dashboard_unknown: "dashboard został usunięty",
+        display_changed: "wyświetlacz wymaga teraz obrazu o innym rozmiarze",
         display_failed: "OpenDisplay nie mogło wysłać obrazu",
         display_size: "dashboard ma inny rozmiar niż wyświetlacz",
         display_unavailable:

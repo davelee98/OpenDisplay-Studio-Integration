@@ -27,9 +27,12 @@ const textFor = (
 
 const causeText = (
   { cause, detail }: LastSend,
-  states: HomeAssistant["states"]
+  states: HomeAssistant["states"],
+  clock: Clock
 ): string | undefined => {
-  const { causes, entityChanged, anEntityChanged } = strings.displays.sends;
+  const { causes, entityChanged, anEntityChanged, resent } =
+    strings.displays.sends;
+  if (cause === "resent") return resent(momentText(detail ?? "", clock));
   if (cause !== "entity") return textFor(causes, cause);
   if (!detail) return anEntityChanged;
   const name = states?.[detail]?.attributes?.friendly_name;
@@ -127,7 +130,7 @@ export const sendRow = (
   states: HomeAssistant["states"],
   clock: Clock
 ): SendRow => {
-  const why = causeText(send, states);
+  const why = causeText(send, states, clock);
   return {
     time: momentText(shownTime(send), clock),
     dashboard: dashboardOf(send),

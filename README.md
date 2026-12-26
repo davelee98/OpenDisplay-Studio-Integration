@@ -1088,7 +1088,8 @@ It contains, under `data`:
 - each widget (Inklet) with its version. For one that could not be loaded, also the kind of
   error and its line, or the wrong key of `widget.yml`.
 - the size and colors of each display
-- how many of the last sends ended in which way, for all displays together
+- how many of the last sends ended in which way, for all displays together, and how much memory
+  their pictures take. The pictures themselves are not in it.
 - the structure of each dashboard: its size, language, time format and Draft or Ready status,
   the kinds of
   elements, where they are, their layout rules, and which fields have a template. For a widget,
