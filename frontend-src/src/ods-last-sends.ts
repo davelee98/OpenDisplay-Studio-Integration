@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { GuideNews } from "./guide-session";
-import { newestFirst, sendRow, type SendRow } from "./last-sends";
+import { goneNote, newestFirst, sendRow, type SendRow } from "./last-sends";
 import { clockOf, type Clock } from "./moment-text";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
@@ -89,7 +89,7 @@ export class OdsLastSends extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
-  /** What the card was told about them, if anything yet. */
+  /** What is known, if anything yet. */
   @property({ attribute: false }) public news?: SendsNews;
   /** Home Assistant refused to tell. What is known may be old. */
   @property({ type: Boolean }) public isRefused = false;
@@ -214,6 +214,15 @@ export class OdsLastSends extends LitElement {
     `;
   }
 
+  /** Such a row has no button, and the reason is the same for all of them. */
+  private renderGone(shown: LastSend[]): TemplateResult | typeof nothing {
+    const text = goneNote(shown);
+    if (!text) return nothing;
+    return html`
+      <p class="note">${text}</p>
+    `;
+  }
+
   private renderSends(sends: LastSend[]): TemplateResult {
     if (sends.length === 0) {
       return html`
@@ -234,7 +243,7 @@ export class OdsLastSends extends LitElement {
           (send) => this.renderSend(send, clock)
         )}
       </ul>
-      ${this.renderButton(sends.length)}
+      ${this.renderGone(shown)} ${this.renderButton(sends.length)}
     `;
   }
 

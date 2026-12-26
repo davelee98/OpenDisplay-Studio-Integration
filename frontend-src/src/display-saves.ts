@@ -15,8 +15,8 @@ interface SaveKind<Value> {
   isStored: (display: ScheduledDisplay, value: Value) => boolean;
   /** Why it was not stored, in words for any place of the panel. */
   failureText: (error: unknown) => string;
-  /** What the card says when no answer came. */
-  noAnswerOnCard: () => string;
+  /** What is said beside the setting when no answer came. */
+  noAnswerHere: () => string;
   /** What the display has, as text. If given, a failure is forgotten once that is another. */
   told?: (display: ScheduledDisplay) => string;
 }
@@ -45,6 +45,13 @@ export class DisplaySaves<Value> {
 
   public of(deviceId: string): DisplaySave {
     return this.saves.get(deviceId) ?? NONE;
+  }
+
+  /** For a failure that was told elsewhere, or whose value the user gave up. */
+  public forgetFailure(deviceId: string): void {
+    if (!this.of(deviceId).failure) return;
+    this.unsure.delete(deviceId);
+    this.note(deviceId, NONE);
   }
 
   protected valueOnItsWay(deviceId: string): Value | undefined {
@@ -87,7 +94,7 @@ export class DisplaySaves<Value> {
     deviceId: string,
     value: Value
   ): Promise<string> {
-    const { store, failureText, noAnswerOnCard } = this.kind;
+    const { store, failureText, noAnswerHere } = this.kind;
     const sent = { value };
     this.onTheirWay.set(deviceId, sent);
     this.unsure.delete(deviceId);
@@ -101,7 +108,7 @@ export class DisplaySaves<Value> {
       if (!this.isLast(deviceId, sent)) return "";
       const isUnsure = isUnanswered(error);
       if (isUnsure) this.unsure.set(deviceId, value);
-      const failure = isUnsure ? noAnswerOnCard() : text;
+      const failure = isUnsure ? noAnswerHere() : text;
       this.note(deviceId, { isSaving: false, failure });
       return text;
     }

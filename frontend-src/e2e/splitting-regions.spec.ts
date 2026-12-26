@@ -371,7 +371,7 @@ for (const [language, names, letter] of [
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/?lang=${language}`);
     await importFile(page, text);
-    await page.locator("ods-basic-steps").getByRole("button").first().click();
+    await page.locator("ods-panel-sheet").getByRole("tab").first().click();
     await page.locator("ods-region-layer .cell").first().click();
     // The hint leaves the regions below it to be seen: two lines and its padding.
     const status = page.locator("ods-region-layer .status");

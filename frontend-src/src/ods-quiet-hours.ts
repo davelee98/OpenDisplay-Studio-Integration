@@ -1,4 +1,11 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { inputValue } from "./dom";
@@ -42,6 +49,13 @@ export class OdsQuietHours extends LitElement {
 
   /** The user chose two equal times, which is no time at all. Nothing was reported. */
   @state() private isSame = false;
+  /** A field was changed. To leave one that was not says nothing about the refused time. */
+  private isTyped = false;
+
+  /** The refused time was for hours that are not there any more. */
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("hours") && this.isSame) this.setSame(false);
+  }
 
   private get field(): PrimitiveField {
     return {
@@ -52,25 +66,39 @@ export class OdsQuietHours extends LitElement {
     };
   }
 
+  private setSame(isSame: boolean): void {
+    this.isSame = isSame;
+    emit(this, "unsaved-input", { part: "quietHours", isUnsaved: isSame });
+  }
+
   private onSwitch(event: OdsEvent<"primitive-field-change">): void {
     event.stopPropagation();
-    this.isSame = false;
+    this.setSame(false);
     const hours = event.detail.value ? FIRST_HOURS : null;
     emit(this, "quiet-hours-change", { hours });
   }
 
   /** Not at every key: while an hour is typed, the browser already has a time. */
   private onTime(end: keyof QuietHours, event: Event): void {
-    const { hours } = this;
+    const { hours, isTyped } = this;
+    this.isTyped = false;
+    if (!hours || !isTyped) return;
     const time = inputValue(event);
-    if (!hours || time === hours[end]) return;
+    if (time === hours[end]) {
+      this.setSame(false);
+      return;
+    }
     const next = { ...hours, [end]: time };
-    this.isSame = next.from === next.to;
+    this.setSame(next.from === next.to);
     if (time !== "" && !this.isSame) {
       emit(this, "quiet-hours-change", { hours: next });
     }
     // An empty or refused time goes back to the one that applies.
     this.requestUpdate();
+  }
+
+  private onInput(): void {
+    this.isTyped = true;
   }
 
   private onKeyDown(end: keyof QuietHours, event: KeyboardEvent): void {
@@ -88,6 +116,7 @@ export class OdsQuietHours extends LitElement {
         <input
           type="time"
           .value=${live(time)}
+          @input=${this.onInput}
           @blur=${(event: Event) => this.onTime(end, event)}
           @keydown=${(event: KeyboardEvent) => this.onKeyDown(end, event)}
         />

@@ -11,6 +11,7 @@ import {
   returningDashboard,
   scheduleFailure,
   shortestChoices,
+  usualLabel,
 } from "./display-schedules";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
@@ -486,5 +487,19 @@ describe("a refusal", () => {
     expect(scheduleFailure({ code: "new", message: "The reason" })).toBe(
       "The reason"
     );
+  });
+});
+
+describe("the usual dashboard in a few words", () => {
+  it("has its name, and what is wrong with it", () => {
+    expect(usualLabel(displayWith(), [])).toBe("The weather");
+    const dashboard = usual("draft");
+    expect(usualLabel(displayWith({}, { dashboard }), [])).toBe(
+      "The weather (draft)"
+    );
+  });
+
+  it("can be none", () => {
+    expect(usualLabel(displayWith(null), [])).toBe("No usual dashboard");
   });
 });

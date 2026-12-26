@@ -28,6 +28,8 @@ export interface LayoutField {
   stored: boolean;
   /** The number may have a fraction; otherwise it is rounded to a whole one. */
   decimal: boolean;
+  /** Shown behind the number; a count has none. */
+  unit: string;
 }
 
 /** The layout inputs of an item: a grid of position/size fields plus any that sit below it. */
@@ -54,8 +56,8 @@ const layoutField = (
   min: number,
   max: number,
   stored = false,
-  decimal = false
-): LayoutField => ({ label, key, value, min, max, stored, decimal });
+  { decimal = false, unit = "px" } = {}
+): LayoutField => ({ label, key, value, min, max, stored, decimal, unit });
 
 const widgetLayoutFields = (
   item: WidgetItem,
@@ -145,7 +147,10 @@ const storedLayoutField = (
       ? coordinateLimit
       : resolveLimit(field.max, display, coordinateLimit),
     true,
-    field.decimal
+    {
+      decimal: field.decimal,
+      unit: isCoordinate ? "px" : (field.unit ?? ""),
+    }
   );
 };
 

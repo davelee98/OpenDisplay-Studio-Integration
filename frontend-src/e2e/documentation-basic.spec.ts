@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { libraryItem, openGallery, openWithWidgets } from "./helpers";
+import { libraryItem, openGallery, openWithWidgets, showStep } from "./helpers";
 
 /**
  * Takes the README's pictures of the basic editor, the list of dashboards and the guide,
@@ -278,6 +278,31 @@ test("the basic editor, step by step", async ({ page }) => {
   await picture(page, "basic-result");
 });
 
+test("the editor on a phone, with the widgets in the sheet", async ({
+  page,
+}) => {
+  // The real icons, which the page reads from its address.
+  await page.addInitScript(() => history.replaceState(null, "", "/?icons"));
+  await openWithWidgets(page, "");
+  await setNumber(page, "Columns", "3");
+  await cell(page, 1, 1).click();
+  await cell(page, 1, 2).click();
+  await cell(page, 2, 2).click();
+  await cell(page, 2, 3).click();
+  await showStep(page, "Widgets");
+  await putWidgetInRegion(page, 0, "Weather");
+  await putWidgetInRegion(page, 1, "Calendar");
+  await putWidgetInRegion(page, 2, "Thermometer");
+  await putWidgetInRegion(page, 3, "Gauge");
+  // A click beside the regions lets go of the selection.
+  await page.locator(".canvas-stage").click({ position: { x: 20, y: 20 } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("tab", { name: "Widgets" }).click();
+  await page.locator(".zoom-readout").hover();
+
+  await picture(page, "basic-phone");
+});
+
 /** The regions of a fine grid, as pairs of corner cells (row, column) joined in this order. */
 const MANY_REGIONS: Array<[[number, number], [number, number]]> = [
   [
@@ -376,14 +401,15 @@ test("a dashboard that is tried on another display", async ({ page }) => {
 });
 
 test("the pixels that the frame hides", async ({ page }) => {
-  // The whole card has to be on the screen for the picture.
+  // All fields have to be on the screen for the picture.
   await page.setViewportSize({ width: 1200, height: 1400 });
   await page.goto("/?icons");
   await page.getByRole("button", { name: "Open settings" }).click();
   await page.getByRole("tab", { name: "Displays" }).click();
-  const card = page.locator("ods-display-card").first();
-  await card.getByText("More", { exact: true }).click();
-  const fields = card.locator("ods-display-margins");
+  await page.locator("ods-display-overview").first().click();
+  const details = page.locator("ods-display-details");
+  await details.getByText("More", { exact: true }).click();
+  const fields = details.locator("ods-display-margins");
   for (const [edge, pixels] of [
     ["Top", "24"],
     ["Left", "40"],

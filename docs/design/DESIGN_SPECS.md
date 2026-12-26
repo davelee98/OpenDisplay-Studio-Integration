@@ -91,12 +91,19 @@ sharing are not part of the gallery.
 Settings opens from the gallery and has one tab for each subject: an overview, the displays,
 the fonts and the widgets. Each tab begins with what it is for.
 
-`Displays` has a card for each display. It names the usual dashboard of the display, says when
-the display was updated last and what comes next, and has the settings for the updates. Rarely
-needed ones stay folded under `More`. A change is stored at once, without a save button. Only the
-pixels that the frame hides have one, because the four numbers belong together. They stand around a
-drawing of the display, which can be turned until it hangs like the real one. See
-[Keeping displays up to date](../studio-functionality.md#keeping-displays-up-to-date).
+`Displays` has two levels. The first is a list with one row for each display: its name, its usual
+dashboard and its last update, and below that, with an icon and words, what needs a look, such as
+a pause or a low battery. The whole row opens the details of its display, and `All displays` or
+Escape leads back. The focus goes to the name of the display on the way in and to its row on the
+way back. A single display is open at once, without a list.
+
+The details have everything about one display: the usual dashboard, the last update and what comes
+next, a pause, the last sends and the settings for the updates. Rarely needed ones stay folded
+under `More`. A change is stored at once, without a save button. Only the pixels that the frame
+hides have one, because the four numbers belong together. They stand around a drawing of the
+display, which can be turned until it hangs like the real one. Whoever leaves the details before a
+change is stored, also for another tab or the list of dashboards, is asked first. See [Keeping
+displays up to date](../studio-functionality.md#keeping-displays-up-to-date).
 
 ## 5. New Dashboard
 
@@ -341,10 +348,16 @@ They should not be merged into one overloaded screen.
 
 - The Dashboards card grid reduces columns as space narrows.
 - The creation modal keeps its actions visible while its body scrolls.
-- The editor is desktop-first. The user can fold the side panels of Advanced to rails. In a
-  small window the canvas matters more than the panels. Below 900 px the properties are hidden,
-  and in Advanced the library and the tree too. A bar at the bottom that opens them is planned
-  ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
+- The editor is desktop-first. The user can fold the side panels of Advanced to rails. On a small
+  screen the canvas matters more than the panels. When Studio itself is narrower than 900 px,
+  whatever the width of the window, the canvas has the full width and a bar 48 px high at the
+  bottom has the tabs `Add`, `Elements` and `Properties`, in Basic `Layout`, `Widgets` and
+  `Properties`. A tab opens a sheet above the bar with the same panel as in the wide editor. The
+  tab, the X or `Escape` closes it. Only adding or renaming an element opens a panel by itself;
+  selecting one never does. In Basic a line under `Layout` or `Widgets` marks the step while the
+  sheet is closed, and `Properties` goes with `Widgets` ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
+- Every page has the menu button of Home Assistant at the left of its header. It shows only where
+  Home Assistant hides its sidebar.
 - Define consistent loading, empty, validation, disabled, and error states using
   Home Assistant patterns. Avoid layout shifts when those states change.
 

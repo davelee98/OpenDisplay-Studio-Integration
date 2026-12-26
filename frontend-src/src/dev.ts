@@ -48,7 +48,8 @@ import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { createPrimitive } from "./primitives";
-import { allItems, findItem, isAutomatic } from "./tree";
+import { allItems, findItem, isAutomatic, locate } from "./tree";
+import { mockConvertedWidget } from "./dev-conversion";
 import { optionDefaults, widgetsAwaitingSources } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
@@ -201,6 +202,11 @@ if (!customElements.get("ha-icon")) {
               "mdi:qrcode": "▦",
               "mdi:progress-helper": "◒",
               "mdi:magnify": "⌕",
+              "mdi:layers-outline": "≡",
+              "mdi:tune": "⚙",
+              "mdi:view-dashboard-outline": "▦",
+              "mdi:widgets-outline": "❖",
+              "mdi:alert-outline": "⚠",
               "mdi:plus": "+",
               "mdi:plus-circle": "⊕",
               "mdi:dots-horizontal": "⋯",
@@ -361,6 +367,39 @@ const isSame = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first) === JSON.stringify(second);
 
 /** Like Home Assistant, the harness has no form until a page that needs one is loaded. */
+if (!customElements.get("ha-menu-button")) {
+  // As the real one, it is there only while Home Assistant hides its sidebar.
+  const sidebarHidden = window.matchMedia("(max-width: 870px)");
+  customElements.define(
+    "ha-menu-button",
+    class extends HTMLElement {
+      private readonly show = (): void => {
+        const button = document.createElement("button");
+        button.setAttribute("aria-label", "Sidebar toggle");
+        button.textContent = "☰";
+        button.style.cssText =
+          "width:48px;height:48px;padding:0;border:0;background:none;color:inherit";
+        button.addEventListener("click", () =>
+          this.dispatchEvent(
+            new CustomEvent("hass-toggle-menu", {
+              bubbles: true,
+              composed: true,
+            })
+          )
+        );
+        this.replaceChildren(...(sidebarHidden.matches ? [button] : []));
+      };
+      connectedCallback(): void {
+        this.show();
+        sidebarHidden.addEventListener("change", this.show);
+      }
+      disconnectedCallback(): void {
+        sidebarHidden.removeEventListener("change", this.show);
+      }
+    }
+  );
+}
+
 const defineForm = (): void => {
   if (customElements.get("ha-form")) return;
   customElements.define(
@@ -1812,6 +1851,17 @@ const hass: HomeAssistant = {
       if (container?.kind !== "container") throw notFound();
       const bounds = itemBounds(dashboard);
       return mockFreedContainer(container, bounds, storedBounds) as T;
+    }
+    if (message.type === "opendisplay_studio/convert_widget") {
+      const { items } = message.dashboard as Dashboard;
+      const item = findItem(items, String(message.item_id));
+      if (item?.kind !== "widget") throw notFound();
+      const bounds = itemBounds(message.dashboard as Dashboard)[item.id];
+      const { x, y } = locate(items, item.id)?.offset ?? { x: 0, y: 0 };
+      const frame = { ...bounds, x: bounds.x - x, y: bounds.y - y };
+      return {
+        container: mockConvertedWidget(item, frame, primitiveDefinitions),
+      } as T;
     }
     if (message.type === "opendisplay_studio/create_dashboard") {
       const sent = message.dashboard as Dashboard;

@@ -1,5 +1,4 @@
 import { momentText, type Clock } from "./moment-text";
-import { goneText } from "./sent-picture";
 import { strings } from "./strings";
 import type { HomeAssistant, LastSend } from "./types";
 
@@ -13,7 +12,7 @@ export interface SendRow {
   dashboard: string;
   /** What became of it, and for an update why. */
   sentence: string;
-  /** Why something was tried that had no effect, how often, when it began, a lost picture. */
+  /** Why something was tried that had no effect, how often, when it began. */
   note: string;
 }
 
@@ -109,10 +108,16 @@ const historyOf = (send: LastSend, clock: Clock, why?: string): string => {
   ].join(". ");
 };
 
-const noteOf = (send: LastSend, clock: Clock, why?: string): string =>
-  [historyOf(send, clock, why), goneText(send.picture)]
-    .filter(Boolean)
-    .join(". ");
+/** Why pictures of these sends are gone, once for all of them. Empty if none is missed. */
+export const goneNote = (sends: LastSend[]): string => {
+  const { noRoom, restarted, noRoomOrRestarted } =
+    strings.displays.sentPicture.older;
+  const isAnyWithoutRoom = sends.some(({ picture }) => picture === "no_room");
+  const isAnyRestarted = sends.some(({ picture }) => picture === "restarted");
+  if (isAnyWithoutRoom && isAnyRestarted) return noRoomOrRestarted;
+  if (isAnyWithoutRoom) return noRoom;
+  return isAnyRestarted ? restarted : "";
+};
 
 /** What was sent, with the name that it had then. */
 const dashboardOf = ({ dashboardId, dashboardName }: LastSend): string => {
@@ -147,6 +152,6 @@ export const sendRow = (
     time: momentText(shownTime(send), clock),
     dashboard: dashboardOf(send),
     sentence: sentenceOf(send, why),
-    note: noteOf(send, clock, why),
+    note: historyOf(send, clock, why),
   };
 };

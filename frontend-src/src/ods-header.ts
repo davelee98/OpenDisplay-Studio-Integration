@@ -216,7 +216,7 @@ export class OdsHeader extends LitElement {
           grid-area: actions;
         }
       }
-      @container (max-width: 820px) {
+      @container (max-width: 840px) {
         .topbar {
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas: "breadcrumb" "actions" "switch";
@@ -336,6 +336,7 @@ export class OdsHeader extends LitElement {
       <header class="topbar">
         <div class="editor-title">
           <div class="editor-breadcrumb">
+            <ha-menu-button></ha-menu-button>
             <strong class="studio-name">${strings.header.studio}</strong>
             <span class="breadcrumb-divider">/</span>
             <button

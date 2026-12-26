@@ -10,7 +10,7 @@ import {
   type CommandActions,
   type CommandContext,
 } from "./commands";
-import { circleItem, containerItem } from "./test-support";
+import { circleItem, containerItem, widgetItem } from "./test-support";
 import { designPolicy } from "./design-policy";
 
 const idle: CommandContext = { canUndo: false, canRedo: false };
@@ -38,6 +38,7 @@ const actions = (): CommandActions => ({
   zoom: vi.fn(),
   nudge: vi.fn(),
   showShortcuts: vi.fn(),
+  convertWidget: vi.fn(),
 });
 
 const key = (
@@ -278,6 +279,71 @@ describe("menus", () => {
   it("know which strings are command ids", () => {
     expect(isCommandId("copy")).toBe(true);
     expect(isCommandId("nothing")).toBe(false);
+  });
+});
+
+describe("converting an Inklet to elements", () => {
+  const inklet: CommandContext = {
+    ...idle,
+    item: widgetItem("clock"),
+    targets: [widgetItem("clock")],
+    canConvert: true,
+  };
+  const offered = (context: CommandContext) =>
+    [CANVAS_MENU, TREE_MENU].map((menu) =>
+      menuEntries(menu, context, false).find(
+        ({ id }) => id === "convert-widget"
+      )
+    );
+
+  it("is in both menus of an Inklet, without a key", () => {
+    for (const entry of offered(inklet)) {
+      expect(entry).toMatchObject({
+        label: "Convert to elements…",
+        shortcut: "",
+        disabled: false,
+      });
+    }
+    const effects = actions();
+    commandById("convert-widget").run(inklet, effects);
+    expect(effects.convertWidget).toHaveBeenCalledWith("clock");
+  });
+
+  it("is dimmed while the Inklet has nothing to show", () => {
+    for (const entry of offered({ ...inklet, canConvert: false })) {
+      expect(entry?.disabled).toBe(true);
+    }
+  });
+
+  it("is not offered for other elements, several, or a basic dashboard", () => {
+    const text = circleItem();
+    const several = [widgetItem("a"), widgetItem("b")];
+    const none = [undefined, undefined];
+
+    expect(offered({ ...inklet, item: text, targets: [text] })).toEqual(none);
+    expect(offered({ ...inklet, targets: several })).toEqual(none);
+    expect(offered({ ...inklet, basic: true })).toEqual(none);
+    expect(
+      commandById("convert-widget").isEnabled({ ...inklet, basic: true })
+    ).toBe(false);
+  });
+
+  it("can be done with one that is locked or arranged by a layout", () => {
+    const locked = { ...widgetItem("clock"), locked: true };
+    const row = containerItem("row", [locked], {
+      layoutRules: { display: "flex" },
+    });
+    const context: CommandContext = {
+      ...inklet,
+      item: locked,
+      targets: [locked],
+      policy: designPolicy([row]),
+    };
+
+    expect(offered(context).map((entry) => entry?.disabled)).toEqual([
+      false,
+      false,
+    ]);
   });
 });
 

@@ -66,6 +66,11 @@ export class OdsGallery extends LitElement {
         color: var(--studio-muted);
         font-size: 12px;
       }
+      .dashboard-library-title {
+        --menu-button-gap: 0px;
+        display: flex;
+        align-items: center;
+      }
       .dashboard-library-actions {
         display: flex;
         align-items: center;
@@ -561,9 +566,12 @@ export class OdsGallery extends LitElement {
     return html`
       <main class="dashboard-library">
         <header class="dashboard-library-header">
-          <div>
-            <h1>${strings.gallery.title}</h1>
-            <p>${this.countLabel()}</p>
+          <div class="dashboard-library-title">
+            <ha-menu-button></ha-menu-button>
+            <div>
+              <h1>${strings.gallery.title}</h1>
+              <p>${this.countLabel()}</p>
+            </div>
           </div>
           <div class="dashboard-library-actions">
             <ha-button

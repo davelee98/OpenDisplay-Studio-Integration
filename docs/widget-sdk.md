@@ -350,11 +350,11 @@ Assistant down. Never wait for a lock, a file or the network; that belongs in a 
 
 ### Return what an element can store
 
-Studio can turn your widget into a group of the elements it draws, with the values of that
-moment. The menu entry for users follows; the backend can do it now. It is all or nothing: the
-group looks the same to the pixel, or your widget is not converted and the reason names the field.
-That holds at the dashboard's own size: on a display with margins, a text can be a pixel off.
-Nothing has to be declared. Keep to this:
+With **Convert to elements…** in its context menu, a user turns your widget into a group of the
+elements it draws, with the values of that moment. It is all or nothing: the group looks the same
+to the pixel, or your widget is not converted and the reason names the field. That holds at the
+dashboard's own size: on a display with margins, a text can be a pixel off. Nothing has to be
+declared. Keep to this:
 
 - Return the types and fields of the [ODL elements](odl-coverage.md) with values that the
   properties of such an element accept: text and icons of at most 256 px, a

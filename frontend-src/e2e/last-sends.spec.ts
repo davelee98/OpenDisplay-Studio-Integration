@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { back, row } from "./displays-helpers";
 import { openWithDashboards, setLastSends, storedDashboard } from "./helpers";
 
-/** "Last sends" in the card of a display: when, which dashboard, and why or why not. */
+/** "Last sends" in the details of a display: when, which dashboard, and why or why not. */
 
 const NOW = new Date("2026-12-24T18:20:00Z");
 const DAY = storedDashboard("day", "My day");
@@ -181,15 +182,18 @@ test("needs no button for five", async ({ page }) => {
 test("is that of each display", async ({ page }) => {
   await openDisplays(page, { devices: ["hallway", "kitchen"] });
   await setLastSends(page, "kitchen", hourly(2));
-
+  await row(page, "Kitchen e-paper").click();
   await expect(rows(page, "kitchen")).toHaveCount(2);
+  await back(page).click();
+  await row(page, "Hallway display").click();
+
   await expect(rows(page)).toHaveCount(0);
   await expect(list(page)).toContainText(
     "Studio has sent nothing to this display yet"
   );
 });
 
-test("words of a newer version leave the other rows and the card alone", async ({
+test("words of a newer version leave the other rows and the display alone", async ({
   page,
 }) => {
   await openDisplays(page);
@@ -243,6 +247,20 @@ test("a refusal is told, and Studio asks again", async ({ page }) => {
 
   await expect(rows(page)).toHaveCount(1);
   await expect(list(page)).not.toContainText("asks again");
+});
+
+test("only the display that is open is listened to", async ({ page }) => {
+  await openDisplays(page, { devices: ["hallway", "kitchen"] });
+  await expect(row(page, "Hallway display")).toBeVisible();
+  expect(await listening(page)).toBe(0);
+  await row(page, "Hallway display").click();
+  await expect.poll(() => listening(page)).toBe(1);
+  expect(
+    await page.evaluate(() => window.__ODS_E2E__.lastSends.listening("kitchen"))
+  ).toBe(0);
+  await back(page).click();
+
+  await expect.poll(() => listening(page)).toBe(0);
 });
 
 test("nobody listens once the tab is left", async ({ page }) => {

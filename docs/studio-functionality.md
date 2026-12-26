@@ -117,6 +117,16 @@ A physical display is optional for design and Media Source use.
   of **Try another display**, of the padding, and of Pan and Grid. On a phone it scrolls sideways.
 - In a narrow window the bar at the top drops its texts too, first the name of Studio, then the
   texts of the display and the state. It has two rows when there is no more room, and more on a phone.
+- When Studio is narrower than 900 px, the side panels are gone and the canvas has the full width. A
+  bar at the bottom has the tabs **Add**, **Elements** and **Properties**, in Basic **Layout**,
+  **Widgets** and **Properties**. A tab opens its panel above the bar and makes the canvas smaller.
+  The same tab, the X or `Escape` closes it. Selecting an element never opens a panel. After a tap on
+  an element or widget in the library, its properties are shown. While the dashboard has hints, a
+  warning sign with their number is on the **Properties** tab. In Basic the properties open in the
+  **Widgets** step, so a tap on the canvas selects a widget and never joins regions. With the panel
+  closed, a line under **Layout** or **Widgets** marks the step. The width that counts is that of
+  Studio, so an open sidebar of Home Assistant matters.
+- Where Home Assistant hides its sidebar, a button at the left of the header of every page opens it.
 - **Send to device** uses the settings as they are in the editor. The action
   `opendisplay_studio.send_dashboard` keeps the display of the last save.
 - Picking another device takes its colors, which can still be changed. A profile offers its own
@@ -350,6 +360,15 @@ moves it. The points of a small line or polygon do not.
   be arranged is refused with the reason. Its children have a handle for the width and one for the
   height, where the layout leaves them to the child. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
+- Convert an Inklet to elements from its context menu, in an advanced dashboard. It becomes a group
+  in the same place, with the same name and lock, of the texts, icons and shapes that it draws now.
+  Studio first asks and names the number of elements. They have fixed values and look the same; only
+  an image from an address is still loaded again. One undo brings the Inklet back with its sources
+  and options. The entry is dimmed while a source is missing, the package is not installed or the
+  Inklet is hidden, so example data is never converted. The bar above the canvas says "Preparing the
+  elements…" when that takes longer than a second. The user can go on meanwhile; then nothing is
+  converted, and a hint says so. Studio refuses with the reason when the dashboard has no room,
+  when an element cannot be stored or when the Inklet draws nothing.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
   `rectangle_pattern`, `circle`, `ellipse`, `arc`, `polygon`), data (`progress_bar`, `plot`)
@@ -583,7 +602,7 @@ call it.
   waited can no longer be sent. A call that only waits, or that a later call replaced before it was
   drawn, is none. What had not ended when HA stopped counts as lost or stopped afterwards. After a
   crash it is not in the list, because nobody can tell whether it got there. The
-  [card of the display](#keeping-displays-up-to-date) shows them.
+  [details of the display](#keeping-displays-up-to-date) show them.
 - When a display could not be updated for 24 hours, a repair issue in HA names it, the time and the
   last reason. The time counts from the first send that failed since a picture last got there. Only
   the time in which HA ran and the display was not paused counts, and the same file has it, so a
@@ -922,20 +941,27 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 
 ### Keeping displays up to date
 
-The tab **Displays** of the settings has a card for each display that Home Assistant has reached at
-least once. A change is stored at once, except the pixels under **Hidden by the frame**. If that
-fails, the card shows the stored value again and says why. The cards follow every change, whoever
-makes it.
+The tab **Displays** of the settings lists every display that Home Assistant has reached at least
+once. A row has the name, the usual dashboard and the last update. It says if the display is paused,
+if its battery is low, if it cannot be reached, and if some of its settings cannot be used. It opens
+the details, and **All displays** or Escape leads back to the row. Escape first closes what is open
+inside. A single display is open at once, without a list. If the open display is removed, the list
+comes back and says so.
 
-| On the card | What it says or does |
+A change is stored at once, except the pixels under **Hidden by the frame**. If that fails, the
+details show the stored value again and say why, or the page does if they were left meanwhile.
+Studio asks before it leaves pixels that are not saved, also for another tab or the list of
+dashboards. The list and the details follow every change, whoever makes it.
+
+| In the details | What it says or does |
 |---|---|
-| **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, the card says until when, with the day if that is not today, and has **Resume** instead. While a picture waits for the display, it says that this one may still arrive. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
+| **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, it says until when, with the day if that is not today, and has **Resume** and **Change** instead. **Change** gives the pause another length, counted from now, and nothing is sent in between. While a picture waits for the display, it says that this one may still arrive. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
 | **Last update** | When a picture of Studio last arrived |
 | **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval. During a pause: after the pause. If only the user can solve what is wrong, such as a deleted dashboard, it says that too |
 | **Last sends** | The last sends of Studio to the display, the newest first: five, and up to 20 after **Show all**. See below |
-| **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
+| **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power there is a warning. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
 | **Battery low (12 %)** | Under the name, from 15 % down until the battery has 20 % again. Without a percent while the display does not tell it |
@@ -948,10 +974,10 @@ arrows turn the drawing with its hidden edges and the numbers in the fields, not
 dashboard. Turned to the right, the left edge of the display is at the top. Whichever way it is
 turned, Studio stores the edges of the display itself. The frame can hide at most half of each side.
 The fields are disabled while the display is not loaded. If what is stored does not count, because
-it is damaged or does not fit a smaller display, the card says so. They are stored together with the
+it is damaged or does not fit a smaller display, the details say so. They are stored together with the
 choice about the mark of a low battery, so damage in one of them stops both until the user saves
-again. The card shows what is still valid and asks to check both. If no answer comes to a save, the
-card says that too, until the display has the numbers.
+again. The details show what is still valid and ask to check both. If no answer comes to a save, they
+say that too, until the display has the numbers.
 
 On the canvas the hidden edges are hatched around the dashboard. What hangs out of the dashboard
 shows through. Positions and sizes stay those of the dashboard, so everything is edited as on a
@@ -970,7 +996,7 @@ the corners never has it. A battery that gets low or is charged sends nothing by
 cannot reach it. A change updates the display only if its battery is low, and gives the dashboard
 that is open in the same window a new picture. While the mark is in the picture, the panel with the
 properties says whose battery is low and where the mark can be turned off. The sentence is not there
-while that panel is collapsed, nor in a window of 900 px or less, which has no such panel.
+while that panel is collapsed or, in a narrow Studio, closed.
 
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
@@ -1006,15 +1032,15 @@ as it was sent, upright, with its time, the display and what became of it. **Sen
 exactly this picture to the same display, with the data of then. It goes out at once, also in a
 pause, and gets a row of its own. The dialog stays open and says whether the picture arrived or
 waits, and what follows: the usual dashboard at the next update, or nothing until the pause ends. A
-row whose picture is gone says why instead of the button. The dialog says why a picture cannot be
-sent: the display is out of reach or needs another size now, or the picture is gone meanwhile. If
-the same send was tried again and has a newer picture, the dialog offers to look at that one first.
-If the dialog is closed while it sends, a problem is told in the page.
+row whose picture is gone has no button, and one sentence below the list says why. The dialog says
+why a picture cannot be sent: the display is out of reach or needs another size now, or the picture
+is gone meanwhile. If the same send was tried again and has a newer picture, the dialog offers to
+look at that one first. If the dialog is closed while it sends, a problem is told in the page.
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.
 
-If the stored settings of a display cannot be used, its card says so, and the first change starts
+If the stored settings of a display cannot be used, its details say so, and the first change starts
 from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,
 and nothing can be changed. The file `.storage/opendisplay_studio.schedules` is left as it is.
 
@@ -1029,7 +1055,7 @@ that arrived for sure, one that was handed over since, what waits for the displa
 arrive. The panel does not show this yet. See [Condition of a display](../ARCHITECTURE.md#condition-
 of-a-display).
 
-See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
+See the [rules of the settings](../frontend-src/src/display-schedules.ts) and the
 [way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).
 
 ## Administration, limits and extension points

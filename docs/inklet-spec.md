@@ -1638,8 +1638,6 @@ This part is space for the future specification. "Related" names open steps of t
 
 _To be written._
 
-Related: R 8.5.4
-
 ### Package layout
 
 _To be written._
@@ -1706,7 +1704,7 @@ _To be written._
 
 _To be written._
 
-Related: R 8.5.3, R 8.5.4, L 5
+Related: R 8.5.3, L 5
 
 ### Preview refresh and dependencies
 
