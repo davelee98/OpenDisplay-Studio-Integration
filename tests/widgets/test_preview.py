@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from io import BytesIO
+from struct import pack
 from typing import TYPE_CHECKING
+from zlib import compress, crc32
 
 import pytest
 from PIL import Image
@@ -12,6 +14,8 @@ from custom_components.opendisplay_studio.widgets.preview import (
     MAX_PREVIEW_BYTES,
     MAX_PREVIEW_SIZE,
     PREVIEW_FILE,
+    PreviewError,
+    picture_url,
     read_preview,
 )
 
@@ -60,3 +64,24 @@ def test_a_preview_that_does_not_fit_is_left_out(
     (tmp_path / PREVIEW_FILE).write_bytes(picture)
 
     assert read_preview(tmp_path) is None
+
+
+def text_chunk_bomb() -> bytes:
+    """Return a small PNG whose text unpacks to more than the library reads."""
+    whole = png((10, 10))
+    body = b"zTXta\0\0" + compress(bytes(4 * 1024 * 1024))
+    chunk = pack(">I", len(body) - 4) + body + pack(">I", crc32(body))
+    end_of_header = whole.index(b"IHDR") + 4 + 13 + 4
+    return whole[:end_of_header] + chunk + whole[end_of_header:]
+
+
+def test_a_picture_that_the_library_refuses_is_left_out(tmp_path: Path) -> None:
+    (tmp_path / PREVIEW_FILE).write_bytes(text_chunk_bomb())
+
+    assert read_preview(tmp_path) is None
+
+
+def test_a_picture_is_checked_without_a_file() -> None:
+    assert picture_url(png((10, 10))).startswith(DATA_URL)
+    with pytest.raises(PreviewError, match="not a PNG"):
+        picture_url(png((10, 10), "JPEG"))
