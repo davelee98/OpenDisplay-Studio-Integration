@@ -129,8 +129,8 @@ async def test_a_photo_of_a_phone_stands_upright(
 async def test_the_turn_of_the_element_comes_on_top(
     hass: HomeAssistant, mark: int, method: str, rotate: int | None
 ) -> None:
-    # At 30 degrees this holds for the size used here. With an odd size, rounding can move
-    # the picture by a pixel, because the renderer turns by 120 degrees at once.
+    # At 30 degrees this holds for the size used here. With an odd size, rounding can
+    # move the picture by a pixel, because the renderer turns by 120 degrees at once.
     upright = upright_picture()
     changes = {"resize_method": method, "rotate": rotate}
 
