@@ -75,9 +75,6 @@ test("shows the dashboard gallery without composing a preview for the editor", a
     });
   expect(newButtonAlignment).toBeLessThan(0.5);
   await expect(page.locator("ods-dashboard-card image")).toHaveCount(3);
-  await expect(page.locator("ods-app")).toHaveScreenshot(
-    "dashboard-gallery.png"
-  );
 });
 
 test("filters dashboards and changes their sort order", async ({ page }) => {
@@ -131,7 +128,6 @@ test("opens the same dashboard dialog from both add affordances", async ({
     if (index === 0) {
       // With the pictures of the starters, which come after the dialog.
       await expect(dialog.locator("ods-starter-picker img")).toHaveCount(8);
-      await expect(dialog).toHaveScreenshot("new-dashboard-dialog.png");
     }
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
@@ -421,9 +417,6 @@ test("switches between Design and read-only Code without losing editor state", a
   await expect(code).toHaveJSProperty("readOnly", true);
   await expect(code).toHaveValue(
     "- type: rectangle\n- type: icon\n- type: text"
-  );
-  await expect(page.locator("ods-app")).toHaveScreenshot(
-    "dashboard-code-view.png"
   );
 
   await page.getByRole("button", { name: "Copy generated ODL YAML" }).click();

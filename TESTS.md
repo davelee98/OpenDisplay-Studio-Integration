@@ -14,8 +14,9 @@ Read this before writing, changing, running or reviewing tests. Start with one q
 - Check claims about `odl-renderer` against its source or a real render. Verify text metrics
   against actual renderer output. Test matching layout, binding and renderer revisions
   together in Studio against the approved L0.2a pixel baseline.
-- Snapshots exist for `linux` and `win32`. Inspect changes, update both on purpose and say so
-  in the pull request.
+- The golden pictures of displays in `tests/` change only on purpose. Look at each new one and
+  say so in the pull request. The panel has no screenshot tests. Check what matters there
+  directly, such as a size, a position or a text.
 - After the first public release of the dashboard model, test every schema change with a
   stored fixture of the old version. Check the dashboard after migration.
 
