@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite build --watch",
     "dev:e2e": "vite --host 127.0.0.1 --port 4173",
+    "preview:e2e": "vite build --config vite.e2e.config.ts && vite preview --config vite.e2e.config.ts",
     "build": "tsc && vite build",
     "test": "vitest run src",
     "test:e2e": "playwright test",

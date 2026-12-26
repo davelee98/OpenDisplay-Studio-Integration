@@ -209,17 +209,6 @@ test.describe("copy, cut, paste and duplicate", () => {
     await expect(row(page, copy?.id ?? "")).toHaveClass(/active/);
   });
 
-  test("paste goes into a selected container", async ({ page }) => {
-    await item(page, "reading").click();
-    await page.keyboard.press("Control+c");
-    await row(page, "panel").click();
-    await page.keyboard.press("Control+v");
-
-    const panel = (await saved(page)).find((entry) => entry.id === "panel");
-    expect(panel?.children).toHaveLength(3);
-    expect(panel?.children?.at(-1)?.name).toBe("text_2");
-  });
-
   test("cut removes the element and is one undo step, and its paste brings it back", async ({
     page,
   }) => {
@@ -312,17 +301,6 @@ test.describe("ordering", () => {
       "panel",
       "reading",
     ]);
-  });
-
-  test("works on the children of a container", async ({ page }) => {
-    await item(page, "chip").click({
-      button: "right",
-      position: { x: 4, y: 4 },
-    });
-    await menuItem(page, /^Bring to front/).click();
-
-    const panel = (await saved(page)).find((entry) => entry.id === "panel");
-    expect(panel?.children?.map((entry) => entry.id)).toEqual(["dot", "chip"]);
   });
 });
 

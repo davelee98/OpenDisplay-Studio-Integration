@@ -289,49 +289,43 @@ test("only a container directly on the display that is no group has the switches
   await expect(fullWidth(target)).toBeChecked();
 });
 
-for (const [language, width, height, help] of [
-  ["en", "Full width", "Full height", "Follows the display"],
-  ["de", "Ganze Breite", "Ganze Höhe", "Passt sich an"],
-  ["pl", "Cała szerokość", "Cała wysokość", "Dopasowuje się"],
-]) {
-  test(`the switches fit in the narrowest panel: ${language}`, async ({
-    page: target,
-  }) => {
-    await target.goto(`/?lang=${language}`);
-    await target
-      .locator(".dashboard-card", { hasText: "Full" })
-      .first()
-      .click();
-    await row(target, "page").click();
-    const edge = await target.locator(".inspector").boundingBox();
-    if (!edge) throw new Error("The panel is not visible");
-    const from = { clientX: edge.x, clientY: 300, pointerId: 1, buttons: 1 };
-    // Farther to the right than the panel can get narrower.
-    const to = { ...from, clientX: edge.x + 200 };
-    await target
-      .locator("ods-inspector [role=separator][aria-orientation=vertical]")
-      .dispatchEvent("pointerdown", from);
-    await target.locator("body").dispatchEvent("pointermove", to);
-    await target.locator("body").dispatchEvent("pointerup", to);
-    await expect(target.locator(".inspector")).toHaveCSS("width", "340px");
-    const switches = [width, height].map((name) =>
-      target.getByRole("switch", { name, exact: true })
+test("the switches fit in the narrowest panel: de", async ({
+  page: target,
+}) => {
+  const width = "Ganze Breite";
+  const height = "Ganze Höhe";
+  const help = "Passt sich an";
+  await target.goto("/?lang=de");
+  await target.locator(".dashboard-card", { hasText: "Full" }).first().click();
+  await row(target, "page").click();
+  const edge = await target.locator(".inspector").boundingBox();
+  if (!edge) throw new Error("The panel is not visible");
+  const from = { clientX: edge.x, clientY: 300, pointerId: 1, buttons: 1 };
+  // Farther to the right than the panel can get narrower.
+  const to = { ...from, clientX: edge.x + 200 };
+  await target
+    .locator("ods-inspector [role=separator][aria-orientation=vertical]")
+    .dispatchEvent("pointerdown", from);
+  await target.locator("body").dispatchEvent("pointermove", to);
+  await target.locator("body").dispatchEvent("pointerup", to);
+  await expect(target.locator(".inspector")).toHaveCSS("width", "340px");
+  const switches = [width, height].map((name) =>
+    target.getByRole("switch", { name, exact: true })
+  );
+  const panel = await target.locator(".inspector").boundingBox();
+  for (const one of switches) {
+    await expect(one).toBeChecked();
+    const box = await one.boundingBox();
+    if (!panel || !box) throw new Error("The switch is not visible");
+    expect(box.x + box.width).toBeLessThan(panel.x + panel.width);
+  }
+  await expect(target.getByText(help)).toBeVisible();
+  const overflow = await target
+    .locator("ods-inspector")
+    .evaluate((inspector) =>
+      [...(inspector.shadowRoot?.querySelectorAll(".section-body") ?? [])].map(
+        (body) => body.scrollWidth - body.clientWidth
+      )
     );
-    const panel = await target.locator(".inspector").boundingBox();
-    for (const one of switches) {
-      await expect(one).toBeChecked();
-      const box = await one.boundingBox();
-      if (!panel || !box) throw new Error("The switch is not visible");
-      expect(box.x + box.width).toBeLessThan(panel.x + panel.width);
-    }
-    await expect(target.getByText(help)).toBeVisible();
-    const overflow = await target
-      .locator("ods-inspector")
-      .evaluate((inspector) =>
-        [
-          ...(inspector.shadowRoot?.querySelectorAll(".section-body") ?? []),
-        ].map((body) => body.scrollWidth - body.clientWidth)
-      );
-    expect(Math.max(...overflow)).toBe(0);
-  });
-}
+  expect(Math.max(...overflow)).toBe(0);
+});

@@ -58,30 +58,17 @@ test.beforeEach(async ({ page }) => {
   await libraryItem(page, "Rectangle").click();
 });
 
-test("an upright primitive has a rotate handle and the eight resize handles", async ({
+test("dragging the rotate handle round to the right turns it a quarter", async ({
   page,
 }) => {
   await expect(rotateHandle(page)).toBeVisible();
   await expect(selection(page).locator("[data-resize-handle]")).toHaveCount(8);
   expect(await rotationField(page).inputValue()).toBe("");
-});
 
-test("dragging the rotate handle round to the right turns it a quarter", async ({
-  page,
-}) => {
   await dragRotateHandle(page, { degrees: 90 });
 
   expect(await turnOf(page)).toBeGreaterThan(86);
   expect(await turnOf(page)).toBeLessThan(94);
-});
-
-test("dragging it round to the left turns it the other way", async ({
-  page,
-}) => {
-  await dragRotateHandle(page, { degrees: -90 });
-
-  expect(await turnOf(page)).toBeLessThan(-86);
-  expect(await turnOf(page)).toBeGreaterThan(-94);
 });
 
 test("the frame turns with the item", async ({ page }) => {

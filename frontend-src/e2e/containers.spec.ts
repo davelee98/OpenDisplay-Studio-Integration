@@ -93,6 +93,8 @@ test.describe("the layer tree", () => {
   test("starts with the root, and shows containers with their child count and groups with a badge", async ({
     page,
   }) => {
+    await expect(page.locator("ods-structure .count")).toHaveText("7");
+
     await expect(page.locator(".root-row")).toContainText("Root (3 widgets)");
     await expect(row(page, "panel")).toContainText("(2)");
     await expect(row(page, "panel")).not.toContainText("Group");
@@ -100,15 +102,7 @@ test.describe("the layer tree", () => {
     await expect(row(page, "cluster").locator(".badge")).toHaveText("Group");
   });
 
-  test("counts every element in the header, nested ones included", async ({
-    page,
-  }) => {
-    await expect(page.locator("ods-structure .count")).toHaveText("7");
-  });
-
-  test("lists the top item first, and the children of a container right below it", async ({
-    page,
-  }) => {
+  test("closes and opens a container with its chevron", async ({ page }) => {
     await expect(rowNames(page)).toHaveText([
       "Cluster",
       "Right",
@@ -120,9 +114,7 @@ test.describe("the layer tree", () => {
     ]);
     await expect(row(page, "panel")).toHaveAttribute("data-depth", "0");
     await expect(row(page, "chip")).toHaveAttribute("data-depth", "1");
-  });
 
-  test("closes and opens a container with its chevron", async ({ page }) => {
     await page.getByRole("button", { name: "Collapse Panel" }).click();
 
     await expect(row(page, "chip")).toHaveCount(0);

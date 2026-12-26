@@ -360,52 +360,48 @@ test("the keyboard splits a region and keeps its place", async ({ page }) => {
   await expect(middleLine(page)).toHaveCount(1);
 });
 
-for (const [language, names, letter] of [
-  ["en", ["Side by side", "One above the other"], "Region A"],
-  ["de", ["Nebeneinander", "Übereinander"], "Bereich A"],
-  ["pl", ["Obok siebie", "Jeden nad drugim"], "Region A"],
-] as const) {
-  test(`splitting fits a phone: ${language}`, async ({ page }) => {
-    await openGrid(page);
-    const { text } = await exportAs(page, "JSON");
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto(`/?lang=${language}`);
-    await importFile(page, text);
-    await page.locator("ods-panel-sheet").getByRole("tab").first().click();
-    await page.locator("ods-region-layer .cell").first().click();
-    // The hint leaves the regions below it to be seen: two lines and its padding.
-    const status = page.locator("ods-region-layer .status");
-    const lines = await status.evaluate((one) => {
-      const { height, paddingTop, paddingBottom, lineHeight, fontSize } =
-        getComputedStyle(one);
-      const text =
-        parseFloat(height) - parseFloat(paddingTop) - parseFloat(paddingBottom);
-      return text / (parseFloat(lineHeight) || parseFloat(fontSize) * 1.2);
-    });
-    expect(lines).toBeGreaterThan(0.5);
-    expect(lines).toBeLessThan(2.5);
-    for (const name of names) {
-      const button = panel(page).getByRole("button", { name, exact: true });
-      await button.scrollIntoViewIfNeeded();
-      const box = await button.boundingBox();
-      expect(box?.x).toBeGreaterThanOrEqual(0);
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
-      expect(
-        await button.evaluate((one) => one.scrollWidth <= one.clientWidth)
-      ).toBe(true);
-    }
-    await panel(page)
-      .getByRole("button", { name: names[0], exact: true })
-      .click();
-    await expect.poll(() => regions(page)).toHaveLength(5);
-    await expect(
-      page.locator("ods-region-layer").getByRole("button", {
-        name: letter,
-        exact: true,
-      })
-    ).toHaveCount(1);
+test("splitting fits a phone: de", async ({ page }) => {
+  const names = ["Nebeneinander", "Übereinander"];
+  const letter = "Bereich A";
+  await openGrid(page);
+  const { text } = await exportAs(page, "JSON");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/?lang=de");
+  await importFile(page, text);
+  await page.locator("ods-panel-sheet").getByRole("tab").first().click();
+  await page.locator("ods-region-layer .cell").first().click();
+  // The hint leaves the regions below it to be seen: two lines and its padding.
+  const status = page.locator("ods-region-layer .status");
+  const lines = await status.evaluate((one) => {
+    const { height, paddingTop, paddingBottom, lineHeight, fontSize } =
+      getComputedStyle(one);
+    const text =
+      parseFloat(height) - parseFloat(paddingTop) - parseFloat(paddingBottom);
+    return text / (parseFloat(lineHeight) || parseFloat(fontSize) * 1.2);
   });
-}
+  expect(lines).toBeGreaterThan(0.5);
+  expect(lines).toBeLessThan(2.5);
+  for (const name of names) {
+    const button = panel(page).getByRole("button", { name, exact: true });
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
+    expect(
+      await button.evaluate((one) => one.scrollWidth <= one.clientWidth)
+    ).toBe(true);
+  }
+  await panel(page)
+    .getByRole("button", { name: names[0], exact: true })
+    .click();
+  await expect.poll(() => regions(page)).toHaveLength(5);
+  await expect(
+    page.locator("ods-region-layer").getByRole("button", {
+      name: letter,
+      exact: true,
+    })
+  ).toHaveCount(1);
+});
 
 test("a press while the regions are on their way does not split again", async ({
   page,

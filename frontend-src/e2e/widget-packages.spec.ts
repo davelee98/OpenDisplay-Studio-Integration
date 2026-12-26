@@ -128,13 +128,26 @@ test("a file can be dropped, and a wrong one is refused in words", async ({
   await expect(result(page)).toHaveCount(0);
 });
 
-test("a file that is no package says why", async ({ page }) => {
+test("rejects invalid and integration-owned packages before installation", async ({
+  page,
+}) => {
   await openPackages(page);
-  await choose(page, { ...fileOf(washing()), buffer: Buffer.from("text") });
 
-  await expect(result(page)).toContainText("washing-machine.zip");
-  await expect(result(page)).toContainText("not a zip");
-  await expect(packageDialog(page)).toHaveCount(0);
+  await test.step("a file that is no package says why", async () => {
+    await choose(page, { ...fileOf(washing()), buffer: Buffer.from("text") });
+
+    await expect(result(page)).toContainText("washing-machine.zip");
+    await expect(result(page)).toContainText("not a zip");
+    await expect(packageDialog(page)).toHaveCount(0);
+  });
+
+  await test.step("a package that an integration brings is not added", async () => {
+    await choose(page, fileOf(washing({ comesWith: "Acme Solar" })));
+
+    await expect(result(page)).toContainText("cannot be installed");
+    await expect(result(page)).toContainText("Acme Solar");
+    await expect(packageDialog(page)).toHaveCount(0);
+  });
 });
 
 test("a package without an author says so", async ({ page }) => {
@@ -368,15 +381,6 @@ test("the packages of an integration have its name and no bin", async ({
   await expect(libraryItem(page, "Hello world")).toContainText("user");
   await expect(libraryItem(page, "Solar today")).toBeVisible();
   await expect(libraryItem(page, "Solar today")).not.toContainText("user");
-});
-
-test("a package that an integration brings is not added", async ({ page }) => {
-  await openPackages(page);
-  await choose(page, fileOf(washing({ comesWith: "Acme Solar" })));
-
-  await expect(result(page)).toContainText("cannot be installed");
-  await expect(result(page)).toContainText("Acme Solar");
-  await expect(packageDialog(page)).toHaveCount(0);
 });
 
 test("a package that is installed and did not load is no failure", async ({

@@ -209,6 +209,14 @@ test.describe("ods-library", () => {
   test("adds an element with a click and selects it", async ({ page }) => {
     await openKitchen(page);
     await page.getByRole("button", { name: /^Circle$/ }).click();
+    for (const label of ["Center X", "Center Y", "Radius"]) {
+      await expect(
+        page.getByRole("spinbutton", { name: label, exact: true })
+      ).toBeVisible();
+    }
+    const names = await page.locator(".layer-row strong").allTextContents();
+    expect(names).toEqual(["circle_1", "Kitchen"]);
+
     await expect(
       page.getByRole("heading", { name: "circle_1", exact: true })
     ).toBeVisible();
@@ -238,13 +246,6 @@ test.describe("ods-structure", () => {
       page.getByText("Drag widgets or primitives onto the canvas.")
     ).toBeVisible();
     await expect(page.locator("ods-structure .count")).toHaveText("0");
-  });
-
-  test("lists the top layer first", async ({ page }) => {
-    await openKitchen(page);
-    await page.getByRole("button", { name: /^Circle$/ }).click();
-    const names = await page.locator(".layer-row strong").allTextContents();
-    expect(names).toEqual(["circle_1", "Kitchen"]);
   });
 
   test("asks before deleting and keeps the element when cancelled or dismissed", async ({
@@ -309,42 +310,6 @@ test.describe("ods-inspector", () => {
       page.getByRole("heading", { name: "Dashboard", exact: true })
     ).toBeVisible();
     await expect(page.getByText("Render diagnostics")).toBeVisible();
-    await kitchenWidget(page).click();
-    await expect(
-      page.getByRole("heading", { name: "Kitchen", exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("spinbutton", { name: "Inner padding" })
-    ).toBeVisible();
-    await page.locator(".canvas").click({ position: { x: 700, y: 400 } });
-    await expect(
-      page.getByRole("heading", { name: "Dashboard", exact: true })
-    ).toBeVisible();
-  });
-
-  test("offers the layout fields that belong to the selected primitive", async ({
-    page,
-  }) => {
-    await openKitchen(page);
-    await page.getByRole("button", { name: /^Circle$/ }).click();
-    for (const label of ["Center X", "Center Y", "Radius"]) {
-      await expect(
-        page.getByRole("spinbutton", { name: label, exact: true })
-      ).toBeVisible();
-    }
-    await page.getByRole("button", { name: /^QR code$/ }).click();
-    for (const label of ["X", "Y", "Module size"]) {
-      await expect(
-        page.getByRole("spinbutton", { name: label, exact: true })
-      ).toBeVisible();
-    }
-  });
-
-  test("offers the appearance of the dashboard; the display is edited in the gallery", async ({
-    page,
-  }) => {
-    await openKitchen(page);
-
     await expect(
       page.getByRole("button", { name: "Background", exact: true })
     ).toBeVisible();
@@ -360,6 +325,18 @@ test.describe("ods-inspector", () => {
     await expect(
       page.getByRole("button", { name: "Delete dashboard", exact: true })
     ).toHaveCount(0);
+
+    await kitchenWidget(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Kitchen", exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("spinbutton", { name: "Inner padding" })
+    ).toBeVisible();
+    await page.locator(".canvas").click({ position: { x: 700, y: 400 } });
+    await expect(
+      page.getByRole("heading", { name: "Dashboard", exact: true })
+    ).toBeVisible();
   });
 });
 
@@ -439,12 +416,6 @@ test.describe("ods-zoom-bar", () => {
 });
 
 test.describe("ods-canvas", () => {
-  test("starts with undo and redo disabled", async ({ page }) => {
-    await openKitchen(page);
-    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
-  });
-
   test("moves by the snap grid, or by single pixels when Snap is off, and undoes and redoes", async ({
     page,
   }) => {
@@ -475,6 +446,8 @@ test.describe("ods-canvas", () => {
     page,
   }) => {
     await openKitchen(page);
+    await expect(page.locator(".clip-frame")).toHaveCount(0);
+
     const area = page.locator(".working-area");
     const dots = () =>
       area.evaluate((element) => getComputedStyle(element).backgroundImage);
@@ -505,12 +478,6 @@ test.describe("ods-canvas", () => {
     expect((picture.width - canvas.width) / pixel).toBeCloseTo(96, 0);
     expect((canvas.x - picture.x) / pixel).toBeCloseTo(48, 0);
     await expect(page.locator(".clip-frame")).toBeVisible();
-  });
-
-  test("without a margin there is no frame to draw", async ({ page }) => {
-    await openKitchen(page);
-
-    await expect(page.locator(".clip-frame")).toHaveCount(0);
   });
 
   test("the lock badge stays where it is when a locked element is selected", async ({

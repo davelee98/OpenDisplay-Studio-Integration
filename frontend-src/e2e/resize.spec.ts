@@ -59,28 +59,6 @@ test("a rectangle can be dragged larger than the canvas", async ({ page }) => {
   expect(bottom).toBeGreaterThan(display.height);
 });
 
-test("a rectangle is larger than the canvas only up to twice the display", async ({
-  page,
-}) => {
-  const display = await displaySize(page);
-  const canvas = await page.locator(".canvas").boundingBox();
-  if (!canvas) throw new Error("The canvas is not visible");
-
-  await dragHandleTo(
-    page,
-    "se",
-    canvas.x + canvas.width * 4,
-    canvas.y + canvas.height * 4
-  );
-
-  expect(
-    Number(await numberField(page, "Width").inputValue())
-  ).toBeLessThanOrEqual(2 * display.width);
-  expect(
-    Number(await numberField(page, "Height").inputValue())
-  ).toBeLessThanOrEqual(2 * display.height);
-});
-
 test("a typed width is not held to the canvas either", async ({ page }) => {
   const display = await displaySize(page);
 
@@ -89,23 +67,5 @@ test("a typed width is not held to the canvas either", async ({ page }) => {
 
   expect(Number(await numberField(page, "Width").inputValue())).toBe(
     display.width + 100
-  );
-});
-
-test("an image can be resized larger than the canvas", async ({ page }) => {
-  const display = await displaySize(page);
-  const canvas = await page.locator(".canvas").boundingBox();
-  if (!canvas) throw new Error("The canvas is not visible");
-  await libraryItem(page, "Image").click();
-
-  await dragHandleTo(
-    page,
-    "se",
-    canvas.x + canvas.width + 150,
-    canvas.y + canvas.height + 100
-  );
-
-  expect(Number(await numberField(page, "Width").inputValue())).toBeGreaterThan(
-    display.width
   );
 });

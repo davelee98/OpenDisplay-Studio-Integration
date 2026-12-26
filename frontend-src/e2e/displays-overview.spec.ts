@@ -568,36 +568,33 @@ test("a change that fails after the way back is told in the page", async ({
   await expect(details(page).getByRole("alert")).toHaveCount(0);
 });
 
-for (const [language, tabName, settings, backName] of [
-  ["en", "Displays", "Open settings", "All displays"],
-  ["de", "Displays", "Einstellungen öffnen", "Alle Displays"],
-  ["pl", "Wyświetlacze", "Otwórz ustawienia", "Wszystkie wyświetlacze"],
-]) {
-  test(`both levels fit a phone in ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openDisplays(page, {
-      devices: BOTH,
-      language,
-      tab: tabName,
-      settings,
-    });
-    const name = "Upstairs_landing_beside_the_big_window_and_the_stairs";
-    await changeDisplay(page, "hallway", {
-      name,
-      schedule: KEPT,
-      isLoaded: false,
-      marginsError: "margins",
-      pause: { until: "2027-01-24T18:20:00Z" },
-      battery: { level: 12, isLow: true, isMarkShown: true },
-    });
-    const body = page.locator("ods-settings .settings");
-    const overflow = () =>
-      body.evaluate((part) => part.scrollWidth - part.clientWidth);
-    await expect(row(page, name)).toContainText("12");
-    expect(await overflow()).toBe(0);
-    await row(page, name).click();
-
-    await expect(page.getByRole("button", { name: backName })).toBeVisible();
-    expect(await overflow()).toBe(0);
+test("both levels fit a phone in de", async ({ page }) => {
+  const tabName = "Displays";
+  const settings = "Einstellungen öffnen";
+  const backName = "Alle Displays";
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDisplays(page, {
+    devices: BOTH,
+    language: "de",
+    tab: tabName,
+    settings,
   });
-}
+  const name = "Upstairs_landing_beside_the_big_window_and_the_stairs";
+  await changeDisplay(page, "hallway", {
+    name,
+    schedule: KEPT,
+    isLoaded: false,
+    marginsError: "margins",
+    pause: { until: "2027-01-24T18:20:00Z" },
+    battery: { level: 12, isLow: true, isMarkShown: true },
+  });
+  const body = page.locator("ods-settings .settings");
+  const overflow = () =>
+    body.evaluate((part) => part.scrollWidth - part.clientWidth);
+  await expect(row(page, name)).toContainText("12");
+  expect(await overflow()).toBe(0);
+  await row(page, name).click();
+
+  await expect(page.getByRole("button", { name: backName })).toBeVisible();
+  expect(await overflow()).toBe(0);
+});

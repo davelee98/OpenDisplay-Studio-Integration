@@ -97,41 +97,41 @@ const painted = (page: Page, selector: string, property: string) =>
     }, property);
 
 for (const [name, theme] of Object.entries(THEMES)) {
-  test(`the frame shows on every color of a display: ${name}`, async ({
+  test(`the selection frame, handles and badges stay readable in ${name}`, async ({
     page,
   }) => {
     await open(page, theme);
-    const lines = [
-      await painted(page, "xpath=.", "border-top-color"),
-      await painted(page, "xpath=.", "box-shadow"),
-    ];
 
-    for (const line of lines) expect(line[3], "opaque").toBe(255);
-    for (const hex of DISPLAY_COLORS) {
-      const best = (candidates: Color[]) =>
-        Math.max(...candidates.map((line) => contrast(line, fromHex(hex))));
-      const needed = Math.min(3, best(FORMER_LINES.map(fromHex)));
-      expect(best(lines), hex).toBeGreaterThanOrEqual(needed - 0.01);
-    }
-  });
+    await test.step("the frame stands out on every display color", async () => {
+      const lines = [
+        await painted(page, "xpath=.", "border-top-color"),
+        await painted(page, "xpath=.", "box-shadow"),
+      ];
 
-  test(`handles are filled and badges can be read: ${name}`, async ({
-    page,
-  }) => {
-    await open(page, theme);
-    const line = await painted(page, "xpath=.", "border-top-color");
-    for (const handle of ["[data-resize-handle]", "[data-rotate-handle]"]) {
-      const fill = await painted(page, handle, "background-color");
-      expect(fill[3], `${handle} is filled`).toBe(255);
-      expect(contrast(fill, line)).toBeGreaterThan(2.5);
-    }
-    await row(page, "title").hover();
-    await page.getByRole("button", { name: "Lock Title" }).click();
-    for (const badge of [".selection-size", ".lock-badge"]) {
-      const back = await painted(page, badge, "background-color");
-      const ink = await painted(page, badge, "color");
-      expect(back[3], `${badge} is filled`).toBe(255);
-      expect(contrast(back, ink), badge).toBeGreaterThan(4.5);
-    }
+      for (const line of lines) expect(line[3], "opaque").toBe(255);
+      for (const hex of DISPLAY_COLORS) {
+        const best = (candidates: Color[]) =>
+          Math.max(...candidates.map((line) => contrast(line, fromHex(hex))));
+        const needed = Math.min(3, best(FORMER_LINES.map(fromHex)));
+        expect(best(lines), hex).toBeGreaterThanOrEqual(needed - 0.01);
+      }
+    });
+
+    await test.step("the handles and badges have enough contrast", async () => {
+      const line = await painted(page, "xpath=.", "border-top-color");
+      for (const handle of ["[data-resize-handle]", "[data-rotate-handle]"]) {
+        const fill = await painted(page, handle, "background-color");
+        expect(fill[3], `${handle} is filled`).toBe(255);
+        expect(contrast(fill, line)).toBeGreaterThan(2.5);
+      }
+      await row(page, "title").hover();
+      await page.getByRole("button", { name: "Lock Title" }).click();
+      for (const badge of [".selection-size", ".lock-badge"]) {
+        const back = await painted(page, badge, "background-color");
+        const ink = await painted(page, badge, "color");
+        expect(back[3], `${badge} is filled`).toBe(255);
+        expect(contrast(back, ink), badge).toBeGreaterThan(4.5);
+      }
+    });
   });
 }

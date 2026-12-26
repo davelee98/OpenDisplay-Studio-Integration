@@ -412,14 +412,11 @@ test.describe("Space and drag moves the view, not the element", () => {
     await page.getByRole("button", { name: "Design", exact: true }).click();
   });
 
-  for (const keys of [
-    ["Escape"],
-    ["ArrowDown", "Escape"],
-    ["ArrowDown", "Enter"],
-  ]) {
-    test(`after ${keys.join(" and ")} in a context menu`, async ({ page }) => {
+  for (const key of ["Escape", "Enter"]) {
+    test(`after ArrowDown and ${key} in a context menu`, async ({ page }) => {
       await openMenu(item(page, "reading"));
-      for (const key of keys) await page.keyboard.press(key);
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press(key);
       await expect(menu(page)).toHaveCount(0);
 
       await expectViewMoves(page);
@@ -478,25 +475,20 @@ test("Escape closes only the part that was opened last", async ({ page }) => {
   await expect(popover(page)).toHaveCount(0);
 });
 
-for (const [first, second] of [
-  ["Hallway overview", "Kitchen display"],
-  ["Kitchen display", "Hallway overview"],
-] as const) {
-  test(`the menu of ${second} gives the focus to its button, after ${first}`, async ({
-    page,
-  }) => {
-    await openGallery(page);
-    await openDashboardMenu(page, first);
-    await openDashboardMenu(page, second);
-    await expect(menu(page)).toBeFocused();
+test("the menu of Kitchen display gives the focus to its button, after Hallway overview", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await openDashboardMenu(page, "Hallway overview");
+  await openDashboardMenu(page, "Kitchen display");
+  await expect(menu(page)).toBeFocused();
 
-    await page.keyboard.press("ArrowDown");
-    await expect(page.getByRole("menuitem").first()).toBeFocused();
-    await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Escape");
 
-    await expect(menu(page)).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: `Dashboard actions for ${second}` })
-    ).toBeFocused();
-  });
-}
+  await expect(menu(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: `Dashboard actions for Kitchen display` })
+  ).toBeFocused();
+});

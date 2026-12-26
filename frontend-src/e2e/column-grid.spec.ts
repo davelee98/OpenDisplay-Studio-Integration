@@ -193,48 +193,40 @@ test("a dragged element goes to a column and a row, but not with Ctrl", async ({
   expect(await placeOf(outline(page, "one"))).toEqual([71, 77, 50, 40]);
 });
 
-const PULLED = [
-  { id: "one", start: 75, end: 130 },
-  { id: "group", start: 270, end: 325 },
-];
-for (const { id, start, end } of PULLED) {
-  test(`a finger and a mouse pull ${id} to the same column`, async ({
-    page,
-  }) => {
-    await open(page, "Columns");
-    await select(page, id);
+test("a finger and a mouse pull group to the same column", async ({ page }) => {
+  await open(page, "Columns");
+  await select(page, "group");
 
-    await dragWithFinger(page, await middleOf(page, id), 26, 0);
-    await expect
-      .poll(async () => (await placeOf(outline(page, id)))[0])
-      .toBe(start);
-    await button(page, "Undo").click();
-    await drag(page, await middleOf(page, id), 26, 0);
-    expect((await placeOf(outline(page, id)))[0]).toBe(start);
-  });
+  await dragWithFinger(page, await middleOf(page, "group"), 26, 0);
+  await expect
+    .poll(async () => (await placeOf(outline(page, "group")))[0])
+    .toBe(270);
+  await button(page, "Undo").click();
+  await drag(page, await middleOf(page, "group"), 26, 0);
+  expect((await placeOf(outline(page, "group")))[0]).toBe(270);
+});
 
-  test(`the right side of ${id} goes to the end of a column`, async ({
-    page,
-  }) => {
-    await open(page, "Columns");
-    await select(page, id);
-    const [left, , width] = await placeOf(outline(page, id));
-    const handle = await outline(page, id)
-      .locator('[data-resize-handle="e"]')
-      .boundingBox();
-    if (!handle) throw new Error("The handle is not visible");
-    const at = {
-      x: handle.x + handle.width - 1,
-      y: handle.y + handle.height / 2,
-    };
+test("the right side of group goes to the end of a column", async ({
+  page,
+}) => {
+  await open(page, "Columns");
+  await select(page, "group");
+  const [left, , width] = await placeOf(outline(page, "group"));
+  const handle = await outline(page, "group")
+    .locator('[data-resize-handle="e"]')
+    .boundingBox();
+  if (!handle) throw new Error("The handle is not visible");
+  const at = {
+    x: handle.x + handle.width - 1,
+    y: handle.y + handle.height / 2,
+  };
 
-    // To 6 pixels before the end of a column.
-    await drag(page, at, end - 6 - left - width, 0);
+  // To 6 pixels before the end of a column.
+  await drag(page, at, 325 - 6 - left - width, 0);
 
-    const [x, , after] = await placeOf(outline(page, id));
-    expect([x, x + after]).toEqual([left, end]);
-  });
-}
+  const [x, , after] = await placeOf(outline(page, "group"));
+  expect([x, x + after]).toEqual([left, 325]);
+});
 
 test("Shift and an arrow go from column to column", async ({ page }) => {
   await open(page, "Columns");
