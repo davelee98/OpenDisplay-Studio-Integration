@@ -2405,7 +2405,10 @@ the same display.
   - [x] **15.13a** What Home Assistant knows about each display, for the panel: battery and
     whether it is low (from 15 % down, until 20 %), whether it can be reached, signal and last
     contact by Bluetooth, firmware and what the display has. Unknown is told as unknown.
-  - [ ] **15.13b** What was confirmed, what waits and what failed.
+  - [x] **15.13b** What was confirmed, what waits and what failed, for the panel. The last send
+    that is known to have arrived stays until the next one does. After a restart it is still known,
+    without its picture. The overview can ask for a small copy of a sent picture. A display with a
+    damaged configuration does not keep the others away.
   - [ ] **15.13c** An overview and the details of a display.
   - [ ] **15.13d** The condition in both, and a way in from the list of dashboards.
 

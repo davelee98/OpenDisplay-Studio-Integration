@@ -73,6 +73,7 @@
   "item_fit.py",
   "items.py",
   "kept_pictures.py",
+  "last_deliveries.py",
   "late_notice.py",
   "layout_dividers.py",
   "layout_rules.py",

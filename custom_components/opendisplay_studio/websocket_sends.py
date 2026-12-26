@@ -45,9 +45,7 @@ def websocket_subscribe_sends(
     def tell(changed_id: str) -> None:
         if changed_id != device_id:
             return
-        sends = [
-            {**send.as_dict(), "picture": send.picture} for send in log.sends(device_id)
-        ]
+        sends = [send.for_panel() for send in log.sends(device_id)]
         connection.send_message(
             websocket_api.event_message(msg["id"], {"sends": sends})
         )
@@ -76,11 +74,13 @@ def _send_no_picture(
         vol.Required("type"): "opendisplay_studio/sent_picture",
         vol.Required("device_id"): str,
         vol.Required("send_id"): str,
+        # Make it small, for a list of displays.
+        vol.Optional("small", default=False): bool,
     }
 )
 @websocket_api.require_admin
-@callback
-def websocket_sent_picture(
+@websocket_api.async_response
+async def websocket_sent_picture(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
@@ -90,17 +90,21 @@ def websocket_sent_picture(
 
     It comes in the answer, because an address could be read without a login.
     `rotation` is how far the dashboard turned it. `digest` names it for a resend, and
-    `at` is when it was sent first. The entry can have begun before that.
+    `at` is when it was sent first. The entry can have begun before that. A small
+    picture is made of the same one, and has its digest.
     """
     try:
         _send, picture = find_picture(hass, msg["device_id"], msg["send_id"])
     except (NoPictureError, PictureGoneError) as err:
         _send_no_picture(connection, msg, err)
         return
+    png = picture.png
+    if msg["small"]:
+        png = await hass.data[DOMAIN].thumbnails.async_shrink(hass, png)
     connection.send_result(
         msg["id"],
         {
-            "picture": png_data_url(picture.png),
+            "picture": png_data_url(png),
             "rotation": picture.rotation,
             "digest": picture.digest,
             "at": picture.at.isoformat(),
