@@ -1346,6 +1346,26 @@ export const polish: StringsOverride = {
     derivedFields: "Edytuj pozycję i rozmiar",
   },
 
+  /** The columns and rows that elements can snap to instead of the snap size. */
+  columnGrid: {
+    snapTo: "Przyciąganie do",
+    toPixels: "Pikseli",
+    toColumns: "Kolumn",
+    columns: "Kolumny",
+    rows: "Wiersze",
+    margin: "Margines",
+    gap: "Odstęp",
+    size: (width: string, height: string): string =>
+      `Kolumna ma ${width} szerokości, a wiersz ${height} wysokości.`,
+    noRoom:
+      "Nie ma miejsca na te kolumny i wiersze. Do tego czasu elementy są przyciągane do pikseli. Wybierz ich mniej albo mniejszy margines lub odstęp.",
+    help: "Kolumny leżą wewnątrz marginesu zewnętrznego. Pomagają tylko rozmieszczać elementy i nie ma ich na żadnym obrazie. Elementy w kontenerze są nadal przyciągane do pikseli. Krok przyciągania znajdziesz w: Ustawienia dashboardu → Zaawansowane ustawienia wyświetlacza.",
+    snap: (columns: number, rows: number): string =>
+      `Przyciąganie ${columns} × ${rows}`,
+    shownTitle:
+      "Zawsze pokazuj kolumny. Bez tego widać je podczas przesuwania elementu lub zmiany jego rozmiaru.",
+  },
+
   canvas: {
     fillsDisplay:
       "Wypełnia wyświetlacz. Aby go przesunąć lub zmienić jego rozmiar, wyłącz „Cała szerokość” lub „Cała wysokość”.",

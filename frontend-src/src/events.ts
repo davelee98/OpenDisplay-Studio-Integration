@@ -17,6 +17,7 @@ import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
   ImportChoices,
   BrokenDashboard,
+  ColumnGrid,
   Dashboard,
   DashboardMode,
   DashboardVersion,
@@ -261,6 +262,8 @@ export interface OdsEventMap {
     value: number;
   };
   "display-background-change": { color: string };
+  /** The columns to snap to, or nothing to snap to pixels. */
+  "column-grid-change": { grid?: ColumnGrid };
   "widget-options-change": { value: Record<string, unknown> };
   "widget-picks-change": { sourceKey: string; picks: WidgetPick[] };
   "widgets-reload": undefined;

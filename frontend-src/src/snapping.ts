@@ -14,12 +14,20 @@ export const SIBLING_THRESHOLD = 5;
 export const PARENT_THRESHOLD = 8;
 /** How close the moved box has to come to the middle of the gap between two siblings. */
 export const SPACING_THRESHOLD = 8;
+/** How close an edge must come to that of a column or a row. */
+export const COLUMN_THRESHOLD = 8;
+/** How far a hand strays from a straight line without meaning to. */
+const STEADY = 2;
 /** Two gaps count as equal, and get their badges, when they differ by no more than this. */
 export const EQUAL_GAP_TOLERANCE = 3;
 /** A box held by a line of its parent stays held until it is this far from it. */
 export const STICKY_RELEASE = 12;
 /** A parent line wins a tie with a sibling line when it is no more than this farther. */
 const PARENT_PREFERENCE = 2;
+/** With a column line this close to the center of the parent, no edge is pulled to the center. */
+const CENTER_CLEARANCE = 4;
+/** An element on a column that is this far from the center looks centered as well. */
+const CENTERED_TOLERANCE = 1;
 
 export type Axis = "x" | "y";
 
@@ -33,19 +41,32 @@ export interface Guide {
   to: number;
 }
 
+/** Where the columns or the rows of a grid start, and where each of them ends. */
+export interface AxisLines {
+  readonly starts: readonly number[];
+  readonly ends: readonly number[];
+}
+
+export type ColumnLines = Readonly<Record<Axis, AxisLines>>;
+
 export interface SnapTargets {
   /** The visible siblings of the moved items. */
   siblings: ItemBounds[];
   /** The box the items live in: a container, or the working area. */
   parent: ItemBounds;
+  /** The column grid, for items directly on the display. It takes the place of the snap size. */
+  columns?: ColumnLines;
 }
 
 interface Candidate {
   /** How far the moved box has to move to sit on the line. */
   offset: number;
   distance: number;
-  source: "sibling" | "parent" | "spacing";
-  /** For a line of the parent: which line of the moved box (0 start, 1 middle, 2 end) and where. */
+  source: "sibling" | "parent" | "spacing" | "column";
+  /**
+   * For a line of another box: which line of the moved box (0 start, 1 middle, 2 end), if a
+   * whole box is moved, and where the line is.
+   */
   own?: number;
   line?: number;
 }
@@ -102,7 +123,121 @@ const bestCandidate = (
   );
   consider(targets.parent, PARENT_THRESHOLD, "parent");
   found.push(...spacingCandidates(moved, targets.siblings, axis));
-  return found.sort(compare)[0];
+  if (targets.columns) {
+    found.push(...columnCandidates(moved, targets.columns, axis));
+  }
+  return nearestOf(found, targets, axis);
+};
+
+/**
+ * Leaves out the lines of the parent that columns are in the way of: those that are no nearer
+ * than a column, and its center for an edge that belongs to a column beside it.
+ */
+const withoutCovered = (
+  found: Candidate[],
+  parent: ItemBounds,
+  { starts, ends }: AxisLines,
+  axis: Axis
+): Candidate[] => {
+  const center = linesOf(parent, axis)[1];
+  const isBeside = [...starts, ...ends].some(
+    (line) => Math.abs(line - center) <= CENTER_CLEARANCE
+  );
+  const pulls = found.filter(({ source }) => source === "column");
+  const isCovered = ({ distance, offset, own, line }: Candidate): boolean => {
+    const isCenter = line === center;
+    const centers = isCenter && own === 1;
+    if (isCenter && !centers && isBeside) return true;
+    return pulls.some(
+      (column) =>
+        column.distance <= distance ||
+        (centers && Math.abs(column.offset - offset) <= CENTERED_TOLERANCE)
+    );
+  };
+  return found.filter(
+    (candidate) => candidate.source !== "parent" || !isCovered(candidate)
+  );
+};
+
+/** The strongest pull of all that were found along an axis. */
+const nearestOf = (
+  found: Candidate[],
+  { parent, columns }: SnapTargets,
+  axis: Axis
+): Candidate | undefined => {
+  const competing = columns
+    ? withoutCovered(found, parent, columns[axis], axis)
+    : found;
+  return competing.toSorted(compare)[0];
+};
+
+/** The lines that are close enough to an edge to pull it. */
+const linesNear = (
+  edge: number,
+  lines: readonly number[],
+  threshold = COLUMN_THRESHOLD
+): Candidate[] =>
+  lines
+    .map((line) => ({
+      offset: Math.round(line - edge),
+      distance: Math.abs(line - edge),
+      source: "column" as const,
+    }))
+    .filter(({ distance }) => distance <= threshold);
+
+/** The start of a box goes to the start of a column, and its end to the end of one. */
+const columnCandidates = (
+  box: ItemBounds,
+  columns: ColumnLines,
+  axis: Axis
+): Candidate[] => {
+  const { starts, ends } = columns[axis];
+  const first = start(box, axis);
+  return [
+    ...linesNear(first, starts),
+    ...linesNear(first + length(box, axis), ends),
+  ];
+};
+
+/**
+ * How far the left and the top edge of a box are from a column and a row that are close, as
+ * long as the box stays inside `area` there.
+ */
+export const columnAdjustment = (
+  box: ItemBounds,
+  columns: ColumnLines,
+  area: ItemBounds
+): { dx: number; dy: number } => {
+  const pull = (axis: Axis): number => {
+    const first = start(box, axis);
+    const lowest = start(area, axis);
+    const highest = lowest + length(area, axis) - length(box, axis);
+    const inside = columns[axis].starts.filter(
+      (line) => line >= lowest && line <= highest
+    );
+    return linesNear(first, inside).sort(compare)[0]?.offset ?? 0;
+  };
+  return { dx: pull("x"), dy: pull("y") };
+};
+
+/**
+ * A point goes level with a point beside it, or to the first or the last pixel of a column,
+ * whichever is nearer. Along an axis that the pointer hardly moves on, no column pulls it.
+ */
+export const pointOnColumns = (
+  value: number,
+  by: number,
+  { starts, ends }: AxisLines,
+  beside: number[]
+): number => {
+  if (Math.round(by) === 0) return value;
+  const lines =
+    Math.abs(by) > STEADY ? [...starts, ...ends.map((end) => end - 1)] : [];
+  const [nearest] = [
+    ...linesNear(value, beside, SIBLING_THRESHOLD),
+    ...linesNear(value, lines),
+  ].sort(compare);
+  return Math.round(value + (nearest?.offset ?? 0));
 };
 
 /** Whether two boxes share some of their extent along `axis`. */
@@ -166,7 +301,7 @@ export const snapAdjustment = (
 
 /**
  * The pull along one axis. A box that was pulled to a line of the parent keeps to it while
- * it is within `STICKY_RELEASE` of it, unless something nearer comes within reach.
+ * it is within `STICKY_RELEASE` of it, unless something nearer or a column comes within reach.
  */
 const adjustAxis = (
   moved: ItemBounds,
@@ -179,7 +314,9 @@ const adjustAxis = (
   if (held) {
     const own = linesOf(moved, axis)[held.own];
     const distance = Math.abs(held.line - own);
-    if (distance <= STICKY_RELEASE && (!best || best.distance >= distance)) {
+    const isKept =
+      !best || (best.source !== "column" && best.distance >= distance);
+    if (distance <= STICKY_RELEASE && isKept) {
       return Math.round(held.line - own);
     }
   }
@@ -201,7 +338,8 @@ const adjustAxis = (
 const edgeCandidates = (
   edge: number,
   targets: SnapTargets,
-  axis: Axis
+  axis: Axis,
+  isStart: boolean
 ): Candidate[] => {
   const found: Candidate[] = [];
   const consider = (
@@ -212,7 +350,7 @@ const edgeCandidates = (
     for (const line of linesOf(box, axis)) {
       const distance = Math.abs(line - edge);
       if (distance <= threshold) {
-        found.push({ offset: Math.round(line - edge), distance, source });
+        found.push({ offset: Math.round(line - edge), distance, source, line });
       }
     }
   };
@@ -220,6 +358,10 @@ const edgeCandidates = (
     consider(box, SIBLING_THRESHOLD, "sibling")
   );
   consider(targets.parent, PARENT_THRESHOLD, "parent");
+  if (targets.columns) {
+    const { starts, ends } = targets.columns[axis];
+    found.push(...linesNear(edge, isStart ? starts : ends));
+  }
   return found;
 };
 
@@ -248,7 +390,9 @@ export const resizeSnapAdjustment = (
   const pull = (axis: Axis): number => {
     const edge = draggedEdge(box, handle, axis);
     if (edge === undefined) return 0;
-    return edgeCandidates(edge, targets, axis).sort(compare)[0]?.offset ?? 0;
+    const isStart = handle.includes(axis === "x" ? "w" : "n");
+    const found = edgeCandidates(edge, targets, axis, isStart);
+    return nearestOf(found, targets, axis)?.offset ?? 0;
   };
   return { dx: pull("x"), dy: pull("y") };
 };

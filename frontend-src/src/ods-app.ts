@@ -42,7 +42,9 @@ import {
   type PastePlacement,
   type PasteTarget,
 } from "./clipboard";
-import { nudgeItems } from "./nudge";
+import { columnLines } from "./column-grid";
+import { nudgeItems, snappedStep } from "./nudge";
+import { pullToColumns } from "./selection-gesture";
 import { itemLocks } from "./locks";
 import { bringToFront, sendToBack, stepItems } from "./tree";
 import { zoomStep } from "./viewport";
@@ -104,6 +106,7 @@ import {
   createWidgetItem,
   removeItem,
   setDisplayBackground,
+  setColumnGrid,
   setDisplayNumber,
   setFullSide,
   setItemExpression,
@@ -2992,7 +2995,7 @@ export class OdsApp extends LitElement {
       this.step(itemIds, isEarlier ? "up" : "down");
       return;
     }
-    const step = snapped ? dashboard.display.snapSize : 1;
+    const step = snapped ? this.snappedStep(dashboard, itemIds, direction) : 1;
     const { dx, dy } = nudgeVector(direction, step);
     this.mutateInBurst(`nudge ${itemIds}`, (next) => {
       nudgeItems(
@@ -3001,10 +3004,29 @@ export class OdsApp extends LitElement {
         dx,
         dy,
         workingArea(next),
-        (item) => itemLocks(item, this.primitives).position.length === 0,
+        this.isMovable,
         this.primitives
       );
     });
+  }
+
+  private readonly isMovable = (item: StudioItem): boolean =>
+    itemLocks(item, this.primitives).position.length === 0;
+
+  /** Shift and an arrow go to the next column, unless snapping is off. */
+  private snappedStep(
+    dashboard: Dashboard,
+    itemIds: string[],
+    direction: Direction
+  ): number {
+    if (!this.snapEnabled) return dashboard.display.snapSize;
+    return snappedStep(
+      dashboard,
+      itemIds,
+      direction,
+      ({ id }) => this.preview?.itemBounds[id],
+      this.isMovable
+    );
   }
 
   private zoom(how: "in" | "out" | "reset"): void {
@@ -3498,6 +3520,7 @@ export class OdsApp extends LitElement {
     if (!dashboard) return;
     const added = this.createFromCatalog(value, x, y, dashboard);
     if (!added) return;
+    if (!parentId && this.snapEnabled) pullToColumns(added, dashboard);
     const { itemBounds: pictured = {} } = this.preview ?? {};
     const bounds = canvasFrames(dashboard.items, pictured);
     this.mutate((next) =>
@@ -3515,7 +3538,7 @@ export class OdsApp extends LitElement {
       this.addToRegion(value, this.selectedRegionId);
       return;
     }
-    const { x, y } = catalogCascadePosition(this.current, this.snapEnabled);
+    const { x, y } = catalogCascadePosition(this.current, this.usesSnapSize);
     const { parentId, afterId } = pasteTarget(this.current, this.selection);
     const parent = findItem(this.current.items, parentId ?? "");
     // A debug grid covers the display, so it does not belong in a container.
@@ -3563,14 +3586,18 @@ export class OdsApp extends LitElement {
       this.addToRegion(value, this.regionAtPoint(point));
       return;
     }
-    const { x, y } = this.catalogPoint(dashboard, point);
-    const place = this.catalogPlace(value, { x, y });
+    const place = this.catalogPlace(
+      value,
+      this.catalogPoint(dashboard, point, this.snapEnabled)
+    );
     if (!place) return;
     if (place.kind === "refused") {
       this.refuse(place.refusal, true);
       return;
     }
     const { containerId } = place;
+    const isRounded = containerId ? this.snapEnabled : this.usesSnapSize;
+    const { x, y } = this.catalogPoint(dashboard, point, isRounded);
     const container = findItem(dashboard.items, containerId ?? "");
     if (!containerId || !container || !isAutomatic(container)) {
       this.addAt(value, x, y, containerId);
@@ -3582,17 +3609,27 @@ export class OdsApp extends LitElement {
     if (added) this.addToLayout(added, containerId, beside);
   }
 
+  /** Whether elements directly on the display snap to pixels, and not to columns. */
+  private get usesSnapSize(): boolean {
+    const { current, snapEnabled } = this;
+    return snapEnabled && !(current && columnLines(current.display));
+  }
+
   /** Where on the display an element of the library goes when it is let go at a point. */
-  private catalogPoint(dashboard: Dashboard, point: Offset): Offset {
+  private catalogPoint(
+    dashboard: Dashboard,
+    point: Offset,
+    isRounded: boolean
+  ): Offset {
     const area = workingArea(dashboard);
     return {
       x: clamp(
-        snapToGrid(point.x, dashboard, this.snapEnabled),
+        snapToGrid(point.x, dashboard, isRounded),
         area.x,
         area.x + area.width - 1
       ),
       y: clamp(
-        snapToGrid(point.y, dashboard, this.snapEnabled),
+        snapToGrid(point.y, dashboard, isRounded),
         area.y,
         area.y + area.height - 1
       ),
@@ -4219,7 +4256,10 @@ export class OdsApp extends LitElement {
     const { current } = this;
     const point = this.canvas?.displayPointAt(clientX, clientY);
     if (!current || !point || this.isBasic) return undefined;
-    const place = this.catalogPlace(value, this.catalogPoint(current, point));
+    const place = this.catalogPlace(
+      value,
+      this.catalogPoint(current, point, this.snapEnabled)
+    );
     return place?.kind === "layout" ? place : undefined;
   }
 
@@ -4703,6 +4743,10 @@ export class OdsApp extends LitElement {
   ): void {
     const { key, value } = event.detail;
     this.mutate((next) => setDisplayNumber(next, key, value, this.primitives));
+  }
+
+  private onColumnGridChange(event: OdsEvent<"column-grid-change">): void {
+    this.mutate((next) => setColumnGrid(next, event.detail.grid));
   }
 
   private onDisplayBackgroundChange(
@@ -5267,6 +5311,7 @@ export class OdsApp extends LitElement {
         @layout-rule-change=${this.onLayoutRuleChange}
         @layout-choose=${this.onLayoutChoose}
         @display-number-change=${this.onDisplayNumberChange}
+        @column-grid-change=${this.onColumnGridChange}
         @display-background-change=${this.onDisplayBackgroundChange}
         @widget-options-change=${this.onWidgetOptionsChange}
         @widget-picks-change=${this.onWidgetPicksChange}
@@ -5392,6 +5437,7 @@ export class OdsApp extends LitElement {
                   @ready-made-pick=${this.onReadyMadePick}
                   @grid-change=${this.onGridChange}
                   @display-number-change=${this.onDisplayNumberChange}
+                  @column-grid-change=${this.onColumnGridChange}
                 ></ods-layout-panel>
               `
             : this.renderLibrary(true)

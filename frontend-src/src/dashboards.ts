@@ -88,6 +88,20 @@ export const turnedCanvas = (
     ? size
     : { width: size.height, height: size.width };
 
+/** The columns become rows when the display gets the size it has turned by a quarter. */
+export const withTurnedColumns = (before: Display, after: Display): Display => {
+  const { columnGrid } = after;
+  const { width, height } = before;
+  const isTurned =
+    width !== height && hasSameCanvas({ width: height, height: width }, after);
+  if (!columnGrid || !isTurned) return after;
+  const { columns, rows } = columnGrid;
+  return {
+    ...after,
+    columnGrid: { ...columnGrid, columns: rows, rows: columns },
+  };
+};
+
 const rotationFrom = (value: string, current: Rotation): Rotation => {
   const rotation = Number(value);
   return isRotation(rotation) ? rotation : current;
@@ -219,7 +233,7 @@ export const displayFromForm = (
   const palette = value.palette in PALETTE_LABELS ? value.palette : "bw";
   const areColorsKept =
     palette === display.palette && value.background === display.background;
-  return {
+  return withTurnedColumns(display, {
     ...withSendingSettings(display, value),
     ...(isResized ? { profileId: "custom", deviceId: null } : {}),
     ...canvas,
@@ -232,7 +246,7 @@ export const displayFromForm = (
     padding: Math.round(Number(value.padding) || 0),
     snapSize: Math.round(Number(value.snapSize) || 0),
     mediaAsDesigned: value.mediaAsDesigned === true,
-  };
+  });
 };
 
 /** Apply form edits to a copy of the dashboard, or of its settings alone. */

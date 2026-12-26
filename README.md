@@ -186,6 +186,12 @@ snaps to the grid and to the edges and centres of its neighbours, and guides
 with equal-gap badges show you when things line up. Hold <kbd>Ctrl</kbd> to
 turn snapping off, press <kbd>Esc</kbd> to cancel a drag.
 
+To line up everything on a page, snap to columns. With nothing selected, choose **Columns**
+under **Snap to** in the properties. You begin with 12 columns and 8 rows and can change
+both, the margin and the gap. The canvas shows them, and the edges of what you move or
+resize are pulled to them. No picture has the columns. The dashboard keeps them, and so
+does its file.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/polygon-editor.webp" alt="Editing the points of a polygon" width="900">
 </p>
@@ -1058,7 +1064,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Move up, Move down | <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>, arrange bar, context menus | Move the element one row up or down in the tree |
 | Align | arrange bar | Put the edges or the middles of the selection on one line |
 | Space out evenly | arrange bar | Make the gaps between the elements equal |
-| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size. In a container that arranges its elements the arrow keys change the order. In Basic the arrow keys move the widget to the next region |
+| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size or as far as the next column. In a container that arranges its elements the arrow keys change the order. In Basic the arrow keys move the widget to the next region |
 | Save | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save the dashboard |
 | Design / ODL | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated ODL |
 | Zoom in, out, reset | <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Change the view |

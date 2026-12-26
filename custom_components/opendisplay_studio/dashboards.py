@@ -15,6 +15,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .basic_layout import apply_layout, as_advanced, in_regions, validate_layout
+from .column_grid import COLUMN_GRID, checked_column_grid
 from .const import (
     LOGGER,
     OPTIONAL_DISPLAY_CHOICES,
@@ -119,9 +120,11 @@ def checked_language(value: object) -> str:
     return value
 
 
-def _optional_choices(display: dict[str, Any]) -> dict[str, str]:
-    """Return the choices that a display has; one it lacks is not added."""
-    chosen = {}
+def _optional_settings(display: dict[str, Any]) -> dict[str, Any]:
+    """Return the optional settings that a display has; one it lacks is not added."""
+    chosen: dict[str, Any] = {}
+    if COLUMN_GRID in display:
+        chosen[COLUMN_GRID] = checked_column_grid(display[COLUMN_GRID])
     for key, choices in OPTIONAL_DISPLAY_CHOICES.items():
         if key not in display:
             continue
@@ -191,7 +194,7 @@ def validate_dashboard(
             "rotation": rotation(display.get("rotation", 0)),
             "deviceId": device_id(display.get("deviceId")),
             "mediaAsDesigned": media_as_designed,
-            **_optional_choices(display),
+            **_optional_settings(display),
         },
         "items": items,
     }

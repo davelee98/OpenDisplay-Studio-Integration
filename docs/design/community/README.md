@@ -59,4 +59,4 @@ option of an existing widget, not a new one.
 | Device list with state | Status list (9.7) |
 | Icon value (2×1) | Sensor card without name |
 | Background images | `image` primitive (phase 4, done) at the back of a group |
-| 12 × 8 grid with margin and gutter for snapping | Column grid in the editor (9.13e) |
+| 12 × 8 grid with margin and gutter for snapping | Column grid in the editor (9.13e, done) |

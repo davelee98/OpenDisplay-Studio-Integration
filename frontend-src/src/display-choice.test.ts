@@ -295,3 +295,42 @@ describe("needsNewItems", () => {
     expect(needsNewItems(display, other)).toBe(false);
   });
 });
+
+describe("the columns that elements snap to", () => {
+  const columnGrid = { columns: 12, rows: 8, margin: 6, gap: 4 };
+  const turned = { columns: 8, rows: 12, margin: 6, gap: 4 };
+  const display = displayWith({ width: 800, height: 480, columnGrid });
+
+  it("turn with the display", () => {
+    const upright = displayFromForm(display, { rotation: "90" });
+    expect(upright).toMatchObject({ width: 480, height: 800 });
+    expect(upright.columnGrid).toEqual(turned);
+    expect(displayFromForm(upright, { rotation: "0" })).toEqual(display);
+    expect(displayFromForm(display, { rotation: "180" }).columnGrid).toEqual(
+      columnGrid
+    );
+  });
+
+  it("turn with a device that was turned in OpenDisplay", () => {
+    const device = deviceWith({ width: 480, height: 800 });
+    expect(withDeviceSize(display, device).columnGrid).toEqual(turned);
+  });
+
+  it("stay as they are for another display and any other setting", () => {
+    expect(displayFromDevice(display, deviceWith()).columnGrid).toEqual(
+      columnGrid
+    );
+    expect(displayFromForm(display, { snapSize: 9 }).columnGrid).toEqual(
+      columnGrid
+    );
+    expect(needsNewItems(display, { ...display, columnGrid: turned })).toBe(
+      false
+    );
+  });
+
+  it("are the same again when the display of the dashboard is chosen again", () => {
+    const upright = displayFromForm(display, { rotation: "90" });
+    const other = displayFromDevice(upright, deviceWith());
+    expect(keptDisplay(display, other).columnGrid).toEqual(turned);
+  });
+});

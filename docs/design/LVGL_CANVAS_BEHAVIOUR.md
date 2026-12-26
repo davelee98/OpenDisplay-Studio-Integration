@@ -142,6 +142,8 @@ Every completed gesture is one step with a semantic label (`moved button`,
 ## 10. What we keep different
 
 - Grid step is the dashboard's `snapSize` (configurable), not a fixed 5 px.
+- A dashboard can have columns and rows. Edges are then pulled to them instead of the grid
+  step, and they are shown in the primary colour in place of the dots.
 - The outline, the handles and the guides use theme tokens. The outline and the handles
   have a second line, black or white, whichever stands out from the primary colour, for
   contrast on any canvas colour. The guides are pink (`--pink-color`).
