@@ -352,8 +352,10 @@ outlines and drop targets on the backend image using measured item bounds.
   in the same place, with the same name and lock, of the texts, icons and shapes that it draws now.
   Studio first asks and names the number of elements. They have fixed values and look the same; only
   an image from an address is still loaded again. One undo brings the Inklet back with its sources
-  and options. The entry is dimmed while a source is missing or the package is not installed, so
-  example data is never converted. Studio refuses with the reason when the dashboard has no room,
+  and options. The entry is dimmed while a source is missing, the package is not installed or the
+  Inklet is hidden, so example data is never converted. The bar above the canvas says "Preparing the
+  elements…" when that takes longer than a second. The user can go on meanwhile; then nothing is
+  converted, and a hint says so. Studio refuses with the reason when the dashboard has no room,
   when an element cannot be stored or when the Inklet draws nothing.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,

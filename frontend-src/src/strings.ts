@@ -991,12 +991,21 @@ export const strings = {
         ? "It becomes a group with one element that you can edit."
         : `It becomes a group of ${count} elements that you can edit one by one.`,
     curve: "The curve becomes many short lines.",
-    values: "They show the values of now and no longer change.",
+    values: "The values stay as they are now.",
     valuesWithImage:
-      "They show the values of now. " +
+      "The values stay as they are now. " +
       "Only an image that is loaded from an address can still change.",
+    keepsTemplate:
+      "Its expression for “Visible” stays, so it can still appear and disappear.",
     canUndo: "You can undo this.",
     convert: "Convert",
+    preparing: "Preparing the elements…",
+    noAnswer: (name: string): string =>
+      `No answer came, so “${name}” was not converted. ` +
+      "Try again once Home Assistant is back.",
+    stopped: (name: string): string =>
+      `“${name}” was not converted, because you went on with something else. ` +
+      "You can start it again.",
     failed: (name: string): string => `“${name}” could not be converted`,
     changed: (name: string): string =>
       `The dashboard has changed meanwhile, so “${name}” was not converted. ` +
@@ -1006,6 +1015,9 @@ export const strings = {
     sourcesGone: (name: string, sources: string): string =>
       `“${name}” cannot be converted, because Home Assistant does not have ${sources}. ` +
       "Choose other sources first.",
+    oneSourceGone: (name: string): string =>
+      `“${name}” cannot be converted, because one of its sources is gone. ` +
+      "Choose another one first.",
     nothing: (name: string): string =>
       `“${name}” draws nothing now, so there is nothing to convert.`,
     tooMany: (name: string, count: string, room: string): string =>

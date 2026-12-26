@@ -765,10 +765,13 @@ RENDERER = render
     elements, the group stores the size or the rules with which every place stays, or the Inklet is
     not converted.
   - [x] **b) Editor.** The menu entry, the question and the undo step. *Done:* "Convert to elements…"
-    is dimmed while a source is missing or the package is not installed. The question also says that
-    a curve becomes many short lines, and that an image from an address can still change. Every
-    reason names the element and the field as the properties do. A change made meanwhile is kept,
-    and nothing is converted. The angles of an arc are shown in degrees.
+    is dimmed while a source is missing, the package is not installed or the Inklet is hidden. The
+    question also says that a curve becomes many short lines, that an image from an address can still
+    change and that a template on "Visible" stays. Every reason names the element and the field as
+    the properties do. While the elements take longer than a second, the bar above the canvas says
+    so. A change made meanwhile is kept, and nothing is converted. The question never opens over
+    something else that the user does by then; a hint says that it was stopped. The angles of an arc
+    are shown in degrees.
 
 ### 8.6 Tooling
 

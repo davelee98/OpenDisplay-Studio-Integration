@@ -971,8 +971,18 @@ export const german: StringsOverride = {
     valuesWithImage:
       "Die Werte bleiben so, wie sie jetzt sind. " +
       "Nur ein Bild, das von einer Adresse geladen wird, kann sich noch ändern.",
+    keepsTemplate:
+      "Der Ausdruck für „Sichtbarkeit“ bleibt. " +
+      "Die Gruppe kann also weiterhin erscheinen und verschwinden.",
     canUndo: "Sie können das rückgängig machen.",
     convert: "Umwandeln",
+    preparing: "Elemente werden vorbereitet…",
+    noAnswer: (name: string): string =>
+      `Es kam keine Antwort. Deshalb wurde „${name}“ nicht umgewandelt. ` +
+      "Versuchen Sie es noch einmal, sobald Home Assistant wieder da ist.",
+    stopped: (name: string): string =>
+      `„${name}“ wurde nicht umgewandelt, weil Sie mit etwas anderem weitergemacht haben. ` +
+      "Sie können es erneut starten.",
     failed: (name: string): string =>
       `„${name}“ konnte nicht umgewandelt werden`,
     changed: (name: string): string =>
@@ -984,6 +994,9 @@ export const german: StringsOverride = {
       `„${name}“ kann nicht umgewandelt werden. ` +
       `Home Assistant kennt ${sources} nicht. ` +
       "Wählen Sie zuerst andere Quellen.",
+    oneSourceGone: (name: string): string =>
+      `„${name}“ kann nicht umgewandelt werden, weil es eine seiner Quellen nicht mehr gibt. ` +
+      "Wählen Sie zuerst eine andere.",
     nothing: (name: string): string =>
       `„${name}“ zeichnet gerade nichts. Es gibt nichts umzuwandeln.`,
     tooMany: (name: string, count: string, room: string): string =>

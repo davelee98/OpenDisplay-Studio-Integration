@@ -959,12 +959,22 @@ export const polish: StringsOverride = {
         ? "Powstanie grupa z jednym elementem, który można edytować."
         : `Powstanie grupa z ${count} elementami, które można edytować osobno.`,
     curve: "Krzywa zmieni się w wiele krótkich linii.",
-    values: "Pokażą obecne wartości, które już się nie zmienią.",
+    values: "Wartości pozostaną takie, jakie są teraz.",
     valuesWithImage:
-      "Pokażą obecne wartości. " +
+      "Wartości pozostaną takie, jakie są teraz. " +
       "Zmienić może się jeszcze tylko obraz wczytywany z adresu.",
+    keepsTemplate:
+      "Wyrażenie pola „Widoczność” pozostanie, " +
+      "więc grupa nadal może się pojawiać i znikać.",
     canUndo: "Możesz to cofnąć.",
     convert: "Zamień",
+    preparing: "Przygotowywanie elementów…",
+    noAnswer: (name: string): string =>
+      `Nie było odpowiedzi, więc „${name}” pozostaje bez zmian. ` +
+      "Spróbuj ponownie, gdy Home Assistant znów będzie dostępny.",
+    stopped: (name: string): string =>
+      `„${name}” pozostaje bez zmian, ponieważ w międzyczasie zajęto się czymś innym. ` +
+      "Możesz spróbować ponownie.",
     failed: (name: string): string => `Nie udało się zamienić „${name}”`,
     changed: (name: string): string =>
       `Dashboard zmienił się w międzyczasie, więc „${name}” pozostaje bez zmian. ` +
@@ -974,6 +984,9 @@ export const polish: StringsOverride = {
     sourcesGone: (name: string, sources: string): string =>
       `Nie można zamienić „${name}”, ponieważ w Home Assistant nie ma: ${sources}. ` +
       "Najpierw wybierz inne źródła.",
+    oneSourceGone: (name: string): string =>
+      `Nie można zamienić „${name}”, ponieważ brakuje jednego ze źródeł. ` +
+      "Najpierw wybierz inne.",
     nothing: (name: string): string =>
       `„${name}” nic teraz nie rysuje, więc nie ma czego zamieniać.`,
     tooMany: (name: string, count: string, room: string): string =>

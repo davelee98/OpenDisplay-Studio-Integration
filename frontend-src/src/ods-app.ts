@@ -68,6 +68,7 @@ import {
   locate,
   slotBeside,
   type Offset,
+  withOffsets,
 } from "./tree";
 import {
   conversionFailure,
@@ -143,8 +144,10 @@ import { firstDisplay, misfitDevice } from "./display-choice";
 import {
   chooseFile,
   downloadFile,
+  fieldInUse,
   focusedElement,
   focusOnce,
+  hasTypedSince,
   isInPopup,
   isMacPlatform,
   isTypingTarget,
@@ -165,6 +168,7 @@ import {
   MaybeStoredError,
   messageFrom,
 } from "./error-message";
+import { isPartOpen } from "./floating-part";
 import { rememberFonts } from "./font-catalog";
 import {
   type BasicStep,
@@ -209,6 +213,8 @@ import type { InsertionSlot } from "./insertion-slot";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
 import { NOTICE_MS } from "./delivery-watch";
+import { isDialogOpen } from "./modal-dialog";
+import { gesturesEnded } from "./pointer-gesture";
 import { DisplayDeliveries, type DeliveryLine } from "./display-deliveries";
 import {
   planLayoutChange,
@@ -377,6 +383,8 @@ const writeClipboard = (data: ClipboardData): void => {
 };
 
 const NUDGE_BURST_MS = 300;
+/** The user is told of work that takes longer than this. */
+const LONG_WORK_MS = 1000;
 const DEBUG_GRID_TYPE = "debug_grid";
 
 /** The move a nudge makes: `step` pixels in a direction. */
@@ -705,6 +713,10 @@ export class OdsApp extends LitElement {
   @state() private pendingSettings?: SettingsQuestion;
   /** An Inklet that can become elements, while asked whether it may. */
   @state() private pendingConversion?: ConversionQuestion;
+  /** The Inklet whose elements the backend looks up, before there is a question. */
+  private conversion?: { name: string };
+  private conversionTimer?: number;
+  @state() private isConversionSlow = false;
   /** Why elements did not get where the user wanted them, until the user does something else. */
   @state() private refusal = "";
   /** Counts what ends a layout change that still waits for its answer. */
@@ -880,6 +892,7 @@ export class OdsApp extends LitElement {
     if (this.stateTimer) window.clearTimeout(this.stateTimer);
     if (this.clockTimer) window.clearTimeout(this.clockTimer);
     if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
+    this.endConversion();
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.pictures.leave();
@@ -983,7 +996,8 @@ export class OdsApp extends LitElement {
     this.openingRound += 1;
     const round = this.openingRound;
     await this.loadDisplayDevices();
-    return round === this.openingRound;
+    // A question that has opened meanwhile stays the only one.
+    return round === this.openingRound && !this.pendingConversion;
   }
 
   /** Only an answer that is newer than the one shown counts; they can arrive in any order. */
@@ -2210,8 +2224,10 @@ export class OdsApp extends LitElement {
     };
   }
 
-  /** Whether an Inklet draws the user's own values and not a message or example data. */
+  /** Whether an Inklet draws the user's own values: no message, no example data, not hidden. */
   private showsValues(item: WidgetItem): boolean {
+    const placed = withOffsets(this.current?.items ?? []);
+    if (placed.find((one) => one.item.id === item.id)?.concealed) return false;
     const definition = this.widgets.find(({ id }) => id === item.widget.type);
     return definition !== undefined && !isAwaitingSource(item, definition);
   }
@@ -2402,6 +2418,19 @@ export class OdsApp extends LitElement {
   }
 
   /**
+   * Waits until the pointer is let go, and says whether nothing has opened or changed the view
+   * since `openingRound`.
+   */
+  private async isEditorFree(openingRound: number): Promise<boolean> {
+    // The undo step of a drag, and Escape, go back to where the drag began.
+    await this.canvas?.changeEnded;
+    await gesturesEnded();
+    // A dialog that was asked for before that can have opened since then.
+    const isBehindDialog = Boolean(this.settingsDialog ?? this.triedDashboard);
+    return openingRound === this.openingRound && !isBehindDialog;
+  }
+
+  /**
    * Pastes what the backend has to look at first: what older versions of widgets made, if all
    * of it can be converted, and what an automatic layout has placed.
    */
@@ -2420,11 +2449,7 @@ export class OdsApp extends LitElement {
       this.error = strings.library.conversionFailed;
     }
     const placed = await this.placedForPaste(data, target);
-    // The undo step of a drag, and Escape, go back to where the drag began.
-    await this.canvas?.changeEnded;
-    // A dialog that was asked for before the paste can have opened since then.
-    const isBehindDialog = Boolean(this.settingsDialog ?? this.triedDashboard);
-    if (round !== this.openingRound || isBehindDialog) {
+    if (!(await this.isEditorFree(round))) {
       // Nobody waits for a paste in a dashboard that was left.
       const isSameEditing = asked.round === this.layoutRound;
       if (isSameEditing && this.isBeingEdited(dashboard.id)) {
@@ -3747,6 +3772,7 @@ export class OdsApp extends LitElement {
       this.sent = undefined;
     }
     this.view = view;
+    this.leaveConversion(view);
   }
 
   private showGallery(): void {
@@ -4209,17 +4235,81 @@ export class OdsApp extends LitElement {
     const { hass, current } = this;
     const item = findItem(current?.items ?? [], itemId);
     if (!hass || !current || !item) return;
+    this.endConversion();
     // Only the last question counts, whichever answer comes first.
     this.layoutRound += 1;
     this.refusal = "";
-    const asked = { dashboard: current, round: this.layoutRound };
+    const { openingRound, layoutRound: round } = this;
+    const typedBefore = fieldInUse();
+    const conversion = { name: item.name };
+    this.conversion = conversion;
+    this.conversionTimer = window.setTimeout(() => {
+      this.isConversionSlow = true;
+    }, LONG_WORK_MS);
+    const { group, failure } = await this.elementsOf(hass, current, item);
+    const isFree = await this.isFreeToAsk(openingRound, typedBefore);
+    if (this.conversion !== conversion) return;
+    this.endConversion();
+    if (!this.isBeingEdited(current.id)) return;
+    const isSame = this.isStillAsked(current, round);
+    if (isSame && group && isFree) {
+      this.pendingConversion = {
+        group,
+        asked: { dashboard: current, round },
+      };
+      return;
+    }
+    const text = strings.conversion;
+    const ended = isFree ? text.changed(item.name) : text.stopped(item.name);
+    this.refusal = (isSame && failure) || ended;
+  }
+
+  /** The group that an Inklet can become, or why there is none. */
+  private async elementsOf(
+    hass: HomeAssistant,
+    dashboard: Dashboard,
+    { id, name }: StudioItem
+  ): Promise<{ group?: ContainerItem; failure?: string }> {
     try {
-      const group = await api.convertWidget(hass, current, itemId);
-      if (!this.isStillAsked(asked.dashboard, asked.round)) return;
-      this.pendingConversion = { group, asked };
+      return { group: await api.convertWidget(hass, dashboard, id) };
     } catch (error) {
-      if (!this.isStillAsked(asked.dashboard, asked.round)) return;
-      this.refusal = conversionFailure(error, item.name, this.primitives);
+      return { failure: conversionFailure(error, name, this.primitives) };
+    }
+  }
+
+  /** Whether a question may open: not over something else that the user does by now. */
+  private async isFreeToAsk(
+    openingRound: number,
+    typedBefore: ReturnType<typeof fieldInUse>
+  ): Promise<boolean> {
+    const isFree = await this.isEditorFree(openingRound);
+    // A menu that was closed, or a dialog that was opened just now, is drawn first.
+    await this.updateComplete;
+    return (
+      isFree &&
+      this.view === "design" &&
+      !isDialogOpen() &&
+      !isPartOpen() &&
+      !hasTypedSince(typedBefore)
+    );
+  }
+
+  /** Nobody waits any more for the elements of an Inklet. */
+  private endConversion(): void {
+    window.clearTimeout(this.conversionTimer);
+    this.conversion = undefined;
+    this.isConversionSlow = false;
+    this.pendingConversion = undefined;
+  }
+
+  /** Another view has no place for the question, which is about the canvas. */
+  private leaveConversion(view: EditorView): void {
+    const { conversion } = this;
+    if (view === "design") return;
+    this.endConversion();
+    const isInEditor = view === "yaml" || view === "code";
+    if (conversion && isInEditor) {
+      this.refusal = strings.conversion.stopped(conversion.name);
     }
   }
 
@@ -4766,6 +4856,7 @@ export class OdsApp extends LitElement {
         .basicStep=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
         .moveMessage=${this.moveMessage}
+        .workMessage=${this.isConversionSlow ? strings.conversion.preparing : ""}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
         @item-transform-end=${this.onItemTransformEnd}

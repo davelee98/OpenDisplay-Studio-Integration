@@ -3,7 +3,8 @@
  * asks the user about it, says why there is none, and puts it in the dashboard.
  */
 
-import { codeFrom, messageFrom } from "./error-message";
+import { codeFrom, isUnanswered, messageFrom } from "./error-message";
+import { VISIBLE_KEY } from "./expressions";
 import { strings } from "./strings";
 import { allItems, isContainer } from "./tree";
 import type {
@@ -15,11 +16,29 @@ import type {
 
 /** From here on the list of the elements is too long to be read in one look. */
 const MANY_ELEMENTS = 50;
+/** So many lines that go on from each other are a curve and not a corner or a frame. */
+const LINES_OF_CURVE = 10;
 
 const hasType = (
   { primitive }: PrimitiveItem,
   type: PrimitiveItem["primitive"]["type"]
 ): boolean => primitive.type === type;
+
+/** Whether lines go on where the one before them ends. The marks of a scale never do. */
+const hasCurve = (elements: PrimitiveItem[]): boolean => {
+  const lines = elements.flatMap(({ primitive }) =>
+    primitive.type === "line" ? [primitive] : []
+  );
+  const joined = lines.filter((line, index) => {
+    const before = lines[index - 1];
+    return (
+      before !== undefined &&
+      before.x_end === line.x_start &&
+      before.y_end === line.y_start
+    );
+  });
+  return joined.length >= LINES_OF_CURVE;
+};
 
 /** What the user is asked before the group takes the place of the Inklet. */
 export const conversionQuestion = (
@@ -30,13 +49,13 @@ export const conversionQuestion = (
     (item) => item.kind === "primitive"
   );
   const count = elements.length;
-  const lines = elements.filter((item) => hasType(item, "line")).length;
-  const isCurve = count > MANY_ELEMENTS && lines * 2 > count;
+  const isLongCurve = count > MANY_ELEMENTS && hasCurve(elements);
   const hasImage = elements.some((item) => hasType(item, "dlimg"));
   const sentences = [
     text.becomes(count),
     hasImage ? text.valuesWithImage : text.values,
-    ...(isCurve ? [text.curve] : []),
+    ...(isLongCurve ? [text.curve] : []),
+    ...(group.expressions?.[VISIBLE_KEY] ? [text.keepsTemplate] : []),
     text.canUndo,
   ];
   return { heading: text.title(group.name), body: sentences.join(" ") };
@@ -96,6 +115,22 @@ const notStorable = (
   }
 };
 
+const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+
+/** The sources that are gone and have a name the user knows; not the id of a device. */
+const knownSources = (sources: string): string =>
+  sources
+    .split(", ")
+    .filter((source) => ENTITY_ID.test(source))
+    .join(", ");
+
+const missingSources = (name: string, sources: string | undefined): string => {
+  const text = strings.conversion;
+  if (sources === undefined) return text.sourcesMissing(name);
+  const known = knownSources(sources);
+  return known ? text.sourcesGone(name, known) : text.oneSourceGone(name);
+};
+
 /** Why the Inklet stays as it is, in the language of the user. */
 export const conversionFailure = (
   error: unknown,
@@ -103,14 +138,13 @@ export const conversionFailure = (
   primitives: PrimitiveDefinition[]
 ): string => {
   const text = strings.conversion;
+  if (isUnanswered(error)) return text.noAnswer(name);
   const details = detailsOf(error);
   const value = (key: string): string => details.get(key) ?? "";
   const other = (): string => messageFrom(error, text.failed(name));
   switch (codeFrom(error)) {
     case "sources_missing":
-      return details.has("sources")
-        ? text.sourcesGone(name, value("sources"))
-        : text.sourcesMissing(name);
+      return missingSources(name, details.get("sources"));
     case "nothing_to_convert":
       return text.nothing(name);
     case "too_many_elements":
