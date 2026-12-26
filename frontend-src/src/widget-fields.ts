@@ -308,6 +308,15 @@ export const shownOptions = (
   );
 };
 
+/** Whether an Inklet still needs a source that the user has not picked. */
+export const isAwaitingSource = (
+  { widget }: WidgetItem,
+  definition: WidgetDefinition
+): boolean =>
+  definition.sources.some(
+    ({ key, required }) => required && !widget.sources[key]?.length
+  );
+
 /** The device receives the source prompt even if the editor has an example. */
 export const widgetsAwaitingSources = (
   items: StudioItem[],
@@ -316,8 +325,5 @@ export const widgetsAwaitingSources = (
   withOffsets(items).flatMap(({ item, concealed }) => {
     if (concealed || item.kind !== "widget") return [];
     const definition = definitions.find(({ id }) => id === item.widget.type);
-    const isWaiting = definition?.sources.some(
-      ({ key, required }) => required && !item.widget.sources[key]?.length
-    );
-    return isWaiting ? [item] : [];
+    return definition && isAwaitingSource(item, definition) ? [item] : [];
   });

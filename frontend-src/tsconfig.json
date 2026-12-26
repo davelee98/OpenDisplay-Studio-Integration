@@ -122,6 +122,7 @@
     "src/ods-layout-picker.ts",
     "src/dev-layout.ts",
     "src/dev-automatic-layout.ts",
+    "src/dev-conversion.ts",
     "src/dev-automatic-layout.test.ts",
     "src/dev-dashboard-file.ts",
     "src/dev-web-addresses.ts",
@@ -248,6 +249,8 @@
     "src/viewport.ts",
     "src/widget-definitions.ts",
     "src/widget-fields.ts",
+    "src/widget-conversion.ts",
+    "src/widget-conversion.test.ts",
     "src/dev.ts",
     "src/**/*.d.ts"
   ],
