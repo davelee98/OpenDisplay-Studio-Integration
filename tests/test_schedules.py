@@ -113,6 +113,7 @@ class TestTheEntry:
             ({"quietHours": "night"}, "quietHours must be an object"),
             ({"quietHours": {"from": "22:00"}}, "quietHours.to must be a time"),
             ({"quietHours": {"from": "24:00", "to": "06:00"}}, "quietHours.from"),
+            ({"quietHours": {"from": "0\u0669:00", "to": "06:00"}}, "quietHours.from"),
             ({"quietHours": {"from": "7:00", "to": "06:00"}}, "quietHours.from"),
             ({"quietHours": {"from": "06:00", "to": "06:00"}}, "end at another time"),
         ],

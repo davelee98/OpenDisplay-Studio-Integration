@@ -9,8 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Final, Literal, NamedTuple, get_args
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, get_args
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from .kept_pictures import KeptPicture
 
 # A person sent a dashboard or the card of `orientation_card.py`, or an automation
 # called the action. All others are refreshes of Studio itself:
@@ -35,6 +38,9 @@ type CauseKind = Literal[
     "returned",
     # The last attempt failed.
     "retry",
+    # A person sent the picture of an earlier send again. When that was made is the
+    # detail.
+    "resent",
 ]
 type Result = Literal[
     # These two are not final.
@@ -50,9 +56,13 @@ type Result = Literal[
     # An automation asked for it while the user had paused the display.
     "paused",
 ]
+# Why the picture of a send is no longer there: newer ones took its place, or Home
+# Assistant was restarted.
+type LostPicture = Literal["no_room", "restarted"]
 
 CAUSES: Final[frozenset[str]] = frozenset(get_args(CauseKind.__value__))
 RESULTS: Final[frozenset[str]] = frozenset(get_args(Result.__value__))
+PICTURES: Final = frozenset({"kept", *get_args(LostPicture.__value__)})
 OPEN_RESULTS: Final = frozenset({"sending", "queued"})
 # With one of these the display shows what it showed before. Such sends in a row become
 # one, or a busy sensor would push out everything else.
@@ -72,6 +82,7 @@ REASONS: Final = frozenset(
         "dashboard_broken",
         "dashboard_draft",
         "dashboard_unknown",
+        "display_changed",
         "display_failed",
         "display_size",
         "display_unavailable",
@@ -83,6 +94,19 @@ REASONS: Final = frozenset(
         "upload_stopped",
     }
 )
+# With one of these a send failed before there was a picture.
+NOT_DRAWN: Final = frozenset(
+    {
+        "dashboard_broken",
+        "dashboard_draft",
+        "dashboard_unknown",
+        "display_changed",
+        "display_size",
+        "display_unavailable",
+        "not_loaded",
+        "render_failed",
+    }
+)
 # How many sends of each display are kept, and how much of what OpenDisplay said.
 MAX_SENDS: Final = 20
 MAX_WORDS: Final = 200
@@ -92,7 +116,7 @@ class Cause(NamedTuple):
     """Why something was sent."""
 
     kind: CauseKind
-    # The ID of the entity that changed.
+    # The ID of the entity that changed, or the time of a picture that is sent again.
     detail: str | None = None
 
 
@@ -117,11 +141,26 @@ class LoggedSend:
     count: int = 1
     # Whether an upload has begun. It ends by itself, whatever happens to its caller.
     is_uploading: bool = False
+    # The picture, only in memory, or why it is gone. Neither if nothing was drawn.
+    kept: KeptPicture | None = field(default=None, repr=False)
+    lost_picture: LostPicture | None = None
 
     @property
     def is_open(self) -> bool:
         """Return whether the result can still change."""
         return self.result in OPEN_RESULTS
+
+    @property
+    def picture(self) -> str | None:
+        """Return whether the picture can be sent again, or why not, for the panel."""
+        return "kept" if self.kept else self.lost_picture
+
+    @property
+    def was_drawn(self) -> bool:
+        """Return whether there was a picture, as far as the result tells."""
+        if self.result == "failed":
+            return self.reason not in NOT_DRAWN
+        return self.result not in ("cancelled", "paused")
 
     def end(
         self, at: datetime, result: Result, reason: str | None, words: str | None
@@ -133,7 +172,7 @@ class LoggedSend:
         self.ended_at = at
 
     def as_dict(self) -> dict[str, Any]:
-        """Return what is stored, and what the panel is told."""
+        """Return what is stored, and most of what the panel is told."""
         return {
             "id": self.id,
             "at": self.at.isoformat(),
@@ -155,6 +194,13 @@ class SendHistory:
     def __init__(self, sends: list[LoggedSend] | None = None) -> None:
         """Begin with those that were stored."""
         self._sends = sends or []
+        # The last one that is known to have arrived. That is not always the last that
+        # began, because a picture can wait for its display.
+        self.last_confirmed = max(
+            (send for send in self._sends if send.result == "delivered"),
+            key=lambda send: send.ended_at or send.at,
+            default=None,
+        )
         self.tidy()
 
     def add(self, send: LoggedSend) -> None:
@@ -167,6 +213,15 @@ class SendHistory:
             self._sends.remove(send)
         self.tidy()
 
+    def note_end(self, send: LoggedSend) -> None:
+        """Take in that one of them got its result."""
+        if send.result == "delivered":
+            if send not in self._sends:
+                # Newer ones had pushed it out while it waited for the display.
+                self._sends.insert(0, send)
+            self.last_confirmed = send
+        self.tidy()
+
     def tidy(self) -> None:
         """Make one of equal sends in a row, and forget the oldest."""
         tidied: list[LoggedSend] = []
@@ -175,14 +230,25 @@ class SendHistory:
                 tidied[-1] = _joined(tidied[-1], send)
             else:
                 tidied.append(send)
-        self._sends = tidied[-MAX_SENDS:]
+        self._sends = self._newest(tidied)
 
     def last(self) -> list[LoggedSend]:
         """Return the last sends, the oldest first."""
-        return self._sends[-MAX_SENDS:]
+        return self._newest(self._sends)
+
+    def _newest(self, sends: list[LoggedSend]) -> list[LoggedSend]:
+        """Return the last ones. The last confirmed one is always among them."""
+        newest = sends[-MAX_SENDS:]
+        confirmed = self.last_confirmed
+        if confirmed is None or confirmed in newest:
+            return newest
+        return [confirmed, *newest[1:]]
 
 
 def _are_alike(one: LoggedSend, other: LoggedSend) -> bool:
+    if "resent" in (one.cause.kind, other.cause.kind):
+        # Each stands for itself, and the entry that it came from stays as it was.
+        return False
     return (
         one.result in WITHOUT_EFFECT
         and one.result == other.result

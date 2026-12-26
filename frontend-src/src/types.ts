@@ -1108,6 +1108,47 @@ export interface UsualDashboard {
   state: "ready" | "draft" | "broken" | "other_size" | "deleted";
 }
 
+/** When one of its triggers fires, a display shows a dashboard. */
+export interface DisplayRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** As Home Assistant's picker gave them. */
+  triggers: Record<string, unknown>[];
+  /** `null` is the usual dashboard of the display. */
+  show: { dashboardId: string | null };
+  /** How long it is shown. Without both ends it stays. */
+  forMinutes: number | null;
+  /** A time of the day in Home Assistant, such as `09:00`. */
+  until: string | null;
+  /** Whether a rule without an end goes out before the shortest interval is over. */
+  urgent: boolean;
+}
+
+/** Why a stored rule does not work now. */
+export type RuleProblem =
+  | "no_normal_dashboard"
+  | "invalid_trigger"
+  | "trigger_missing"
+  | "dashboard_unknown"
+  | "dashboard_draft"
+  | "dashboard_broken"
+  | "display_size";
+
+/** A rule as it is stored. One that is damaged can only be deleted or replaced. */
+export type StoredRule =
+  | (DisplayRule & { problem?: RuleProblem })
+  | { id: string; name: string | null; problem: "invalid_rule" };
+
+/** Why the backend refuses to store or delete a rule. */
+export type RuleErrorCode =
+  | Exclude<ScheduleErrorCode, "invalid_schedule">
+  | "no_normal_dashboard"
+  | "invalid_rule"
+  | "invalid_trigger"
+  | "rule_unknown"
+  | "too_many_rules";
+
 /** The first and the last number of minutes that can be chosen. */
 export type MinuteRange = [first: number, last: number];
 
@@ -1132,6 +1173,7 @@ export interface ScheduledDisplay {
   /** Why the stored schedule cannot be used; then there is none here. */
   error?: string;
   dashboard: UsualDashboard | null;
+  rules: StoredRule[];
   defaults: { minimumMinutes: number; longestMinutes: number };
   limits: {
     minimumMinutes: MinuteRange;
@@ -1181,7 +1223,8 @@ export type SendCause =
   | "chosen"
   | "returned"
   | "retry"
-  | "margins";
+  | "margins"
+  | "resent";
 
 /** What became of it. The first two are not final. */
 export type SendResult =
@@ -1201,6 +1244,7 @@ export type SendFailure =
   | "dashboard_broken"
   | "dashboard_draft"
   | "dashboard_unknown"
+  | "display_changed"
   | "display_failed"
   | "display_size"
   | "display_unavailable"
@@ -1214,6 +1258,9 @@ export type SendFailure =
 /** Why the same picture was not sent, if the display does not show it yet. */
 export type SendUnchangedReason = "already_waiting";
 
+/** Whether the picture can be sent again. If not: it gave way to newer ones, or a restart. */
+export type SentPictureState = "kept" | "no_room" | "restarted";
+
 /** One send to a display, or several in a row that did not change it for the same reason. */
 export interface LastSend {
   id: string;
@@ -1226,13 +1273,15 @@ export interface LastSend {
   /** The name as it was then. Empty for the card, and for one that was deleted meanwhile. */
   dashboardName: string;
   cause: SendCause;
-  /** The ID of the entity that changed. */
+  /** The ID of the entity that changed, or the time of a picture that was sent again. */
   detail: string | null;
   result: SendResult;
   reason: SendFailure | DropReason | SendUnchangedReason | null;
   /** What OpenDisplay said about a failure, in its own language. */
   words: string | null;
   count: number;
+  /** `null` if nothing was drawn, or not yet. */
+  picture: SentPictureState | null;
 }
 
 /** The last sends to one display, the newest first, told at first and at each change. */

@@ -2325,6 +2325,11 @@ the same display.
   Assistant automation that uses 14.2. Timed rules start and end when due, even within the
   shortest interval of 15.1. Untimed rules respect it unless marked urgent. Buttons and touch
   are always urgent. Quiet hours hold only automatic refreshing. Pause (15.9) takes precedence.
+  - [x] **15.2a** The rules of each display are stored and checked, with two commands for the panel.
+    One that is damaged is kept and does nothing, and the others work. The problem report says how
+    many rules there are and what kinds of triggers they have. No rule starts anything yet.
+  - [ ] **15.2b** Home Assistant's triggers start the rules, after 15.3.
+  - [ ] **15.2c** Rules on the tab `Displays`.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment. Count duration from the
@@ -2396,6 +2401,12 @@ the same display.
   - Test two displays together. Queue a new picture on one, then drop it. Its last confirmed
     picture must stay in place. Pause the other and check that missing battery data raises
     no low-battery warning.
+  - [x] **15.13a** What Home Assistant knows about each display, for the panel: battery and
+    whether it is low (from 15 % down, until 20 %), whether it can be reached, signal and last
+    contact by Bluetooth, firmware and what the display has. Unknown is told as unknown.
+  - [ ] **15.13b** What was confirmed, what waits and what failed.
+  - [ ] **15.13c** An overview and the details of a display.
+  - [ ] **15.13d** The condition in both, and a way in from the list of dashboards.
 
 - [ ] **15.14 Display groups and mirroring.** On the `Displays` page, name a group of displays
   of the same size and choose one member's schedule to share. Show which displays will change
@@ -2426,6 +2437,10 @@ the same display.
     unchanged. Record a new entry with the result (14.7) and keep the original entry intact.
   - Test that changing a sensor and editing the dashboard still gives a byte-for-byte match
     on resend. Check a repeated send, a queued send, a failed send and an evicted picture.
+  - [x] **15.16a** The backend: the pictures of the last 20 sends of each display, 16 MiB together.
+    The last one of each display that is known to have arrived goes last. Two commands for the panel
+    show a picture and send it again. A display that needs another size now is refused.
+  - [ ] **15.16b** Picture and "Send again" in the last sends of the panel.
 
 Steps 15.7–15.9 and 15.11–15.16 each bring their own tests with simulated time.
 

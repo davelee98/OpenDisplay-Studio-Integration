@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .delivery_record import as_moment
+from .kept_pictures import KeptPictures
 from .send_failures import DisplayClock, DisplayFailures, restored_failures
 from .send_history import restored
 from .send_log import SendLog
@@ -65,6 +66,8 @@ class DeliveryTimes:
         self._is_save_planned = False
         self._saved_at: datetime | None = None
         self.send_log = SendLog(self.plan_save)
+        # Of these sends, and never in the file.
+        self.kept_pictures = KeptPictures(self.send_log)
         # Kept by `UpdateProblems`.
         self.failures: dict[str, DisplayFailures] = {}
         self.clocks: defaultdict[str, DisplayClock] = defaultdict(DisplayClock)

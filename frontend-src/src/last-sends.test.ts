@@ -36,6 +36,7 @@ const sendWith = (values: Partial<LastSend> = {}): LastSend => ({
   reason: null,
   words: null,
   count: 1,
+  picture: "kept",
   ...values,
 });
 const row = (values: Partial<LastSend> = {}) =>
@@ -56,12 +57,14 @@ const CAUSES: Record<SendCause, string> = {
   returned: "the display showed another picture before",
   retry: "the last try did not work",
   margins: "the margins of the display were changed",
+  resent: "somebody sent an earlier picture again",
 };
 
 const FAILURES: Record<SendFailure, string> = {
   dashboard_broken: "the dashboard is broken",
   dashboard_draft: "the dashboard is a draft",
   dashboard_unknown: "the dashboard was deleted",
+  display_changed: "the display needs a picture of another size now",
   display_failed: "OpenDisplay could not send the picture",
   display_size: "the dashboard has another size than the display",
   display_unavailable: "Home Assistant could not reach the display",
@@ -93,6 +96,20 @@ describe("why a display was updated", () => {
       "Updated because an entity changed"
     );
   });
+
+  it.each([
+    ["en", "Updated because somebody sent the picture of 14:05 again"],
+    ["de", "Aktualisiert, weil jemand das Bild von 14:05 erneut gesendet hat"],
+    ["pl", "Zaktualizowano, ponieważ ktoś ponownie wysłał obraz z 14:05"],
+  ])(
+    "says in %s of when a picture is that was sent again",
+    (language, text) => {
+      applyLanguage(language);
+      const detail = "2026-12-24T14:05:00+00:00";
+
+      expect(row({ cause: "resent", detail }).sentence).toBe(text);
+    }
+  );
 });
 
 describe("what became of a send", () => {

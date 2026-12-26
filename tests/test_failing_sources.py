@@ -131,6 +131,31 @@ RENDERER = render
 """
 
 
+class HangingRead:
+    """Never answers. Knows when it begins and ends, so no test measures the time."""
+
+    def __init__(self, *, breaks: bool = False) -> None:
+        """Fail with an error when stopped if it `breaks`."""
+        self.events: list[str] = []
+        self._breaks = breaks
+        self._has_begun = asyncio.Event()
+
+    async def __call__(self, *_: Any) -> Any:
+        """Wait until stopped."""
+        self.events.append("begins")
+        self._has_begun.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            self.events.append("ends")
+            if self._breaks:
+                raise RuntimeError
+
+    async def wait_until_begun(self) -> None:
+        """Return once it waits; the limit only ends a test that never gets there."""
+        await asyncio.wait_for(self._has_begun.wait(), 60)
+
+
 class Books:
     """The source of the test Inklet: what it does can change between renders."""
 
@@ -151,11 +176,10 @@ class Books:
 
         self.read = read
 
-    def hang(self) -> None:
-        async def read(*_: Any) -> Any:
-            await asyncio.Event().wait()
-
+    def hang(self, *, breaks: bool = False) -> HangingRead:
+        read = HangingRead(breaks=breaks)
         self.read = read
+        return read
 
 
 @pytest.fixture
@@ -607,31 +631,22 @@ class TestOldData:
         assert kept.read(keys[-1]) is not None
 
 
-async def hang_and_break(*_: Any) -> None:
-    try:
-        await asyncio.Event().wait()
-    finally:
-        raise RuntimeError
-
-
 class TestAHangingSource:
     def test_has_ten_seconds(self) -> None:
         assert DATA_TIMEOUT_SECONDS == 10
 
-    async def test_counts_as_failed_and_two_take_as_long_as_one(
+    async def test_counts_as_failed_and_two_wait_at_the_same_time(
         self, hass: HomeAssistant, books: Books, caplog: pytest.LogCaptureFixture
     ) -> None:
-        books.hang()
-        loop = asyncio.get_running_loop()
-        started = loop.time()
+        read = books.hang()
 
-        with patch(LIMIT, 0.2):
+        with patch(LIMIT, 0.01):
             lines, warnings = await drawn(hass, shelf("a", "b"), text("a", value="a"))
 
-        assert loop.time() - started < 0.4
+        assert read.events == ["begins", "begins", "ends", "ends"]
         assert lines == ["no title, no title", "a"]
         assert [warning["message"] for warning in warnings] == [
-            "no answer within 0.2 s"
+            "no answer within 0.01 s"
         ] * 2
         assert logged_errors(caplog) == []
 
@@ -650,7 +665,7 @@ class TestAHangingSource:
     async def test_that_fails_when_it_is_stopped_gave_no_answer(
         self, hass: HomeAssistant, books: Books
     ) -> None:
-        books.read = hang_and_break
+        books.hang(breaks=True)
 
         with patch(LIMIT, 0.01):
             _, (warning,) = await drawn(hass, shelf())
@@ -661,16 +676,15 @@ class TestAHangingSource:
     async def test_a_render_that_is_cancelled_stops(
         self, hass: HomeAssistant, books: Books, *, breaks: bool
     ) -> None:
-        books.hang()
-        if breaks:
-            books.read = hang_and_break
+        read = books.hang(breaks=breaks)
         rendering = asyncio.create_task(compiled(hass, shelf()))
-        await asyncio.sleep(0.05)
+        await read.wait_until_begun()
 
         rendering.cancel()
 
         with pytest.raises(asyncio.CancelledError):
             await rendering
+        assert read.events == ["begins", "ends"]
 
 
 def plot(item_id: str = "plot") -> dict[str, Any]:
@@ -682,14 +696,16 @@ class TestTheHistoryOfAPlot:
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
     ) -> None:
         del studio
-        with patch(FETCH, hang_and_break):
+        read = HangingRead(breaks=True)
+        with patch(FETCH, read):
             rendering = asyncio.create_task(compiled(hass, plot()))
-            await asyncio.sleep(0.05)
+            await read.wait_until_begun()
 
             rendering.cancel()
 
             with pytest.raises(asyncio.CancelledError):
                 await rendering
+        assert read.events == ["begins", "ends"]
 
     async def test_of_a_recorder_that_works_is_drawn(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
