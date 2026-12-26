@@ -36,12 +36,6 @@ def requirement_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if not line.startswith("#")]
 
 
-def test_the_oldest_version_is_the_one_in_hacs_json() -> None:
-    metadata = json.loads((WORKFLOWS.parents[1] / "hacs.json").read_text("utf-8"))
-
-    assert home_assistant.oldest_version() == metadata["homeassistant"]
-
-
 def test_only_usable_stable_releases_count_and_the_newest_comes_first() -> None:
     project = {
         "releases": {
@@ -60,7 +54,7 @@ def test_only_usable_stable_releases_count_and_the_newest_comes_first() -> None:
     ("requirement", "version"),
     [
         ("homeassistant==2026.10.4", "2026.10.4"),
-        ("homeassistant (==2026.7.0)", "2026.7.0"),
+        ("homeassistant (==2026.9.0)", "2026.9.0"),
         ("homeassistant==2026.11.0b2", None),
         ("aiohasupervisor==0.6.0", None),
     ],
@@ -84,7 +78,6 @@ def published(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         },
     }
     monkeypatch.setattr(home_assistant, "_pypi", pages.__getitem__)
-    monkeypatch.setattr(home_assistant, "oldest_version", lambda: "2026.7.0")
     return pages
 
 
@@ -94,9 +87,9 @@ def test_the_tests_use_the_newest_version_the_plugin_supports_and_say_so(
     home_assistant.main()
 
     output = capsys.readouterr()
-    assert output.out == 'tested=["2026.7.0", "2026.10.4"]\nlatest=2026.12.3\n'
+    assert output.out == "tested=2026.10.4\nlatest=2026.12.3\n"
     assert output.err.startswith("::warning::The latest stable Home Assistant is")
-    assert "comparison of legacy dashboards and the setup of Studio" in output.err
+    assert "supports 2026.10.4 at most" in output.err
 
 
 def test_there_is_no_warning_when_the_plugin_supports_the_latest_version(
@@ -106,13 +99,9 @@ def test_there_is_no_warning_when_the_plugin_supports_the_latest_version(
 
     home_assistant.main()
 
-    assert capsys.readouterr().err == ""
-
-
-def test_one_version_is_tested_once() -> None:
-    outputs = home_assistant.job_outputs("2026.7.0", "2026.7.0", "2026.7.0")
-
-    assert outputs == 'tested=["2026.7.0"]\nlatest=2026.7.0\n'
+    output = capsys.readouterr()
+    assert output.out == "tested=2026.10.4\nlatest=2026.10.4\n"
+    assert output.err == ""
 
 
 def test_home_assistant_decides_the_versions_of_what_it_ships() -> None:
@@ -130,7 +119,7 @@ def test_home_assistant_decides_the_versions_of_what_it_ships() -> None:
     assert home_assistant.TEST_PLUGIN in lines
     assert "pytest-xdist" in lines
     assert not [
-        line for line in lines if line.startswith(("odl-", "homeassistant==2026.8"))
+        line for line in lines if line.startswith(("odl-", "homeassistant==2026.10"))
     ]
 
 
@@ -155,7 +144,7 @@ def test_without_the_test_plugin_its_clock_library_stays() -> None:
 def test_an_environment_that_exists_is_not_clean(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    arguments = [str(tmp_path), "--home-assistant", "2026.7.0", "--baseline"]
+    arguments = [str(tmp_path), "--home-assistant", "2026.10.4", "--baseline"]
 
     assert environment.main(arguments) == 1
     assert "may not be clean" in capsys.readouterr().err
@@ -410,12 +399,18 @@ def test_home_assistant_files_are_private_to_each_test(hass, tmp_path: Path) -> 
     assert Path(hass.config.path()).is_relative_to(tmp_path)
 
 
-def test_each_home_assistant_runs_the_full_suite_in_parallel() -> None:
+def test_one_job_has_all_checks_and_runs_the_suite_in_parallel() -> None:
     checks = _workflow("integration.yml")["jobs"]["checks"]
-    assert checks["strategy"]["matrix"] == {
-        "home-assistant": "${{ fromJSON(needs.build.outputs.tested) }}"
-    }
+    # The scripts that merge pull requests know the name, so it holds no version.
+    assert checks["name"] == "Checks"
+    assert "strategy" not in checks
     steps = checks["steps"]
+    install = steps[_position(steps, "scripts.integration.environment")]
+    assert install["env"] == {"HOME_ASSISTANT": "${{ needs.build.outputs.tested }}"}
+    for check in ("ruff check .", "ruff format --check .", "mypy custom_components"):
+        # Also after another check failed.
+        condition = steps[_position(steps, check)]["if"]
+        assert condition == "${{ !cancelled() && steps.install.outcome == 'success' }}"
     test = steps[_position(steps, "python -m pytest")]
     report = "build/results/pytest.xml"
     assert test["run"].split() == [
