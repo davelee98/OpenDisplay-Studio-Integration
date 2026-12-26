@@ -4,5 +4,8 @@
   "options.alertColor": "Alarmfarbe",
   "name": "Sensorliste",
   "description": "Die Werte mehrerer Entitäten, eine Zeile pro Entität.",
-  "sources.entities": "Entitäten"
+  "sources.entities": "Entitäten",
+  "options.showBars": "Balken anzeigen",
+  "options.min": "Minimum der Balken",
+  "options.max": "Maximum der Balken"
 }

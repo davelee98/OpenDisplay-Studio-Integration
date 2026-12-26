@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import inf, nextafter
 from typing import Any
 
 
@@ -13,6 +14,23 @@ class Span:
     first: float
     last: float
     color: str
+
+
+def with_length(low: float, high: float) -> tuple[float, float]:
+    """Return a scale that can be divided by its length: one unit long without one."""
+    if high > low:
+        return low, high
+    # Beside a huge number one unit is nothing, so the next number ends the scale.
+    return low, max(low + 1, nextafter(low, inf))
+
+
+def scale_of(options: dict[str, Any]) -> tuple[float, float]:
+    """
+    Return the lowest and highest value of the options `min` and `max`.
+
+    A scale without a length is one unit long.
+    """
+    return with_length(float(options["min"]), float(options["max"]))
 
 
 def spans_of(ranges: list[dict[str, Any]], low: float, high: float) -> list[Span]:

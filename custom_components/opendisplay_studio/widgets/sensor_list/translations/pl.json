@@ -4,5 +4,8 @@
   "options.alertColor": "Kolor alarmu",
   "name": "Lista czujników",
   "description": "Wartości kilku encji, po jednej w wierszu.",
-  "sources.entities": "Encje"
+  "sources.entities": "Encje",
+  "options.showBars": "Pokaż paski",
+  "options.min": "Minimum pasków",
+  "options.max": "Maksimum pasków"
 }

@@ -15,6 +15,14 @@ from custom_components.opendisplay_studio.odl import (
 )
 
 from . import dial
+from .bars import (
+    BAR_HEIGHT_SHARE,
+    MIN_WIDTH_WITH_BARS,
+    bar,
+    bar_share,
+    bar_text_width,
+    colored_bar,
+)
 from .changes import earliest, next_hour, next_midnight
 from .compose import compose
 from .dial import Dial, Stroke
@@ -68,7 +76,7 @@ from .locale import (
 )
 from .look import ALIGN_JUSTIFY, Look
 from .old_data import show_old_data
-from .ranges import Span, spans_of
+from .ranges import Span, scale_of, spans_of
 from .readings import (
     Reading,
     format_temperature,
@@ -85,8 +93,10 @@ from .wrapping import clip, one_line, wrap
 
 __all__ = [
     "ALIGN_JUSTIFY",
+    "BAR_HEIGHT_SHARE",
     "CUT_MARK",
     "LIST_GAP",
+    "MIN_WIDTH_WITH_BARS",
     "REACH",
     "SIZE_SCALE",
     "Box",
@@ -98,8 +108,12 @@ __all__ = [
     "Span",
     "Stroke",
     "WidgetContext",
+    "bar",
+    "bar_share",
+    "bar_text_width",
     "clamp",
     "clip",
+    "colored_bar",
     "columns",
     "compose",
     "condition_icon",
@@ -147,6 +161,7 @@ __all__ = [
     "readings_of",
     "rectangle",
     "rows",
+    "scale_of",
     "short_date",
     "show_old_data",
     "size_limit",

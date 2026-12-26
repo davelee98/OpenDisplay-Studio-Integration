@@ -400,7 +400,7 @@ only when it matters. A hidden one keeps its value, and
 | Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
 | Sensor card | Fit one entity reading to a tile, with a second line for a text or another entity and colors for up to four states |
 | Device card | Show one device with its name, area and automatically selected readings |
-| Sensor list | Show several entity readings in rows |
+| Sensor list | Show several entity readings in rows, with a bar for each on one scale if wanted |
 | Table | Show a row for each room or thing with a name, up to four entities, column titles and a total |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
@@ -408,7 +408,7 @@ only when it matters. A hidden one keeps its value, and
 | Status strip | Show when the picture was made, with the battery and signal of the display it is on, without any setup |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
-| Gauge | Place a value on a half dial with a marker or arc |
+| Gauge | Place a value on a half dial with a marker or arc, or on a bar that lies or stands |
 | Thermometer | Place a temperature needle on a round dial |
 
 Sensor card, Sensor list, Gauge and Thermometer can show an attribute of an entity instead of its

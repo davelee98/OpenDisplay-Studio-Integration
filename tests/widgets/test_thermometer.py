@@ -108,8 +108,9 @@ async def test_a_step_that_would_draw_thousands_of_ticks_is_made_coarser() -> No
     assert len(elements) < 600
 
 
-async def test_a_scale_with_no_length_does_not_fail() -> None:
-    image, _ = await drawn_state(with_value("5", min=5, max=5))
+@pytest.mark.parametrize("end", [5, 1e17, 1e308])
+async def test_a_scale_with_no_length_does_not_fail(end: float) -> None:
+    image, _ = await drawn_state(with_value("5", min=end, max=end))
 
     assert image.size == SQUARE
 

@@ -53,6 +53,26 @@ attributes:
       - {id: climate.bath, missing: false, name: Bad, attribute: hvac_action, state: "heating", display_state: "Heizen", unit: "", icon: thermostat, device_class: null, available: true, last_changed: ""}
       - {id: light.desk, missing: false, name: Lampe, attribute: effect_list, state: "none, rainbow, candle, fireplace, sunset, ocean, forest", display_state: "none, rainbow, candle, fireplace, sunset, ocean, forest", unit: "", icon: lightbulb, device_class: null, available: true, last_changed: ""}
 
+bars:
+  name: The temperatures of five rooms with bars, one of them unavailable
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {showIcon: false, showBars: true, min: 18, max: 26, alertAbove: "24"}
+  sources:
+    entities:
+      - {id: sensor.living, label: Living room}
+      - {id: sensor.bedroom, label: Bedroom}
+      - {id: sensor.office, label: Office}
+      - {id: sensor.bathroom, label: Bathroom}
+      - {id: sensor.kitchen, label: Kitchen}
+  data:
+    entities:
+      - {id: sensor.living, missing: false, name: Living room temperature, state: "22.8", display_state: "22.8", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.bedroom, missing: false, name: Bedroom temperature, state: "21.6", display_state: "21.6", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.office, missing: false, name: Office temperature, state: "23.1", display_state: "23.1", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.bathroom, missing: false, name: Bathroom temperature, state: "24.3", display_state: "24.3", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.kitchen, missing: false, name: Kitchen temperature, state: "unavailable", display_state: "unavailable", unit: "", icon: thermometer, device_class: temperature, available: false, last_changed: ""}
+
 missing-sources:
   name: No entity chosen yet
   language: en
