@@ -274,3 +274,44 @@ This can happen if the system clock moves back while a rule waits for the hourly
 and a timed rule fires again. Check the system clock and the running rule.
 Accepted: Studio uses start times to decide which rule takes priority.
 Since: 15.2b
+
+## "Next" can skip a dashboard that the display does not show yet
+"Next" and "previous" count from the dashboard whose turn it is, even if its picture is late.
+If the display still shows A but it is already the turn of B, "next" goes to C.
+Accepted: It keeps the rule simple, and several quick presses still count.
+Since: 15.7b
+
+## One press of some buttons moves the list twice
+This happens on a press of over 10 seconds without news, with homee and Z-Wave JS, and with remotes
+that have no event entity. Choose one kind of press in the trigger.
+Accepted: Home Assistant has no common words for the parts of a press.
+Since: 15.7b
+
+## A press right after another one does not count
+Two presses of a button within a second count as one. On some remotes (HomematicIP, Matter) a press
+within a second after a long one is lost too. If the end of a press got lost, so can be the next one
+within 10 seconds. Press again.
+Accepted: One press must never move the list twice.
+Since: 15.7b
+
+## Several long holds in a row count as one
+Only if the trigger names nothing but repeating news, such as "repeat" of Hue, and the holds are
+less than 10 seconds apart. Choose "initial press" or "long press" instead.
+Accepted: Studio cannot tell where one hold ends and the next begins.
+Since: 15.7b
+
+## A retained MQTT message moves the list at each restart
+Its trigger fires whenever Home Assistant subscribes. Send the message without "retain".
+Accepted: Nothing tells Studio that the message is old.
+Since: 15.7b
+
+## A step in a list is lost at a restart with "Keep up to date" off
+Only if its picture had not reached the display yet. Press again.
+Accepted: The cause of a step is not stored.
+Since: 15.7b
+
+## Studio is tested on one version of Home Assistant only
+The full tests run on the newest version that the test plugin supports. Older supported versions are
+not tested. On newer ones only the setup and the drawing of old dashboards are.
+Accepted: One version keeps the tests fast.
+Since: 2026-12-26
