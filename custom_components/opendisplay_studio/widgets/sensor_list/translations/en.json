@@ -4,5 +4,8 @@
   "options.alertColor": "Alert color",
   "name": "Sensor list",
   "description": "The values of several entities, one line each.",
-  "sources.entities": "Entities"
+  "sources.entities": "Entities",
+  "options.showBars": "Show bars",
+  "options.min": "Minimum of the bars",
+  "options.max": "Maximum of the bars"
 }

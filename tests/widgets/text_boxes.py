@@ -5,8 +5,16 @@ from __future__ import annotations
 from itertools import combinations
 from typing import Any
 
+from custom_components.opendisplay_studio.fonts import DEFAULT_FONT, STUDIO_FOLDER
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import line_height, text_width
+
+# Every font a user can pick without adding one; the letters of each differ in width.
+FONTS = [
+    DEFAULT_FONT,
+    "rbm.ttf",
+    *sorted(path.name for path in STUDIO_FOLDER.glob("*.ttf")),
+]
 
 # A letter may reach this far over the edge or into a neighbour.
 REACH = 3
@@ -52,4 +60,18 @@ def overlapping(elements: list[dict[str, Any]]) -> list[tuple[str, str]]:
         for (first, a), (second, b) in combinations(_placements(elements), 2)
         if min(a.right, b.right) - max(a.x, b.x) > REACH
         and min(a.bottom, b.bottom) - max(a.y, b.y) > REACH
+    ]
+
+
+def texts_on_bars(elements: list[dict[str, Any]]) -> list[str]:
+    """The texts that cover a part of a progress bar."""
+    bars = [element for element in elements if element["type"] == "progress_bar"]
+    return [
+        value
+        for value, box in _placements(elements)
+        if any(
+            min(box.right, bar["x_end"]) - max(box.x, bar["x_start"]) > REACH
+            and min(box.bottom, bar["y_end"]) - max(box.y, bar["y_start"]) > REACH
+            for bar in bars
+        )
     ]

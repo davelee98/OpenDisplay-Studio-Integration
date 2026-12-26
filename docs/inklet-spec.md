@@ -1141,12 +1141,23 @@ that counts what has no place. Status list and Battery overview use them.
 | `dial` | The module with the drawing functions below |
 | `Span(first, last, color)` | A stretch of a scale in one color |
 | `spans_of(ranges, low, high)` | Turns an `opendisplay_ranges` value into sorted spans |
+| `scale_of(options)` | The options `min` and `max` as `(low, high)`. A scale without a length is one unit long, or ends at the next number when one unit is nothing beside a huge one |
 
 Functions of `dial`, all taking a `Dial` first: `band(first, last, *, thickness, color)`,
 `outline_band(first, last, *, thickness, stroke)`, `ticks(values, *, inner, outer, stroke)`,
 `pointer(value, *, inner, outer, stroke)`, `needle(value, *, length, stroke)` and
 `hub(radius, color)`. Angles are in degrees, clockwise from three o'clock. `band`, `outline_band`
 and `ticks` return lists; `pointer`, `needle` and `hub` return one element.
+
+**Bars** ([`sdk/bars.py`][sdk-bars])
+
+| Export | What it does |
+|---|---|
+| `bar_share(state, scale)` | How full the bar of a state is, in whole percent from 0 to 100, or `None` when it is not a number. A value outside the scale is 0 or 100 |
+| `bar(look, progress, *, color, **fields)` | A `progress_bar` node for `compose` in one color. `fields` are its size (`w`, `h`, `grow`) and `direction` (`right`, `left`, `up`, `down`) |
+| `colored_bar(look, value, scale, spans, *, direction="right", **fields)` | A bar in the color of each span it passes, in ink before the first one |
+| `bar_text_width(value, size)` | The width in which a text beside a bar stays whole and on one line, in every font |
+| `BAR_HEIGHT_SHARE`, `MIN_WIDTH_WITH_BARS` | The height of a bar in a line of text, as a share of the text size, and the narrowest frame of a list with bars |
 
 #### What `compose` accepts
 
@@ -1529,7 +1540,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`device-card`][w-device] | `device`, 1 | 240 × 160 | 160 × 80 | `device_entities` | `title`, `showArea`, `maxRows`, `decimals`, `showIcon`, `showDividers` |
 | [`energy-overview`][w-energy] | none | 400 × 240 | 160 × 80 | `home_energy` | `showNow`, `showToday`, `showSolar`, `showGrid`, `showBattery`, `showHome`, `decimals` |
-| [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
+| [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`, `bar`), `orientation`, `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
 | [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `span` (`hours`, `4-weeks`, `3-months`, `12-months`, `5-years`), `hours`, `bars`, `low`, `high`, `showLegend`, `use24h` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
@@ -1538,7 +1549,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`section-title`][w-section] | none | 280 × 48 | 80 × 24 | none | `text`, `icon`, `align`, `showLine`, `size` |
 | [`sensor-card`][w-card] | `entities`, 1; `secondary`, 1 (optional) | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `secondaryText`, `alertBelow`, `alertAbove`, `coloredStates` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
-| [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
+| [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `showBars`, `min`, `max`, `alertBelow`, `alertAbove` |
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
 | [`sun-and-moon`][w-sun] | none | 360 × 160 | 120 × 64 | `sun-and-moon:sky` | `show` (`both`, `sun`, `moon`), `showDayLength`, `size` |
 | [`table`][w-table] | `rows`, 20, each with up to three more entities | 360 × 200 | 160 × 80 | `entity_state` | `nameTitle`, `title1` to `title4`, `showTotal`, `showDividers`, `showUnit`, `decimals` |
@@ -1811,6 +1822,7 @@ _To be written._
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
 [sdk-80]: ../custom_components/opendisplay_studio/sdk/__init__.py#L80
+[sdk-bars]: ../custom_components/opendisplay_studio/sdk/bars.py
 [sdk-charts]: ../custom_components/opendisplay_studio/sdk/charts.py
 [sdk-changes]: ../custom_components/opendisplay_studio/sdk/changes.py
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py

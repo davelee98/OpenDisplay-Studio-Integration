@@ -7,10 +7,13 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
+    BAR_HEIGHT_SHARE,
     LIST_GAP,
+    MIN_WIDTH_WITH_BARS,
     ListRows,
     Look,
     WidgetContext,
+    bar,
     clamp,
     compose,
     fits_counter,
@@ -31,11 +34,8 @@ UNAVAILABLE: Final = "unavailable"
 UNKNOWN: Final = "unknown"
 FULL: Final = 100
 WARNING_ICON: Final = "alert"
-# A narrower frame has no room for bars and warning signs beside the percentages.
-MIN_WIDTH_WITH_BARS: Final = 120
 MIN_BAR: Final = 24
 MAX_BAR: Final = 140
-BAR_HEIGHT_SHARE: Final = 0.6
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,12 +169,12 @@ def _text_size(
     context: WidgetContext, batteries: list[Battery], row_height: int
 ) -> int:
     """Return the largest size at which every line fits beside the shortest bar."""
-    bar = _min_bar(context) + LIST_GAP if _has_bars(context) else 0
+    bar_room = _min_bar(context) + LIST_GAP if _has_bars(context) else 0
 
     def fits(size: int) -> bool:
         return all(
             text_room(battery.name, size)
-            + (text_room(battery.caption, size) if battery.level is None else bar)
+            + (text_room(battery.caption, size) if battery.level is None else bar_room)
             <= _room_beside(context, battery, size)
             for battery in batteries
         )
@@ -193,18 +193,15 @@ def _plan(context: WidgetContext, batteries: list[Battery]) -> Plan:
     return Plan(shown, left_out, rows, size, _bar_width(context, shown, size))
 
 
-def _bar(look: Look, battery: Battery, plan: Plan, color: str) -> dict[str, Any]:
+def _bar(look: Look, level: int, plan: Plan, color: str) -> dict[str, Any]:
     """Return the bar that is filled as far as the battery is."""
-    return {
-        "type": "progress_bar",
-        "w": plan.bar_width,
-        "h": round(plan.size * BAR_HEIGHT_SHARE),
-        "progress": battery.level,
-        "fill": color,
-        # Without a frame nobody knows the color behind the bar.
-        "background": look.paper if look.framed else None,
-        "outline": look.ink,
-    }
+    return bar(
+        look,
+        level,
+        color=color,
+        w=plan.bar_width,
+        h=round(plan.size * BAR_HEIGHT_SHARE),
+    )
 
 
 def _caption(
@@ -232,7 +229,7 @@ def _row(
         # Many displays have no color to warn with.
         children.append(look.icon(WARNING_ICON, size=size, color=color))
     if battery.level is not None and _has_bars(context):
-        children.append(_bar(look, battery, plan, color))
+        children.append(_bar(look, battery.level, plan, color))
     children.append(_caption(context, look, battery, size, color))
     return {
         "type": "row",
