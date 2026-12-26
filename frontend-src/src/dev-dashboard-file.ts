@@ -7,6 +7,7 @@ import {
   type RawSlot,
 } from "./dev-entity-choices";
 import { withRegionFrames } from "./dev-layout";
+import { fillDisplay } from "./display-fill";
 import { refusal } from "./dev-refusal";
 import {
   addressCount,
@@ -260,7 +261,7 @@ export const readNewDashboard = (
   }
   const display = { ...design.display, deviceId: null };
   return {
-    design: { ...design, display, items },
+    design: withFullSides({ ...design, display, items }),
     report: reportOn(items, gridLost, installed),
     entities,
   };
@@ -280,16 +281,27 @@ const withinReach = (item: StudioItem, display: Display): StudioItem => {
   return { ...item, frame: fitted(item.frame) };
 };
 
+/** The elements with the full sides that a display gives them. */
+export const withFullSides = <
+  Design extends Pick<Dashboard, "display" | "items">,
+>(
+  design: Design
+): Design => {
+  const filled = { ...design, items: structuredClone(design.items) };
+  fillDisplay(filled);
+  return filled;
+};
+
 /** What the backend makes of a dashboard for another display. */
 export const changedDisplay = (
   dashboard: Dashboard,
   display: Display,
   colorMap: Record<string, string> = {}
 ): DisplayChange => {
-  const placed = withRegionFrames({ ...dashboard, display });
+  const placed = withFullSides(withRegionFrames({ ...dashboard, display }));
   const items = placed.items.map((item) => withinReach(item, display));
   const isMoved = (item: StudioItem, index: number): boolean =>
-    JSON.stringify(item) !== JSON.stringify(dashboard.items[index]);
+    JSON.stringify(item) !== JSON.stringify(placed.items[index]);
   return {
     content: { items: recolored(items, colorMap) },
     colorsToMap: colorsToMap(items, display.palette, colorMap),
@@ -311,7 +323,9 @@ export const preparedImport = (
   checkForOpen(file, open.mode);
   const { design, slots } = readFile(file);
   const { language, timeFormat, layout } = design;
-  const placed = withRegionFrames({ ...design, display: open.display });
+  const placed = withFullSides(
+    withRegionFrames({ ...design, display: open.display })
+  );
   const imported = importedItems(placed.items, slots, choices, installed);
   const items = recolored(imported.items, colorMap);
   return {

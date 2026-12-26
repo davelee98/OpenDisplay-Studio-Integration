@@ -217,6 +217,7 @@
     "src/container-fields.ts",
     "src/container-ops.ts",
     "src/dom.ts",
+    "src/display-fill.ts",
     "src/events.ts",
     "src/expressions.ts",
     "src/geometry.ts",

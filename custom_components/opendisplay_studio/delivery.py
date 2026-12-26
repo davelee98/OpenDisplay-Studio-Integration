@@ -5,12 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from functools import partial
 from time import monotonic
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
+from .battery_mark import battery_mark
 from .compiler import CompiledDashboard, async_compile_dashboard
 from .const import DOMAIN, LOGGER
 from .contained_drawing import ContainedDrawing
-from .display_settings import fit_on
+from .data_providers.shared_readings import SharedReadings
+from .display_settings import fit_on, needs_battery_mark
+from .items import every_item
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots
 from .rendering import OdlRenderResult
@@ -21,8 +24,18 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .margins import Fit
+    from .widgets import WidgetRegistry
 
 PREVIEW_MARGIN_LIMIT: Final = 256
+
+
+class PictureTraits(NamedTuple):
+    """What the display of a picture changes about it, whatever the dashboard shows."""
+
+    # How it is made smaller for the frame of the display, None if it is not.
+    fit: Fit | None
+    # Whether it says that the battery of the display is low.
+    has_battery_mark: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,12 +45,21 @@ class RenderedDashboard:
     compiled: CompiledDashboard
     picture: OdlRenderResult
     pipeline_ms: float
+    # What the display changed about it when it was drawn.
+    traits: PictureTraits
     # Pixels of the picture beyond each edge of the display; 0 for one of its size.
     margin: int = 0
     # Where the renderer turns each rotated primitive about; only the preview needs it.
     item_pivots: dict[str, dict[str, float]] = field(default_factory=dict)
-    # How it was made smaller for the frame of the display, None if it was not.
-    fit: Fit | None = None
+
+
+def picture_traits(
+    hass: HomeAssistant, dashboard: dict[str, Any], device_id: str | None
+) -> PictureTraits:
+    """Return what a display changes about a picture of a dashboard now."""
+    return PictureTraits(
+        fit_on(hass, dashboard, device_id), needs_battery_mark(hass, device_id)
+    )
 
 
 def preview_margin(display: dict[str, Any]) -> int:
@@ -77,10 +99,11 @@ async def async_render_dashboard(
     picture than the editor shows. Only the editor requests marked examples in place
     of the messages that ask the user to pick a source.
 
-    If the frame of the display hides some pixels, the dashboard is made smaller.
+    If the frame of the display hides some pixels, the dashboard is made smaller. If its
+    battery is low, a small mark says so.
     """
     started = monotonic()
-    fit = fit_on(hass, dashboard, dashboard["display"].get("deviceId"))
+    traits = picture_traits(hass, dashboard, dashboard["display"].get("deviceId"))
     compiled = await _async_compile(
         hass, dashboard, with_code=with_margin, examples=examples and not for_device
     )
@@ -88,11 +111,49 @@ async def async_render_dashboard(
         hass,
         dashboard,
         compiled,
-        fit,
+        traits,
         started,
         for_device=for_device,
         with_margin=with_margin,
     )
+
+
+def _shows_display(dashboard: dict[str, Any], registry: WidgetRegistry) -> bool:
+    """Return whether an Inklet shows something about the display that it is on."""
+    types = {
+        item["widget"]["type"]
+        for item in every_item(dashboard["items"])
+        if item["kind"] == "widget"
+    }
+    return any(
+        registry.definition(widget_type)["displayData"]
+        for widget_type in types & registry.widget_types
+    )
+
+
+async def _async_render_for_each(
+    hass: HomeAssistant, dashboard: dict[str, Any], device_ids: Iterable[str]
+) -> dict[str, RenderedDashboard]:
+    """
+    Compile and draw a dashboard for each display, because each shows its own data.
+
+    The time and the data of all other sources are the same in these pictures.
+    Templates, images and the history of plots are read for each one.
+    """
+    shared = SharedReadings()
+    rendered = {}
+    for device_id in device_ids:
+        started = monotonic()
+        # Read just before the data of an Inklet, which follows the same rule. They only
+        # differ if the battery changes in between.
+        traits = picture_traits(hass, dashboard, device_id)
+        compiled = await _async_compile(
+            hass, dashboard, device_id=device_id, shared=shared
+        )
+        rendered[device_id] = await _async_draw(
+            hass, dashboard, compiled, traits, started, for_device=True
+        )
+    return rendered
 
 
 async def async_render_for_displays(
@@ -101,26 +162,35 @@ async def async_render_for_displays(
     """
     Compile a validated dashboard once and return its picture for each display.
 
-    It is drawn once for all displays whose frames hide the same.
+    It is drawn once for all displays whose frames hide the same and whose batteries are
+    all low, or all are not. If an Inklet shows something about its display, it is
+    compiled and drawn for each one.
     """
+    if _shows_display(dashboard, hass.data[DOMAIN].widgets):
+        return await _async_render_for_each(hass, dashboard, device_ids)
     started = monotonic()
-    fits = {device_id: fit_on(hass, dashboard, device_id) for device_id in device_ids}
+    traits = {
+        device_id: picture_traits(hass, dashboard, device_id)
+        for device_id in device_ids
+    }
     compiled = await _async_compile(hass, dashboard)
-    rendered: dict[Fit | None, RenderedDashboard] = {}
-    for fit in fits.values():
-        if fit not in rendered:
-            rendered[fit] = await _async_draw(
-                hass, dashboard, compiled, fit, started, for_device=True
+    rendered: dict[PictureTraits, RenderedDashboard] = {}
+    for its_traits in traits.values():
+        if its_traits not in rendered:
+            rendered[its_traits] = await _async_draw(
+                hass, dashboard, compiled, its_traits, started, for_device=True
             )
-    return {device_id: rendered[fit] for device_id, fit in fits.items()}
+    return {device_id: rendered[its] for device_id, its in traits.items()}
 
 
-async def _async_compile(
+async def _async_compile(  # noqa: PLR0913
     hass: HomeAssistant,
     dashboard: dict[str, Any],
     *,
     with_code: bool = False,
     examples: bool = False,
+    device_id: str | None = None,
+    shared: SharedReadings | None = None,
 ) -> CompiledDashboard:
     data = hass.data[DOMAIN]
     return await async_compile_dashboard(
@@ -131,6 +201,8 @@ async def _async_compile(
         examples=examples,
         run_job=data.renderer.async_run_job,
         run_limited=data.renderer.async_run_limited,
+        device_id=device_id,
+        shared=shared,
     )
 
 
@@ -138,7 +210,7 @@ async def _async_draw(  # noqa: PLR0913
     hass: HomeAssistant,
     dashboard: dict[str, Any],
     compiled: CompiledDashboard,
-    fit: Fit | None,
+    traits: PictureTraits,
     started: float,
     *,
     for_device: bool,
@@ -148,10 +220,22 @@ async def _async_draw(  # noqa: PLR0913
     data = hass.data[DOMAIN]
     display = dashboard["display"]
     margin = preview_margin(display)
-    drawing = ContainedDrawing(
-        dashboard, compiled, data.widgets, margin, data.renderer.async_run_job, fit=fit
-    )
+    fit = traits.fit
     accent_color = accent_color_for_palette(display["palette"])
+    mark = (
+        battery_mark(display["width"], display["height"], accent_color)
+        if traits.has_battery_mark
+        else []
+    )
+    drawing = ContainedDrawing(
+        dashboard,
+        compiled,
+        data.widgets,
+        margin,
+        data.renderer.async_run_job,
+        fit=fit,
+        mark=mark,
+    )
     pivots = (
         await async_find_pivots(
             data.renderer,
@@ -202,4 +286,6 @@ async def _async_draw(  # noqa: PLR0913
         len(picture.png),
     )
     shown_margin = margin if with_margin else 0
-    return RenderedDashboard(compiled, picture, pipeline_ms, shown_margin, pivots, fit)
+    return RenderedDashboard(
+        compiled, picture, pipeline_ms, traits, shown_margin, pivots
+    )

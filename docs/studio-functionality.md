@@ -84,7 +84,8 @@ A physical display is optional for design and Media Source use.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
-  than a dashboard can store moves nearer, and one that is too large gets smaller. A background
+  than a dashboard can store moves nearer, and one that is too large gets smaller. A container with
+  the full width or height gets the size of the new display and is not named for that. A background
   the new palette lacks becomes white, and comes back when the user picks a display that has it
   before leaving the dialog.
 - Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
@@ -327,6 +328,12 @@ outlines and drop targets on the backend image using measured item bounds.
 - Drag an element within, into, out of or between containers that arrange their elements. A
   marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and
   cut and paste do the same without a pointer.
+- Give a container directly on the display the full width, the full height or both with switches in
+  its properties. It fills the display inside the outer padding and follows another display, a turn
+  and another padding. A full side has no handles, its fields are read-only, and dragging, arrow
+  keys, aligning and distributing leave it alone. The switches go off in another container and in a
+  group. In YAML they are `fillsWidth` and `fillsHeight`. The numbers of a full side can be left out
+  there, and others written beside it are replaced by the size of the display.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
@@ -385,9 +392,11 @@ only when it matters. A hidden one keeps its value, and
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
+| Table | Show a row for each room or thing with a name, up to four entities, column titles and a total |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |
+| Status strip | Show when the picture was made, with the battery and signal of the display it is on, without any setup |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |
@@ -399,12 +408,13 @@ Home Assistant's word for it, or the usual unit, where Studio knows it. An attri
 is "—". Web addresses and secrets are not shown, so they are "—" too, even a harmless address. A dial whose entity or attribute has only words asks for an attribute with a number.
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,
-weather forecasts and the energy of the home. Equivalent requests are shared within a render. Python widget renderers receive
-data, time, language, display and frame information and return ODL. The compiler warns when
-the content of a widget does not fit or the widget is below its minimum size. It drops
-elements whose integer anchor lies outside the widget frame. It does not check the entire
-drawing, so text or shapes can still extend beyond the edge.
+widgets. Shared providers cover entity state, history and long-term statistics, device readings,
+calendar events, to-do items, weather forecasts, the energy of the home and the status of the
+display. Equivalent requests are shared within a render. Python widget renderers receive data,
+time, language, display and frame information and return ODL. The compiler warns when the content
+of a widget does not fit or the widget is below its minimum size. It drops elements whose integer
+anchor lies outside the widget frame. It does not check the entire drawing, so text or shapes can
+still extend beyond the edge.
 
 The `{}` control keeps a literal alongside a template. Primitive fields and item visibility
 can use expressions. Widget options and container geometry have no general template support.
@@ -512,8 +522,10 @@ Optional `device_id` names one or more displays to use instead of the linked one
 call it.
 
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
-  frames hide the same pixels, or nothing, get the same picture. It goes to one display after the
-  other, as **Send to device** would send it.
+  frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
+  has its own picture, with its own battery and signal. The time and the data of all other Inklets
+  are the same. Templates, images and the history of plots are read again for each display. The
+  picture goes to one display after the other, as **Send to device** would send it.
 - The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
   that are not saved.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
@@ -939,6 +951,15 @@ On the canvas the hidden edges are hatched around the dashboard. What hangs out 
 dashboard shows through. Positions and sizes stay those of the
 dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
 gets a new picture. It does not become unsaved, and there is nothing to undo.
+
+When the battery of a display is low, its pictures have a small mark in the top right corner of the
+upright dashboard: from 15 % down, until it is 20 % or more. A display that sleeps since keeps it.
+The mark lies above everything and covers what is there. A small display has a mark of 20 x 12 px,
+one of 800 x 480 px has 40 x 24 px. The editor, the list, the Media Source and earlier versions show
+it for the display of the dashboard, and a send shows the battery of each display. The mark is not
+in the YAML, the ODL or an exported file, and it cannot be selected. The card with the numbers in
+the corners never has it. A battery that gets low or is charged sends nothing by itself. The command
+`set_display_battery_mark` turns the mark off for a display. The panel has no switch for it yet.
 
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the

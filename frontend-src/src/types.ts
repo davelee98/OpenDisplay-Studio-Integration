@@ -291,6 +291,13 @@ export interface ContainerItem extends ItemState {
   y: number;
   width: number;
   height: number;
+  /**
+   * Its full width or height is that of the display inside its outer padding. Then `x` and
+   * `width`, or `y` and `height`, follow the display (`display-fill.ts`). Only a container
+   * directly on the display that is no group can have them.
+   */
+  fillsWidth?: boolean;
+  fillsHeight?: boolean;
   grouped: boolean;
   background: ContainerBackground | null;
   /**
@@ -493,12 +500,12 @@ export interface WidgetFieldDefinition {
   optional?: boolean;
   /** The one option that this one depends on, with the values it is shown for. */
   showWhen?: Record<string, WidgetValue[]>;
+  /** The data provider that reads what a source or a field of a pick holds. */
+  data?: string;
 }
 export interface WidgetSourceDefinition extends WidgetFieldDefinition {
   required: boolean;
   max: number;
-  /** The data provider that resolves the picks on the backend. */
-  data?: string;
   perSource: WidgetFieldDefinition[];
 }
 export interface WidgetOptionSection {
@@ -882,6 +889,8 @@ export interface ComposePreviewResponse {
   fit?: PictureFit;
   /** What the frame hides, at the edges of the dashboard. It comes with `fit`. */
   hidden?: Margins;
+  /** Set if the picture has the mark that says that the battery of its display is low. */
+  batteryMark?: true;
   yaml: string;
   exampleItems: string[];
   itemBounds: Record<string, ItemBounds>;
@@ -1169,6 +1178,16 @@ export interface Pause {
 export type PauseChange =
   { type: "pause"; minutes: number | null } | { type: "resume" };
 
+/** How full the battery of a display is. */
+export interface DisplayBattery {
+  /** In percent. Unknown while the display does not tell. */
+  level: number | null;
+  /** Also while the level is unknown, for a display that sleeps since. */
+  isLow: boolean;
+  /** Whether its pictures get a small mark while it is low. */
+  isMarkShown: boolean;
+}
+
 /** What the backend tells about a display and about keeping it up to date. */
 export interface ScheduledDisplay {
   deviceId: string;
@@ -1179,6 +1198,8 @@ export interface ScheduledDisplay {
   width: number | null;
   height: number | null;
   power: "battery" | "external" | "unknown";
+  /** Unknown without a sensor for it, and on a cable there is none. */
+  battery: DisplayBattery | null;
   schedule: DisplaySchedule | null;
   /** Why the stored schedule cannot be used; then there is none here. */
   error?: string;
@@ -1228,6 +1249,7 @@ export type SendCause =
   | "longest_interval"
   | "saved"
   | "reloaded"
+  | "battery_mark"
   | "start"
   | "chosen"
   | "returned"

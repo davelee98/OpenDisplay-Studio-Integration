@@ -1,0 +1,18 @@
+{
+  "name": "Tabela",
+  "description": "Jeden wiersz na pokój lub rzecz, z maksymalnie czterema wartościami obok siebie.",
+  "sources.rows": "Pierwsza kolumna, jedna encja na wiersz",
+  "sources.rows.label": "Nazwa",
+  "sources.rows.icon": "Ikona",
+  "sources.rows.value2": "Druga kolumna",
+  "sources.rows.value3": "Trzecia kolumna",
+  "sources.rows.value4": "Czwarta kolumna",
+  "sections.titles": "Tytuły kolumn",
+  "options.nameTitle": "Nazwy",
+  "options.title1": "Pierwsza kolumna",
+  "options.title2": "Druga kolumna",
+  "options.title3": "Trzecia kolumna",
+  "options.title4": "Czwarta kolumna",
+  "options.showTotal": "Pokaż sumę",
+  "runtime.total": "Suma"
+}

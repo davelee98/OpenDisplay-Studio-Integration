@@ -43,7 +43,9 @@ export const itemBounds = (
 };
 
 /** The editable area: the display minus its padding on every side. */
-export const workingArea = (dashboard: Dashboard): ItemBounds => {
+export const workingArea = (
+  dashboard: Pick<Dashboard, "display">
+): ItemBounds => {
   const padding = dashboard.display.padding;
   return {
     x: padding,

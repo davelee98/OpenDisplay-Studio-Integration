@@ -447,6 +447,7 @@ export const strings = {
         longest_interval: "the longest interval was over",
         saved: "the dashboard was saved",
         reloaded: "the widgets were loaded again",
+        battery_mark: "the mark for a low battery was turned on or off",
         start: "Studio had just started or found the display",
         chosen: `this dashboard was chosen or “${keepUpToDate}” was turned on`,
         returned: "the display showed another picture before",
@@ -999,6 +1000,10 @@ export const strings = {
       "This element is in an automatic layout. Drag it on the canvas to move it. Change its size in the YAML tab.",
     automaticSelection:
       "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
+    fullWidth: "Full width",
+    fullHeight: "Full height",
+    fullSideHelp:
+      "Follows the display when you turn it or choose another one. The outer padding stays free.",
     automaticInGroup:
       "This group cannot be resized, because an automatic layout is in it.",
     unplaced:
@@ -1174,6 +1179,8 @@ export const strings = {
   },
 
   canvas: {
+    fillsDisplay:
+      "Fills the display. To move or resize it, turn off Full width or Full height.",
     rendering: "Rendering…",
     menuLabel: "Canvas actions",
     hiddenBy: (display: string): string =>

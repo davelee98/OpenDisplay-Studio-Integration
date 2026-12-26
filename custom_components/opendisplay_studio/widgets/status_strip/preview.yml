@@ -1,0 +1,24 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: default, width: 296, height: 32}
+  - {name: minimum, width: 96, height: 20}
+  - {name: narrow, width: 128, height: 24}
+  - {name: half, width: 200, height: 28}
+  - {name: wide, width: 400, height: 32}
+  - {name: full, width: 800, height: 40}
+  - {name: large, width: 800, height: 80}
+  - {name: tall, width: 128, height: 128}
+docs:
+  - {title: "At the edge of a 296 × 128 display", state: full, size: default}
+  - {title: "The battery is low, on a display with red", state: battery-low, size: default, palette: bwr}
+  - {title: "Below a Calendar on a display of 800 × 480", state: full, size: full}
+  - {title: "German", state: longest-german, size: wide}
+  - {title: "Polish", state: longest-polish, size: wide}
+  - {title: "12 hours", state: twelve-hours, size: wide}
+  - {title: "White on black", state: full, size: wide, options: {color: white, background: black, cornerRadius: 0}}
+  - {title: "A display on a cable has no battery", state: no-battery, size: default}
+  - {title: "A dashboard without a display shows only the time", state: missing-sources, size: default}
+  - {title: "Half as wide, without the word", state: full, size: half}
+  - {title: "Narrow, without the date and the signal", state: full, size: narrow}
+  - {title: "The smallest frame", state: full, size: minimum}

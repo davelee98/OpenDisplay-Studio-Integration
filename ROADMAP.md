@@ -310,8 +310,7 @@ pixel sampling, e2e add-and-edit test, row in `docs/odl-coverage.md`.
   (+`radius`, `corners`), `icon` (free `anchor`, `fill`, stroke),
   `progress_bar` (+`font_name`). Percentages such as `x: "50%"` are not offered: positions on the
   display are whole pixels. For shares of the display, use a Row, Column or Grid as large as the
-  display, whose elements can have a size in percent (L5). 16.18 lets such a container follow the
-  display.
+  display (16.18), whose elements can have a size in percent (L5).
 - [x] **4.2 `multiline`** - `value`, `delimiter`, `x`, `y`, `offset_y`
   (required; authoring default `round(1.3 x size)`), `size`, `font`, `color`,
   `anchor`.
@@ -927,7 +926,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   (4.7).
 
   - [x] **9.13a** Agenda says how many events it leaves out.
-  - [ ] **9.13b** Table: rows with a name and up to four entities, column titles, a
+  - [x] **9.13b** Table: rows with a name and up to four entities, column titles, a
     total.
   - [ ] **9.13c** Sensor card: a second line and colors by state.
   - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.
@@ -2011,7 +2010,8 @@ writing anything (`VISION.md`, V2).
   English. The dashboard language controls the Inklet's own words, dates and numbers.
 - [x] **16.7 Changing the display.** The display of a dashboard can be chosen or changed at any
   time. Colors that the new one lacks go through the color step of the import. In a Basic dashboard
-  the regions adapt. In an Advanced one, elements keep their place and Studio names those outside.
+  the regions adapt. In an Advanced one, elements keep their place, except a container with a full
+  side (16.18), and Studio names those outside.
   - [x] Choosing the display (16.7a). Dashboard settings of the open dashboard, from its header or
     its card, change the display, name, language and time format as one undo step. A dashboard
     whose linked display has another size says so and offers the settings.
@@ -2276,15 +2276,16 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   - It is a dialog that only shows. It draws a copy with the user's own data, not with examples,
     as the display would get it. Colors the display lacks become the nearest ones without a
     question. To keep a display, the user chooses it in Dashboard settings.
-- [ ] **16.18 Containers as large as the display.** A container directly on the display gets the
+- [x] **16.18 Containers as large as the display.** A container directly on the display gets the
   switches `Full width` and `Full height`. A full side takes the display inside its outer padding
   and follows when the dashboard gets another display, is turned or gets another padding, also in
   the preview of 16.17. Elements in it with a size in percent or `Fill the rest` follow through the
   layout (L5).
-  - The document keeps the switches beside the size in pixels, and the backend sets that size, as
-    it does for the regions of a Basic dashboard. Positions of elements stay whole pixels (4.1).
+  - The document keeps the switches (`fillsWidth`, `fillsHeight`) beside the size in pixels, and
+    the backend sets that size, as it does for the regions of a Basic dashboard. Positions of
+    elements stay whole pixels (4.1).
   - A full side has no handles and cannot be moved or typed until its switch is off. In another
-    container or as a group the switches go off and the size stays.
+    container or as a group the switches go off and the size stays. A drag never turns one off.
   - Studio does not name a full container as moved or cut when the display changes, but still names
     an element in it that is.
 
@@ -2385,8 +2386,12 @@ the same display.
     What the card says about a running rule comes with the rules (15.2).
   - [ ] The tests with rules and lists come with 15.2, 15.3 and 15.7.
 - [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
-  15 % or less. It can be turned off for each display. It is ODL like everything else, and the
-  editor and the Media Source show it for the linked display, so all pictures stay the same.
+  15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
+  everything else, and the editor and the Media Source show it for the linked display, so all
+  pictures stay the same. A send to other displays shows the battery of each.
+  - [x] **15.11a** The mark in every picture, and a command for the panel that turns it off for a
+    display. Crossing 15 % or 20 % sends nothing by itself. The next update brings it.
+  - [ ] **15.11b** The switch on the card of the display, and a note in the editor.
 - [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
   displays for a set time, as large as it fits. It works like an urgent rule, so the display then
   goes back to what it should show.
@@ -2529,6 +2534,11 @@ acceptance of phase 9.
   of its attributes need two Inklets.
 - [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
+  *Done so far:* the Inklet `status-strip`, and `displayData` in `widget.yml` for every package that
+  needs data about the display itself. A picture for several displays is drawn for each of them
+  then, with its own battery and signal.
+  *Still open (18.3b), and needed before a release:* the time alone must not send a picture. Until
+  then a display with this Inklet gets a new picture at every check.
 - [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
   *Done as `room-status`.* "Busy" is a filled block and "Free" an outline, so they differ without

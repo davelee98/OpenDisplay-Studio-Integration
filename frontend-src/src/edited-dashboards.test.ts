@@ -26,10 +26,12 @@ import {
   renameItem,
   setDisplayNumber,
   setItemExpression,
+  setFullSide,
   setItemNumber,
   setPrimitiveField,
   updatePrimitiveFields,
 } from "./dashboard-ops";
+import { canFill, fillDisplay } from "./display-fill";
 import { workingArea } from "./geometry";
 import { definitionFor } from "./item-fields";
 import { nudgeItems } from "./nudge";
@@ -103,6 +105,8 @@ class RandomEditor {
   public editedBy(edits: number): Dashboard {
     for (let edit = 0; edit < edits; edit += 1) {
       this.one(this.actions)();
+      // As the editor does after each change.
+      fillDisplay(this.dashboard);
       this.checkAll();
     }
     return this.dashboard;
@@ -116,6 +120,14 @@ class RandomEditor {
     );
     if (!isAccepted) throw new Error(JSON.stringify(this.dashboard));
   }
+
+  private readonly fill = (): void => {
+    const containers = this.dashboard.items.filter((item) => canFill(item));
+    if (containers.length === 0) return;
+    const { id } = this.one(containers);
+    const side = this.one(["fillsWidth", "fillsHeight"] as const);
+    setFullSide(this.dashboard, id, side, this.next() < 0.7);
+  };
 
   private readonly add = (): void => {
     const [x, y] = [this.between(0, 400), this.between(0, 300)];
@@ -378,6 +390,7 @@ class RandomEditor {
     this.reorder,
     this.rename,
     this.pad,
+    this.fill,
   ].map((edit) => () => {
     if (this.dashboard.items.length < 4) this.add();
     if (this.dashboard.items.length > 0) edit();

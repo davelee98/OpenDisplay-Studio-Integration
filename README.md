@@ -27,12 +27,13 @@ display can fetch.
 - **Your own fonts.** Open Settings in the list of dashboards, drop in any `.ttf` or `.otf`
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
-- **Live widgets** include Sensor card, Sensor list, Status list, Sensor chart, History chart,
+- **Live widgets** include Sensor card, Sensor list, Table, Status list, Sensor chart, History chart,
   Gauge, Thermometer, Calendar, Agenda, Room status, Countdown, To-do list, School timetable,
   Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart.
   They read your entities, recorded history, calendars, tasks and forecasts.
   Device card automatically picks the main state and readings of a device you choose.
-  Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
+  Clock and date shows when the display was last refreshed, and Status strip adds the battery and
+  signal of the display itself. Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Energy overview shows solar, grid, battery and home from
   the energy dashboard of Home Assistant, without anything to pick. Section title is a heading
   for a part of a dashboard. Write
@@ -389,6 +390,19 @@ The widgets that come with Studio:
       Solar, grid, battery and home, now and today, from the energy dashboard of Home Assistant.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="docs/widgets/images/status-strip-1.png" alt="Status strip" width="360"><br>
+      <b>Status strip</b><br>
+      When the picture was made, with the battery and signal of the display that shows it. There is
+      nothing to set up.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="docs/widgets/images/table-1.png" alt="Table" width="360"><br>
+      <b>Table</b><br>
+      One row for each room or thing, with up to four values side by side, column titles and a total.
+    </td>
+  </tr>
 </table>
 
 <p align="center">
@@ -550,7 +564,14 @@ text, an element in a very small space or one whose size comes from an expressio
 each of them until you close the message, change a layout again, undo this change or leave the
 dashboard.
 
-The gaps, padding, alignment and columns of such a container are in its properties too. A setting that only YAML can write, such as columns of unequal width, is
+A container directly on the display can be as wide or as high as the display. Turn on **Full width**,
+**Full height** or both in its properties. It then follows when you turn the display, choose another
+one or change the outer padding, which stays free. A layout in it whose elements have a size in
+percent or **Fill the rest** adapts too. Turn the switch off to move the container or change its size
+on that side. In another container or in a group the switches go off, and the size stays.
+
+The gaps, padding, alignment and columns of a container that arranges its elements are in its
+properties too. A setting that only YAML can write, such as columns of unequal width, is
 shown as custom and stays until you replace or remove it. If another layout has no use for
 one, Studio asks first.
 
@@ -666,6 +687,12 @@ Good to know:
   from the battery or "Last seen" of the display can still cause an update after each update, as often
   as the shortest interval allows. Leave such entities out of the usual dashboard, or choose a longer
   shortest interval.
+- **A low battery shows in the picture.** When the battery of a display has 15 % or less, a small
+  battery appears in the top right corner, over the dashboard. It goes away once the battery has 20 %
+  again. Both come with the next update, at the latest after the longest interval. The editor shows
+  the mark for the display of the dashboard. It is not in your dashboard or in exported files.
+- **A Status strip updates the display at every check.** Its time is always new, so the picture is
+  never the same. Choose a longer longest interval if the display runs on a battery.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
 
 ### Keep dashboards clear of the frame

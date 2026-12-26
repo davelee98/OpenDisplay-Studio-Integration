@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from itertools import chain
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 from .color_mapping import EVERY_PALETTE, colors_to_map, recolored, used_colors
 from .const import SCHEMA_VERSION
-from .dashboards import validate_dashboard
+from .dashboards import checked_area, validate_dashboard
+from .display_fill import fill_display
 from .home_entities import HomeEntities
 from .item_fit import CORNERS, fit_items
 from .items import element_label
@@ -33,6 +34,17 @@ class Installation:
     entities: HomeEntities = field(default_factory=HomeEntities)
 
 
+class FittedDesign(NamedTuple):
+    """A design on another display, and what became of its elements on the way."""
+
+    # The validated design.
+    design: dict[str, Any]
+    # The elements as they came, but for what follows the display by itself.
+    filled: list[dict[str, Any]]
+    # The same elements, but for what the display does not take as it is.
+    fitted: list[dict[str, Any]]
+
+
 def validated_design(
     design: dict[str, Any], installation: Installation
 ) -> dict[str, Any]:
@@ -51,18 +63,17 @@ def validated_design(
 
 def fitted_design(
     design: dict[str, Any], display: dict[str, Any], installation: Installation
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+) -> FittedDesign:
     """
     Put a design on a display, with its elements within what the display takes.
 
-    Returns the validated design, and its elements as they came but for what was
-    fitted. In a basic dashboard the layout and the display decide the frames.
+    In a basic dashboard the layout and the display decide the frames.
     """
-    fitted = fit_items(
-        design["items"], display["width"], display["height"], installation.primitives
-    )
+    area = checked_area(display)
+    filled: Any = fill_display(design["items"], area)
+    fitted = fit_items(filled, area["width"], area["height"], installation.primitives)
     on_display = {**design, "display": display, "items": fitted}
-    return validated_design(on_display, installation), fitted
+    return FittedDesign(validated_design(on_display, installation), filled, fitted)
 
 
 def with_mapped_colors(
@@ -103,15 +114,14 @@ def change_display(
     Return the content of a dashboard for another display; nothing is stored.
 
     `moved` names the elements whose place or size the new display does not take, so
-    they are nearer or smaller now. The widgets of a basic dashboard follow its layout.
+    they are nearer or smaller now. The widgets of a basic dashboard follow its layout,
+    and a full side of a container the display.
     """
     check_nesting(dashboard)
-    before = dashboard.get("items", [])
-    design, fitted = fitted_design(
-        {**dashboard, "items": before}, display, installation
-    )
+    raw = {**dashboard, "items": dashboard.get("items", [])}
+    design, filled, fitted = fitted_design(raw, display, installation)
     is_basic = design.get("mode") == "basic"
-    moved = [] if is_basic else list(_moved(before, fitted))
+    moved = [] if is_basic else list(_moved(filled, fitted))
     design, left = with_mapped_colors(design, color_map, installation)
     return {
         "content": {"items": design["items"]},

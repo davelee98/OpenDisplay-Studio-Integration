@@ -21,6 +21,9 @@ The answer is content for the editor, and nothing is stored. For another display
 item bounds of the current preview. `display-trial.ts` goes the same way with a copy, for a
 display that is only tried, and asks `preview_sending` for the picture.
 
+A container with the full width or height gets the size of the display from `display_fill.py`, before
+each validation, and from `display-fill.ts` after each edit. The document keeps the result in pixels.
+
 Only the backend converts Inklets to a new version, in `items.py`. When the packages are
 reloaded, the editor sends those of the open dashboard and its undo and redo steps to
 `opendisplay_studio/migrate_widgets`, and those on the clipboard when they are pasted.
@@ -42,15 +45,14 @@ steps:
 7. check the size of the picture and publish the PNG under a short-lived token URL.
 
 Sending uses the same steps. `sending.py` draws a validated dashboard once, or once for each
-different frame of the displays ([Margins](#margins)), and uploads the picture to one display after
-the other through `opendisplay.upload_image`. The
-editor calls it with its working copy, and the action `opendisplay_studio.send_dashboard`
-(`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
-because OpenDisplay cancels the task of an older upload when a newer one arrives.
-`orientation_card.py` draws the card that tells which way up a display hangs, with the same
-renderer. It goes through the same upload, but with the size of the display and no settings.
-`upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of
-that action, and leaves out what the installed OpenDisplay does not offer.
+different frame and [mark of a low battery](#mark-of-a-low-battery), and uploads the picture to one
+display after the other through `opendisplay.upload_image`. The editor calls it with its working
+copy, and the action `opendisplay_studio.send_dashboard` (`send_action.py`) with a saved Ready
+dashboard. Each upload has a task of its own, because OpenDisplay cancels the task of an older
+upload when a newer one arrives. `orientation_card.py` draws the card that tells which way up a
+display hangs, with the same renderer. It goes through the same upload, but with the size of the
+display and no settings. `upload_settings.py` alone turns the dithering and refresh mode of the
+dashboard into data of that action, and leaves out what the installed OpenDisplay does not offer.
 
 `message_picture.py` draws the picture of a short message (R 15.12) with the same renderer, black on
 white. No action uses it yet. `message_text` trims the text and removes control characters.
@@ -145,6 +147,34 @@ In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores 
 stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
 it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
 composes the open dashboard again.
+
+### Mark of a low battery
+
+`battery_mark.py` is pure and returns the elements of the mark: a white plate with a black battery
+and a little of the accent color in it. `needs_battery_mark` asks `DisplayBatteries` (see
+[Condition of a display](#condition-of-a-display)) and the settings of the display. `picture_traits`
+in `delivery.py` joins that with the `Fit`: it has all that a display changes about a picture. For
+a preview, the list, a version and the Media Source it is that of the linked display. For a send,
+each display has its own. The dashboard is compiled once and drawn once for each different
+`PictureTraits`. One with [data of the display](#data-of-the-display) is the exception.
+
+`ContainedDrawing` puts the elements after those of the dashboard. So they lie on top, are made
+smaller with a `Fit` and are turned with the picture. They belong to no item. If the renderer ever
+refuses one, the picture is drawn without the mark and the log says so once. The mark is not in the
+YAML, `itemBounds`, a version, an export or `dependencies`, so it never makes a display due. The
+next update draws it, and because the pixels differ it is sent.
+
+`lowBatteryMark: false` in the entry of a display turns the mark off. Nothing is stored while it is
+on. `opendisplay_studio/set_display_battery_mark` takes `device_id` and `shown`, for administrators
+only and also while the display is not loaded, and answers `{shown}`. The errors are
+`display_unknown` and `save_unconfirmed`. A wrong value makes the whole entry damaged, so its
+margins do not count either. When the user then changes the mark, the margins stay and count again
+if nothing is wrong with them, and the other way round. A change makes a display due that Studio
+keeps up to date, but only if its battery is low.
+
+`compose_preview` answers `batteryMark: true` if the picture has the mark. In this answer alone the
+battery sensor of the linked display is among the `dependencies`, unless the mark is turned off, so
+that an open editor follows it.
 
 ### Pause
 
@@ -269,9 +299,10 @@ The panel gets all of this with two commands, both for administrators only:
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
   `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
-  that the margins may take), `margins`, `rules`, and `pending` or null. `error` says why a stored
-  schedule cannot be used, `marginsError` why stored margins do not count, and `lastDeliveredAt`
-  when a picture last arrived.
+  that the margins may take), `margins`, `rules`, `battery`, and `pending` or null. `battery` has
+  `level`, `isLow` and `isMarkShown`, or is null without a sensor. It is told when it gets low or is
+  charged, and not each percent. `error` says why a stored schedule cannot be used, `marginsError`
+  why stored margins do not count, and `lastDeliveredAt` when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
   `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
   The panel relies on it, because another browser may have made or renamed the dashboard. `pending`
@@ -297,6 +328,25 @@ gone, the page says so. The elements are `ods-settings-displays` with
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`,
 `display_size`, `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
+
+### Data of the display
+
+An Inklet with `displayData` shows something about the display itself, such as Status strip its
+battery and signal. A dashboard with one is compiled and drawn for each display of a send
+(`_async_render_for_each` in `delivery.py`). Any other dashboard still has one compile for all.
+
+`SharedReadings` keeps the time and all other readings of the first compile for the next ones. So
+no source of an Inklet is asked twice. Each compile gets copies, because a renderer may change what
+it is given. Images, templates and the history of plots are read for each display, so they can
+differ when something changes in between.
+
+`DataResolver.request_display` asks the provider with the ID of the device, or with `NO_DISPLAY`
+for a dashboard without one. This ID is never a dependency and is in no warning. Old data does not
+stand in for a failed reading, because an old battery or time would look like a new one.
+`display_status` takes its values from `DisplayBatteries` and `BluetoothContacts`, so a strip and
+the mark of a low battery use the same rule, though not at the same moment. Previews, the list,
+versions and the Media Source take the linked display. Only the preview follows the battery sensor.
+An update by itself does not, because the sensor belongs to the display that the picture goes to.
 
 ### Condition of a display
 
@@ -424,9 +474,10 @@ the list is empty. Each has:
   four numbers, the ID for a dashboard that was never saved, the name for one that was deleted
   while it waited.
 - `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
-  `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
-  (after another picture of Studio) or `retry`. `resent` is a person who sent an earlier picture
-  again. `detail` is the entity ID for `entity`, the time of the picture for `resent`, else null.
+  `longest_interval`, `saved`, `margins`, `battery_mark` (the mark of a low battery was turned on or
+  off), `reloaded` (the Inklets), `start`, `chosen`, `returned` (after another picture of Studio) or
+  `retry`. `resent` is a person who sent an earlier picture again. `detail` is the entity ID for
+  `entity`, the time of the picture for `resent`, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
@@ -558,12 +609,12 @@ The command `opendisplay_studio/dashboard_picture` gives a card of the list its 
 `dashboard_id` and answers `picture`, a small PNG as a `data:` address or null, `display` with the
 `width`, `height` and `rotation` it was drawn for, and `isCurrent`. The panel ignores a picture for
 another display than the one it knows. With `draw` it first draws the saved dashboard through
-`async_render_dashboard`, unless the picture is current: of the saved version, drawn with the
-loaded widgets and the margins of now, less than five minutes ago. `thumbnails.py` keeps the
-pictures in memory only, at most 8 MB, and apart from the `RenderCache`, where a long list would
-drop the pictures that displays are about to fetch. It draws one at a time, so at least one of the
-two render places stays free for editors and displays. In the panel, `dashboard-pictures.ts` asks
-for the cards on the screen and stops when the list is left.
+`async_render_dashboard`, unless the picture is current: of the saved version, drawn with the loaded
+widgets, the margins and the mark of a low battery of now, less than five minutes ago.
+`thumbnails.py` keeps the pictures in memory only, at most 8 MB, and apart from the `RenderCache`,
+where a long list would drop the pictures that displays are about to fetch. It draws one at a time,
+so at least one of the two render places stays free for editors and displays. In the panel,
+`dashboard-pictures.ts` asks for the cards on the screen and stops when the list is left.
 
 Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
 slots instead of entities. `starters/index.json` has their order, icons and descriptions

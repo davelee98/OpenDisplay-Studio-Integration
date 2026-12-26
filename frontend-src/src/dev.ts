@@ -17,6 +17,7 @@ import {
   readNewDashboard,
   type MockInstallation,
   changedDisplay,
+  withFullSides,
 } from "./dev-dashboard-file";
 import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
@@ -1197,7 +1198,7 @@ const storeUpdate = (
 ): SavedDashboard => {
   const later = new Date(Date.parse(stored.updatedAt) + 1);
   const saved: Dashboard = {
-    ...content,
+    ...withFullSides(content),
     id: stored.id,
     createdAt: stored.createdAt,
     updatedAt: later.toISOString().replace("Z", "+00:00"),

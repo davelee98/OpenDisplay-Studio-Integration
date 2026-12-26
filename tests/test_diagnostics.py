@@ -423,7 +423,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     dashboard = dashboard_with(
         [
             text("a", anchor="mm") | {"expressions": {"value": "{{ 1 }}"}},
-            container("c", [text("b", x=3, y=4)]) | {"hidden": True},
+            container("c", [text("b", x=3, y=4)], fillsWidth=True, fillsHeight=False)
+            | {"hidden": True},
             widget_item("battery", frame={"x": 1, "y": 2, "width": 90, "height": 80}),
         ]
     ) | {"id": "hall", "timeFormat": "12"}
@@ -447,6 +448,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     assert label["templates"] == ["value"]
     assert box["kind"] == "container"
     assert box["hidden"] is True
+    assert (box["fillsWidth"], box["fillsHeight"]) == (True, False)
+    assert "unknownItemKeys" not in box
     assert (box["children"][0]["x"], box["children"][0]["y"]) == (3, 4)
     assert battery["inklet"] == "battery"
     assert (battery["width"], battery["height"]) == (90, 80)

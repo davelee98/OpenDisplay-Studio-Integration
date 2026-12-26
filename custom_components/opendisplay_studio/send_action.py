@@ -148,7 +148,7 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
         sent = await async_send_or_raise(hass, dashboard, fitting, request)
         outcomes |= sent.outcomes
         # Nothing is drawn while every display has to wait.
-        change = sent.rendered and sent.rendered.compiled.next_change_at
+        change = sent.next_change_at
         next_change_at = _local_text(change) if change else None
     errors: list[HomeAssistantError] = []
     results: dict[str, Any] = {}

@@ -447,6 +447,7 @@ export const polish: StringsOverride = {
         longest_interval: "minął najdłuższy odstęp",
         saved: "zapisano dashboard",
         reloaded: "ponownie wczytano widżety",
+        battery_mark: "włączono lub wyłączono znacznik słabej baterii",
         start: "Studio właśnie się uruchomiło lub znalazło wyświetlacz",
         chosen: `wybrano ten dashboard lub włączono „${keepUpToDate}”`,
         returned: "wyświetlacz pokazywał wcześniej inny obraz",
@@ -981,6 +982,10 @@ export const polish: StringsOverride = {
       "Ten element jest w automatycznym układzie. Przeciągnij go na obszarze roboczym, żeby go przenieść. Rozmiar zmienisz w karcie YAML.",
     automaticSelection:
       "Zaznaczono automatyczny układ. Zaznacz jeden element, żeby zmienić jego układ, albo użyj karty YAML.",
+    fullWidth: "Cała szerokość",
+    fullHeight: "Cała wysokość",
+    fullSideHelp:
+      "Dopasowuje się, gdy obrócisz wyświetlacz lub wybierzesz inny. Margines zewnętrzny pozostaje wolny.",
     automaticInGroup:
       "Nie można zmienić rozmiaru tej grupy, bo jest w niej automatyczny układ.",
     unplaced:
@@ -1141,6 +1146,8 @@ export const polish: StringsOverride = {
   },
 
   canvas: {
+    fillsDisplay:
+      "Wypełnia wyświetlacz. Aby go przesunąć lub zmienić jego rozmiar, wyłącz „Cała szerokość” lub „Cała wysokość”.",
     menuLabel: "Akcje płótna",
     hiddenBy: (display: string): string =>
       display ? `Zakryte przez ramkę: ${display}` : "Zakryte przez ramkę",

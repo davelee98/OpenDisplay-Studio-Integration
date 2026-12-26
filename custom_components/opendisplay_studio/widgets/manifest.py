@@ -114,13 +114,31 @@ FIELD_SCHEMA: Final[dict[Any, Any]] = {
     vol.Required("selector"): _selector,
 }
 
+
+def check_pick_field(value: object) -> object:
+    """Refuse a field of a pick that reads data of several things at once."""
+    if isinstance(value, dict) and "data" in value:
+        config = next(iter(value["selector"].values()))
+        if isinstance(config, dict) and "multiple" in config:
+            message = "a field with data cannot pick several"
+            raise vol.Invalid(message, path=["selector"])
+    return value
+
+
+# With `data`, the provider reads what the field holds, as it does for the pick itself.
+PICK_FIELD_SCHEMA: Final = vol.Schema(
+    {**FIELD_SCHEMA, vol.Optional("data"): vol.All(str, vol.Length(min=1))}
+)
+
 SOURCE_SCHEMA: Final = vol.Schema(
     {
         **FIELD_SCHEMA,
         vol.Optional("required", default=False): bool,
         vol.Optional("max", default=10): vol.All(int, vol.Range(min=1, max=100)),
         vol.Optional("data"): vol.All(str, vol.Length(min=1)),
-        vol.Optional("perSource", default=list): [FIELD_SCHEMA],
+        vol.Optional("perSource", default=list): [
+            vol.All(PICK_FIELD_SCHEMA, check_pick_field)
+        ],
     }
 )
 
@@ -167,6 +185,10 @@ MANIFEST_SCHEMA: Final = vol.Schema(
         vol.Optional("sources", default=list): [SOURCE_SCHEMA],
         # Data about the home itself, for which the user picks nothing: name → provider.
         vol.Optional("homeData", default=dict): {_key: vol.All(str, vol.Length(min=1))},
+        # The same about the display that the picture is for.
+        vol.Optional("displayData", default=dict): {
+            _key: vol.All(str, vol.Length(min=1))
+        },
         vol.Optional("options", default=list): [SECTION_SCHEMA],
         vol.Optional("data", default=dict): DATA_SCHEMA,
         vol.Optional("renderer", default="renderer.py"): str,
@@ -245,8 +267,9 @@ def _pick_problem(
     manifest: dict[str, Any], provider: str, reference: str
 ) -> str | None:
     """Return why a provider cannot get this field of each pick that it reads."""
-    if provider in manifest["homeData"].values():
-        return "homeData has no picks"
+    for label in ("homeData", "displayData"):
+        if provider in manifest[label].values():
+            return f"{label} has no picks"
     sources = [
         source for source in manifest["sources"] if source.get("data") == provider
     ]
@@ -265,12 +288,14 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
         field["key"] for section in manifest["options"] for field in section["fields"]
     ]
     source_keys = [source["key"] for source in manifest["sources"]]
-    # Both name a value of `context.data`, so they share their names.
-    data_keys = [*dict.fromkeys(source_keys), *manifest["homeData"]]
+    # All of them name a value of `context.data`, so they share their names.
+    home_keys = [*dict.fromkeys(source_keys), *manifest["homeData"]]
+    display_keys = [*dict.fromkeys(home_keys), *manifest["displayData"]]
     for label, keys in (
         ("options", option_keys),
         ("sources", source_keys),
-        ("homeData", data_keys),
+        ("homeData", home_keys),
+        ("displayData", display_keys),
     ):
         duplicated = {key for key in keys if keys.count(key) > 1}
         if duplicated:
@@ -341,6 +366,13 @@ def _check_conditions(manifest: dict[str, Any], folder: str) -> None:
         if problem := _condition_problem(key, fields):
             message = f"{folder}/widget.yml: {place}: {problem}"
             raise ManifestError(message, place)
+
+
+def fields_with_data(source: dict[str, Any]) -> dict[str, str]:
+    """Return the fields of a pick whose entity is read, with their provider."""
+    return {
+        field["key"]: field["data"] for field in source["perSource"] if "data" in field
+    }
 
 
 def is_awaiting_source(manifest: dict[str, Any], picks: dict[str, Any]) -> bool:

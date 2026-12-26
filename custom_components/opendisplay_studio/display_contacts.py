@@ -76,15 +76,20 @@ class BluetoothContacts:
     def __init__(self, hass: HomeAssistant) -> None:
         """Know nothing until the start."""
         self._hass = hass
+        self._guarded = GuardedReadings(hass)
         # When each display was only remembered, on the clock of Bluetooth.
         self._remembered: dict[str, float] = {}
 
     @callback
     def start(self) -> None:
         """Notice which displays are only remembered, before Bluetooth forgets them."""
-        guarded = GuardedReadings(self._hass)
         for device_id in list_display_ids(self._hass):
-            guarded.read(self.last, device_id)
+            self._guarded.read(self.last, device_id)
+
+    def signal(self, device_id: str) -> int | None:
+        """Return how well a display is heard, in dBm. None if it is silent."""
+        contact = self._guarded.read(self.last, device_id)
+        return None if contact is None else contact.signal
 
     def last(self, hass: HomeAssistant, device_id: str) -> Contact | None:
         """Return the last contact with a display, None if nobody knows of one."""

@@ -150,6 +150,7 @@ def test_readings_follow_the_dashboard(language: str, sign: str) -> None:
     assert format_value("off", "Mr. Smith", "auto", language) == "Mr. Smith"
     for state in ("inf", "nan", "1e-5"):
         assert format_value(state, "", "auto", language) == state
+    assert format_value("7e1234567", "", "1", language) == "7e1234567"
     assert format_value("21.5", "", "auto") == "21.5"
 
 

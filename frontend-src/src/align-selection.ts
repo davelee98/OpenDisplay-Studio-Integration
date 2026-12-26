@@ -1,4 +1,5 @@
 import { boundingBox, type Measure } from "./container-ops";
+import { isFull } from "./display-fill";
 import {
   itemBounds,
   keepInReach,
@@ -111,18 +112,20 @@ const areaOf = (
 };
 
 /**
- * The items that take part: each once, not locked, not pinned, and not inside another item
- * of the selection (which moves them along with it).
+ * The items that take part: each once, not locked, not pinned, not as long as the display
+ * along the axis, and not inside another item of the selection (which moves them along with it).
  */
 const participants = (
   dashboard: Dashboard,
   ids: string[],
+  axis: Axis,
   options: ArrangeOptions
 ): Participant[] => {
   const chosen = new Set(ids);
   return [...chosen].flatMap((id) => {
     const found = locate(dashboard.items, id);
     if (!found || found.item.locked || !options.movable(found.item)) return [];
+    if (isFull(found.item, axis)) return [];
     if (hasChosenAncestor(dashboard, id, chosen)) return [];
     const local = itemBounds(found.item, options.measure(found.item));
     return [
@@ -158,10 +161,10 @@ export const planAlign = (
   edge: AlignEdge,
   options: ArrangeOptions
 ): Move[] => {
-  const items = participants(dashboard, ids, options);
+  const { axis, fraction } = EDGES[edge];
+  const items = participants(dashboard, ids, axis, options);
   const target = alignTargetFor(options.target, items.length);
   if (items.length < MINIMUM_ITEMS.align[target]) return [];
-  const { axis, fraction } = EDGES[edge];
   const shared = boundingBox(items.map((item) => item.box));
   return nonZero(
     items.map((item) => {
@@ -201,9 +204,9 @@ export const planDistribute = (
   direction: DistributeAxis,
   options: ArrangeOptions
 ): Move[] => {
-  const items = participants(dashboard, ids, options);
-  if (items.length < MINIMUM_ITEMS.distribute[options.target]) return [];
   const axis: Axis = direction === "horizontal" ? "x" : "y";
+  const items = participants(dashboard, ids, axis, options);
+  if (items.length < MINIMUM_ITEMS.distribute[options.target]) return [];
   const ordered = [...items].sort(
     (first, second) =>
       startOf(first.box, axis) - startOf(second.box, axis) ||
