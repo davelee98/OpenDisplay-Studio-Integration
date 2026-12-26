@@ -1,10 +1,10 @@
 """
-Choose the Home Assistant versions to test with and print them as job outputs.
+Choose the Home Assistant version to test with and print it as a job output.
 
-The oldest one is the version in `hacs.json`, the newest the latest stable release. The
-tests also need `pytest-homeassistant-custom-component`, which is made for exactly one
-Home Assistant version and can come out weeks later. Until then they run with the
-newest stable version that it supports, and a warning names the gap.
+It is the newest stable one that `pytest-homeassistant-custom-component` supports. Each
+release of that plugin is made for exactly one version and can come out weeks later than
+that. Until then a warning names the gap. The jobs that do not need the plugin use the
+latest stable release, which is the second output.
 """
 
 from __future__ import annotations
@@ -13,20 +13,12 @@ import json
 import re
 import sys
 from collections.abc import Iterable, Mapping
-from pathlib import Path
 from typing import Any, Final
 from urllib.request import urlopen
 
-ROOT: Final = Path(__file__).resolve().parents[2]
 TEST_PLUGIN: Final = "pytest-homeassistant-custom-component"
 PLUGIN_REQUIREMENT: Final = re.compile(r"homeassistant\s*\(?==\s*([^\s;)]+)")
 STABLE_VERSION: Final = re.compile(r"\d+(\.\d+)+")
-
-
-def oldest_version() -> str:
-    """Return the oldest Home Assistant version that Studio supports."""
-    metadata = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
-    return str(metadata["homeassistant"])
 
 
 def _number(version: str) -> tuple[int, ...]:
@@ -59,37 +51,45 @@ def supported_version(requirements: Iterable[str]) -> str | None:
     return None
 
 
-def newest_testable_version() -> str:
+def _published(project: Mapping[str, Any], version: str) -> str:
+    return min(str(file["upload_time"]) for file in project["releases"][version])
+
+
+def newest_testable_version(home_assistant: Mapping[str, Any]) -> str:
     """Return the newest stable version for which the test plugin exists."""
-    for release in stable_versions(_pypi(TEST_PLUGIN)):
+    plugin = _pypi(TEST_PLUGIN)
+    best = None
+    better = stable_versions(home_assistant)
+    # A later release of the plugin can be for an older Home Assistant.
+    for release in stable_versions(plugin):
+        published = _published(plugin, release)
+        # It cannot be for one that came out after it. This saves hundreds of requests.
+        if all(_published(home_assistant, one) > published for one in better):
+            continue
         requirements = _pypi(f"{TEST_PLUGIN}/{release}")["info"]["requires_dist"]
         version = supported_version(requirements)
-        if version is not None:
-            return version
-    message = f"{TEST_PLUGIN} supports no stable Home Assistant version"
-    raise ValueError(message)
-
-
-def job_outputs(oldest: str, testable: str, latest: str) -> str:
-    """Return the versions to test and the latest one in the form of job outputs."""
-    # The two are the same when hacs.json names the newest version.
-    tested = list(dict.fromkeys((oldest, testable)))
-    return f"tested={json.dumps(tested)}\nlatest={latest}\n"
+        if version in better:
+            best = version
+            better = better[: better.index(version)]
+    if best is None:
+        message = f"{TEST_PLUGIN} supports no stable Home Assistant version"
+        raise ValueError(message)
+    return best
 
 
 def main() -> None:
     """Print the outputs, and a warning when the tests cannot use the latest version."""
-    latest = stable_versions(_pypi("homeassistant"))[0]
-    testable = newest_testable_version()
-    if testable != latest:
+    home_assistant = _pypi("homeassistant")
+    latest = stable_versions(home_assistant)[0]
+    tested = newest_testable_version(home_assistant)
+    if tested != latest:
         sys.stderr.write(
             f"::warning::The latest stable Home Assistant is {latest}, but "
-            f"{TEST_PLUGIN} supports {testable} at most. The test suite "
-            f"runs with {testable}. With {latest} run only the comparison of legacy "
-            "dashboards and the setup of Studio without and with a wheel of "
-            "odl-layout.\n"
+            f"{TEST_PLUGIN} supports {tested} at most, so the test "
+            "suite runs with that. Only the setup without a wheel and the comparison "
+            f"of legacy dashboards run with {latest}.\n"
         )
-    sys.stdout.write(job_outputs(oldest_version(), testable, latest))
+    sys.stdout.write(f"tested={tested}\nlatest={latest}\n")
 
 
 if __name__ == "__main__":

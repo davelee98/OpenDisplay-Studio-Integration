@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.dashboard_list import (
     Place,
     changed_list,
     dashboard_ends_at,
+    entry_beside,
     next_with,
     parse_list,
     place_after_change,
@@ -168,6 +169,39 @@ class TestAnotherList:
         assert chosen is not None
         assert chosen.id == "a2"
         assert next_with(entries, place("b1"), "x") is None
+
+    @pytest.mark.parametrize(
+        ("names", "can_show", "here", "following", "previous"),
+        [
+            ("abc", "abc", "a", "b", "c"),
+            ("abc", "abc", "c", "a", "b"),
+            ("abcd", "abd", "b", "d", "a"),
+            ("abcd", "ad", "d", "a", "a"),
+            # Only this one can be shown, or not even that.
+            ("abc", "a", "a", None, None),
+            ("abc", "", "a", None, None),
+            ("abc", "bc", "a", "b", "c"),
+            # Another dashboard, not only another entry.
+            (("a1", "b", "a2", "c"), "abc", "a2", "c", "b"),
+            (("a1", "a2", "b"), "ab", "a1", "b", "b"),
+            (("a1", "b1", "a2"), "a", "a1", None, None),
+            ("abc", "abc", "gone", None, None),
+        ],
+    )
+    def test_the_one_beside_it(
+        self,
+        names: tuple[str, ...],
+        can_show: str,
+        here: str,
+        following: str | None,
+        previous: str | None,
+    ) -> None:
+        entries = [entry(name) for name in names]
+        beside = [
+            entry_beside(entries, place(here), move, showing(can_show))
+            for move in ("next", "previous")
+        ]
+        assert [one and one.id for one in beside] == [following, previous]
 
 
 STORED = [

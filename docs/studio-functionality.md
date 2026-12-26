@@ -13,7 +13,7 @@ The [roadmap](../ROADMAP.md) describes intended behavior and future work. The
 ## Setup and dashboard management
 
 Install through HACS, restart HA when prompted, add OpenDisplay Studio under Devices & services
-and confirm the single local entry. HACS specifies HA 2026.7.0 or later. The sidebar panel and
+and confirm the single local entry. HACS specifies HA 2026.10.0 or later. The sidebar panel and
 editing WebSocket commands require an administrator. The integration loads the renderer in HA.
 A physical display is optional for design and Media Source use.
 

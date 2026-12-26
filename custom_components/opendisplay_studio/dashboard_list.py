@@ -30,6 +30,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
     from datetime import datetime
 
+    from .rules import Move
+
 # How many dashboards can take turns.
 LIST_LENGTH: Final = (2, 20)
 # How long one of them can be shown, in minutes.
@@ -135,6 +137,8 @@ class Place:
     has_arrived: bool = False
     # Whether the user wanted this one now. It is not stored.
     is_chosen: bool = False
+    # Where a rule went to reach this one, and the name of the rule. Not stored either.
+    moved_by: tuple[Move, str] | None = None
     # What a newer Studio stored beside that.
     more: dict[str, Any] = field(default_factory=dict)
 
@@ -298,3 +302,31 @@ def next_with(
     index = _index(entries, place.entry_id) or 0
     following = _from(entries, index)
     return next((one for one in following if one.dashboard_id == dashboard_id), None)
+
+
+def entry_beside(
+    entries: Sequence[ListEntry],
+    place: Place,
+    move: Move,
+    can_show: Callable[[str], bool],
+) -> ListEntry | None:
+    """
+    Return the next or the previous entry, or None if there is nothing else to show.
+
+    After the last one comes the first. An entry with the same dashboard as the one of
+    now is passed over too, because nobody would see that anything happened.
+    """
+    index = _index(entries, place.entry_id)
+    if index is None:
+        return None
+    here, *others = _from(entries, index)
+    if move == "previous":
+        others.reverse()
+    return next(
+        (
+            one
+            for one in others
+            if one.dashboard_id != here.dashboard_id and can_show(one.dashboard_id)
+        ),
+        None,
+    )

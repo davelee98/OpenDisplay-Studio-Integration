@@ -58,6 +58,46 @@ def test_what_can_be_left_out() -> None:
     }
 
 
+MOVE = {**LAUNDRY, "show": {"move": "next"}, "forMinutes": None}
+
+
+@pytest.mark.parametrize("move", ["next", "previous"])
+def test_one_that_moves_the_list(move: str) -> None:
+    value = {**MOVE, "show": {"move": move}}
+
+    rule = parse_rule("rule", value)
+
+    assert (rule.move, rule.dashboard_id, rule.has_end) == (move, None, False)
+    assert rule.as_dict() == value
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"show": {"move": "first"}}, "show.move must be next or previous"),
+        ({"show": {"move": None}}, "show.move must be next or previous"),
+        ({"show": {"move": ["next"]}}, "show.move must be next or previous"),
+        ({"show": {"move": "next", "by": 2}}, "show.by is not a setting"),
+        ({"forMinutes": 10}, "forMinutes cannot be used with show.move"),
+        ({"until": "09:00"}, "until cannot be used with show.move"),
+    ],
+)
+def test_what_it_cannot_have(changes: dict[str, Any], message: str) -> None:
+    with pytest.raises(DashboardValidationError, match=f"Hall: rule.{message}"):
+        parse_rule("Hall: rule", {**MOVE, **changes})
+
+
+def test_an_unknown_move_in_the_file_harms_no_other() -> None:
+    odd = {**MOVE, "id": "odd", "show": {"move": "random"}}
+    first, second, third = parse_rules("Hall", [LAUNDRY, odd, MOVE | {"id": "b"}])
+
+    assert isinstance(first, Rule)
+    assert first.move is None
+    assert isinstance(second, DamagedRule)
+    assert "show.move" in second.error
+    assert isinstance(third, Rule)
+
+
 def test_an_end_at_a_time_of_the_day() -> None:
     value = {**LAUNDRY, "forMinutes": None, "until": "09:00"}
 

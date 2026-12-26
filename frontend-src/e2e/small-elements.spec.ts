@@ -185,7 +185,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [id, zoom] of [
-  ["text", "0.5×"],
+  ["box", "0.5×"],
   ["lying-1px", "0.5×"],
   ["standing-1px", "0.5×"],
   ["bar", "1×"],
@@ -242,7 +242,7 @@ for (const [id, zoom] of [
   });
 }
 
-for (const id of ["text", "lying-1px"] as const) {
+for (const id of ["box", "lying-1px"] as const) {
   test(`a finger in the middle of a small ${id} moves it, one on a handle resizes it`, async ({
     page,
   }) => {

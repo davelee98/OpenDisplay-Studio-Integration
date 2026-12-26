@@ -1354,11 +1354,12 @@ library revisions selected in the workflow.
 It has four jobs:
 
 - **Build the library wheels** looks up the four revisions once. The other jobs use them.
-- **Checks** runs `mypy`, checks the layout schema and runs the full test suite on both
-  the oldest Home Assistant in `hacs.json` and the newest version supported by
-  `pytest-homeassistant-custom-component`. Each environment uses four `pytest-xdist` workers
-  with `--dist worksteal`. A skipped test fails the run. Ruff checks lint and formatting
-  once, in the oldest environment.
+- **Checks** runs Ruff and `mypy`, checks the layout schema and runs the full test suite on
+  one Home Assistant: the newest stable version that `pytest-homeassistant-custom-component`
+  supports. The workflow looks it up, and warns while there is a newer release. The suite uses
+  four `pytest-xdist` workers with `--dist worksteal`. A skipped test fails the run.
+  Versions from the oldest supported one, 2026.10.0 in `hacs.json`, up to the tested one are
+  not tested.
 - **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant
   with a version of the library that has no wheel for the computer, then adds the wheel.
   Home Assistant has to keep running, the log has to give the reason, stored dashboards must

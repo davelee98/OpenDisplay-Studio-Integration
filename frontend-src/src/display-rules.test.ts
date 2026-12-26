@@ -133,6 +133,7 @@ describe("what is wrong with a rule", () => {
   /** Every problem of the backend. A missing one does not compile. */
   const PROBLEMS: Record<Exclude<RuleProblem, "too_often">, string> = {
     no_normal_dashboard: "no usual dashboard",
+    no_list: "uses no list of dashboards",
     invalid_trigger: "so that does not start it",
     trigger_missing: "no longer in Home Assistant",
     dashboard_unknown: "so this rule has no dashboard to show.",
@@ -178,7 +179,7 @@ describe("what is wrong with a rule", () => {
   });
 
   it("stays neutral about a problem of a newer backend", () => {
-    for (const problem of ["no_list", "toString"]) {
+    for (const problem of ["not_known", "toString"]) {
       const rule = { ...RULE, problem: problem as RuleProblem };
       expect(problemText(rule, CLOCK)).toBe(
         "This rule has a problem that this page does not know. Reload the page."

@@ -122,7 +122,8 @@ class RuleChecks:
     def _limit_problem(self, device_id: str, rule: Rule) -> dict[str, str]:
         """Return until when a rule is ignored that changed its display too often."""
         until = self._studio.running_rules.limit.ignored_until((device_id, rule.id))
-        if until is None:
+        # One that moves a list is never ignored, but it may have been another before.
+        if until is None or rule.move is not None:
             return {}
         return {"problem": "too_often", "ignoredUntil": until.isoformat()}
 
@@ -148,6 +149,9 @@ class RuleChecks:
         return uses_something_missing(self._hass, checked)
 
     def _dashboard_problem(self, device_id: str, rule: Rule) -> str | None:
+        if rule.move is not None:
+            schedule = self._studio.schedules.get(device_id)
+            return None if schedule and schedule.uses_list else "no_list"
         if rule.dashboard_id is None:
             normal_id = self._studio.schedules.normal_dashboard_id(device_id)
             return None if normal_id else "no_normal_dashboard"

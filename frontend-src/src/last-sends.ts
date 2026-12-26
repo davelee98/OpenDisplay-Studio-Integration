@@ -35,6 +35,8 @@ const causeText = (
   if (cause === "resent") return text.resent(momentText(detail ?? "", clock));
   if (cause === "rule" && detail) return text.ruleStarted(detail);
   if (cause === "rule_ended" && detail) return text.ruleEnded(detail);
+  if (cause === "next" && detail) return text.ruleWentOn(detail);
+  if (cause === "previous" && detail) return text.ruleWentBack(detail);
   if (cause !== "entity") return textFor(causes, cause);
   if (!detail) return anEntityChanged;
   const name = states?.[detail]?.attributes?.friendly_name;

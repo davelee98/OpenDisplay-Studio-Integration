@@ -288,14 +288,15 @@ picture is on the display or still waits for it, and no other one took its place
 
 ### Rules
 
-A rule says: when one of its triggers fires, show this dashboard on this display. The panel cannot
-make one yet.
+A rule says: when one of its triggers fires, show this dashboard on this display. Or it moves the
+[list](#lists-of-dashboards) of the display. The panel cannot make one yet.
 
 `rules.py` is pure and says what a rule may hold. The rules of a display are the key `rules` of its
 schedule in `opendisplay_studio.schedules`, in the order in which they were made. Each has `id`,
 `name` (1 to 100 characters), `enabled`, `triggers` (at most 10), `show`, `forMinutes` (1 to 10080)
 or `until` (`HH:MM`) or neither, and `urgent`. `show.dashboardId` is null for the normal dashboard.
-A rule has at most 16 KB, and a display at most 20 rules.
+Instead of it `show.move` is `next` or `previous`. Such a rule has no end, so `forMinutes` and
+`until` are refused with it. A rule has at most 16 KB, and a display at most 20 rules.
 
 - The `triggers` stay exactly as Home Assistant's picker gave them. What its validation returns has
   templates and times that JSON cannot hold, so `async_checked` in `rule_triggers.py` works on a
@@ -324,7 +325,8 @@ Two commands, both for administrators only:
 rule that does not work has a `problem`: `invalid_rule` (then only `id` and `name` are told),
 `invalid_trigger` with `problemText`, what Home Assistant says about it, `trigger_missing` (an
 entity or a device in it is gone), `no_normal_dashboard` (it shows the normal one, and there is
-none), or `dashboard_unknown`, `dashboard_draft`, `dashboard_broken` or `display_size`. If nothing
+none), `no_list` (it moves a list, and none is in use), or `dashboard_unknown`, `dashboard_draft`,
+`dashboard_broken` or `display_size`. If nothing
 else is wrong, `too_often` says that Studio ignores the rule until `ignoredUntil`. `RuleChecks` in
 `rule_checks.py` checks the triggers while a panel listens. Home Assistant may have to load an
 integration for that, so a problem of a trigger can follow in the next message. It checks again when
@@ -518,13 +520,14 @@ that the normal dashboard is another one.
 
 **A turn** is a `paced` change of `due_changes.py` with `is_turn`. It is there as long as the entry
 of now has not arrived. Other than for a change of a rule, a newer picture of a person or an
-automation does not void it: that stays for the shortest interval, and then the turn follows. Only
-a picture that somebody sent past Studio stays for the rest of the turn. This also holds for the
-dashboard that returns after a rule: if another picture takes its place, it has its turn
-afterwards. The turn goes out with the origin `turn` and the cause `turn`, or `chosen` if the user
-made the list or chose the dashboard. It does not wait for the five seconds of a refresh. The
-content of a dashboard is not refreshed if the next one would have to wait because of that picture.
-This holds for each cause, but not for the first picture of an entry and not after a failure.
+automation does not void it: that stays for the shortest interval, and then the turn follows. Only a
+picture that somebody sent past Studio stays for the rest of the turn. This also holds for the
+dashboard that returns after a rule: if another picture takes its place, it has its turn afterwards.
+The turn goes out with the origin `turn` and the cause `turn`, or `chosen` if the user made the list
+or chose the dashboard, or that of the rule that moved the list. It does not wait for the five
+seconds of a refresh. The content of a dashboard is not refreshed if the next one would have to wait
+because of that picture. This holds for each cause, but not for the first picture of an entry and
+not after a failure.
 
 A turn is nobody's choice, so a display that cannot be reached is not tried more often because of
 it, and only the first failure is a warning in the log. The failures of a display are therefore in
@@ -539,6 +542,55 @@ else.
 The place is written 1 second after the user moved it. What follows from the clock is written at
 most every 15 minutes, and at a normal stop. The timer that looks at the next end of a rule also
 looks at the next turn.
+
+**A rule that moves the list** (`show.move`) calls `RunningRules.start` like any other, but nothing
+runs then. `ListPlaces.move` begins the turn of the entry beside the one of now, `entry_beside` in
+`dashboard_list.py`. Entries that cannot be shown are passed over, and those with the dashboard of
+now too, because whoever presses wants to see another one. If there is no other, the place stays and
+nothing is sent, whatever the display shows. What an automation asked for goes on waiting. If
+nothing at all can be shown, or no list is in use, nothing happens.
+
+- All rules that run end, so the list answers at once. If the place stays, they end as if their time
+  were over: the dashboard of the list comes back, but what a person sent since then stays.
+- A press goes out at once, also in quiet hours. So does a rule that is urgent, and one that ends a
+  rule whose dashboard the display may still show. Everything else is `paced`. After a press the
+  next turn is an ordinary one again, also if the display never got what was pressed for.
+- Each press counts, also while an upload goes on. The new one replaces the upload of the one
+  before. The entry that is reached has its whole time from its arrival. If the
+  display has its dashboard already, a press draws it again with the data of now.
+- **One press never moves it twice.** The same rule moves a list at most once a second, for a
+  trigger that fires at the begin and at the end, or two triggers for one press. A press can be
+  longer than that, so `Steps` in `rule_triggers.py` leaves out how it goes on and ends. Makers have
+  no common words for that, but they build them alike. `_told_by` finds the begin, the middle and
+  the end by the parts of a word, as in `press_start`, `long_press` and `short_release`. Whether
+  `press` is a begin or a whole press depends on whether the entity can tell of an end at all
+  (`event_types`).
+- What goes on or ends belongs to a press only while that is open: its begin was told, no end yet,
+  and the last news of it is under 10 seconds old. Else it is a press of its own, because
+  OpenDisplay tells only the end if another button was pressed before. Within a second after an end,
+  a summary such as `single_push` belongs to it too. Known words are those of Home Assistant,
+  OpenDisplay, Hue, Shelly, Matter, Lutron and HomematicIP.
+- News that are told again and again, such as `touch_move` or `repeat`, are one press while they
+  keep coming, also without a begin, if the entity can tell of an end.
+- Buttons that tell no begin (HomematicIP, some of Matter): a new press within a second after the
+  end of a long one is taken for a part of that, and does not count.
+- Not covered: a button held for more than 10 seconds without any news, words of another kind
+  (homee, Z-Wave JS), and a remote without an `event` entity whose trigger names no kind of press.
+  There one press can move the list twice, unless the trigger names one kind of press.
+- "Next" and "previous" count from the dashboard whose turn it is, also if its picture has not
+  arrived yet. For example, if the display still shows A, but it is already the turn of B, "next"
+  goes to C.
+- An entity that comes back or goes away is no step, also for a sensor with a trigger for its state.
+  Nor is a change of its attributes alone, unless the trigger names an attribute. A scene is
+  `unknown` until it is activated for the first time, and that is a step.
+  What was missed is never made up for, neither a fixed time nor a start that a limit kept back. In
+  a pause nothing moves, also not after it.
+- The limit for rules that fire too often refuses no step, because a remote without an entity cannot
+  be told from an automation. It only takes the hurry from it. Presses do not count for it, nor what
+  is `paced`, and the panel is told no `too_often`.
+- The cause is `next` or `previous`, as long as the entry has not arrived. It is not stored, so
+  after a restart it is `turn`. With `automatic` off a step goes out too, but one that has not
+  arrived is lost at a restart.
 
 A damaged entry is passed over, and a list that is no list is not used. The log says so. Both stay
 in the file until the user stores another list, and the rest of the schedule works. With a damaged
@@ -788,8 +840,9 @@ the list is empty. Each has:
   `longest_interval`, `saved`, `margins`, `battery_mark` (the mark of a low battery was turned on or
   off), `reloaded` (the Inklets), `start`, `chosen`, `returned` (after another picture of Studio) or
   `retry`. `resent` is a person who sent an earlier picture again. `rule` and `rule_ended` are the
-  start of a rule and the return after it. `detail` is the entity ID for `entity`, the time of the
-  picture for `resent`, the name of the rule as it was then for the last two, else null.
+  start of a rule and the return after it, and `next` and `previous` a rule that moved the list.
+  `detail` is the entity ID for `entity`, the time of the picture for `resent`, the name of the rule
+  as it was then for the last four, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,

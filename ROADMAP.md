@@ -1239,7 +1239,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
   L0.2c supersedes the packaging choice; the wheel requirement still applies.
   - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
-    today) and the latest stable release here, in L0.3 and in L6.1.
+    then) and the latest stable release here, in L0.3 and in L6.1.
+    - **Changed by the maintainer on 2026-12-26:** test on one version only, the current
+      one. For the test suite, `mypy` and Ruff that is the newest stable version that
+      `pytest-homeassistant-custom-component` supports. What needs no plugin runs on the
+      latest stable release. This also holds for L0.3 and L6.1.
+    - **Also decided on 2026-12-26:** the oldest supported version is 2026.10.0, and
+      `hacs.json` names it. Code that only older versions need is still there.
   - Require wheels for supported Home Assistant Python versions on Linux amd64 and
     aarch64, both glibc and musl. Target Windows x64 and Apple Silicon macOS for
     development. Use the stable ABI where supported.
@@ -1416,6 +1422,9 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
       sets Studio up, stores a dashboard and draws it. WebSocket commands and the Media
       Source are untested there. The workflow warns about the gap and closes it by itself
       once a newer plugin is out.
+    - **One Home Assistant since 2026-12-26 (G33).** The suite no longer runs on the version
+      in `hacs.json`. The workflow chooses the one version, and `requirements_test.txt` has
+      the same one for developers.
     - The 50 golden images that changed are the ones L0.2a lists, all only in icons. There
       is one set of golden images, drawn on Linux. It never matched the text Windows draws,
       so there is no Windows set to update. L0.2a compared Windows.
@@ -1935,6 +1944,7 @@ a real Home Assistant.
     environments. Test Studio alone, Studio loading first and OpenDisplay loading first
     in separate processes. Verify loaded capabilities, installed versions and rendering
     without source builds. Repeat after dependency upgrades and a Home Assistant restart.
+    Use the one version of Home Assistant that G33 names since 2026-12-26.
     Confirm recovery from an incompatible module with dashboard contents and statuses
     unchanged. Record startup order, integration versions, package versions, source
     revisions, platforms and results in Studio.
@@ -2414,7 +2424,13 @@ the same display.
     is off the list goes on unseen, and nothing is made up for. The `select` shows the dashboard of
     now. Choosing one of the list there shows it now, and the turns go on. Any other one takes the
     place of the list, which is kept. Lists cannot be made in the panel before 15.7c.
-  - [ ] **15.7b** A rule goes to the next or the previous dashboard.
+  - [x] **15.7b** A rule goes to the next or the previous dashboard. A button or a touch does so at
+    once, other triggers after the shortest interval unless the rule is urgent. Each press counts
+    once, and in a pause none does. The step ends all rules that run, so such a rule has no end of
+    its own. Dashboards that cannot be shown are passed over. Nothing that was missed moves the
+    list. It counts from the dashboard whose turn it is, also if its picture has not arrived yet: if
+    the display still shows A while it is the turn of B, "next" goes to C. Such rules cannot be made
+    in the panel before 15.7c.
   - [ ] **15.7c** Lists on the tab `Displays`.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.
@@ -2448,8 +2464,8 @@ the same display.
     hours, 1 day, 1 week or until resumed, say until when, and have a button to resume. During a
     pause neither the details nor the editor after a send nor the guide promises an update before
     its end. What they say about a running rule comes with the rules (15.2).
-  - [ ] The tests with rules came with 15.3a and 15.2b, those with lists with 15.7a. Those with the
-    buttons of a list come with 15.7b.
+  - [x] The tests with rules came with 15.3a and 15.2b, those with lists with 15.7a and those with
+    the buttons of a list with 15.7b.
 - [x] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It goes away from 20 % on. It can be turned off for each display. It is ODL like
   everything else, and the editor and the Media Source show it for the linked display, so all
