@@ -122,6 +122,11 @@ def _address(element: dict[str, Any]) -> str:
     return url if isinstance(url, str) else ""
 
 
+def picture_address(element: dict[str, Any]) -> str | None:
+    """Return the source of a picture, or None for another element."""
+    return _address(element) if _is_image(element) else None
+
+
 def image_entities(elements: list[dict[str, Any]]) -> set[str]:
     """Return the camera and image entities whose pictures are among `elements`."""
     addresses = {_address(element) for element in elements if _is_image(element)}

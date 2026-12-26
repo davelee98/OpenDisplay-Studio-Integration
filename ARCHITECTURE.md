@@ -764,6 +764,33 @@ held back, the file is written once an hour, or when more than these times is ne
 A failure that began before the last delivery is no failure. What ends one is a delivery that counts
 for the interval, or a picture that the display shows already.
 
+### What a picture may read
+
+`async_render_dashboard` and `async_compile_dashboard` take an `access`
+([`outside_access.py`](custom_components/opendisplay_studio/outside_access.py)). Every picture today
+has `FULL`. The two others are for proposals of assistants (roadmap 22.1), and no command uses them
+yet. They go through the same code and the same render places.
+
+| | `NOTHING`, the check | `WITHOUT_WEB`, the review |
+|---|---|---|
+| Pictures from the web | gray box | gray box |
+| Other pictures | gray box | loaded |
+| Templates | only their syntax is checked, the stored value beside them is drawn | evaluated |
+| Data of Inklets | an example of `states.yml`, or else every source is missing; no provider is asked | real |
+| Plots | made-up values, the recorder is not asked | real |
+| Battery mark, frame of the display | left out | as in a preview |
+
+- `unchecked` of the result names what was left out. The review gets each address that was not
+  loaded, also one from a template or from the code of an Inklet. The check gets only the element,
+  because an address can hold a password.
+- A check may pass on `warnings`, `item_bounds` and `unchecked`. They do not depend on a state, the
+  recorder or a picture of the home. Errors are told by their type, because a message can quote a
+  value. The elements and the picture have the texts that are stored in the dashboard.
+- `without_templates` in `expressions.py` is the one place that leaves out what follows the home.
+  All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
+- A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
+  `ai_task`). Resolving another one can already send its address, such as a text to be spoken.
+
 ### Deliveries
 
 `sent_pictures.py` also keeps the newest picture sent to each display and the one that OpenDisplay

@@ -10,6 +10,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Final, cast
@@ -295,6 +296,31 @@ def _label_choices(option: dict[str, Any], label: Callable[[str, str], str]) -> 
     ]
 
 
+def _runtime_strings(
+    translations: dict[str, dict[str, str]], language: str
+) -> dict[str, str]:
+    """Return the texts for pictures in a language; English fills gaps."""
+    merged = dict(translations[DEFAULT_LANGUAGE])
+    merged.update(translations.get(language.split("-", maxsplit=1)[0], {}))
+    merged.update(translations.get(language, {}))
+    prefix = "runtime."
+    return {
+        key.removeprefix(prefix): value
+        for key, value in merged.items()
+        if key.startswith(prefix)
+    }
+
+
+@cache
+def common_strings(language: str) -> dict[str, str]:
+    """
+    Return the runtime strings that every widget shares, for a picture without one.
+
+    Reads files the first time: call it from an executor job.
+    """
+    return _runtime_strings(_read_translations(COMMON_TRANSLATIONS), language)
+
+
 def load_message(error: BaseException) -> str:
     """Say why a package did not load, in a text that can be sent to the panel."""
     if not isinstance(error, Exception):
@@ -480,16 +506,7 @@ class WidgetRegistry:
 
     def strings(self, widget_type: str, language: str) -> dict[str, str]:
         """Return a widget's runtime strings for a language; English fills gaps."""
-        translations = self.package(widget_type).translations
-        merged = dict(translations[DEFAULT_LANGUAGE])
-        merged.update(translations.get(language.split("-", maxsplit=1)[0], {}))
-        merged.update(translations.get(language, {}))
-        prefix = "runtime."
-        return {
-            key.removeprefix(prefix): value
-            for key, value in merged.items()
-            if key.startswith(prefix)
-        }
+        return _runtime_strings(self.package(widget_type).translations, language)
 
     def definitions(self, language: str = DEFAULT_LANGUAGE) -> list[dict[str, Any]]:
         """Return every widget as the panel needs it, with labels in `language`."""

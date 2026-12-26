@@ -53,6 +53,7 @@
   "runtime.more_unavailable": "{count} nicht verfügbar",
   "runtime.ok": "OK",
   "runtime.old_data": "Einige Daten sind veraltet",
+  "runtime.picture_not_loaded": "Noch nicht geladen",
   "runtime.weather_unavailable": "Wetter nicht verfügbar",
   "runtime.widget_failed": "{name} konnte nicht gezeichnet werden",
   "sections.appearance": "Darstellung",

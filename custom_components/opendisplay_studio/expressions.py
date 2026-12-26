@@ -6,8 +6,11 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.exceptions import TemplateError
 from homeassistant.helpers.template import Template
 
+from .items import every_item
+from .outside_access import UncheckedTemplate
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .validation import DashboardValidationError
@@ -30,10 +33,16 @@ class Resolution:
     domains: set[str] = field(default_factory=set)
     all_states: bool = False
     uses_time: bool = False
+    # The templates that were not evaluated.
+    unchecked: tuple[UncheckedTemplate, ...] = ()
 
 
 class _Failed(Exception):  # noqa: N818
     """One expression did not produce a usable value."""
+
+
+def _expression_warning(item: dict[str, Any], key: str, message: str) -> RenderWarning:
+    return item_warning(item, WarningCode.EXPRESSION_FAILED, field=key, message=message)
 
 
 def _coerce(definition: dict[str, Any], value: object) -> object:
@@ -77,11 +86,7 @@ class _Resolver:
         return info.result()
 
     def _warn(self, item: dict[str, Any], key: str, message: str) -> None:
-        self.resolution.warnings.append(
-            item_warning(
-                item, WarningCode.EXPRESSION_FAILED, field=key, message=message
-            )
-        )
+        self.resolution.warnings.append(_expression_warning(item, key, message))
 
     def _resolve_item(self, item: dict[str, Any], *, relative: bool) -> dict[str, Any]:
         resolved = deepcopy(item)
@@ -160,6 +165,43 @@ def has_expressions(items: list[dict[str, Any]]) -> bool:
     return any(
         item.get("expressions") or has_expressions(item.get("children", []))
         for item in items
+    )
+
+
+def _syntax_error(hass: HomeAssistant, template: str) -> str | None:
+    """Return where the syntax of a template is wrong, without quoting the template."""
+    try:
+        Template(template, hass).ensure_valid()
+    except TemplateError as err:
+        return f"the syntax is wrong in line {getattr(err.__cause__, 'lineno', 1)}"
+    return None
+
+
+def _literal(item: dict[str, Any]) -> dict[str, Any]:
+    literal = {key: value for key, value in item.items() if key != "expressions"}
+    if "children" in item:
+        literal["children"] = [_literal(child) for child in item["children"]]
+    return literal
+
+
+def without_templates(hass: HomeAssistant, items: list[dict[str, Any]]) -> Resolution:
+    """
+    Return the tree with the values that are stored beside its templates.
+
+    No template is evaluated, so nothing here depends on a state. This is the only place
+    that decides it: what else follows the home by itself has to be left out here too.
+    """
+    unchecked = []
+    warnings = []
+    for item in every_item(items):
+        for key, template in item.get("expressions", {}).items():
+            unchecked.append(UncheckedTemplate(item["id"], key))
+            if message := _syntax_error(hass, template):
+                warnings.append(_expression_warning(item, key, message))
+    return Resolution(
+        items=[_literal(item) for item in items],
+        warnings=warnings,
+        unchecked=tuple(unchecked),
     )
 
 

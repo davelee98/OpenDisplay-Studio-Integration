@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Coroutine, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
 from time import monotonic
@@ -37,6 +37,7 @@ from .expressions import (
     Resolution,
     async_resolve_expressions,
     has_expressions,
+    without_templates,
 )
 from .flatten import (
     Placed,
@@ -47,12 +48,19 @@ from .flatten import (
 from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
 from .hanging_runs import HangingRunError, RunLimit
-from .history import RecordedHistory, async_prefetch_history, plot_entities
+from .history import (
+    RecordedHistory,
+    async_prefetch_history,
+    plot_entities,
+    with_example_history,
+)
 from .images import async_load_images, image_entities
 from .item_failures import FailureLog, ItemFailures
 from .next_change import ask_next_change, first_change
-from .odl import Box, DisplayContext, WidgetContext
+from .odl import ITEM_MARK, Box, DisplayContext, WidgetContext
+from .outside_access import Access, Unchecked
 from .palette import accent_color_for_palette
+from .picture_gate import PictureGate
 from .placeholders import failed_widget_elements, missing_widget_elements
 from .prepared_primitives import (
     PreparedPrimitive,
@@ -64,7 +72,7 @@ from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
 from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
-from .widgets.examples import example_elements
+from .widgets.examples import example_elements, simulated_context
 from .widgets.manifest import fields_with_data, is_awaiting_source
 from .widgets.options import option_defaults
 
@@ -81,8 +89,6 @@ type RunLimited = Callable[..., Coroutine[Any, Any, Any]]
 RENDER_BUDGET_SECONDS: Final = 0.2
 # How long an Inklet may draw until it counts as one that never ends.
 LATE_SECONDS: Final = 30
-# Marks the elements with their item while elements are added and left out.
-ITEM_MARK: Final = "_studio_item"
 
 
 class DashboardCompileError(RuntimeError):
@@ -114,6 +120,7 @@ class CompiledDashboard:
     turned: dict[str, dict[str, Any]] = field(default_factory=dict)
     # When each Inklet goes out of date, in UTC, for those that know it.
     next_changes: dict[str, datetime] = field(default_factory=dict)
+    unchecked: Unchecked = field(default_factory=Unchecked)
 
     @property
     def next_change_at(self) -> datetime | None:
@@ -135,6 +142,8 @@ class _WidgetJob:
     options: dict[str, Any]
     picks: dict[str, list[dict[str, Any]]]
     show_example: bool = False
+    # Whether nothing of the home is read, so that its data is made up.
+    is_simulated: bool = False
     example: list[dict[str, Any]] = field(default_factory=list)
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
     # For each pick, the requests for the entities in its fields.
@@ -189,7 +198,7 @@ def _next_changes(
     """Return when each widget or its data goes out of date, for those that know it."""
     changes: dict[str, datetime] = {}
     for job in drawn:
-        if job.awaiting_source:
+        if job.awaiting_source or job.is_simulated:
             continue
         reported = [
             resolver.next_change(request)
@@ -246,10 +255,8 @@ def _turned_primitives(
     }
 
 
-def _marked(
-    item: dict[str, Any], elements: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
-    return [{**element, ITEM_MARK: item["id"]} for element in elements]
+def _marked(item_id: str, elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{**element, ITEM_MARK: item_id} for element in elements]
 
 
 def _without_marks(
@@ -281,6 +288,10 @@ class _WidgetSettings:
     time_format: str | None
     # The display that the picture is for, empty without one.
     device_id: str
+    # Whether an Inklet that waits for a source shows an example.
+    show_examples: bool = False
+    # Whether the data of all Inklets is made up.
+    is_simulated: bool = False
 
 
 def _widget_settings(
@@ -328,7 +339,14 @@ def _plan_widget(
     # A provider can read @options.use24h too, so override it before making requests.
     if settings.time_format is not None:
         options["use24h"] = settings.time_format == "24"
-    job = _WidgetJob(placed, package, options, widget.get("sources", {}))
+    job = _WidgetJob(
+        placed,
+        package,
+        options,
+        widget.get("sources", {}),
+        show_example=settings.show_examples,
+        is_simulated=settings.is_simulated,
+    )
     for source in manifest["sources"]:
         if fields_with_data(source):
             job.field_requests[source["key"]] = _field_requests(job, source, resolver)
@@ -458,6 +476,30 @@ def _oldest(resolver: DataResolver, requests: list[RequestKey]) -> datetime | No
     return min((time for time in times if time is not None), default=None)
 
 
+def _with_real_data(
+    context: WidgetContext, job: _WidgetJob, resolver: DataResolver
+) -> WidgetContext:
+    """Return the context with what the providers found for a widget."""
+    return replace(
+        context,
+        data={
+            key: [resolver.value(request) for request in requests]
+            for key, requests in job.requests.items()
+        },
+        old_data={
+            key: [_oldest(resolver, requests) for requests in picks]
+            for key, picks in job.requests_by_pick.items()
+        },
+        field_data={
+            key: [
+                {name: resolver.value(request) for name, request in fields.items()}
+                for fields in picks
+            ]
+            for key, picks in job.field_requests.items()
+        },
+    )
+
+
 def _render_widget(
     job: _WidgetJob,
     resolver: DataResolver,
@@ -476,23 +518,14 @@ def _render_widget(
         language=language,
         options=job.options,
         sources=job.picks,
-        data={
-            key: [resolver.value(request) for request in requests]
-            for key, requests in job.requests.items()
-        },
+        data={},
         now=now,
         strings=registry.strings(item["widget"]["type"], language),
-        old_data={
-            key: [_oldest(resolver, requests) for requests in picks]
-            for key, picks in job.requests_by_pick.items()
-        },
-        field_data={
-            key: [
-                {name: resolver.value(request) for name, request in fields.items()}
-                for fields in picks
-            ]
-            for key, picks in job.field_requests.items()
-        },
+    )
+    context = (
+        simulated_context(job.package, context, registry)
+        if job.is_simulated
+        else _with_real_data(context, job, resolver)
     )
     started = monotonic()
     rendered, overflows = render_with_overflows(job.package.renderer, context)
@@ -507,7 +540,8 @@ def _render_widget(
     if job.show_example and job.awaiting_source:
         job.example = example_elements(job.package, context, registry)
     visible = with_exact_text(element for element in elements if inside(box, element))
-    if job.package.next_change is not None and not job.awaiting_source:
+    has_own_data = not (job.awaiting_source or job.is_simulated)
+    if job.package.next_change is not None and has_own_data:
         job.next_change = ask_next_change(
             partial(job.package.next_change, context),
             partial(failures.log_next_change, item),
@@ -594,12 +628,17 @@ def _skip_drawing(
 
 
 async def _async_inputs(
-    hass: HomeAssistant, dashboard: dict[str, Any], warnings: list[RenderWarning]
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    warnings: list[RenderWarning],
+    access: Access = Access.FULL,
 ) -> tuple[Resolution, InstalledFonts, list[dict[str, Any]]]:
     """Resolve expressions and fonts before collecting requests for real data."""
     display_value = dashboard["display"]
     resolution = Resolution(items=dashboard["items"])
-    if has_expressions(dashboard["items"]):
+    if not access.reads_home:
+        resolution = without_templates(hass, dashboard["items"])
+    elif has_expressions(dashboard["items"]):
         resolution = await async_resolve_expressions(
             hass,
             dashboard["items"],
@@ -730,22 +769,43 @@ def _shown_widget(
     raise ConversionError(NOTHING, "it is not shown now", item)
 
 
-async def _async_load_contents(
+async def _async_load_contents(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
     elements: list[dict[str, Any]],
+    gate: PictureGate,
     dependencies: Resolution,
     warnings: list[RenderWarning],
     log: FailureLog,
+    access: Access,
 ) -> tuple[list[dict[str, Any]], RecordedHistory | None]:
     """
     Load the pictures and the history that elements show, and note their entities.
 
     An element without its content is left out. It can come back once its entity
-    changes, so that one is a dependency too.
+    changes, so that one is a dependency too. Without `access` to the home no element
+    has a picture any more, and the values of plots are made up.
     """
+    elements = await gate.async_pass(elements)
+    if not access.reads_home:
+        return with_example_history(elements)
     dependencies.entities |= plot_entities(elements) | image_entities(elements)
     loaded = await async_load_images(hass, elements, warnings)
     return await async_prefetch_history(hass, loaded, warnings, log)
+
+
+async def _async_passed_messages(
+    gate: PictureGate, messages: dict[str, list[dict[str, Any]]]
+) -> dict[str, list[dict[str, Any]]]:
+    """
+    Return the messages behind the examples without pictures that may not be loaded.
+
+    They take the place of an example that the renderer cannot draw.
+    """
+    passed = {}
+    for item_id, message in messages.items():
+        elements = await gate.async_pass(_marked(item_id, message))
+        passed[item_id], _ = _without_marks(elements)
+    return passed
 
 
 async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
@@ -759,6 +819,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     run_limited: RunLimited = _async_run_unlimited,
     device_id: str | None = None,
     shared: SharedReadings | None = None,
+    access: Access = Access.FULL,
 ) -> CompiledDashboard:
     """
     Resolve declared data once, then compile every item in z-order.
@@ -771,22 +832,33 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
 
     `displayData` is about the display `device_id`, or else about the linked one. With
     `shared` the picture shows the same time and data as others of the same dashboard.
+
+    `access` says what may be read. `unchecked` of the result names what was left out.
+    After a check, `Access.NOTHING`, neither it nor the warnings, bounds and dependencies
+    depend on the home.
     """
     started = monotonic()
     warnings: list[RenderWarning] = []
-    resolution, installed, items = await _async_inputs(hass, dashboard, warnings)
+    resolution, installed, items = await _async_inputs(
+        hass, dashboard, warnings, access
+    )
     resolver = DataResolver(
         registry.providers, registry.last_data, registry.failure_log, shared
     )
-    failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
-    jobs = _plan_widgets(
-        flatten_items(items),
-        registry,
-        resolver,
-        _widget_settings(dashboard, installed, device_id),
-        failures,
+    failures = ItemFailures.of_drawing(
+        registry.failure_log,
+        dashboard.get("id"),
+        warnings,
+        is_check=not access.reads_home,
     )
-    await resolver.async_resolve(hass, dashboard["language"])
+    settings = replace(
+        _widget_settings(dashboard, installed, device_id),
+        show_examples=examples and access.reads_home,
+        is_simulated=not access.reads_home,
+    )
+    jobs = _plan_widgets(flatten_items(items), registry, resolver, settings, failures)
+    if access.reads_home:
+        await resolver.async_resolve(hass, dashboard["language"])
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids
     data_done = monotonic()
@@ -811,11 +883,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
                 continue
             if item["kind"] != "widget":
                 drawn = _own_elements(placed, primitives, warnings)
-                elements.extend(_marked(item, drawn))
+                elements.extend(_marked(item["id"], drawn))
                 continue
             job = jobs.get(item["id"])
-            if job is not None:
-                job.show_example = examples
             rendered = await _async_widget_elements(
                 run_limited,
                 job,
@@ -833,18 +903,19 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
                 if job is not None and job.example:
                     example_messages[item["id"]] = rendered
                     rendered = job.example
-            elements.extend(_marked(item, rendered))
+            elements.extend(_marked(item["id"], rendered))
         except (KeyError, TypeError, ValueError) as err:
             raise DashboardCompileError(f"Item {item['id']}: {err}") from err
+    gate = PictureGate(access, dashboard["language"], run_job)
     elements, history = await _async_load_contents(
-        hass, elements, resolution, warnings, registry.failure_log
+        hass, elements, gate, resolution, warnings, registry.failure_log, access
     )
     elements, element_items = _without_marks(elements)
     compiled_done = monotonic()
     return CompiledDashboard(
         elements=elements,
         element_items=element_items,
-        example_messages=example_messages,
+        example_messages=await _async_passed_messages(gate, example_messages),
         source_prompts={
             item_id: jobs[item_id].placed.item["name"]
             for item_id, drawn in widget_elements.items()
@@ -874,4 +945,5 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             ],
             resolver,
         ),
+        unchecked=Unchecked(resolution.unchecked, gate.unloaded),
     )
