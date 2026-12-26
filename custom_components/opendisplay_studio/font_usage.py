@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .dashboard_usage import broken_dashboards_with, dashboards_with
+from .dashboard_usage import dashboards_with
 from .primitives import DEFAULT_PRIMITIVES
 
 if TYPE_CHECKING:
@@ -48,6 +48,6 @@ def stored_dashboards_using(store: DashboardStore, font: str) -> list[dict[str, 
 
     A broken dashboard counts when the name of the font is anywhere in it.
     """
-    return dashboards_using(store.list(), font) + broken_dashboards_with(
-        store, lambda value: value == font
+    return dashboards_using(store.list(), font) + store.broken_with(
+        lambda value: value == font
     )

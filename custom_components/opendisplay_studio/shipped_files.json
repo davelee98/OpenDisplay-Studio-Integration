@@ -99,6 +99,8 @@
   "next_change.py",
   "odl.py",
   "orientation_card.py",
+  "package_folders.py",
+  "package_installation.py",
   "package_upload.py",
   "palette.py",
   "panel.py",

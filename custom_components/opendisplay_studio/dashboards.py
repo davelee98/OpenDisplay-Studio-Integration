@@ -24,6 +24,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .dashboard_names import DashboardSummary
+from .dashboard_usage import holds
 from .devices import sent_picture_size
 from .display_fill import fill_display
 from .items import element_label, validate_items
@@ -361,6 +362,23 @@ class DashboardStore:
                 )
         self._listeners.tell()
 
+    def unusable_with(self, registry: WidgetRegistry) -> list[dict[str, str]]:
+        """
+        Return the id and name of what can be used now, but not with `registry`.
+
+        Every record is converted as `revalidate` would do it, and nothing changes.
+        This can run beside the event loop, because a record is replaced and not edited.
+        """
+        unusable: list[dict[str, str]] = []
+        for record_id, record in tuple(self._records.items()):
+            # Not a copy: a check leaves the record alone, and copying one that is
+            # nested too deeply would fail before the check could refuse it.
+            checked = _Record(record.stored)
+            checked.check(record_id, registry)
+            if record.dashboard is not None and checked.dashboard is None:
+                unusable.append({"id": record_id, "name": record.text("name").strip()})
+        return sorted(unusable, key=lambda entry: entry["name"].casefold())
+
     def broken(self) -> list[BrokenDashboard]:
         """Return what identifies each dashboard that cannot be used, and why."""
         entries = map(self.broken_entry, self._records)
@@ -377,6 +395,19 @@ class DashboardStore:
             "updatedAt": record.text("updatedAt"),
             "error": record.error,
         }
+
+    def broken_with(self, is_it: Callable[[object], bool]) -> list[dict[str, str]]:
+        """
+        Return the id and name of every broken dashboard with such a value in it.
+
+        It may recover and need again what it used. Its record can have any shape, so
+        every value anywhere in it is asked about.
+        """
+        return [
+            {"id": entry["id"], "name": entry["name"] or entry["id"]}
+            for entry in self.broken()
+            if holds(self._records[entry["id"]].stored, is_it)
+        ]
 
     def broken_record(self, dashboard_id: str) -> Any:
         """Return the original record of a broken dashboard, or raise `KeyError`."""
