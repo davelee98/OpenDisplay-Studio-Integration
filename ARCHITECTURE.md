@@ -260,32 +260,45 @@ so after the start.
 `{"displays": {<owner>: {"running": [...]}}}`. The owner is the device ID so far. What it does not
 know in that file stays there: other keys, and what runs with another `kind`. A display where
 nothing runs has no entry. The file is written 1 second after a change, then at most once a minute,
-and at a normal stop. If it is damaged, nothing runs. A timer looks at the next end, and at least
-every 15 minutes while anything runs.
+and at a normal stop. If it is damaged, nothing runs. One that cannot be read at all, like that of a
+newer major version, is never written over: rules run then, but only until the next restart. A timer
+looks at the next end, and at least every 15 minutes while anything runs.
 
 A **change** (`due_changes.py`, pure) is another dashboard that the display has not got yet. It is
 in a hurry (`at_once`) when a rule starts that has an end or is urgent, and when somebody pressed a
-button. Else it is `paced`. It is a **return** if the display may still show what is over. That is
-in a hurry too, and so is whatever comes next until the display has got something else. Whether
-something is over is decided only in the look in which a rule ends, so nothing else that happens
-passes the shortest interval.
+button. Else it is `paced`. It is a **return** if the display may still show the dashboard of a rule
+that is over, or if the user ends what runs. That is in a hurry too, and so is whatever comes next
+until the display has got something else. A rule that ends before its dashboard went out leaves
+nothing to return from, and a rule without an end that gets another dashboard keeps the shortest
+interval.
+
+What a display shows now is worked out in one place, `showing` in `due_changes.py`, from the newest
+picture and the last send in the log. A picture of Studio that failed or still waits may be there,
+and so may the one before it.
 
 A change is there until its picture arrived, or was accepted by an integration that tells nothing.
 Whether it is **due** is never stored. It follows from the newest picture for the display each
 time: not while that brings the change, or is one that somebody asked for later, but again as soon
-as that is lost. At the end of a rule the newest picture counts as later if somebody else asked for
-it, so what a person sends right before the end stays. Only an earlier rule that still runs replaces
-what was asked for before its start. If the user ends what runs, only what is asked for after that
-is later.
+as that is lost.
+
+What somebody else sent stays at the end of a rule, unless a rule that still runs started after it.
+If the user ends what runs, the normal dashboard replaces it at once, and only what is asked for
+after that is later. If the user chooses another normal dashboard, that goes out at once only if the
+display may show what is over, else like any other that is chosen. A press counts until a person
+sends something after it.
 
 No change is stored either. After a restart it follows from what runs and from the last sends
 (`send_log.py`):
 
+- What a person or an automation sent stays, unless a rule that still runs started after it.
 - A rule with an end that still runs is sent once more. One without an end is sent if the display
-  shows something else, and as a return if that is the dashboard of a rule with an end.
+  shows something else, and as a return if that was the dashboard of a rule with an end.
 - Else the normal dashboard returns if a rule ended meanwhile, or if the display still shows the
-  dashboard of a rule.
-- What a person or an automation sent after the start of the rule stays.
+  dashboard of a rule. The causes in the log tell whether a dashboard was that of a rule. If they do
+  not, a rule that is on and has this dashboard does.
+
+It is the same when Studio is only loaded again. The pictures since the start of Home Assistant are
+still known then, so a start that has not gone out yet is not lost.
 
 `AutoRefresh` has a `DisplayRefresher` for the dashboard that should be shown. That of a dashboard
 which can come back rests, sends nothing and notes what changes. So nothing that is over can go out:
