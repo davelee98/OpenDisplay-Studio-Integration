@@ -910,7 +910,7 @@ makes it.
 
 | On the card | What it says or does |
 |---|---|
-| **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, the card says until when, with the day if that is not today, and has **Resume** instead. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
+| **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, the card says until when, with the day if that is not today, and has **Resume** instead. While a picture waits for the display, it says that this one may still arrive. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
 | **Last update** | When a picture of Studio last arrived |
@@ -945,7 +945,8 @@ that failed. The dashboard that returns is named in the line of its display.
 If the display is paused, the editor says after each send that this picture stays until the pause ends
 or another one is sent, and promises no return. The button still works: the display is kept up to
 date with the dashboard after the pause. After a send to several displays only the lines of the
-paused ones say so, unless their picture did not get there. The last step of the guide says the same
+paused ones say so. It is not said of a picture that did not get there, or once another one took its
+place or is on its way. The last step of the guide says the same
 instead of promising updates.
 
 Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended,

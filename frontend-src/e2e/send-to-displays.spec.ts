@@ -518,6 +518,20 @@ test.describe("one of two displays is paused", () => {
 
     await expect(lines(page).nth(1)).not.toContainText("paused");
   });
+
+  test("a picture that gave way to another does not stay", async ({ page }) => {
+    await open(page, { address: "/?asleep" });
+    await changeDisplay(page, "kitchen", { pause: { until: null } });
+    await sendToBoth(page);
+    await expect(lines(page).nth(1)).toContainText(STAYS);
+    await page.evaluate(() =>
+      window.__ODS_E2E__.sendElsewhere("kitchen", "Office")
+    );
+
+    await expect(lines(page).nth(1)).toContainText("Office");
+    await expect(lines(page).nth(1)).not.toContainText("stays");
+    await expect(offer(page)).not.toContainText("stays");
+  });
 });
 
 test("a display that failed is not offered", async ({ page }) => {

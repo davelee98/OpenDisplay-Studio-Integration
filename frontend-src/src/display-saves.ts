@@ -17,6 +17,8 @@ interface SaveKind<Value> {
   failureText: (error: unknown) => string;
   /** What the card says when no answer came. */
   noAnswerOnCard: () => string;
+  /** What the display has, as text. If given, a failure is forgotten once that is another. */
+  told?: (display: ScheduledDisplay) => string;
 }
 
 const NONE: DisplaySave = { isSaving: false, failure: "" };
@@ -26,6 +28,8 @@ export class DisplaySaves<Value> {
   private readonly saves = new Map<string, DisplaySave>();
   /** The values that got no answer. They may be stored. */
   private readonly unsure = new Map<string, Value>();
+  /** What each display had when it was last told. */
+  private readonly lastTold = new Map<string, string>();
   private readonly kind: SaveKind<Value>;
   private readonly onChange: () => void;
 
@@ -38,15 +42,31 @@ export class DisplaySaves<Value> {
     return this.saves.get(deviceId) ?? NONE;
   }
 
-  /** A save without an answer worked after all if the display has its value now. */
+  /** Forgets the failures that what the displays have now shows to be over. */
   public noteDisplays(displays: ScheduledDisplay[]): void {
     for (const display of displays) {
       const { deviceId } = display;
-      const sent = this.unsure.get(deviceId);
-      if (sent === undefined || !this.kind.isStored(display, sent)) continue;
+      const isAnother = this.isAnotherNow(display);
+      const isOver = isAnother || this.isStoredNow(display);
+      if (!isOver || this.of(deviceId).isSaving) continue;
       this.unsure.delete(deviceId);
       this.saves.delete(deviceId);
     }
+  }
+
+  /** A save without an answer worked after all if the display has its value now. */
+  private isStoredNow(display: ScheduledDisplay): boolean {
+    const sent = this.unsure.get(display.deviceId);
+    return sent !== undefined && this.kind.isStored(display, sent);
+  }
+
+  /** Whether the display has something else than when it was last told. */
+  private isAnotherNow(display: ScheduledDisplay): boolean {
+    const told = this.kind.told?.(display);
+    if (told === undefined) return false;
+    const before = this.lastTold.get(display.deviceId);
+    this.lastTold.set(display.deviceId, told);
+    return before !== undefined && before !== told;
   }
 
   /** Stores a value. Says why that did not work, in words for any place of the panel. */

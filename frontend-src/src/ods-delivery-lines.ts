@@ -44,12 +44,13 @@ export class OdsDeliveryLines extends LitElement {
   private readonly watch = new DisplayWatch(this);
 
   /** That the display is paused, or that its usual dashboard comes back by itself. */
-  private whatFollows({ deviceId, message }: DeliveryLine): string | undefined {
+  private whatFollows({
+    deviceId,
+    isSentThere,
+  }: DeliveryLine): string | undefined {
     const display = this.watch.find(deviceId);
     if (!display || !this.sentId || this.watch.news?.error) return undefined;
-    // A picture that did not get there does not stay either.
-    if (display.pause && message.type === "warning") return undefined;
-    return afterSendText(display, this.sentId);
+    return afterSendText(display, this.sentId, isSentThere);
   }
 
   private renderLine(line: DeliveryLine): TemplateResult {

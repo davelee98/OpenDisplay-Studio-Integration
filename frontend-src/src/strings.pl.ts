@@ -275,8 +275,8 @@ export const polish: StringsOverride = {
       resume: "Wznów",
       effect:
         "Wyświetlacz zachowuje to, co pokazuje. Nadal możesz wysyłać na niego ręcznie.",
-      limits:
-        "Obraz, który jest już w drodze, może jeszcze dotrzeć. Inne aplikacje, które używają OpenDisplay, nie są wstrzymane.",
+      mayArrive: "Obraz, który jest już w drodze, może jeszcze dotrzeć.",
+      limits: "Inne aplikacje, które używają OpenDisplay, nie są wstrzymane.",
       refused: "Takie wstrzymanie nie jest możliwe. Nic nie zostało zmienione.",
       afterSend: (display: string): string =>
         `Wyświetlacz ${display} jest wstrzymany. ` +
@@ -356,7 +356,7 @@ export const polish: StringsOverride = {
     quietSame: "Wybierz koniec inny niż początek.",
     studioOnly: "Tylko Studio",
     studioOnlyHelp:
-      "Te ograniczenia dotyczą tylko Studio. Nie wstrzymują innych aplikacji i automatyzacji, które wysyłają obraz przez OpenDisplay. Najpóźniej po najdłuższym odstępie Studio zastąpi ich obraz swoim.",
+      "Te ograniczenia dotyczą tylko Studio. Nie wstrzymują innych aplikacji i automatyzacji, które wysyłają obraz przez OpenDisplay. Najpóźniej po najdłuższym odstępie Studio zastąpi ich obraz swoim, chyba że wyświetlacz jest wstrzymany.",
     waiting: {
       other: (name: string): string => `„${name}” czeka na ten wyświetlacz.`,
       at: (time: string): string => `Około ${time}.`,

@@ -118,8 +118,8 @@ describe("a change without an answer", () => {
 });
 
 describe("after a picture was sent", () => {
-  const sentTo = (values: Partial<ScheduledDisplay>) =>
-    afterSendText(displayWith(values), "day");
+  const sentTo = (values: Partial<ScheduledDisplay>, isThere = true) =>
+    afterSendText(displayWith(values), "day", isThere);
 
   it("the usual dashboard returns, but not in a pause", () => {
     expect(sentTo({})).toContain("which returns at the next update");
@@ -136,6 +136,12 @@ describe("after a picture was sent", () => {
       "Kitchen is paused."
     );
   });
+});
+
+it("does not say that a picture stays which is not there", () => {
+  const pause: Pause = { until: null };
+  expect(afterSendText(displayWith({ pause }), "day", false)).toBeUndefined();
+  expect(afterSendText(displayWith({}), "day", false)).toContain("returns");
 });
 
 describe("a pause that was refused", () => {

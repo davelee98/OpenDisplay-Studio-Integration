@@ -59,6 +59,8 @@ export class OdsUpdateOffer extends LitElement {
   @property({ attribute: false }) public sent!: Dashboard;
   /** The displays that it was sent to. */
   @property({ attribute: false }) public deviceIds: string[] = [];
+  /** Those of them that have the picture, or still get it. */
+  @property({ attribute: false }) public thereIds: string[] = [];
   /** Whether the page shows what became of the picture on each display. */
   @property({ type: Boolean }) public hasLines = false;
   /** Says in the page what became of a change after this offer is gone. */
@@ -85,6 +87,12 @@ export class OdsUpdateOffer extends LitElement {
   /** Those that Home Assistant knows. */
   private get displays(): ScheduledDisplay[] {
     return this.deviceIds.flatMap((id) => this.watch.find(id) ?? []);
+  }
+
+  /** What the display shows after this picture, if Studio knows. */
+  private followingText(display: ScheduledDisplay): string | undefined {
+    const isThere = this.thereIds.includes(display.deviceId);
+    return afterSendText(display, this.sent.id, isThere);
   }
 
   private close(): void {
@@ -187,7 +195,7 @@ export class OdsUpdateOffer extends LitElement {
   /** What the display shows after this picture, and what the button changes there. */
   private textsAbout(display: ScheduledDisplay): string[] {
     const isTold = this.deviceIds.length > 1 && this.hasLines;
-    const following = afterSendText(display, this.sent.id);
+    const following = this.followingText(display);
     const replaced = replacedDashboard(display, this.sent.id);
     // The one that returns is named already.
     const isNamed = Boolean(following) && !display.pause;
@@ -204,7 +212,7 @@ export class OdsUpdateOffer extends LitElement {
   ): TemplateResult | typeof nothing {
     const isSingle = this.deviceIds.length === 1;
     const [first] = displays;
-    const isKnown = isSingle && Boolean(afterSendText(first, this.sent.id));
+    const isKnown = isSingle && Boolean(this.followingText(first));
     if (!isKnown && !this.canKeep) return nothing;
     const doesReturn = isSingle && returningDashboard(first, this.sent.id);
     const texts = [
@@ -230,13 +238,9 @@ export class OdsUpdateOffer extends LitElement {
     displays: ScheduledDisplay[]
   ): TemplateResult | typeof nothing {
     if (!this.isAccepted) {
-      const isPaused = this.deviceIds.length === 1 && displays[0].pause;
-      if (!isPaused) return nothing;
-      const { afterSend } = strings.displays.pause;
-      return this.renderHint(
-        "info",
-        this.renderTexts([afterSend(displays[0].name)])
-      );
+      const text =
+        this.deviceIds.length === 1 && this.followingText(displays[0]);
+      return text ? this.renderHint("info", this.renderTexts([text])) : nothing;
     }
     const { offer, pause } = strings.displays;
     const paused = displays.filter((display) => display.pause);

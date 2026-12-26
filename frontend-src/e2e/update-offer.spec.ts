@@ -360,6 +360,59 @@ test.describe("a paused display", () => {
     await expect(keep(page)).toHaveCount(0);
   });
 
+  for (const [what, lose] of [
+    [
+      "expired",
+      (page: Page) =>
+        page.evaluate(() =>
+          window.__ODS_E2E__.dropPicture("hallway", "expired")
+        ),
+    ],
+    [
+      "gave way to another",
+      (page: Page) =>
+        page.evaluate(() =>
+          window.__ODS_E2E__.sendElsewhere("hallway", "Office")
+        ),
+    ],
+  ] as const) {
+    test(`does not keep a picture that ${what}`, async ({ page }) => {
+      await open(page, "ready", "/?asleep");
+      await keepWeather(page);
+      await setPause(page);
+      await send(page);
+      await expect(offer(page)).toContainText(STAYS);
+      await lose(page);
+
+      await expect(offer(page)).not.toContainText("This picture stays");
+      await expect(offer(page)).toContainText(
+        "The usual dashboard of Hallway display is “Weather”."
+      );
+      await expect(keep(page)).toBeVisible();
+      // Closing the hint does not bring the promise back.
+      await page
+        .locator("ods-delivery-status")
+        .getByRole("button", { name: /close|dismiss/i })
+        .click();
+      await expect(offer(page)).not.toContainText("This picture stays");
+
+      await send(page);
+      await expect(offer(page)).toContainText(STAYS);
+    });
+  }
+
+  test("has nothing to say of a lost draft", async ({ page }) => {
+    await open(page, "draft", "/?asleep");
+    await setPause(page);
+    await send(page);
+    await expect(offer(page)).toContainText(STAYS);
+    await page.evaluate(() =>
+      window.__ODS_E2E__.dropPicture("hallway", "expired")
+    );
+
+    await expect(offer(page)).toHaveCount(0);
+  });
+
   test("says so for a draft, without the button", async ({ page }) => {
     await open(page, "draft");
     await keepWeather(page);

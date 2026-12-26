@@ -100,6 +100,8 @@ export class OdsDisplayPause extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public save!: DisplaySave;
+  /** Whether a picture waits for the display or is being sent, which a pause does not stop. */
+  @property({ type: Boolean }) public isPictureOnItsWay = false;
 
   /** Where the button is on screen while the lengths are shown. */
   @state() private anchor?: DOMRect;
@@ -150,7 +152,7 @@ export class OdsDisplayPause extends LitElement {
 
   private renderLengths(): TemplateResult | typeof nothing {
     if (!this.anchor) return nothing;
-    const { open, effect, limits } = strings.displays.pause;
+    const { open, effect, mayArrive, limits } = strings.displays.pause;
     return html`
       <ods-popover
         .heading=${open}
@@ -169,7 +171,7 @@ export class OdsDisplayPause extends LitElement {
             </button>
           `
         )}
-        <p class="effect">${effect} ${limits}</p>
+        <p class="effect">${effect} ${mayArrive} ${limits}</p>
       </ods-popover>
     `;
   }
@@ -211,6 +213,16 @@ export class OdsDisplayPause extends LitElement {
     `;
   }
 
+  /** What a pause means, while there is one. */
+  private renderEffect(): TemplateResult | typeof nothing {
+    if (!this.display.pause) return nothing;
+    const { effect, mayArrive } = strings.displays.pause;
+    const text = this.isPictureOnItsWay ? `${effect} ${mayArrive}` : effect;
+    return html`
+      <p class="field-help">${text}</p>
+    `;
+  }
+
   private renderFailure(): TemplateResult | typeof nothing {
     const { failure } = this.save;
     if (!failure) return nothing;
@@ -227,14 +239,7 @@ export class OdsDisplayPause extends LitElement {
         <p role="status" .textContent=${text}></p>
         ${isPaused ? this.renderResume() : this.renderPause()}
       </div>
-      ${
-        isPaused
-          ? html`
-              <p class="field-help">${strings.displays.pause.effect}</p>
-            `
-          : nothing
-      }
-      ${this.renderFailure()} ${this.renderLengths()}
+      ${this.renderEffect()} ${this.renderFailure()} ${this.renderLengths()}
     `;
   }
 }

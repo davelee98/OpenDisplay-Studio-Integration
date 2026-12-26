@@ -13,6 +13,8 @@ export class PauseSaves extends DisplaySaves<PauseChange> {
         isStored: isChangedAs,
         failureText: pauseFailure,
         noAnswerOnCard: () => strings.displays.noAnswerOnCard,
+        // An old error would contradict a pause that was changed or ended elsewhere.
+        told: ({ pause }) => JSON.stringify(pause),
       },
       onChange
     );

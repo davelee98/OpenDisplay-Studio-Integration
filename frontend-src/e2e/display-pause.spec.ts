@@ -6,6 +6,7 @@ import {
   finishCommands,
   lastCall,
   onCommand,
+  setLastSends,
 } from "./helpers";
 
 /** A display is paused and resumed on its card. */
@@ -131,6 +132,24 @@ test("a pause that is set elsewhere closes the menu", async ({ page }) => {
   await expect(resume(page)).toBeFocused();
 });
 
+test("a picture that waits may arrive in the pause", async ({ page }) => {
+  const mayArrive = "A picture that is already on its way may still arrive.";
+  const at = "2026-12-24T18:00:00+00:00";
+  await openKept(page);
+  await setLastSends(page, "hallway", [{ id: "1", at, result: "queued" }]);
+  await expect(card(page).locator("ods-last-sends")).toContainText("asleep");
+  await expect(card(page)).not.toContainText(mayArrive);
+  await setPause(page, null);
+  await expect(card(page)).toContainText(`${EFFECT} ${mayArrive}`);
+  await expect(card(page)).not.toContainText("Other apps that use OpenDisplay");
+
+  await setLastSends(page, "hallway", [
+    { id: "1", at, endedAt: "2026-12-24T18:19:00+00:00", result: "delivered" },
+  ]);
+  await expect(card(page)).not.toContainText(mayArrive);
+  await expect(card(page)).toContainText(EFFECT);
+});
+
 test("a pause shows although nothing is kept up to date", async ({ page }) => {
   await openDisplays(page);
   await setPause(page, "2026-12-25T00:20:00+00:00");
@@ -193,6 +212,18 @@ test("a refusal says why, and the display goes on", async ({ page }) => {
   );
   await expect(state(page)).toBeEmpty();
   await expect(pause(page)).toBeEnabled();
+});
+
+test("an old error goes when the pause changes elsewhere", async ({ page }) => {
+  await openKept(page);
+  await onCommand(page, PAUSE, { code: "save_unconfirmed" });
+  await pause(page).click();
+  await length(page, "1 hour").click();
+  await expect(card(page).getByRole("alert")).toBeVisible();
+  await setPause(page, null);
+
+  await expect(state(page)).toHaveText("Paused until you resume");
+  await expect(card(page).getByRole("alert")).toHaveCount(0);
 });
 
 for (const isStored of [true, false]) {

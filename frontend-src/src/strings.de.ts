@@ -269,8 +269,8 @@ export const german: StringsOverride = {
       resume: "Fortsetzen",
       effect:
         "Das Display behält, was es zeigt. Von Hand kannst du weiter etwas senden.",
-      limits:
-        "Ein Bild, das schon unterwegs ist, kann noch ankommen. Andere Apps, die OpenDisplay nutzen, sind nicht pausiert.",
+      mayArrive: "Ein Bild, das schon unterwegs ist, kann noch ankommen.",
+      limits: "Andere Apps, die OpenDisplay nutzen, sind nicht pausiert.",
       refused: "Diese Pause ist nicht möglich. Es wurde nichts geändert.",
       afterSend: (display: string): string =>
         `${display} ist pausiert. ` +
@@ -350,7 +350,7 @@ export const german: StringsOverride = {
     quietSame: "Wähle ein Ende, das nicht dem Beginn gleicht.",
     studioOnly: "Nur Studio",
     studioOnlyHelp:
-      "Diese Grenzen gelten nur für Studio. Andere Apps und Automationen, die ein Bild mit OpenDisplay senden, hält das nicht auf. Studio sendet spätestens nach dem längsten Abstand über deren Bild.",
+      "Diese Grenzen gelten nur für Studio. Andere Apps und Automationen, die ein Bild mit OpenDisplay senden, hält das nicht auf. Studio sendet spätestens nach dem längsten Abstand über deren Bild, außer das Display ist pausiert.",
     waiting: {
       other: (name: string): string => `„${name}“ wartet auf dieses Display.`,
       at: (time: string): string => `Etwa ${time}.`,

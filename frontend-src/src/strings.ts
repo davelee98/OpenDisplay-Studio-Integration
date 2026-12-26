@@ -276,8 +276,8 @@ export const strings = {
       resume: "Resume",
       effect:
         "The display keeps what it shows. You can still send to it by hand.",
-      limits:
-        "A picture that is already on its way may still arrive. Other apps that use OpenDisplay are not paused.",
+      mayArrive: "A picture that is already on its way may still arrive.",
+      limits: "Other apps that use OpenDisplay are not paused.",
       refused: "This pause is not possible. Nothing changed.",
       /** In the editor, after a send by hand. */
       afterSend: (display: string): string =>
@@ -357,7 +357,7 @@ export const strings = {
     quietSame: "Choose an end that differs from the start.",
     studioOnly: "Studio only",
     studioOnlyHelp:
-      "These limits hold only for Studio. Other apps and automations that send a picture with OpenDisplay are not held back. Studio sends over their picture after the longest interval at the latest.",
+      "These limits hold only for Studio. Other apps and automations that send a picture with OpenDisplay are not held back. Studio sends over their picture after the longest interval at the latest, unless the display is paused.",
     waiting: {
       other: (name: string): string => `“${name}” is waiting for this display.`,
       at: (time: string): string => `About ${time}.`,

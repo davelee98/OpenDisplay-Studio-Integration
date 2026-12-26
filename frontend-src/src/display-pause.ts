@@ -62,12 +62,19 @@ export const pauseFailure = (error: unknown): string =>
     ? strings.displays.pause.refused
     : scheduleFailure(error);
 
-/** What comes after a picture that a person sent, if Studio knows. */
+/**
+ * What comes after a picture that a person sent, if Studio knows. In a pause it stays, but
+ * only if it is there.
+ */
 export const afterSendText = (
   display: ScheduledDisplay,
-  sentId: string
+  sentId: string,
+  isThere: boolean
 ): string | undefined => {
-  if (display.pause) return strings.displays.pause.afterSend(display.name);
+  if (display.pause) {
+    const { afterSend } = strings.displays.pause;
+    return isThere ? afterSend(display.name) : undefined;
+  }
   const name = returningDashboard(display, sentId);
   return name && strings.displays.offer.returns(display.name, name);
 };

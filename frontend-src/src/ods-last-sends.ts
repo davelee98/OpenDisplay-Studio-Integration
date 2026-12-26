@@ -2,10 +2,8 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { newestFirst, sendRow } from "./last-sends";
-import { LiveWatch } from "./live-watch";
 import { clockOf, type Clock } from "./moment-text";
 import { strings } from "./strings";
-import * as api from "./studio-api";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type {
   HomeAssistant,
@@ -83,14 +81,13 @@ export class OdsLastSends extends LitElement {
   ];
 
   @property({ attribute: false }) public hass!: HomeAssistant;
-  /** An element is for one display and never gets another one. */
   @property({ attribute: false }) public display!: ScheduledDisplay;
+  /** What the card was told about them, if anything yet. */
+  @property({ attribute: false }) public news?: SendsNews;
+  /** Home Assistant refused to tell. What is known may be old. */
+  @property({ type: Boolean }) public isRefused = false;
 
   @state() private isShowingAll = false;
-
-  private readonly watch = new LiveWatch<SendsNews>(this, (connection, tell) =>
-    api.subscribeSends(connection, this.display.deviceId, tell)
-  );
 
   private onToggle(): void {
     this.isShowingAll = !this.isShowingAll;
@@ -161,14 +158,14 @@ export class OdsLastSends extends LitElement {
   }
 
   private stateText(): string {
-    const { news, isRefused } = this.watch;
+    const { news, isRefused } = this;
     const { loadFailed, loading } = strings.displays.sends;
     if (isRefused) return loadFailed;
     return news ? "" : loading;
   }
 
   protected render(): TemplateResult {
-    const { news } = this.watch;
+    const { news } = this;
     return html`
       <header>
         <h3>${strings.displays.sends.title}</h3>
