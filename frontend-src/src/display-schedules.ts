@@ -77,19 +77,29 @@ export const changesToStore = (
   return changes;
 };
 
-const UNITS = [
+export type TimeUnit = "minute" | "hour" | "day" | "week";
+
+const UNITS: Array<{ unit: TimeUnit; minutes: number }> = [
   { unit: "day", minutes: DAY },
   { unit: "hour", minutes: HOUR },
 ];
 
+export const unitText = (
+  count: number,
+  unit: TimeUnit,
+  language: string
+): string =>
+  new Intl.NumberFormat(language, {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+  }).format(count);
+
 /** A number of minutes in the largest unit that it fills, such as "2 hours". */
 export const durationText = (minutes: number, language: string): string => {
   const larger = UNITS.find((one) => minutes % one.minutes === 0);
-  return new Intl.NumberFormat(language, {
-    style: "unit",
-    unit: larger?.unit ?? "minute",
-    unitDisplay: "long",
-  }).format(minutes / (larger?.minutes ?? 1));
+  const { unit, minutes: size } = larger ?? { unit: "minute", minutes: 1 };
+  return unitText(minutes / size, unit, language);
 };
 
 export interface Choice<Value> {
@@ -215,8 +225,20 @@ export const dashboardChoices = (
   return [{ value: usual.id, label: chosenLabel(usual) }, ...choices];
 };
 
-/** Reasons that end when somebody does something, or at a time that nobody knows. */
-const WITHOUT_TIME = new Set<WaitingReason>(["uploading", "queued_picture"]);
+/** Reasons that end at a time that nobody knows, or that is told elsewhere. */
+const WITHOUT_TIME = new Set<WaitingReason>([
+  "uploading",
+  "queued_picture",
+  "paused",
+]);
+
+/** Reasons that only the user can end. They are still there after a pause. */
+const NEEDS_USER = new Set<WaitingReason>([
+  "display_size",
+  "dashboard_missing",
+  "dashboard_draft",
+  "dashboard_broken",
+]);
 
 const reasonText = (reason: WaitingReason, shortest: string): string => {
   const texts = strings.displays.waiting;
@@ -225,12 +247,23 @@ const reasonText = (reason: WaitingReason, shortest: string): string => {
   return Object.hasOwn(texts, reason) ? texts[reason] : texts.unknown;
 };
 
+/** Nothing goes out by itself before the end of a pause, whatever else it waits for. */
+const nextAfterPause = (display: ScheduledDisplay): string | undefined => {
+  const { pending } = display;
+  if (!pending && !scheduleOf(display).automatic) return undefined;
+  const { paused } = strings.displays.waiting;
+  return pending && NEEDS_USER.has(pending.reason)
+    ? `${paused} ${reasonText(pending.reason, "")}`
+    : paused;
+};
+
 /** When the display is updated next, or what it waits for and why. */
 export const nextUpdateText = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
 ): string | undefined => {
+  if (display.pause) return nextAfterPause(display);
   const { pending } = display;
   const { dashboardId, automatic } = scheduleOf(display);
   const { shortest, longest } = intervalsOf(display);

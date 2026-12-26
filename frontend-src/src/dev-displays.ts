@@ -7,6 +7,7 @@ import type {
   DisplaysNews,
   HomeAssistant,
   Margins,
+  Pause,
   ScheduledDisplay,
   UsualDashboard,
 } from "./types";
@@ -106,6 +107,22 @@ export class MockDisplays {
     }
     this.change(deviceId, { schedule, error: undefined });
     return { schedule };
+  }
+
+  /** Ends or begins a pause, at the time that the page has. */
+  public changePause(message: Record<string, unknown>): {
+    pause: Pause | null;
+  } {
+    const deviceId = String(message.device_id);
+    const isKnown = this.devices().some(({ id }) => id === deviceId);
+    if (!isKnown) throw refusal("display_unknown", "Unknown display");
+    if (this.arePausesLost) throw refusal("save_unconfirmed", "Not readable");
+    const { minutes } = message as { minutes?: number | null };
+    const end = new Date(Date.now() + (minutes ?? 0) * 60_000).toISOString();
+    const isResumed = message.type === "opendisplay_studio/resume_display";
+    const pause = isResumed ? null : { until: minutes === null ? null : end };
+    this.change(deviceId, { pause });
+    return { pause };
   }
 
   public marginsOf(deviceId: string | null): Margins | undefined {

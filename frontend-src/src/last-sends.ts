@@ -125,6 +125,10 @@ export const newestFirst = (sends: LastSend[]): LastSend[] => {
   return sends.toSorted((one, other) => moment(other) - moment(one));
 };
 
+/** Whether a picture still waits for its display, or is being sent. */
+export const isOnItsWay = ({ result }: LastSend): boolean =>
+  result === "queued" || result === "sending";
+
 export const sendRow = (
   send: LastSend,
   states: HomeAssistant["states"],

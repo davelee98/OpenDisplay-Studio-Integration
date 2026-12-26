@@ -4933,6 +4933,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .sent=${sent.dashboard}
         .deviceIds=${sent.deviceIds}
+        .thereIds=${sent.deviceIds.filter((id) => this.deliveries.isSentThere(id))}
         .hasLines=${this.deliveryLines.length > 0}
         .tell=${this.tellNews}
         .canKeep=${sent.isSavedReady && sent.dashboard === current}

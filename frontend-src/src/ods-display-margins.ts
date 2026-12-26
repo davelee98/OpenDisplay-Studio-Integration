@@ -20,7 +20,7 @@ import {
 import type { Size } from "./display-shape";
 import { inputValue } from "./dom";
 import { emit } from "./events";
-import type { MarginSave } from "./margin-saves";
+import type { DisplaySave } from "./display-saves";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
 import type { Dashboard, Margins, Rotation, ScheduledDisplay } from "./types";
@@ -116,7 +116,7 @@ export class OdsDisplayMargins extends LitElement {
 
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
-  @property({ attribute: false }) public save!: MarginSave;
+  @property({ attribute: false }) public save!: DisplaySave;
 
   /** What was changed here and is not stored yet, at the edges of the display itself. */
   @state() private draft?: Margins;

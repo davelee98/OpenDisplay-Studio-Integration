@@ -1,10 +1,9 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { DeliveryLine } from "./display-deliveries";
-import { returningDashboard } from "./display-schedules";
+import { afterSendText } from "./display-pause";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
-import { strings } from "./strings";
 import { baseStyles, hintStyles } from "./studio-styles";
 import type { HomeAssistant } from "./types";
 
@@ -44,21 +43,20 @@ export class OdsDeliveryLines extends LitElement {
 
   private readonly watch = new DisplayWatch(this);
 
-  /** That the usual dashboard of the display comes back by itself. */
-  private returning(deviceId: string): string | undefined {
+  /** That the display is paused, or that its usual dashboard comes back by itself. */
+  private whatFollows({
+    deviceId,
+    isSentThere,
+  }: DeliveryLine): string | undefined {
     const display = this.watch.find(deviceId);
     if (!display || !this.sentId || this.watch.news?.error) return undefined;
-    const name = returningDashboard(display, this.sentId);
-    return name && strings.displays.offer.returns(display.name, name);
+    return afterSendText(display, this.sentId, isSentThere);
   }
 
-  private renderLine({
-    deviceId,
-    name,
-    message,
-  }: DeliveryLine): TemplateResult {
-    const returning = this.returning(deviceId);
-    const text = returning ? `${message.text}. ${returning}` : message.text;
+  private renderLine(line: DeliveryLine): TemplateResult {
+    const { name, message } = line;
+    const following = this.whatFollows(line);
+    const text = following ? `${message.text}. ${following}` : message.text;
     // Only the line that changes is read again.
     return html`
       <li aria-atomic="true">

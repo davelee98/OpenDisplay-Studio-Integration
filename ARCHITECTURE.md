@@ -202,6 +202,16 @@ takes `device_id`. Both are for administrators only and answer `{pause: {until}}
 file cannot be read, no display counts as paused, and `subscribe_displays` has the `pausesError`
 `pauses_unreadable`.
 
+In the panel, `ods-display-pause` pauses and resumes, and `pause-saves.ts` stores that. Like
+`margin-saves.ts` it is a `DisplaySaves` (`display-saves.ts`): one save for each display. After no
+answer it stays in doubt until the backend tells that the display has the value. The error about a
+pause also goes once the backend tells another pause than when it failed. `display-pause.ts`
+is pure and has the lengths and the sentences. A pause is over when the backend says so, never by
+the clock of the browser. `nextUpdateText` has what the card says about the next update, and
+`afterSendText` what follows a send in the editor. Both know what a pause holds back. That the
+picture stays is said only while `isSentThere` (`delivery-status.ts`) holds: the sent picture is on
+the display or still waits for it, and no other one took its place or is on its way.
+
 ### Rules
 
 A rule says: when one of its triggers fires, show this dashboard on this display. So far rules are
@@ -483,7 +493,8 @@ known to have arrived, one that was handed over since, and the last one that fai
 if the display got nothing since. What ends a problem is decided by the order in which things
 happen, because a clock can go back. After a restart the stored order and times tell.
 
-In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
+In the panel, the card of the display follows this command with a `LiveWatch`. `ods-last-sends` shows
+the sends, and `ods-display-pause` says whether a picture is still on its way.
 `last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
 tells them in the order in which they began. A cause, result or reason needs a type in `types.ts`
 and a text in each `strings` file. One that the page does not know leaves a plain sentence.

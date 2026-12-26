@@ -6,6 +6,7 @@ import {
   afterNews,
   afterSendBegan,
   deliveryMessage,
+  isSentThere,
   type DeliveryState,
 } from "./delivery-status";
 import { applyLanguage } from "./i18n";
@@ -677,5 +678,95 @@ describe("times and languages", () => {
     expect(shown(told(news(end, [], end)), "pl")?.text).toBe(
       "Dashboard „Kitchen” dotarł na ten wyświetlacz (14:05)"
     );
+  });
+});
+
+describe("whether the display has the sent picture, or still gets it", () => {
+  const sentAs = (sent: Delivery, isReplaced = false): DeliveryState =>
+    afterAnswer(told(news(sent, sent.status === "queued" ? [sent] : [])), {
+      delivery: sent,
+      sourcePrompts: [],
+      isReplaced,
+    });
+  const later = { settledAt: at(24, 15, 0) };
+
+  it("is known only after a send", () => {
+    expect(isSentThere({})).toBe(false);
+    expect(isSentThere(sentAs(arrived(1)))).toBe(true);
+    expect(isSentThere(sentAs(delivery(1, "unconfirmed")))).toBe(true);
+    expect(isSentThere(sentAs(arrived(1), true))).toBe(false);
+  });
+
+  it("holds while it waits and after it arrived", () => {
+    const waiting = sentAs(queued(1));
+    expect(isSentThere(waiting)).toBe(true);
+    const there = afterNews(waiting, news(arrived(1), [], arrived(1)));
+    expect(isSentThere(there)).toBe(true);
+  });
+
+  it.each(["expired", "not_delivered", "replaced", "lost"] as const)(
+    "ends for good when the picture is dropped: %s",
+    (reason) => {
+      const end = dropped(1, reason);
+      const lost = afterNews(sentAs(queued(1)), news(end, [], end));
+      expect(isSentThere(lost)).toBe(false);
+      // Closing the hint, or a later failure of another picture, changes nothing.
+      expect(isSentThere(afterClose(lost))).toBe(false);
+      const failed = news(delivery(2, "failed", later));
+      expect(isSentThere(afterNews(lost, failed))).toBe(false);
+    }
+  );
+
+  it("ends for a wait that is over unseen", () => {
+    const quiet = afterListeningEnded(sentAs(queued(1)));
+    expect(isSentThere(quiet)).toBe(true);
+    expect(isSentThere(afterNews(quiet, news(null)))).toBe(false);
+  });
+
+  it("ends when another picture arrives, also with a lower number", () => {
+    const state = afterNews(sentAs(arrived(5)), news(arrived(1, later)));
+    expect(isSentThere(state)).toBe(false);
+    const failed = news(delivery(2, "failed", later));
+    expect(isSentThere(afterNews(state, failed))).toBe(false);
+  });
+
+  it("is not claimed while another picture is on its way", () => {
+    const state = sentAs(arrived(1));
+    const other = delivery(2, "sending", kitchen);
+    expect(isSentThere(afterNews(state, news(other)))).toBe(false);
+    const waits = afterNews(state, news(queued(2), [queued(2)]));
+    expect(isSentThere(waits)).toBe(false);
+    // That one never got there, so the display still has the first.
+    const gone = dropped(2, "expired", later);
+    expect(isSentThere(afterNews(waits, news(gone, [], gone)))).toBe(true);
+  });
+
+  it("is not claimed while an older picture still waits", () => {
+    const state = afterAnswer(told(news(arrived(2), [queued(1)])), {
+      delivery: arrived(2),
+      sourcePrompts: [],
+      isReplaced: false,
+    });
+    expect(isSentThere(state)).toBe(false);
+  });
+
+  it("holds for one that arrives after a newer one", () => {
+    const passed = afterNews(sentAs(queued(1)), news(arrived(2), [queued(1)]));
+    expect(isSentThere(passed)).toBe(true);
+    const end = arrived(1, later);
+    expect(isSentThere(afterNews(passed, news(arrived(2), [], end)))).toBe(
+      true
+    );
+  });
+
+  it("counts for the last send alone", () => {
+    const end = dropped(1, "expired");
+    const lost = afterNews(sentAs(queued(1)), news(end, [], end));
+    const next = afterAnswer(afterNews(lost, news(arrived(2))), {
+      delivery: arrived(2),
+      sourcePrompts: [],
+      isReplaced: false,
+    });
+    expect(isSentThere(next)).toBe(true);
   });
 });
