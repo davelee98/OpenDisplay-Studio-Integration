@@ -5655,6 +5655,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 		widgetsReloaded: (e, t) => t === 0 ? `Widgets reloaded — ${e} loaded` : `Widgets reloaded — ${e} loaded, ${t} failed`,
 		reloadFailed: "Could not reload the widgets",
 		reloadHangs: (e, t, n) => `The package “${e}” did not finish loading within ${t} seconds. No widget was changed. Repair or delete the folder ${n} by hand, then reload the widgets.`,
+		reloadBusy: (e) => `The widgets were not loaded again within ${e} seconds. Home Assistant was too busy or its disk too slow. No widget was changed. Try again, or restart Home Assistant if this does not help.`,
 		conversionFailed: "Could not bring the widgets to their new version. Nothing is lost: reload the widgets to try again.",
 		noMatches: "No matching elements",
 		entryHint: (e) => `${e} Click or drag to add.`
@@ -6284,6 +6285,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				installedNotLoaded: (e) => `“${e}” is installed, but it did not load.`,
 				removedNotLoaded: (e) => `“${e}” is removed, but the widgets did not load again.`,
 				hangs: (e, t, n) => `The package “${e}” did not finish loading within ${t} seconds, so the widgets from before are still used. Repair or delete the folder ${n} by hand, then choose “Reload widgets”.`,
+				tooBusy: (e) => `Home Assistant was too busy or its disk too slow to load them within ${e} seconds, so the widgets from before are still used. Choose “Reload widgets” to try again, or restart Home Assistant if this does not help.`,
 				oldStillUsed: "The widgets from before are still used. Choose “Reload widgets” to try again.",
 				failsInPlace: "You can remove it in the list of the widgets, or add a repaired version.",
 				maybeInstalled: (e) => `Studio does not know whether “${e}” was installed.`,
@@ -8427,6 +8429,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 		widgetsReloaded: (e, t) => t === 0 ? `Widgets neu geladen — ${e} geladen` : `Widgets neu geladen — ${e} geladen, ${t} fehlgeschlagen`,
 		reloadFailed: "Die Widgets konnten nicht neu geladen werden",
 		reloadHangs: (e, t, n) => `Das Paket „${e}“ war nach ${t} Sekunden nicht fertig geladen. Kein Widget wurde geändert. Repariere oder lösche den Ordner ${n} von Hand und lade die Widgets dann neu.`,
+		reloadBusy: (e) => `Die Widgets wurden nicht innerhalb von ${e} Sekunden neu geladen. Home Assistant war zu beschäftigt oder der Datenträger zu langsam. Kein Widget wurde geändert. Versuche es noch einmal, oder starte Home Assistant neu, wenn das nicht hilft.`,
 		conversionFailed: "Die Widgets konnten nicht auf ihre neue Version gebracht werden. Nichts ist verloren: Lade die Widgets neu, um es noch einmal zu versuchen.",
 		noMatches: "Keine passenden Elemente",
 		entryHint: (e) => `${e} Zum Hinzufügen klicken oder ziehen.`
@@ -9037,6 +9040,7 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 				installedNotLoaded: (e) => `„${e}“ ist installiert, wurde aber nicht geladen.`,
 				removedNotLoaded: (e) => `„${e}“ ist entfernt, aber die Widgets wurden nicht neu geladen.`,
 				hangs: (e, t, n) => `Das Paket „${e}“ war nach ${t} Sekunden nicht fertig geladen. Deshalb werden noch die Widgets von vorher verwendet. Repariere oder lösche den Ordner ${n} von Hand und wähle dann „Widgets neu laden“.`,
+				tooBusy: (e) => `Home Assistant war zu beschäftigt oder der Datenträger zu langsam, um sie innerhalb von ${e} Sekunden zu laden. Deshalb werden noch die Widgets von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu versuchen, oder starte Home Assistant neu, wenn das nicht hilft.`,
 				oldStillUsed: "Es werden noch die Widgets von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu versuchen.",
 				failsInPlace: "Du kannst es in der Liste der Widgets entfernen oder eine reparierte Version hinzufügen.",
 				maybeInstalled: (e) => `Studio weiß nicht, ob „${e}“ installiert wurde.`,
@@ -11696,8 +11700,8 @@ var Ko = 60, qo = 3600, Jo = (e, t) => {
 	["layout_does_not_fit", () => k.app.layoutDoesNotFit],
 	["mode_is_fixed", () => k.app.modeIsFixed],
 	["reload_failed", (e) => {
-		let t = bh(e), n = t.get("folder"), { reloadFailed: r, reloadHangs: i } = k.library;
-		return n === void 0 ? r : i(n, t.get("seconds") ?? "60", vh(n));
+		let t = bh(e), n = t.get("folder"), r = t.get("seconds"), { reloadBusy: i, reloadFailed: a, reloadHangs: o } = k.library;
+		return n === void 0 ? r === void 0 ? a : i(r) : o(n, r ?? "60", vh(n));
 	}],
 	["save_unconfirmed", () => k.app.saveUnconfirmed]
 ]), P = (e, t) => {
@@ -17104,16 +17108,19 @@ var yE = (e) => k.warnings.unknown(e.itemName, e.code), bE = (e) => {
 	name: t,
 	details: n
 }), ED = (e, t) => Sh(t) ? TD(bD().notAdded, e, [bD().noAnswer]) : wD(bD().notAdded, e, t), DD = (e, t, n) => {
-	let r = bh(n), i = r.get("folder") ?? "", a = r.get("seconds"), o = {
+	let r = bh(n), i = r.get("folder"), a = r.get("seconds"), o = {
 		type: "warning",
 		text: e,
 		name: t,
 		details: []
 	};
-	if (a !== void 0) return {
-		...o,
-		details: [bD().hangs(i, a, vh(i))]
-	};
+	if (a !== void 0) {
+		let { hangs: e, tooBusy: t } = bD(), n = i === void 0 ? t(a) : e(i, a, vh(i));
+		return {
+			...o,
+			details: [n]
+		};
+	}
 	let s = r.get("reason");
 	return s === void 0 ? {
 		...o,

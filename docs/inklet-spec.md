@@ -1303,7 +1303,8 @@ usual. An installation or a removal waits for a reload in the same way, and a re
 **A package whose code hangs** while it is loaded ends the reload after 60 seconds. The message in the
 panel, the error of the action and the log name the package that was read then. Until it is repaired
 or removed, each reload takes 60 seconds, changes nothing for any package, and leaves one more thread
-that runs until Home Assistant is restarted.
+that runs until Home Assistant is restarted. If the time is over before any package was read, Home
+Assistant was too busy or its disk too slow. The messages say this then, and name no folder.
 
 **Every open panel hears of a reload**, wherever it was started:
 
@@ -1392,16 +1393,19 @@ picture. The Media Source and an action in the first seconds can.
 disabled. Disabling or deleting the last one takes them away, and a new or enabled one brings them
 back. Reloading an entry or one that fails changes nothing. Home Assistant does not tell when an
 entry is disabled whose migration failed; the next reload of the Inklets notices it. An integration
-from YAML offers them until the restart. Items keep their settings, and stored dashboards are never written.
+from YAML offers them until the restart. One whose last entry was removed after Home Assistant had
+started, but before Studio was set up, looks like one from YAML, so its Inklets stay until the restart
+too. Items keep their settings, and stored dashboards are never written.
 
 **Loaded once.** A package that loaded stays as it is until Home Assistant is restarted, also when an
 update changed its files, because the old code of the integration runs until then too. So do its
-`states.yml` and the list of the packages. A package that failed is tried again only when somebody
-asks for a reload. An integration that arrives and an installation do not wait for that. So is a
-function that failed. Studio also asks it again when an entry of the integration gets ready, three
-times at most, because it can need what only a loaded entry has. Three mistakes last until Home
-Assistant is restarted, and the message says so: the file cannot be imported, it has no such function,
-or an `async` function did not return in time.
+`states.yml` and the list of the packages. A package that failed is tried again when somebody asks
+for a reload, and when an entry is enabled or added after the Inklets of the integration were gone,
+with the files that are there then. Another integration that arrives and an installation neither do
+this nor wait for it. The same goes for a function that failed. Studio also asks it again when an entry
+of the integration gets ready, three times at most, because it can need what only a loaded entry has.
+Three mistakes last until Home Assistant is restarted, and the message says so: the file cannot be
+imported, it has no such function, or an `async` function did not return in time.
 
 **What goes wrong** is one entry in `widgetErrors` and one warning in the log, each with the name of
 the integration. The warning comes once, and not again at each reload. Nobody else is affected.
@@ -1416,6 +1420,10 @@ that hangs has its own entry, and the others load. Within this time a package wi
 converts what is stored, so that a migration that hangs does not do it in the event loop. What is not
 done then is given up, and is not begun again as long as it runs. A function that does not return at all
 stops Home Assistant, as any other code in the event loop does.
+
+Studio does not guard against more than that. Packages that hang keep threads of Home Assistant busy
+until the restart, and many of them leave none for others. An error whose text, or a module whose
+`__getattr__`, reads files or waits does this in the event loop.
 
 ### Review of an upload
 
@@ -1536,7 +1544,8 @@ The panel says so before it removes a package that something needs.
 - **Code that hangs in the trial** goes on in its thread until it ends or Home Assistant is
   restarted. The message of `load_failed` says so, and a warning in the log names the package. Nothing
   is installed, and the next reload or installation does not wait for it. A removal looks in the same
-  way what would break, also with `force`. If that hangs, nothing is removed.
+  way what would break, also with `force`. If that hangs, nothing is removed. If integrations came or
+  went meanwhile, it reloads the packages and looks again, three times at most.
 
 | Error code | When | Details |
 |---|---|---|
@@ -1544,12 +1553,12 @@ The panel says so before it removes a package that something needs.
 | `changed_upload` | `data` is not the file with this `digest` | |
 | `changed_installed` | What is in the place of the package is not what the review saw. Review again | |
 | `is_checkout` | The installed folder itself has a `.git`. `force` and `accept_broken` do not change this | |
-| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader. For a removal: a migration of the Inklet that would take over did not finish. Nothing was removed. Disabling the integration helps | Only for such a removal: `integration`, its name |
+| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader. For a removal: a migration of the Inklet that would take over did not finish. Nothing was removed. Disabling the integration helps. Without `integration`, the check took too long or the integrations changed each time | Only for such a removal: `integration`, its name |
 | `dashboards_would_break` | See step 4. Also when only templates or other Inklets are concerned | `dashboards`, `templates` and `widgets`, each a list of `id` and `name`. `dashboards` and `templates` hold those that cannot be used, and those that lose an Inklet in `widgets`. Without those that are broken already |
 | `write_failed` | The disk is full, a right is missing, or `installing/` and `widgets/` are on different disks. What was installed is still in its place, or comes back at the next start, installation or removal | |
 | `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too. If an integration brings the Inklet as well: its name as `integration`, and `takesOver`, which is `false` if its Inklet did not load |
 | `not_found` | There is no such package of the user. A folder without a `widget.yml` is none | |
-| `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder`, `path` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
+| `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder`, `path` and `seconds` if a package hangs, only `seconds` if none was read in time. `folder` and `reason` if only this one did not load. Otherwise nothing |
 
 The details are in `translation_placeholders` of the error. The message is English.
 

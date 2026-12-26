@@ -87,14 +87,16 @@ const notReloaded = (
   error: unknown
 ): PackageResult => {
   const values = detailsOf(error);
-  const folder = values.get("folder") ?? "";
+  const folder = values.get("folder");
   const seconds = values.get("seconds");
   const result: PackageResult = { type: "warning", text, name, details: [] };
   if (seconds !== undefined) {
-    return {
-      ...result,
-      details: [texts().hangs(folder, seconds, pathOf(folder))],
-    };
+    const { hangs, tooBusy } = texts();
+    const detail =
+      folder === undefined
+        ? tooBusy(seconds)
+        : hangs(folder, seconds, pathOf(folder));
+    return { ...result, details: [detail] };
   }
   const reason = values.get("reason");
   return reason === undefined
