@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import shared from "../../tests/fixtures/scaled_groups.json";
 import { scaleChildren } from "./scale";
 import {
   circleItem,
@@ -9,6 +10,7 @@ import {
   textItem,
   widgetItem,
 } from "./test-support";
+import { allItems, isAutomatic } from "./tree";
 import type { ContainerItem, StudioItem } from "./types";
 
 const display = { width: 800, height: 480 };
@@ -201,5 +203,29 @@ describe("scaleChildren", () => {
       x_size: 40,
       x_offset: 8,
     });
+  });
+});
+
+describe("the shared cases of a group that gets smaller", () => {
+  /** The numbers of an element, as the fixture names them. */
+  const numbersOf = (item: StudioItem): Record<string, unknown> => {
+    if (item.kind === "primitive") return { ...item.primitive };
+    if (item.kind === "widget") return { ...item.frame, ...item.layout };
+    return { ...item };
+  };
+
+  it.each(shared)("$case", ({ factor, display: smaller, group, scaled }) => {
+    const copy = structuredClone(group) as unknown as ContainerItem;
+
+    if (!isAutomatic(copy)) {
+      scaleChildren(copy, factor, factor, primitiveDefinitions, smaller);
+    }
+
+    const expected = Object.entries(scaled).filter(([id]) => id !== copy.id);
+    for (const [id, numbers] of expected) {
+      const item = allItems([copy]).find((candidate) => candidate.id === id);
+      if (!item) throw new Error(`${id} is missing`);
+      expect(numbersOf(item), id).toMatchObject(numbers);
+    }
   });
 });

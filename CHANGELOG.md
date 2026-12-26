@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Use a group in another dashboard, or give it to somebody else. "Export as file" in the context menu
+  of a group or a container saves it as a file, and "Insert from file…" in the Library puts it in an
+  Advanced dashboard. As in an import, Studio first tells what is missing, which web addresses it
+  uses and which entities and colors to replace. A group made for a larger display is made smaller to
+  fit. One undo removes it.
 - Use the whole editor on a phone, on a tablet and beside an open Home Assistant sidebar. When there
   is little room, the picture has the full width, and a bar at the bottom opens Add, Elements and
   Properties, in Basic Layout, Widgets and Properties. Before, the properties could not be opened

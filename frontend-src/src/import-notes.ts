@@ -1,7 +1,7 @@
-/** What the user has to know before a dashboard file is imported, in words. */
+/** What the user has to know before a file is imported, in words. */
 
 import { strings } from "./strings";
-import type { ImportReport, Note } from "./types";
+import type { FileReview, ImportReport, Note } from "./types";
 
 /** The notes of a report, in the order the dialog shows them. */
 export const importNotes = (report: ImportReport): Note[] => {
@@ -20,3 +20,11 @@ export const importNotes = (report: ImportReport): Note[] => {
 /** Whether the user has to see the report; without anything in it the import just goes on. */
 export const hasSomethingToTell = (report: ImportReport): boolean =>
   importNotes(report).length > 0 || report.webAddresses.length > 0;
+
+type GroupReport = Pick<FileReview, "report" | "colorsToMap" | "adjusted">;
+
+/** Whether there is something to know or to choose about a group, besides its entities. */
+export const hasGroupReport = (review: GroupReport): boolean =>
+  hasSomethingToTell(review.report) ||
+  review.colorsToMap.length > 0 ||
+  review.adjusted;

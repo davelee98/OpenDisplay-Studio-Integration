@@ -10,7 +10,11 @@ import {
   type EntityChoices,
 } from "./entity-questions";
 import { emit, type OdsEvent } from "./events";
-import { hasSomethingToTell, importNotes } from "./import-notes";
+import {
+  hasGroupReport,
+  hasSomethingToTell,
+  importNotes,
+} from "./import-notes";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -30,7 +34,8 @@ import "./ods-note";
 type Step = "report" | "entities";
 
 /**
- * The dialog that confirms an import, of a new dashboard or into the open one. It says what
+ * The dialog that confirms an import: of a new dashboard, or of a dashboard or a group into the
+ * open one. It says what
  * is replaced and what the user has to know first. When the file uses colors the dashboard's
  * palette does not have, it lists each of them with a picker for the color of the palette it
  * becomes. Each web address the file would load can be left out. After that comes a second step
@@ -82,6 +87,8 @@ export class OdsImportDialog extends LitElement {
   @property({ type: Boolean }) public reviewsYaml = false;
   /** It asks for the sources of a new dashboard that begins with a starter. */
   @property({ type: Boolean }) public forStarter = false;
+  /** It asks about a group that is added to the open dashboard. */
+  @property({ type: Boolean }) public forGroup = false;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   @property({ type: Boolean }) public adjusted = false;
   /** The display of the open dashboard; a new one brings its own and maps no colors. */
@@ -118,8 +125,12 @@ export class OdsImportDialog extends LitElement {
     }
   }
 
-  /** Whether the first step has something in it; an import into an open one always asks. */
+  /** Whether the first step has something in it; one that replaces a dashboard always asks. */
   private get hasReport(): boolean {
+    if (this.forGroup && this.report) {
+      const { report, colors: colorsToMap, adjusted } = this;
+      return hasGroupReport({ report, colorsToMap, adjusted });
+    }
     return (
       this.display !== undefined ||
       (this.report !== undefined && hasSomethingToTell(this.report))
@@ -244,8 +255,11 @@ export class OdsImportDialog extends LitElement {
 
   private renderAdjusted(): TemplateResult | typeof nothing {
     if (!this.adjusted) return nothing;
+    const { adjusted } = this.forGroup
+      ? strings.groupFile
+      : strings.importDialog;
     return html`
-      <ha-alert alert-type="info">${strings.importDialog.adjusted}</ha-alert>
+      <ha-alert alert-type="info">${adjusted}</ha-alert>
     `;
   }
 
@@ -319,6 +333,7 @@ export class OdsImportDialog extends LitElement {
   private get confirmLabel(): string {
     if (this.reviewsYaml) return strings.common.apply;
     if (this.forStarter) return strings.newDashboard.create;
+    if (this.forGroup) return strings.groupFile.confirm;
     return strings.importDialog.confirm;
   }
 
@@ -326,6 +341,7 @@ export class OdsImportDialog extends LitElement {
   private get eyebrow(): string {
     if (this.reviewsYaml) return strings.yaml.title;
     if (this.forStarter) return strings.newDashboard.title;
+    if (this.forGroup) return strings.groupFile.eyebrow;
     return strings.importDialog.eyebrow;
   }
 
@@ -333,7 +349,9 @@ export class OdsImportDialog extends LitElement {
     const { heading, entities } = strings.importDialog;
     if (this.reviewsYaml) return strings.yaml.reviewTitle;
     if (this.forStarter) return strings.starters.chooseSources;
-    if (this.step === "report") return heading;
+    if (this.step === "report") {
+      return this.forGroup ? strings.groupFile.heading : heading;
+    }
     return this.offersEntities ? entities.heading : entities.nothingToChoose;
   }
 

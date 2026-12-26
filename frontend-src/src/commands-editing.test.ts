@@ -39,6 +39,8 @@ const actions = (): CommandActions => ({
   nudge: vi.fn(),
   showShortcuts: vi.fn(),
   convertWidget: vi.fn(),
+  exportGroup: vi.fn(),
+  insertGroup: vi.fn(),
 });
 
 const key = (
@@ -279,6 +281,38 @@ describe("menus", () => {
   it("know which strings are command ids", () => {
     expect(isCommandId("copy")).toBe(true);
     expect(isCommandId("nothing")).toBe(false);
+  });
+});
+
+describe("a group as a file", () => {
+  const block = containerItem("block", [], { grouped: true });
+  const context: CommandContext = { ...idle, item: block, targets: [block] };
+  const offered = (menu: typeof CANVAS_MENU, about: CommandContext) =>
+    menuEntries(menu, about, false).find(({ id }) => id === "export-group");
+
+  it.each([
+    { place: "canvas", menu: CANVAS_MENU },
+    { place: "list of elements", menu: TREE_MENU },
+  ])("is in the menu of a group on the $place", ({ menu }) => {
+    const isInMenu = (about: CommandContext): boolean =>
+      offered(menu, about) !== undefined;
+    const panel = containerItem("panel", []);
+    const circle = circleItem();
+
+    expect(isInMenu(context)).toBe(true);
+    expect(isInMenu({ ...idle, item: panel, targets: [panel] })).toBe(true);
+    expect(isInMenu({ ...idle, item: circle, targets: [circle] })).toBe(false);
+    expect(isInMenu({ ...context, targets: [block, panel] })).toBe(false);
+    expect(isInMenu({ ...context, basic: true })).toBe(false);
+  });
+
+  it("is exported by its id and inserted without one", () => {
+    const effects = actions();
+    commandById("export-group").run(context, effects);
+    commandById("insert-group").run(idle, effects);
+
+    expect(effects.exportGroup).toHaveBeenCalledWith("block");
+    expect(effects.insertGroup).toHaveBeenCalledOnce();
   });
 });
 

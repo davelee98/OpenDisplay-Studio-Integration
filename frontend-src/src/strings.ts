@@ -49,6 +49,8 @@ export const strings = {
     enterGroup: "Enter group",
     exitGroup: "Exit group",
     convertWidget: "Convert to elements…",
+    exportGroup: "Export as file",
+    insertGroup: "Insert from file…",
     deselect: "Deselect",
     copy: "Copy",
     cut: "Cut",
@@ -104,13 +106,16 @@ export const strings = {
   app: {
     exportFailed: "Could not export the dashboard",
     importFailed: "Could not read the file",
+    notADashboardFile: "This is not a dashboard file",
+    fileTooNew:
+      "The file was made by a newer version of Studio. Update Studio, then try again.",
     fileTooLarge: (size: string): string =>
-      `The file is too large. A dashboard file can be at most ${size}.`,
+      `The file is too large. It can be at most ${size}.`,
     contentTooLarge: (size: string): string =>
-      `The file holds too much. The dashboard in it can be at most ${size}.`,
+      `The file holds too much. It can hold at most ${size}.`,
     invalidFallbackSize: (name: string) =>
       `${name}.widget.fallbackSize: width and height must be whole numbers from 1 to 4096`,
-    fileTooDeep: "The file is nested too deeply to be a dashboard",
+    fileTooDeep: "The file is nested too deeply to be read",
     notAJsonFile: "The file is not a JSON file",
     notAYamlFile: "The file is not a YAML file",
     numberNotFinite:
@@ -995,6 +1000,8 @@ export const strings = {
     containers: "Containers",
     container: "Container",
     containerHint: "Holds other elements and moves them together.",
+    insertFileHint:
+      "Adds a group or a container that was exported from a dashboard.",
     noWidgets: "No matching widgets",
     reloadWidgets: "Reload widgets",
     userWidget: "user",
@@ -1060,6 +1067,35 @@ export const strings = {
     pasteFailed: "The elements could not be pasted",
     collapseRow: (name: string): string => `Collapse ${name}`,
     expandRow: (name: string): string => `Expand ${name}`,
+  },
+
+  /** A group or a container as a file, and that file in another dashboard. */
+  groupFile: {
+    eyebrow: "Insert from file",
+    heading: "Insert a group",
+    confirm: "Insert",
+    adjusted:
+      "The group was made for a larger display. It was made smaller or moved so that it fits this one.",
+    stopped:
+      "The group was not inserted, because you went on with something else. " +
+      "You can choose the file again.",
+    exportFailed: (name: string): string => `“${name}” could not be exported`,
+    placeUnknown: (name: string): string =>
+      `“${name}” was not exported, because Studio could not find out how its container ` +
+      "arranges it. Try again in a moment.",
+    isDashboard:
+      "This file holds a whole dashboard, not a group. " +
+      "Use “Import” at the top of the dashboard or in the list of dashboards.",
+    isGroup:
+      "This file holds a group, not a whole dashboard. Open an Advanced dashboard and use " +
+      "“Insert from file…” in the library.",
+    notAGroupFile: "This is not the file of a group",
+    tooManyElements: (limit: number): string =>
+      `The group has too many elements. A dashboard can have at most ${limit}.`,
+    tooDeep: (limit: number): string =>
+      `The group has too many containers inside each other. At most ${limit} are possible.`,
+    invalid: (reason: string): string =>
+      `The group in this file cannot be used: ${reason}`,
   },
 
   conversion: {
@@ -1709,7 +1745,7 @@ export const strings = {
         "Check these widgets yourself after the import. They use something else of a home, " +
         `such as a device or an area, and keep what the file has: ${names}`,
       tooMany:
-        "There are too many entities or templates to ask you about each. The dashboard is imported with the entities of the file. Check it yourself after the import.",
+        "There are too many entities or templates to ask you about each. What is in the file keeps its entities. Check it yourself after the import.",
       notInstalled: (names: string): string =>
         "These widgets are not installed, so Studio cannot tell which entities they use. " +
         `They keep what the file has: ${names}`,

@@ -32,6 +32,7 @@ describe("exportFileName", () => {
   it("falls back to a name when nothing is left", () => {
     expect(exportFileName("", "json")).toBe("dashboard.json");
     expect(exportFileName("???", "json")).toBe("dashboard.json");
+    expect(exportFileName("???", "json", "group")).toBe("group.json");
   });
 });
 
@@ -99,6 +100,25 @@ describe("importFailure", () => {
     expect(failure("grid_lost")).toBe(app.fileLostGrid);
     expect(failure("invalid_dashboard")).toBe("from the backend");
     expect(importFailure({})).toBe(app.importFailed);
+  });
+});
+
+describe("importFailure for the file of a group", () => {
+  const { app, groupFile } = strings;
+  const failure = (code: string) =>
+    importFailure({ code, message: "from the backend" });
+
+  it.each([
+    ["not_a_dashboard_file", app.notADashboardFile],
+    ["file_too_new", app.fileTooNew],
+    ["file_is_group", groupFile.isGroup],
+    ["file_is_dashboard", groupFile.isDashboard],
+    ["not_a_group_file", groupFile.notAGroupFile],
+    ["too_many_elements", groupFile.tooManyElements(256)],
+    ["nested_too_deep", groupFile.tooDeep(8)],
+    ["invalid_group", groupFile.invalid("from the backend")],
+  ])("explains %s", (code, text) => {
+    expect(failure(code)).toBe(text);
   });
 });
 
@@ -275,5 +295,21 @@ describe("an Inklet's saved fallback size", () => {
     await expect(
       readDashboardFile(file({ width: 1, height: 4096 }))
     ).resolves.toBeDefined();
+  });
+});
+
+describe("readDashboardFile with the file of a group", () => {
+  it("checks the size of a widget in it as in a dashboard", async () => {
+    const widget = { type: "clock", fallbackSize: { width: 0, height: 20 } };
+    const group = {
+      kind: "container",
+      name: "Block",
+      children: [{ kind: "widget", name: "Clock", widget }],
+    };
+    const file = new Blob([JSON.stringify({ group })]);
+
+    await expect(readDashboardFile(file)).rejects.toThrow(
+      "Clock.widget.fallbackSize"
+    );
   });
 });

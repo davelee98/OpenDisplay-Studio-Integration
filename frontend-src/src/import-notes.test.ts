@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { hasSomethingToTell, importNotes } from "./import-notes";
+import {
+  hasGroupReport,
+  hasSomethingToTell,
+  importNotes,
+} from "./import-notes";
 import { strings } from "./strings";
 
 const NOTHING = {
@@ -52,5 +56,19 @@ describe("hasSomethingToTell", () => {
         webAddresses: [address],
       })
     ).toBe(true);
+  });
+});
+
+describe("hasGroupReport", () => {
+  const plain = { report: NOTHING, colorsToMap: [], adjusted: false };
+
+  it("is about the report, the colors and the size", () => {
+    const missing = { ...NOTHING, missingFonts: ["Own.ttf"] };
+    const color = { source: "red", suggestion: "black" };
+
+    expect(hasGroupReport(plain)).toBe(false);
+    expect(hasGroupReport({ ...plain, report: missing })).toBe(true);
+    expect(hasGroupReport({ ...plain, colorsToMap: [color] })).toBe(true);
+    expect(hasGroupReport({ ...plain, adjusted: true })).toBe(true);
   });
 });

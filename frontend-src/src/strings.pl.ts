@@ -42,6 +42,8 @@ export const polish: StringsOverride = {
     enterGroup: "Wejdź do grupy",
     exitGroup: "Wyjdź z grupy",
     convertWidget: "Zamień na elementy…",
+    exportGroup: "Eksportuj jako plik",
+    insertGroup: "Wstaw z pliku…",
     deselect: "Odznacz",
     copy: "Kopiuj",
     cut: "Wytnij",
@@ -108,13 +110,16 @@ export const polish: StringsOverride = {
       "To usuwa kontener i wszystko, co w nim jest. Możesz to cofnąć przyciskiem Cofnij.",
     exportFailed: "Nie udało się wyeksportować dashboardu",
     importFailed: "Nie udało się odczytać pliku",
+    notADashboardFile: "To nie jest plik dashboardu",
+    fileTooNew:
+      "Plik pochodzi z nowszej wersji Studio. Zaktualizuj Studio i spróbuj ponownie.",
     fileTooLarge: (size: string): string =>
-      `Plik jest za duży. Plik dashboardu może mieć najwyżej ${size}.`,
+      `Plik jest za duży. Może mieć najwyżej ${size}.`,
     contentTooLarge: (size: string): string =>
-      `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${size}.`,
+      `Plik zawiera za dużo danych. Zawartość może mieć najwyżej ${size}.`,
     invalidFallbackSize: (name: string) =>
       `${name}.widget.fallbackSize: szerokość i wysokość to liczby całkowite od 1 do 4096`,
-    fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
+    fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony",
     notAJsonFile: "To nie jest plik JSON",
     notAYamlFile: "To nie jest plik YAML",
     numberNotFinite:
@@ -969,6 +974,7 @@ export const polish: StringsOverride = {
     searchPlaceholder: "Szukaj elementów…",
     widgets: "Widżety",
     primitives: "Prymitywy",
+    insertFileHint: "Dodaje grupę lub kontener wyeksportowany z dashboardu.",
     noWidgets: "Brak pasujących widżetów",
     reloadWidgets: "Przeładuj widżety",
     userWidget: "własny",
@@ -1021,6 +1027,35 @@ export const polish: StringsOverride = {
     widget: "Widżet",
     reorderTitle: "Zmień kolejność warstwy",
     reorder: (name: string): string => `Zmień kolejność: ${name}`,
+  },
+
+  groupFile: {
+    eyebrow: "Wstaw z pliku",
+    heading: "Wstaw grupę",
+    confirm: "Wstaw",
+    adjusted:
+      "Grupa powstała dla większego wyświetlacza. Została zmniejszona lub przesunięta, aby zmieścić się na tym.",
+    stopped:
+      "Grupa nie została wstawiona, ponieważ w międzyczasie zajęto się czymś innym. " +
+      "Możesz wybrać plik ponownie.",
+    exportFailed: (name: string): string =>
+      `Nie udało się wyeksportować „${name}”`,
+    placeUnknown: (name: string): string =>
+      `Nie wyeksportowano „${name}”, ponieważ Studio nie mogło ustalić położenia w kontenerze. ` +
+      "Spróbuj ponownie za chwilę.",
+    isDashboard:
+      "Ten plik zawiera cały dashboard, a nie grupę. " +
+      "Użyj „Importuj” na górze dashboardu albo na liście dashboardów.",
+    isGroup:
+      "Ten plik zawiera grupę, a nie cały dashboard. Otwórz dashboard zaawansowany i użyj " +
+      "„Wstaw z pliku…” w bibliotece.",
+    notAGroupFile: "To nie jest plik grupy",
+    tooManyElements: (limit: number): string =>
+      `Grupa ma za dużo elementów. Dashboard może mieć ich najwyżej ${limit}.`,
+    tooDeep: (limit: number): string =>
+      `Grupa ma za dużo kontenerów jeden w drugim. Można mieć ich najwyżej ${limit}.`,
+    invalid: (reason: string): string =>
+      `Nie można użyć grupy z tego pliku: ${reason}`,
   },
 
   conversion: {
@@ -1677,7 +1712,7 @@ export const polish: StringsOverride = {
         "Sprawdź te widżety po imporcie. Używają czegoś innego z domu, " +
         `na przykład urządzenia lub obszaru, i zachowają to, co jest w pliku: ${names}`,
       tooMany:
-        "Encji lub szablonów jest za dużo, żeby pytać o każdy z nich. Dashboard zostanie zaimportowany z encjami z pliku. Sprawdź go po imporcie.",
+        "Encji lub szablonów jest za dużo, żeby pytać o każdy z nich. Zawartość pliku zachowa swoje encje. Sprawdź ją po imporcie.",
       notInstalled: (names: string): string =>
         "Te widżety nie są zainstalowane, więc Studio nie wie, jakich encji używają. " +
         `Zachowają to, co jest w pliku: ${names}`,

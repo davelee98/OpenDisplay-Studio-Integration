@@ -74,7 +74,7 @@ const containerOf = (
 };
 
 /** How many levels of containers an element has, itself included. */
-const levelsOf = (item: StudioItem): number =>
+export const levelsOf = (item: StudioItem): number =>
   isContainer(item) ? 1 + Math.max(0, ...item.children.map(levelsOf)) : 0;
 
 /** Whether elements would be nested too deep in a container, or at the top level. */
