@@ -125,7 +125,7 @@ describe("the changes of a schedule", () => {
     commands[0].fail({ code: 3, message: "Connection lost" });
 
     expect(await sending).toContain("under Displays");
-    expect(changes.failureOf("hall")).toContain("This card shows");
+    expect(changes.failureOf("hall")).toContain("shows here");
     changes.noteDisplays([DISPLAY]);
     expect(changes.failureOf("hall")).not.toBe("");
     changes.noteDisplays([

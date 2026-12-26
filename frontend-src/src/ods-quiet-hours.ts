@@ -52,9 +52,14 @@ export class OdsQuietHours extends LitElement {
     };
   }
 
+  private setSame(isSame: boolean): void {
+    this.isSame = isSame;
+    emit(this, "unsaved-input", { part: "quietHours", isUnsaved: isSame });
+  }
+
   private onSwitch(event: OdsEvent<"primitive-field-change">): void {
     event.stopPropagation();
-    this.isSame = false;
+    this.setSame(false);
     const hours = event.detail.value ? FIRST_HOURS : null;
     emit(this, "quiet-hours-change", { hours });
   }
@@ -65,7 +70,7 @@ export class OdsQuietHours extends LitElement {
     const time = inputValue(event);
     if (!hours || time === hours[end]) return;
     const next = { ...hours, [end]: time };
-    this.isSame = next.from === next.to;
+    this.setSame(next.from === next.to);
     if (time !== "" && !this.isSame) {
       emit(this, "quiet-hours-change", { hours: next });
     }

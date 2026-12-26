@@ -111,9 +111,30 @@ describe("a change without an answer", () => {
         display,
         asked === "resume"
           ? { type: "resume" }
-          : { type: "pause", minutes: asked as number | null }
+          : { type: "pause", minutes: asked as number | null, replaces: null }
       )
     ).toBe(isStored);
+  });
+
+  it("is not taken for the pause that it was to replace", () => {
+    const later: Pause = { until: "2027-01-01T21:30:00Z" };
+    const aWeek = {
+      type: "pause",
+      minutes: 10_080,
+      replaces: withEnd,
+    } as const;
+
+    expect(isChangedAs(displayWith({ pause: { ...withEnd } }), aWeek)).toBe(
+      false
+    );
+    expect(isChangedAs(displayWith({ pause: later }), aWeek)).toBe(true);
+    const noEnd = {
+      type: "pause",
+      minutes: null,
+      replaces: withoutEnd,
+    } as const;
+    // Nothing tells them apart, and nothing has to.
+    expect(isChangedAs(displayWith({ pause: withoutEnd }), noEnd)).toBe(true);
   });
 });
 

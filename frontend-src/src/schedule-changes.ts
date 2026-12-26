@@ -60,7 +60,7 @@ export class ScheduleChanges {
   public failureOf(deviceId: string): string {
     const failure = this.failures.get(deviceId);
     if (!failure) return "";
-    return failure.isUnsure ? strings.displays.noAnswerOnCard : failure.text;
+    return failure.isUnsure ? strings.displays.noAnswerHere : failure.text;
   }
 
   /** The backend told how the displays are. A change that nobody answered may be stored. */

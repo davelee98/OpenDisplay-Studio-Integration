@@ -253,6 +253,17 @@ export const strings = {
   displays: {
     none: "Studio found no display. Add yours in Home Assistant, where displays nearby show up by themselves. It appears here as soon as Home Assistant has reached it once.",
     openIntegrations: "Open integrations",
+    /** From one display to the list. */
+    back: "All displays",
+    /** Asked before input that is not saved goes away. */
+    leave: (display: string): string =>
+      `Something that you changed for ${display} is not saved. Leave without it?`,
+    gone: (display: string): string =>
+      `${display} is no longer in Home Assistant.`,
+    goneUnsaved: (display: string): string =>
+      `${display} is no longer in Home Assistant. What you had not saved for it is lost.`,
+    lost: (display: string): string =>
+      `What you had not saved for ${display} is lost.`,
     loading: "Loading the displays…",
     loadFailed:
       "Home Assistant does not tell Studio about the displays right now. Studio asks again by itself.",
@@ -262,6 +273,8 @@ export const strings = {
       "Studio cannot read its file with the pauses of the displays, so none is paused, and none can be paused or resumed. The file is left as it is. Restore opendisplay_studio.pauses from a backup and restart Home Assistant.",
     damaged:
       "The stored settings of this display cannot be used, so Studio does not keep it up to date. Choose them again.",
+    /** In the list. The display itself says which ones and what to do. */
+    damagedInList: "Some settings cannot be used",
     unreachable: "Not reachable now",
     power: {
       battery: "Battery",
@@ -274,6 +287,9 @@ export const strings = {
       until: (time: string): string => `Paused until ${time}`,
       untilResumed: "Paused until you resume",
       resume: "Resume",
+      change: "Change",
+      changePause: "Change the pause",
+      fromNow: "The time counts from now.",
       effect:
         "The display keeps what it shows. You can still send to it by hand.",
       mayArrive: "A picture that is already on its way may still arrive.",
@@ -295,6 +311,7 @@ export const strings = {
     },
     dashboard: "Usual dashboard",
     choose: "Choose a dashboard",
+    noUsual: "No usual dashboard",
     noneFits:
       "No dashboard fits this display yet. Make one for it, set it to Ready and save it.",
     sizeUnknown:
@@ -431,6 +448,15 @@ export const strings = {
         "The picture is no longer there. Studio keeps only the latest ones.",
       restarted:
         "The picture is no longer there. Studio keeps pictures only until Home Assistant restarts.",
+      /** Below the last sends, once for all of them. */
+      older: {
+        noRoom:
+          "Older pictures are no longer there. Studio keeps only the latest ones.",
+        restarted:
+          "Older pictures are no longer there. Studio keeps pictures only until Home Assistant restarts.",
+        noRoomOrRestarted:
+          "Older pictures are no longer there. Studio keeps only the latest ones, and only until Home Assistant restarts.",
+      },
       changed:
         "This send was tried again meanwhile and has a newer picture now. Look at it before you send it.",
       /** In the page, once the dialog is closed. */
@@ -442,7 +468,7 @@ export const strings = {
         "No answer came, so Studio does not know whether the picture was sent. The last sends show it once Home Assistant is back.",
       failed: "The picture could not be sent.",
     },
-    /** The list of the last sends in the card. */
+    /** The list of the last sends of a display. */
     sends: {
       title: "Last sends",
       loading: "Loading the last sends…",
@@ -518,8 +544,8 @@ export const strings = {
     changeFailed: "Could not change the settings of the display",
     noAnswer:
       "No answer came, so Studio does not know whether this was saved. Once Home Assistant is back, what is stored shows in the settings, under Displays.",
-    noAnswerOnCard:
-      "No answer came, so Studio does not know whether this was saved. This card shows what is stored once Home Assistant is back.",
+    noAnswerHere:
+      "No answer came, so Studio does not know whether this was saved. What is stored shows here once Home Assistant is back.",
     about: (display: string, text: string): string =>
       `Settings of ${display}: ${text}`,
     /** After a send from the editor. */
@@ -1030,7 +1056,7 @@ export const strings = {
   inspector: {
     batteryMark: (display: string): string =>
       `The battery of ${display || "the display"} is low. Studio adds the mark at the top right. ` +
-      "You can turn it off in the settings, under Displays: open More on its card.",
+      "You can turn it off in the settings, under Displays: open the display and then More.",
     advanced: "Advanced",
     reset: "reset",
     resetTitle: (section: string): string => `Reset ${section} to the defaults`,

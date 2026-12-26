@@ -12,7 +12,7 @@ export class BatteryMarkSaves extends DisplaySaves<boolean> {
         store: api.setDisplayBatteryMark,
         isStored: ({ battery }, shown) => battery?.isMarkShown === shown,
         failureText: scheduleFailure,
-        noAnswerOnCard: () => strings.displays.noAnswerOnCard,
+        noAnswerHere: () => strings.displays.noAnswerHere,
         // An old error would contradict a mark that was changed elsewhere.
         told: ({ battery }) => String(battery?.isMarkShown),
       },

@@ -252,6 +252,18 @@ export const polish: StringsOverride = {
   displays: {
     none: "Studio nie znalazło wyświetlacza. Dodaj swój w Home Assistant, gdzie wyświetlacze w pobliżu pojawiają się same. Będzie tutaj, gdy tylko Home Assistant raz się z nim połączy.",
     openIntegrations: "Otwórz integracje",
+    /** From one display to the list. */
+    back: "Wszystkie wyświetlacze",
+    /** Asked before input that is not saved goes away. */
+    leave: (display: string): string =>
+      `Coś, co zmieniono dla ${display}, nie zostało zapisane. Wyjść mimo to?`,
+    gone: (display: string): string =>
+      `Wyświetlacza ${display} nie ma już w Home Assistant.`,
+    goneUnsaved: (display: string): string =>
+      `Wyświetlacza ${display} nie ma już w Home Assistant. ` +
+      "To, co nie było dla niego zapisane, przepadło.",
+    lost: (display: string): string =>
+      `To, co nie było zapisane dla ${display}, przepadło.`,
     loading: "Wczytywanie wyświetlaczy…",
     loadFailed:
       "Home Assistant nie podaje teraz Studio informacji o wyświetlaczach. Studio zapyta ponownie samo.",
@@ -261,6 +273,8 @@ export const polish: StringsOverride = {
       "Studio nie może odczytać swojego pliku ze wstrzymanymi wyświetlaczami. Dlatego żaden nie jest wstrzymany i żadnego nie można wstrzymać ani wznowić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.pauses z kopii zapasowej i uruchom ponownie Home Assistant.",
     damaged:
       "Zapisanych ustawień tego wyświetlacza nie da się użyć, dlatego Studio go nie aktualizuje. Wybierz je ponownie.",
+    /** In the list. The display itself says which ones and what to do. */
+    damagedInList: "Niektórych ustawień nie można użyć",
     unreachable: "Teraz bez połączenia",
     power: {
       battery: "Bateria",
@@ -273,6 +287,9 @@ export const polish: StringsOverride = {
       until: (time: string): string => `Wstrzymany do ${time}`,
       untilResumed: "Wstrzymany, dopóki nie wznowisz",
       resume: "Wznów",
+      change: "Zmień",
+      changePause: "Zmień wstrzymanie",
+      fromNow: "Czas liczy się od teraz.",
       effect:
         "Wyświetlacz zachowuje to, co pokazuje. Nadal możesz wysyłać na niego ręcznie.",
       mayArrive: "Obraz, który jest już w drodze, może jeszcze dotrzeć.",
@@ -293,6 +310,7 @@ export const polish: StringsOverride = {
     },
     dashboard: "Stały dashboard",
     choose: "Wybierz dashboard",
+    noUsual: "Brak stałego dashboardu",
     noneFits:
       "Żaden dashboard nie pasuje jeszcze do tego wyświetlacza. Utwórz dla niego dashboard, ustaw go jako gotowy i zapisz.",
     sizeUnknown:
@@ -426,6 +444,15 @@ export const polish: StringsOverride = {
       noRoom: "Tego obrazu już nie ma. Studio zachowuje tylko najnowsze.",
       restarted:
         "Tego obrazu już nie ma. Studio zachowuje obrazy tylko do ponownego uruchomienia Home Assistant.",
+      /** Below the last sends, once for all of them. */
+      older: {
+        noRoom:
+          "Starszych obrazów już nie ma. Studio zachowuje tylko najnowsze.",
+        restarted:
+          "Starszych obrazów już nie ma. Studio zachowuje obrazy tylko do ponownego uruchomienia Home Assistant.",
+        noRoomOrRestarted:
+          "Starszych obrazów już nie ma. Studio zachowuje tylko najnowsze i tylko do ponownego uruchomienia Home Assistant.",
+      },
       changed:
         "W międzyczasie ponowiono próbę i jest nowszy obraz. Obejrzyj go, zanim go wyślesz.",
       notSent:
@@ -513,8 +540,8 @@ export const polish: StringsOverride = {
     changeFailed: "Nie udało się zmienić ustawień wyświetlacza",
     noAnswer:
       "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Gdy Home Assistant znów będzie dostępny, zobaczysz to w ustawieniach, w części Wyświetlacze.",
-    noAnswerOnCard:
-      "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Gdy Home Assistant znów będzie dostępny, ta karta pokaże, co jest zapisane.",
+    noAnswerHere:
+      "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Gdy Home Assistant znów będzie dostępny, będzie tu widać, co jest zapisane.",
     about: (display: string, text: string): string =>
       `Ustawienia ${display}: ${text}`,
     offer: {
@@ -991,7 +1018,7 @@ export const polish: StringsOverride = {
   inspector: {
     batteryMark: (display: string): string =>
       `${display ? `Bateria wyświetlacza ${display}` : "Bateria wyświetlacza"} jest słaba. Studio dodaje znacznik w prawym górnym rogu. ` +
-      "Możesz go wyłączyć w ustawieniach, w części Wyświetlacze: otwórz „Więcej” na karcie wyświetlacza.",
+      "Możesz go wyłączyć w ustawieniach, w części Wyświetlacze: otwórz tam wyświetlacz, a potem „Więcej”.",
     background: "Tło",
     backgroundEnabled: "Tło",
     backgroundFill: "Wypełnienie",

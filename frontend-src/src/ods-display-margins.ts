@@ -125,6 +125,9 @@ export class OdsDisplayMargins extends LitElement {
   /** The field that has the focus, with its text, which may be no number yet. */
   @state() private typed?: { edge: Edge; text: string };
 
+  /** What was last told about unsaved input. */
+  private wasUnsaved = false;
+
   @query("input") private firstField?: HTMLElement;
 
   protected willUpdate(changed: PropertyValues<this>): void {
@@ -133,6 +136,14 @@ export class OdsDisplayMargins extends LitElement {
     if (!hasSameMargins(this.draft, margins)) return;
     this.draft = undefined;
     void this.keepFocus();
+  }
+
+  /** While it is stored, nothing is lost: a problem is then told in the page. */
+  protected updated(): void {
+    const isUnsaved = this.draft !== undefined && !this.save.isSaving;
+    if (isUnsaved === this.wasUnsaved) return;
+    this.wasUnsaved = isUnsaved;
+    emit(this, "unsaved-input", { part: "margins", isUnsaved });
   }
 
   /** The button cannot be pressed any more once everything is stored. */
