@@ -512,7 +512,11 @@ bindings:
   it, or else the state itself.
 - An entity that has no value now, or that Home Assistant does not have, shows "—" without a unit.
   A missing one also gives a warning in the editor. An empty state shows only the texts around it.
-- With Color markup, colors written in a state are used, as with a template.
+- By itself a display shows that an entity is `unknown` with its next allowed update. One that is
+  missing or `unavailable` has to be so for 5 minutes first.
+- With Color markup, colors written in a state are used, as with a template. With another palette,
+  a color in `before` or `after` gets its shortest name if the usual one makes the text longer than
+  100 characters. If even that is too long, the colors in both texts stay as they are.
 - Nothing is read for an element that is hidden by hand. One that a template hides does not make a
   picture due and gives no warning.
 - Typing a text, a template and a reset each replace the entity.

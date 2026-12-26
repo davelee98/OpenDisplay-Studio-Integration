@@ -514,18 +514,26 @@ class TestWhatIsHidden:
         assert compiled.warnings == []
         assert compiled.dependencies.entities == set()
 
+    @pytest.mark.parametrize("place", ["display", "container"])
     async def test_the_code_of_one_hidden_by_a_template_has_the_text_of_now(
+        self, draw: Studio, place: str
+    ) -> None:
+        hidden = visible(bound(), "{{ false }}")
+
+        compiled = await draw.compiled(PLACES[place](hidden))
+
+        [element] = code(compiled)
+        assert (element["value"], element["visible"]) == ("21.5 °C", "{{ false }}")
+
+    async def test_the_code_leaves_it_out_in_an_automatic_container(
         self, draw: Studio
     ) -> None:
-        for place in PLACES.values():
-            hidden, typed = [
-                await draw.compiled(place(visible(item, "{{ false }}")))
-                for item in (bound(), literal("21.5 °C"))
-            ]
-            assert hidden.yaml == typed.yaml
+        """A hidden element has no place in a layout, so there is nothing to write."""
+        hidden = visible(bound(), "{{ false }}")
 
-        [element] = code(await draw.compiled([visible(bound(), "{{ false }}")]))
-        assert (element["value"], element["visible"]) == ("21.5 °C", "{{ false }}")
+        compiled = await draw.compiled(PLACES["automatic"](hidden))
+
+        assert code(compiled) == []
 
     async def test_a_template_decides_when_the_entity_counts(
         self, hass: HomeAssistant, draw: Studio
@@ -813,6 +821,50 @@ class TestImport:
         value = changed["bindings"]["value"]
         assert (value["before"], value["after"]) == wanted
         assert changed["primitive"]["value"] == "[blue]Old[/blue]"
+
+    @pytest.mark.parametrize(
+        ("before", "after", "target", "wanted"),
+        [
+            # The longer name fits exactly.
+            ("x" * 93 + "[red]", "[/red]", "black", ("x" * 93 + "[black]", "[/black]")),
+            ("x" * 95 + "[red]", "[/red]", "black", ("x" * 95 + "[b]", "[/b]")),
+            ("[red]", "[/red]" + "x" * 94, "white", ("[w]", "[/w]" + "x" * 94)),
+            ("x" * 95 + "[red]", "[/red]", "#555555", None),
+            ("x" * 97 + "[r]", "[/r]", "black", ("x" * 97 + "[b]", "[/b]")),
+            # No name of blue is as short, so the color stays as it is written.
+            ("x" * 97 + "[r]", "[/r]", "blue", None),
+        ],
+    )
+    def test_a_color_with_a_longer_name_never_makes_a_part_too_long(
+        self, before: str, after: str, target: str, wanted: tuple[str, str] | None
+    ) -> None:
+        item = bound(text(parse_colors=True), before=before, after=after)
+        items = checked([item])["items"]
+
+        changed = recolored(
+            items, {"red": target}, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES
+        )
+
+        [stored_item] = checked(changed)["items"]
+        value = stored_item["bindings"]["value"]
+        assert (value["before"], value["after"]) == (wanted or (before, after))
+
+    async def test_a_display_without_the_color_takes_a_long_text(
+        self, call: Call
+    ) -> None:
+        parts = {"before": "x" * 95 + "[red]", "after": "[/red]"}
+        design_here = checked([bound(text(parse_colors=True), **parts)])
+
+        response = await call(
+            "change_display",
+            dashboard=design_here,
+            display=design_here["display"],
+            colorMap={"red": "black"},
+        )
+
+        assert response["success"], response
+        [item] = response["result"]["content"]["items"]
+        assert item["bindings"]["value"]["before"] == "x" * 95 + "[b]"
 
     def test_brackets_that_are_shown_are_no_colors(self) -> None:
         items = checked([bound(before="[red]", after="[/red]")])["items"]

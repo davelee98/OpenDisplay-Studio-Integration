@@ -483,7 +483,8 @@ none of Studio. The others, such as "Last seen", battery, chip temperature and t
 at the next refresh. This is a list of what counts, so that a new entity is safe. Studio cannot know
 what other entities follow: a template sensor or another integration that shows the battery, "Last
 seen" or "Last update" can make the display due after each send, at the pace of the shortest
-interval. An entity that is `unavailable` counts after five minutes.
+interval. An entity that is missing or `unavailable` counts after five minutes, one that is `unknown`
+at once.
 
 A refresh that has not ended after 15 minutes counts as a failure. The longer and longer waits after
 failures leave the turns to the other displays when one display hangs each time. A picture for a

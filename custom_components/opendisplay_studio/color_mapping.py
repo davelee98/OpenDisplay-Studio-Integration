@@ -17,10 +17,15 @@ from typing import Any, Final, TypeGuard
 from odl_renderer.colors import (  # type: ignore[import-untyped]
     ACCENT_ALIASES,
     COLOR_TOKEN_PATTERN,
+    NAMED_COLORS,
     ColorResolver,
 )
 
-from custom_components.opendisplay_studio.bindings import BINDINGS, Binding
+from custom_components.opendisplay_studio.bindings import (
+    BINDINGS,
+    MAX_PART_LENGTH,
+    Binding,
+)
 from custom_components.opendisplay_studio.palette import HEX_BY_COLOR, PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
@@ -118,15 +123,37 @@ def _recolored_markup(text: str, recolor: Recolor) -> str:
     return _MARKUP.sub(replaced, text)
 
 
+def _shortest_name(color: str) -> str:
+    """Return the shortest name in the markup of a text for a color of a palette."""
+    if color in EVERY_PALETTE:
+        return color
+    code = HEX_BY_COLOR.get(color, color)
+    names = (*NAMED_COLORS, f"#{code[1:7:2]}")
+    return min(
+        [color, *(name for name in names if _markup_color(name) == color)], key=len
+    )
+
+
 def _recolor_around_value(binding: Binding, recolor: Recolor) -> None:
     """
     Recolor the markup of the texts before and after the value of an entity.
 
     A color can begin in one and end in the other. A NUL character stands for the value;
-    neither text can have one.
+    neither text can have one. Another color can have a longer name. Where that makes a
+    text too long to be stored, the shortest name is written, and if that is too long as
+    well, the colors stay as they are.
     """
-    text = _recolored_markup(f"{binding['before']}\0{binding['after']}", recolor)
-    binding["before"], binding["after"] = text.split("\0")
+
+    def shortly(color: str) -> str:
+        target = recolor(color)
+        return color if target == color else _shortest_name(target)
+
+    text = f"{binding['before']}\0{binding['after']}"
+    for change in (recolor, shortly):
+        parts = _recolored_markup(text, change).split("\0")
+        if all(len(part) <= MAX_PART_LENGTH for part in parts):
+            binding["before"], binding["after"] = parts
+            return
 
 
 def _walk_text(item: dict[str, Any], recolor: Recolor) -> None:
