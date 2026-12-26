@@ -23,7 +23,7 @@ from .dashboards import (
     validate_dashboard,
 )
 from .delivery import PictureTraits, RenderedDashboard, async_render_dashboard
-from .devices import list_display_devices, list_unavailable_displays
+from .devices import is_damaged, list_display_devices, list_unavailable_displays
 from .display_change import Installation, change_display
 from .entity_choices import MAX_ENTITIES
 from .entity_places import entity_configs
@@ -33,6 +33,9 @@ from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderService
 from .sdk.locale import dashboard_languages
+from .send_checks import known_name, refusal
+from .send_history import Cause
+from .sending import log_refused
 from .source_slots import MAX_SLOTS
 from .stored_file import SaveUnconfirmedError
 from .upload_settings import async_offered_choices
@@ -545,6 +548,12 @@ async def websocket_send_to_device(
         connection.send_error(
             msg["id"], "no_device", "The dashboard is not made for a device"
         )
+        return
+    if is_damaged(hass, device_id):
+        name = known_name(hass, device_id)
+        error = refusal("display_unavailable", display=name)
+        log_refused(hass, device_id, error, dashboard, Cause("person"))
+        connection.send_error(msg["id"], "send_failed", str(error))
         return
     sent = await async_send_for_person(hass, connection, msg, dashboard, [device_id])
     if sent is None:

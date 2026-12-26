@@ -130,6 +130,13 @@ class Thumbnails:
                 ),
             )
 
+    async def async_shrink(self, hass: HomeAssistant, png: bytes) -> bytes:
+        """Return a small copy of a picture that somebody else keeps."""
+        async with self._drawing:
+            renderer = hass.data[DOMAIN].renderer
+            small: bytes = await renderer.async_run_job(thumbnail_png, png)
+            return small
+
     def _keep(self, dashboard_id: str, thumbnail: Thumbnail) -> None:
         self._kept[dashboard_id] = thumbnail
         self._kept.move_to_end(dashboard_id)

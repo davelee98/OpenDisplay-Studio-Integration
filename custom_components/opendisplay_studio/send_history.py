@@ -143,6 +143,9 @@ class LoggedSend:
     count: int = 1
     # Whether an upload has begun. It ends by itself, whatever happens to its caller.
     is_uploading: bool = False
+    # Its place in the order of the beginnings, see `SendHistory`. Several in a row have
+    # that of the last.
+    place: int = 0
     # The picture, only in memory, or why it is gone. Neither if nothing was drawn.
     kept: KeptPicture | None = field(default=None, repr=False)
     lost_picture: LostPicture | None = None
@@ -173,6 +176,10 @@ class LoggedSend:
         self.words = words[:MAX_WORDS] if words else None
         self.ended_at = at
 
+    def for_panel(self) -> dict[str, Any]:
+        """Return what the panel is told."""
+        return {**self.as_dict(), "picture": self.picture}
+
     def as_dict(self) -> dict[str, Any]:
         """Return what is stored, and most of what the panel is told."""
         return {
@@ -191,11 +198,28 @@ class LoggedSend:
 
 
 class SendHistory:
-    """The last sends to one display, in the order in which they began."""
+    """
+    The last sends to one display, in the order in which they began.
 
-    def __init__(self, sends: list[LoggedSend] | None = None) -> None:
-        """Begin with those that were stored."""
+    Three of them stay however many follow: `last_confirmed`, `last_handed_over` and
+    `last_problem`. What ends which of them is decided by the order in which things
+    happen, and not by the times, because a clock can go back.
+    """
+
+    def __init__(
+        self,
+        sends: list[LoggedSend] | None = None,
+        handed_over_at: datetime | None = None,
+    ) -> None:
+        """
+        Begin with those that were stored.
+
+        `handed_over_at` is when a picture last arrived or was handed over. The stored
+        sends do not tell which of them that was.
+        """
         self._sends = sends or []
+        for place, send in enumerate(self._sends):
+            send.place = place
         # The last one that is known to have arrived. That is not always the last that
         # began, because a picture can wait for its display.
         self.last_confirmed = max(
@@ -203,10 +227,17 @@ class SendHistory:
             key=lambda send: send.ended_at or send.at,
             default=None,
         )
+        # A picture that OpenDisplay took since, without a word about its arrival.
+        self.last_handed_over: LoggedSend | None = None
+        # The last that failed or was dropped, unless the display was updated since.
+        self.last_problem = _stored_problem(self._sends, handed_over_at)
+        # The place of the last one that got to the display, as far as anybody told.
+        self._updated_place = -1
         self.tidy()
 
     def add(self, send: LoggedSend) -> None:
         """Add one that begins now."""
+        send.place = self._sends[-1].place + 1 if self._sends else 0
         self._sends.append(send)
 
     def remove(self, send: LoggedSend) -> None:
@@ -215,13 +246,23 @@ class SendHistory:
             self._sends.remove(send)
         self.tidy()
 
-    def note_end(self, send: LoggedSend) -> None:
+    def note_end(self, send: LoggedSend, *, is_handed_over: bool = False) -> None:
         """Take in that one of them got its result."""
         if send.result == "delivered":
-            if send not in self._sends:
-                # Newer ones had pushed it out while it waited for the display.
-                self._sends.insert(0, send)
             self.last_confirmed = send
+            self.last_handed_over = None
+        elif is_handed_over:
+            self.last_handed_over = send
+        if is_handed_over or _shows_what_was_wanted(send):
+            self._updated_place = send.place
+            self.last_problem = None
+        elif _is_problem(send) and send.place > self._updated_place:
+            # Else a newer picture got there while this one waited.
+            self.last_problem = send
+        if send in self._lasting() and send not in self._sends:
+            # Newer ones had pushed it out while it waited for the display.
+            self._sends.append(send)
+            self._sends.sort(key=lambda other: other.place)
         self.tidy()
 
     def tidy(self) -> None:
@@ -229,7 +270,10 @@ class SendHistory:
         tidied: list[LoggedSend] = []
         for send in self._sends:
             if tidied and _are_alike(tidied[-1], send):
-                tidied[-1] = _joined(tidied[-1], send)
+                joined = _joined(tidied[-1], send)
+                if self.last_problem in (tidied[-1], send):
+                    self.last_problem = joined
+                tidied[-1] = joined
             else:
                 tidied.append(send)
         self._sends = self._newest(tidied)
@@ -238,13 +282,68 @@ class SendHistory:
         """Return the last sends, the oldest first."""
         return self._newest(self._sends)
 
+    def _lasting(self) -> list[LoggedSend]:
+        """Return those that stay, however many follow."""
+        lasting = (self.last_confirmed, self.last_handed_over, self.last_problem)
+        return [send for send in lasting if send is not None]
+
     def _newest(self, sends: list[LoggedSend]) -> list[LoggedSend]:
-        """Return the last ones. The last confirmed one is always among them."""
-        newest = sends[-MAX_SENDS:]
-        confirmed = self.last_confirmed
-        if confirmed is None or confirmed in newest:
-            return newest
-        return [confirmed, *newest[1:]]
+        """Return the last ones, always with those that stay."""
+        lasting = self._lasting()
+        others = [send for send in sends if send not in lasting]
+        room = MAX_SENDS - (len(sends) - len(others))
+        kept = {*lasting, *others[-room:]}
+        return [send for send in sends if send in kept]
+
+
+def _shows_what_was_wanted(send: LoggedSend) -> bool:
+    """Return whether the display is known to have got this picture, or had it."""
+    return send.result == "delivered" or (
+        send.result == "unchanged" and send.reason is None
+    )
+
+
+def _is_problem(send: LoggedSend) -> bool:
+    """Return whether a picture that is still wanted did not get there."""
+    return send.result in ("failed", "dropped") and send.reason != "replaced"
+
+
+def _stored_problem(
+    sends: list[LoggedSend], handed_over_at: datetime | None
+) -> LoggedSend | None:
+    """
+    Return the last problem among stored sends, unless the display was updated since.
+
+    They only have their beginnings and ends. Where those contradict the order of the
+    sends, the clock went back, and the order is right.
+    """
+    problems = [
+        send
+        for place, send in enumerate(sends)
+        if _is_problem(send)
+        and not any(map(_shows_what_was_wanted, sends[place + 1 :]))
+        and not any(_arrived_after(older, send) for older in sends[:place])
+        and not (
+            handed_over_at
+            and send.ended_at
+            and send.ended_at < handed_over_at
+            and any(later.result == "unconfirmed" for later in sends[place + 1 :])
+        )
+    ]
+    # Of several that ended at the same moment, the one that began last.
+    problems.reverse()
+    return max(problems, key=lambda send: send.ended_at or send.at, default=None)
+
+
+def _arrived_after(older: LoggedSend, problem: LoggedSend) -> bool:
+    """Return whether a picture that was sent before a problem arrived after it."""
+    return (
+        older.result == "delivered"
+        and older.ended_at is not None
+        and problem.ended_at is not None
+        and older.at <= problem.at
+        and older.ended_at > problem.ended_at
+    )
 
 
 def _are_alike(one: LoggedSend, other: LoggedSend) -> bool:

@@ -1176,8 +1176,9 @@ export interface DisplayBattery {
 export interface ScheduledDisplay {
   deviceId: string;
   name: string;
+  /** Also false for a display whose configuration is damaged. Nothing can be sent to it either. */
   isLoaded: boolean;
-  /** Both are unknown while Home Assistant cannot reach the display. */
+  /** Both are unknown while it is not loaded. */
   width: number | null;
   height: number | null;
   power: "battery" | "external" | "unknown";
@@ -1302,6 +1303,78 @@ export interface LastSend {
 /** The last sends to one display, the newest first, told at first and at each change. */
 export interface SendsNews {
   sends: LastSend[];
+}
+
+/** The last picture that got to a display. It may show another one since. */
+export interface LastPicture {
+  /** The picture itself is the answer of `sent_picture`. */
+  sendId: string;
+  /** When it arrived or was handed over. That can be long after it was sent. */
+  at: string;
+  /** Empty as in `LastSend`. The name is that of then. */
+  dashboardId: string;
+  dashboardName: string;
+  /** `null` if Studio failed to keep it. */
+  picture: SentPictureState | null;
+  /** When something else than Studio sent to this display since, if that is known. */
+  changedByOthersAt?: string;
+}
+
+/** The battery of a display. Low also with an unknown level, if it sleeps since. */
+export interface DisplayBattery {
+  /** In percent. */
+  level: number | null;
+  isLow: boolean;
+}
+
+/** What a display has. `null` is unknown. */
+export interface DisplayCapabilities {
+  width: number | null;
+  height: number | null;
+  colors: string[] | null;
+  power: ScheduledDisplay["power"];
+  buttons: number | null;
+  hasTouch: boolean | null;
+  hasLight: boolean | null;
+  hasBuzzer: boolean | null;
+  hasNfc: boolean | null;
+  hasWifi: boolean | null;
+  hasClimateSensor: boolean | null;
+}
+
+/** The condition of a display. `null` is unknown, or that there is none. */
+export interface DisplayHealth {
+  deviceId: string;
+  battery: DisplayBattery | null;
+  /** By Bluetooth only, like the signal in dBm and the last contact. */
+  isReachable: boolean | null;
+  signal: number | null;
+  lastContactAt: string | null;
+  firmware: string | null;
+  model: string | null;
+  /**
+   * `null` while Home Assistant has not loaded the display. One with a damaged configuration can
+   * have some, although `subscribe_displays` says that it is not loaded.
+   */
+  capabilities: DisplayCapabilities | null;
+  /** Known to have arrived. Home Assistant's own OpenDisplay never says so of a new one. */
+  lastConfirmed: LastPicture | null;
+  /**
+   * Handed over since, without a word about its arrival. Never call it confirmed. `null` after a
+   * restart, until the next send.
+   */
+  lastHandedOver: LastPicture | null;
+  /** The last send that failed or was dropped, unless the display got a picture since. */
+  lastProblem: LastSend | null;
+  /** What OpenDisplay keeps until the display wakes up. */
+  waiting: LastSend | null;
+}
+
+/** The answers of `subscribe_display_health`, at first and at each change. */
+export interface DisplayHealthNews {
+  displays: DisplayHealth[];
+  /** The names of displays that are set up, but that Home Assistant never reached. */
+  neverReached: string[];
 }
 
 export interface HomeAssistant {
