@@ -10,7 +10,6 @@
     "build": "tsc && vite build",
     "test": "vitest run src",
     "test:e2e": "playwright test",
-    "test:e2e:update": "playwright test --update-snapshots",
     "lint": "npm run lint:eslint && npm run lint:prettier && npm run lint:types",
     "lint:eslint": "eslint src e2e --max-warnings=0",
     "lint:prettier": "prettier . --check",
