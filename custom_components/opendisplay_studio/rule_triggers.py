@@ -8,7 +8,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant, State
+from homeassistant.core import HassJob, HomeAssistant, State, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -23,7 +23,7 @@ from .const import DOMAIN, LOGGER
 from .rules import MAX_TRIGGERS, RuleRefusedError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator
+    from collections.abc import Callable, Coroutine, Iterable, Iterator
 
     from homeassistant.core import CALLBACK_TYPE
 
@@ -34,7 +34,24 @@ CHECK_SECONDS: Final = 30
 PRESSED_DOMAINS: Final = frozenset({"button", "event", "input_button"})
 # From 2026.8 on triggers can be armed right before Home Assistant tells of its start,
 # and one for the start hears that. Before, they were armed after it and told so.
-CAN_ARM_BEFORE_THE_START: Final = hasattr(HomeAssistant, "async_add_startup_job")
+_ADD_STARTUP_JOB: Final = "async_add_startup_job"
+CAN_ARM_BEFORE_THE_START: Final = hasattr(HomeAssistant, _ADD_STARTUP_JOB)
+
+
+@callback
+def async_before_the_start(
+    hass: HomeAssistant, begin: Callable[[], Coroutine[Any, Any, None]]
+) -> CALLBACK_TYPE:
+    """
+    Call `begin` right before Home Assistant tells of its start.
+
+    It works only if `CAN_ARM_BEFORE_THE_START`. Returns what cancels it.
+    """
+    # Looked up by its name, because the types of an older Home Assistant lack it.
+    add_job: Callable[[HassJob[[], Coroutine[Any, Any, None]]], CALLBACK_TYPE] = (
+        getattr(hass, _ADD_STARTUP_JOB)
+    )
+    return add_job(HassJob(begin))
 
 
 async def async_checked(
