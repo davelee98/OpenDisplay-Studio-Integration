@@ -1,5 +1,9 @@
 # Home Assistant Frontend Agent Guide
 
+This is reference material for the upstream Home Assistant frontend, not the Studio agent guide.
+Studio work follows the root [agent instructions](../../AGENTS.md) and its workflow. Commands,
+contribution policies and component conventions below apply to the upstream project in its context.
+
 You are helping develop the Home Assistant frontend. This repository is a TypeScript application built from Lit-based Web Components for the Home Assistant web UI.
 
 ## Essential Commands
@@ -37,7 +41,8 @@ Never run `tsc` or `yarn lint:types` with file arguments. When `tsc` receives fi
 
 ## Project Skills
 
-Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching skill before detailed implementation or review. For reviews, load `ha-frontend-review` alongside all companions that apply to the changed code or behavior:
+The reference skills available in this checkout live in `.claude/skills/<name>/SKILL.md`. For
+upstream frontend work, consult the matching skills and their upstream context:
 
 - `ha-frontend-contexts`: Lit contexts, `hass` migration, and rerender-sensitive state access.
 - `ha-frontend-components`: dialogs, forms, alerts, shortcuts, tooltips, panels, and Lovelace cards.
@@ -49,8 +54,6 @@ Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching
 - `ha-frontend-user-facing-text`: localization, terminology, sentence case, and Home Assistant text style.
 - `ha-frontend-review`: PR template use, existing review feedback, review checklist, recurring issues, and UI/UX evidence including gallery specifications.
 - `ha-frontend-ux-readiness`: UI/UX routing that complements frontend review for new user experiences.
-- `ha-frontend-gallery`: gallery pages, demos, sidebar structure, content, and verification.
-- `ha-frontend-demo`: standalone demo structure, configurations, navigation, shared stubs, and verification.
 
 ## Pull Requests
 
