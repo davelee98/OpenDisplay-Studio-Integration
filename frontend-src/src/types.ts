@@ -1342,6 +1342,8 @@ export interface HaFormSchema {
   label: string;
   required?: boolean;
   selector: Record<string, unknown>;
+  /** What the selector is told about: its own name for it, and the key in the data. */
+  context?: Record<string, string>;
 }
 export interface FormSectionSchema {
   name: string;

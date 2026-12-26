@@ -1085,9 +1085,15 @@ class TestAnEntity:
         assert "5kWh" in lines
         assert warning["age"] == 0
 
-    @pytest.mark.parametrize("function", ["async_get_translations", "async_get_icons"])
+    @pytest.mark.parametrize(
+        ("module_name", "function"),
+        [
+            ("entity_words", "async_get_translations"),
+            ("entity_status", "async_get_icons"),
+        ],
+    )
     async def test_shows_its_state_without_the_words_or_icons_for_it(
-        self, hass: HomeAssistant, books: Books, function: str
+        self, hass: HomeAssistant, books: Books, module_name: str, function: str
     ) -> None:
         picks = {"entities": [{"id": "binary_sensor.door"}]}
         door = widget_item("status-list", sources=picks)
@@ -1096,7 +1102,8 @@ class TestAnEntity:
         provider = books.registry.providers["entity_status"]
         await drawn(hass, door)
         hass.states.async_set("binary_sensor.door", "on", kind)
-        module = "custom_components.opendisplay_studio.data_providers.entity_status"
+        providers = "custom_components.opendisplay_studio.data_providers"
+        module = f"{providers}.{module_name}"
 
         with patch(f"{module}.{function}", side_effect=RuntimeError("broken")):
             _, (warning,) = await drawn(hass, door)
@@ -1120,12 +1127,13 @@ class TestAnEntity:
         kind = {"device_class": device_class} if device_class else {}
         hass.states.async_set("cover.garage", "open", kind)
         provider = books.registry.providers["entity_status"]
-        module = "custom_components.opendisplay_studio.data_providers.entity_status"
+        module = "custom_components.opendisplay_studio.data_providers"
         error = RuntimeError("broken")
 
-        with patch(f"{module}.async_get_icons", side_effect=error):
+        with patch(f"{module}.entity_status.async_get_icons", side_effect=error):
             without_icons = await provider.async_fetch(hass, "cover.garage", {}, "en")
-        with patch(f"{module}.async_get_translations", side_effect=error):
+        words = f"{module}.entity_words.async_get_translations"
+        with patch(words, side_effect=error):
             without_words = await provider.async_fetch(hass, "cover.garage", {}, "en")
         whole = await provider.async_fetch(hass, "cover.garage", {}, "en")
 

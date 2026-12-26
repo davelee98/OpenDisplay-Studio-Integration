@@ -19,7 +19,8 @@ from custom_components.opendisplay_studio.contained_reading import (
 )
 
 from . import DataProvider, IncompleteData
-from .entity_status import NO_DEVICE_CLASS, SHARED, EntityStatusProvider
+from .entity_status import EntityStatusProvider
+from .entity_words import NO_DEVICE_CLASS, SHARED
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
