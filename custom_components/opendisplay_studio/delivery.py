@@ -14,6 +14,7 @@ from .contained_drawing import ContainedDrawing
 from .data_providers.shared_readings import SharedReadings
 from .display_settings import fit_on, needs_battery_mark
 from .items import every_item
+from .outside_access import Access
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots
 from .rendering import OdlRenderResult
@@ -29,6 +30,10 @@ if TYPE_CHECKING:
 PREVIEW_MARGIN_LIMIT: Final = 256
 
 
+class DashboardCheckError(RuntimeError):
+    """A check could not be drawn; the message says nothing about the home."""
+
+
 class PictureTraits(NamedTuple):
     """What the display of a picture changes about it, whatever the dashboard shows."""
 
@@ -36,6 +41,10 @@ class PictureTraits(NamedTuple):
     fit: Fit | None
     # Whether it says that the battery of the display is low.
     has_battery_mark: bool
+
+
+# Those of a picture for no display.
+NO_TRAITS: Final = PictureTraits(fit=None, has_battery_mark=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,13 +84,14 @@ def preview_margin(display: dict[str, Any]) -> int:
     return min(PREVIEW_MARGIN_LIMIT, round(shorter_side * 0.4))
 
 
-async def async_render_dashboard(
+async def async_render_dashboard(  # noqa: PLR0913
     hass: HomeAssistant,
     dashboard: dict[str, Any],
     *,
     for_device: bool,
     with_margin: bool = False,
     examples: bool = False,
+    access: Access = Access.FULL,
 ) -> RenderedDashboard:
     """
     Compile and render a validated dashboard for the display that it is linked to.
@@ -101,21 +111,43 @@ async def async_render_dashboard(
 
     If the frame of the display hides some pixels, the dashboard is made smaller. If its
     battery is low, a small mark says so.
+
+    Without full `access` the picture is for a proposal of an assistant, see `Access`. A
+    check raises `DashboardCheckError` for whatever goes wrong with all of it.
     """
     started = monotonic()
-    traits = picture_traits(hass, dashboard, dashboard["display"].get("deviceId"))
-    compiled = await _async_compile(
-        hass, dashboard, with_code=with_margin, examples=examples and not for_device
-    )
-    return await _async_draw(
-        hass,
-        dashboard,
-        compiled,
-        traits,
-        started,
-        for_device=for_device,
-        with_margin=with_margin,
-    )
+
+    async def draw() -> RenderedDashboard:
+        traits = (
+            picture_traits(hass, dashboard, dashboard["display"].get("deviceId"))
+            if access.reads_home
+            else NO_TRAITS
+        )
+        compiled = await _async_compile(
+            hass,
+            dashboard,
+            with_code=with_margin,
+            examples=examples and not for_device,
+            access=access,
+        )
+        return await _async_draw(
+            hass,
+            dashboard,
+            compiled,
+            traits,
+            started,
+            for_device=for_device,
+            with_margin=with_margin,
+            access=access,
+        )
+
+    if access.reads_home:
+        return await draw()
+    try:
+        return await draw()
+    except Exception as err:
+        message = f"The dashboard cannot be drawn ({type(err).__name__})"
+        raise DashboardCheckError(message) from err
 
 
 def _shows_display(dashboard: dict[str, Any], registry: WidgetRegistry) -> bool:
@@ -191,6 +223,7 @@ async def _async_compile(  # noqa: PLR0913
     examples: bool = False,
     device_id: str | None = None,
     shared: SharedReadings | None = None,
+    access: Access = Access.FULL,
 ) -> CompiledDashboard:
     data = hass.data[DOMAIN]
     return await async_compile_dashboard(
@@ -203,6 +236,7 @@ async def _async_compile(  # noqa: PLR0913
         run_limited=data.renderer.async_run_limited,
         device_id=device_id,
         shared=shared,
+        access=access,
     )
 
 
@@ -215,6 +249,7 @@ async def _async_draw(  # noqa: PLR0913
     *,
     for_device: bool,
     with_margin: bool = False,
+    access: Access = Access.FULL,
 ) -> RenderedDashboard:
     """Draw a compiled dashboard, see `async_render_dashboard`."""
     data = hass.data[DOMAIN]
@@ -235,6 +270,7 @@ async def _async_draw(  # noqa: PLR0913
         data.renderer.async_run_job,
         fit=fit,
         mark=mark,
+        is_check=not access.reads_home,
     )
     pivots = (
         await async_find_pivots(
@@ -260,6 +296,7 @@ async def _async_draw(  # noqa: PLR0913
             margin=margin,
             show_margin=with_margin,
             window=fit and fit.window,
+            uses_web=access is Access.FULL,
         )
     )
     compiled = replace(

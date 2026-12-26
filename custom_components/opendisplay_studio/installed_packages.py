@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from base64 import b64decode
+from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath
@@ -67,6 +68,27 @@ def read_package_text(text: str, digest: str | None = None) -> PackageUpload:
         )
         raise PackageError("reserved_id", message)
     return upload
+
+
+def check_not_provided(
+    upload: PackageUpload, installed_root: Path, provided: Mapping[str, str]
+) -> None:
+    """
+    Refuse a package that another integration brings.
+
+    `provided` has the names of the integrations by the folders of their packages. A
+    package that the user already has there can be replaced: it is used and not the one
+    of the integration, so nothing else than an update happens.
+    """
+    integration = provided.get(upload.folder)
+    place = installed_root / upload.folder
+    if integration is None or place.exists(follow_symlinks=False):
+        return
+    message = (
+        f"The widget {upload.manifest['id']} comes with {integration} and is updated "
+        "with it. There is nothing to install"
+    )
+    raise PackageError("provided_id", message, {"integration": integration})
 
 
 def is_built_in(folder: str) -> bool:

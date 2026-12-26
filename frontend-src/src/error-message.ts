@@ -22,13 +22,19 @@ export const detailsOf = (error: unknown): Map<string, string> => {
   );
 };
 
-/** Names the package that did not finish loading, if that is why nothing was reloaded. */
+/**
+ * Names the package that did not finish loading, if that is why nothing was reloaded. If none
+ * was read in time, no folder is to blame.
+ */
 const reloadFailure = (error: unknown): string => {
   const details = detailsOf(error);
   const folder = details.get("folder");
-  const { reloadFailed, reloadHangs } = strings.library;
-  if (folder === undefined) return reloadFailed;
-  return reloadHangs(folder, details.get("seconds") ?? "60", pathOf(folder));
+  const seconds = details.get("seconds");
+  const { reloadBusy, reloadFailed, reloadHangs } = strings.library;
+  if (folder !== undefined) {
+    return reloadHangs(folder, seconds ?? "60", pathOf(folder));
+  }
+  return seconds === undefined ? reloadFailed : reloadBusy(seconds);
 };
 
 /** The failures that every action on a dashboard can have, in the user's language. */

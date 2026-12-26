@@ -33,7 +33,7 @@ import {
 } from "./test-support";
 import { alignInParent } from "./align";
 import { findItem } from "./tree";
-import type { ContainerItem, StudioItem } from "./types";
+import type { Binding, ContainerItem, Dashboard, StudioItem } from "./types";
 
 const sensor = widgetDefinition("sensor-card");
 
@@ -350,6 +350,58 @@ describe("setItemExpression", () => {
     setItemExpression(dashboard, "t", "size", undefined);
 
     expect(dashboard.items[0]).not.toHaveProperty("expressions");
+  });
+});
+
+describe("a text that shows an entity", () => {
+  const boundDashboard = (): Dashboard => {
+    const value: Binding = {
+      kind: "entity",
+      entity: "sensor.kitchen",
+      decimals: "auto",
+      unit: "auto",
+      before: "",
+      after: "",
+    };
+    return dashboardWith([{ ...textItem("t"), bindings: { value } }]);
+  };
+
+  it.each<[string, (dashboard: Dashboard) => void]>([
+    [
+      "a template",
+      (dashboard) => setItemExpression(dashboard, "t", "value", "{{ 1 }}"),
+    ],
+    [
+      "a template that starts from the text",
+      (dashboard) => setItemExpression(dashboard, "t", "value", undefined),
+    ],
+    [
+      "a typed text",
+      (dashboard) =>
+        setPrimitiveField(dashboard, "t", "value", "New", primitiveDefinitions),
+    ],
+    [
+      "a reset",
+      (dashboard) => resetPrimitiveFields(dashboard, "t", { value: "Text" }),
+    ],
+  ])("shows %s instead of it", (_name, edit) => {
+    const dashboard = boundDashboard();
+
+    edit(dashboard);
+
+    expect(dashboard.items[0]).not.toHaveProperty("bindings");
+  });
+
+  it("keeps the entity when something else changes", () => {
+    const dashboard = boundDashboard();
+    const { bindings } = structuredClone(dashboard.items[0]);
+
+    setPrimitiveField(dashboard, "t", "size", 40, primitiveDefinitions);
+    setItemExpression(dashboard, "t", "x", "{{ 1 }}");
+    setItemExpression(dashboard, "t", "value", null);
+    resetPrimitiveFields(dashboard, "t", { size: 20 });
+
+    expect(dashboard.items[0].bindings).toEqual(bindings);
   });
 });
 

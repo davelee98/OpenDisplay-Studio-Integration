@@ -93,7 +93,7 @@ const primitiveLocks = (
 };
 
 /** Whether an element's position or size is driven by an expression. */
-const drivesGeometry = (
+export const drivesGeometry = (
   item: StudioItem,
   definitions: PrimitiveDefinition[]
 ): boolean => {

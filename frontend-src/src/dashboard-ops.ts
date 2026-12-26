@@ -14,6 +14,7 @@ import {
   moveRelative,
   removeFromTree,
 } from "./tree";
+import { sameValue } from "./section-defaults";
 import { canFill, type FullSide } from "./display-fill";
 import {
   constrainItem,
@@ -438,7 +439,22 @@ const limitedValue = (
   return field.shape === "number" ? withinLimits(field, value, display) : value;
 };
 
-/** Sets fields of a primitive, each within its limits. */
+/** Drop what drives some fields of an item, and the map once nothing is left in it. */
+const dropDriven = (
+  item: StudioItem,
+  name: "expressions" | "bindings",
+  keys: string[]
+): void => {
+  const driven = item[name];
+  if (!driven) return;
+  for (const key of keys) delete driven[key];
+  if (Object.keys(driven).length === 0) delete item[name];
+};
+
+/**
+ * Sets fields of a primitive, each within its limits. A new value for a field replaces the
+ * entity it showed.
+ */
 const setValues = (
   item: PrimitiveItem,
   values: Record<string, unknown>,
@@ -451,6 +467,11 @@ const setValues = (
       limited[field.key] = limitedValue(field, limited[field.key], display);
     }
   }
+  const before: Record<string, unknown> = { ...item.primitive };
+  const changed = Object.keys(limited).filter(
+    (key) => !sameValue(before[key], limited[key])
+  );
+  dropDriven(item, "bindings", changed);
   // The values are typed loosely; the definition already decided what they may hold.
   item.primitive = { ...item.primitive, ...limited } as Primitive;
   keepCornersApart(item, Object.keys(values), display);
@@ -488,8 +509,8 @@ export const setPrimitiveField = (
 };
 
 /**
- * Put fields of a primitive back to `values`, their defaults, and drop the expressions that
- * drove them: a reset is a plain value again.
+ * Put fields of a primitive back to `values`, their defaults, and drop the expressions and
+ * entities that drove them: a reset is a plain value again.
  */
 export const resetPrimitiveFields = (
   dashboard: Dashboard,
@@ -500,9 +521,9 @@ export const resetPrimitiveFields = (
   if (item?.kind !== "primitive" || item.locked) return;
   // The values are the defaults of the definition, which decided what a field may hold.
   item.primitive = { ...item.primitive, ...values } as Primitive;
+  dropDriven(item, "bindings", Object.keys(values));
   if (!item.expressions) return;
-  for (const key of Object.keys(values)) delete item.expressions[key];
-  if (Object.keys(item.expressions).length === 0) delete item.expressions;
+  dropDriven(item, "expressions", Object.keys(values));
   keepCornersApart(item, Object.keys(values), dashboard.display);
 };
 
@@ -707,7 +728,8 @@ const literalOf = (item: StudioItem, key: string): unknown => {
 /**
  * Give a field an expression, or with `null` take it back to its literal. The literal
  * stays in the item either way. With `undefined` the field starts from an expression
- * that yields its current value.
+ * that yields its current value. A field has an expression or shows an entity, never both,
+ * so an expression replaces the entity.
  */
 export const setItemExpression = (
   dashboard: Dashboard,
@@ -717,16 +739,12 @@ export const setItemExpression = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (!item || item.locked) return;
-  const expressions = { ...item.expressions };
   if (template === null) {
-    delete expressions[key];
+    dropDriven(item, "expressions", [key]);
   } else {
-    expressions[key] = template ?? seedExpression(literalOf(item, key));
-  }
-  if (Object.keys(expressions).length === 0) {
-    delete item.expressions;
-  } else {
-    item.expressions = expressions;
+    const expression = template ?? seedExpression(literalOf(item, key));
+    item.expressions = { ...item.expressions, [key]: expression };
+    dropDriven(item, "bindings", [key]);
   }
   // Literals that a template stood for were not compared with each other.
   if (item.kind === "primitive" && template === null) {

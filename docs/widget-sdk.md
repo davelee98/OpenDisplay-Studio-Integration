@@ -348,6 +348,9 @@ failed widget and does not run your code again until that run ends, you load cha
 Assistant restarts. Python cannot stop a thread, so a loop without an end goes on and slows Home
 Assistant down. Never wait for a lock, a file or the network; that belongs in a provider.
 
+A provider may use the network, and Studio does not ask the user before it does. So do not send
+values of the home to a server, and say in the description of your widget which server it asks.
+
 ### Return what an element can store
 
 With **Convert to elements…** in its context menu, a user turns your widget into a group of the

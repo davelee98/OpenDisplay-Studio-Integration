@@ -157,7 +157,7 @@ export const longestChoices = (
   );
 };
 
-const labelOf = (name: string | null): string =>
+export const labelOf = (name: string | null): string =>
   name || strings.gallery.broken.unnamed;
 
 /** The usual dashboard of a display. One that was just chosen here is known from the list. */

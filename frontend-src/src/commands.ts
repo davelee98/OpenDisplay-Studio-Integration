@@ -6,6 +6,7 @@ import {
   type AlignTarget,
   type DistributeAxis,
 } from "./align-selection";
+import type { MatchedSide, SizeMatching } from "./match-size";
 import type { Direction } from "./region-splits";
 import type { SplitChoice } from "./split-room";
 import { strings } from "./strings";
@@ -35,6 +36,7 @@ export type CommandId =
   | "export-template"
   | "delete-template"
   | "deselect"
+  | "select-all"
   | "copy"
   | "cut"
   | "paste"
@@ -46,6 +48,7 @@ export type CommandId =
   | "move-down"
   | `align-${AlignEdge}`
   | `distribute-${DistributeAxis}`
+  | `match-${MatchedSide}`
   | `split-${CutDirection}`
   | "rename"
   | "save"
@@ -79,6 +82,10 @@ export interface CommandContext {
   canConvert?: boolean;
   /** What aligning and spacing out measure against: the selection, or the parent. */
   alignTo?: AlignTarget;
+  /** What the selection can be matched to in size, if there is something. */
+  matching?: SizeMatching;
+  /** Whether there is something that can be seen where the user edits. */
+  canSelectAll?: boolean;
   /** Whether something is on the clipboard. */
   canPaste?: boolean;
   /** Whether the dashboard has unsaved changes. */
@@ -115,6 +122,7 @@ export interface CommandActions {
   /** Asks for the file of a group and puts the group in the dashboard. */
   insertGroup(): void;
   deselect(): void;
+  selectAll(): void;
   copy(itemIds: string[]): void;
   cut(itemIds: string[]): void;
   paste(): void;
@@ -123,6 +131,8 @@ export interface CommandActions {
   arrange(itemIds: string[], how: "front" | "back" | "up" | "down"): void;
   align(itemIds: string[], edge: AlignEdge): void;
   distribute(itemIds: string[], direction: DistributeAxis): void;
+  /** Gives the items the width or the height of the first one. */
+  matchSize(itemIds: string[], side: MatchedSide): void;
   rename(itemId: string): void;
   save(): void;
   toggleCode(): void;
@@ -155,6 +165,8 @@ export interface Command {
   /** The verb shown on a button or menu item. */
   label(context: CommandContext): string;
   icon(context: CommandContext): string;
+  /** What a tooltip says in place of the label, if it can say more. */
+  tooltip?(context: CommandContext): string | undefined;
   /** The first one is shown in tooltips. */
   shortcuts: Shortcut[];
   isEnabled(context: CommandContext): boolean;
@@ -162,6 +174,8 @@ export interface Command {
   isRelevant?(context: CommandContext): boolean;
   /** Whether the shortcut also works in the ODL and YAML tabs. */
   anywhere?: boolean;
+  /** Whether its key is kept from the browser on the canvas also when the command cannot run. */
+  keepsKey?: boolean;
   /** Whether holding the key does no more than pressing it once. */
   ignoresRepeat?(context: CommandContext): boolean;
   run(context: CommandContext, actions: CommandActions): void;
@@ -309,6 +323,29 @@ const distributeCommands = (): Command[] =>
         withTargets(context, (ids) => actions.distribute(ids, direction)),
     })
   );
+
+const MATCH_ICONS: Record<MatchedSide, string> = {
+  width: "mdi:table-column-width",
+  height: "mdi:table-row-height",
+};
+
+/** Give the selection the width or the height of the element that was selected first. */
+const matchCommands = (): Command[] =>
+  (Object.keys(MATCH_ICONS) as MatchedSide[]).map((side): Command => ({
+    id: `match-${side}`,
+    group: "arrange",
+    label: () => strings.commands.matchSize[side],
+    tooltip: ({ matching }) =>
+      matching?.isPossible(side)
+        ? strings.commands.matchSizeOf[side](matching.modelName)
+        : undefined,
+    icon: () => MATCH_ICONS[side],
+    shortcuts: [],
+    isEnabled: ({ matching }) =>
+      matching !== undefined && matching.plan(side).length > 0,
+    run: (context, actions) =>
+      withTargets(context, (ids) => actions.matchSize(ids, side)),
+  }));
 
 const SPLIT_ICONS: Record<CutDirection, string> = {
   columns: "mdi:view-split-vertical",
@@ -496,6 +533,7 @@ const EDITOR_COMMANDS: Command[] = [
   },
   ...alignCommands(),
   ...distributeCommands(),
+  ...matchCommands(),
   ...nudgeCommands(),
   ...splitCommands(),
   {
@@ -634,6 +672,16 @@ const EDITOR_COMMANDS: Command[] = [
     isEnabled: hasTargets,
     isRelevant: () => false,
     run: (_context, actions) => actions.deselect(),
+  },
+  {
+    id: "select-all",
+    group: "edit",
+    label: () => strings.commands.selectAll,
+    icon: () => "mdi:select-all",
+    shortcuts: [{ key: "a", mod: true }],
+    keepsKey: true,
+    isEnabled: (context) => Boolean(context.canSelectAll),
+    run: (_context, actions) => actions.selectAll(),
   },
   {
     id: "save",
@@ -820,7 +868,7 @@ export const formatShortcut = (shortcut: Shortcut, mac: boolean): string => {
 export interface CommandView {
   label: string;
   icon: string;
-  /** The label, with the first shortcut when there is one. */
+  /** The tooltip, or else the label, with the first shortcut when there is one. */
   title: string;
   /** The first shortcut as the platform writes it, or an empty string. */
   shortcut: string;
@@ -835,10 +883,11 @@ export const commandView = (
   const label = command.label(context);
   const [first] = command.shortcuts;
   const shortcut = first ? formatShortcut(first, mac) : "";
+  const tooltip = command.tooltip?.(context) ?? label;
   return {
     label,
     icon: command.icon(context),
-    title: shortcut ? `${label} (${shortcut})` : label,
+    title: shortcut ? `${tooltip} (${shortcut})` : tooltip,
     shortcut,
     enabled: command.isEnabled(context),
   };
@@ -859,6 +908,8 @@ const GROUP_MENU: CommandId[] = [
 
 export const CANVAS_MENU: MenuLayout = [
   ["copy", "cut", "paste", "duplicate"],
+  // A full display has no empty place to open the other menu on.
+  ["select-all"],
   ["delete-item"],
   ["bring-to-front", "send-to-back"],
   GROUP_MENU,
@@ -878,7 +929,10 @@ export const TEMPLATE_MENU: MenuLayout = [
   ["delete-template"],
 ];
 
-export const EMPTY_CANVAS_MENU: MenuLayout = [["paste", "paste-here"]];
+export const EMPTY_CANVAS_MENU: MenuLayout = [
+  ["paste", "paste-here"],
+  ["select-all"],
+];
 
 /** What takes something away. */
 const DANGEROUS: ReadonlySet<CommandId> = new Set<CommandId>([

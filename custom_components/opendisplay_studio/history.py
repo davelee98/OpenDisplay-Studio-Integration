@@ -22,6 +22,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 DEFAULT_DURATION: Final = 24 * 60 * 60
+# Made-up values, evenly spread over the time of a plot.
+EXAMPLE_VALUES: Final = (18, 21, 20, 24, 27, 23, 25, 19)
 
 
 class RecordedHistory:
@@ -126,6 +128,15 @@ async def async_prefetch_history(
             RenderWarning(WarningCode.HISTORY_FAILED, details={"message": str(err)})
         )
         return [element for element in elements if element.get("type") != "plot"], None
+    return _with_records(elements, records, warnings), RecordedHistory(records or {})
+
+
+def _with_records(
+    elements: list[dict[str, Any]],
+    records: dict[str, list[dict[str, str]]] | None,
+    warnings: list[RenderWarning],
+) -> list[dict[str, Any]]:
+    """Return `elements` without the plots that have no numbers in their records."""
     kept: list[dict[str, Any]] = []
     for element in elements:
         if element.get("type") != "plot":
@@ -139,7 +150,31 @@ async def async_prefetch_history(
             warnings.append(
                 RenderWarning(WarningCode.HISTORY_EMPTY, details={"entities": entities})
             )
-    return kept, RecordedHistory(records or {})
+    return kept
+
+
+def with_example_history(
+    elements: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], RecordedHistory]:
+    """Return `elements` and made-up values for their plots, without the recorder."""
+    now = dt_util.utcnow()
+    times: dict[str, dict[str, str]] = {}
+    for element in elements:
+        if element.get("type") != "plot":
+            continue
+        step = element.get("duration", DEFAULT_DURATION) / len(EXAMPLE_VALUES)
+        for entity_id in _series_entities(element):
+            for position, value in enumerate(reversed(EXAMPLE_VALUES)):
+                moment = (now - timedelta(seconds=position * step)).isoformat()
+                times.setdefault(entity_id, {})[moment] = str(value)
+    records = {
+        entity_id: [
+            {"state": state, "last_changed": moment}
+            for moment, state in sorted(values.items())
+        ]
+        for entity_id, values in times.items()
+    }
+    return _with_records(elements, records, []), RecordedHistory(records)
 
 
 async def _async_fetch(

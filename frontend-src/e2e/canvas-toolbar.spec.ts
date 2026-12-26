@@ -62,3 +62,49 @@ test("the toolbar of a phone scrolls to what has the focus", async ({
   await expect(snap).toBeFocused();
   await expect(snap).toBeInViewport({ ratio: 1 });
 });
+
+test.describe("the arrange bar", () => {
+  const bar = (page: Page) => page.locator(".arrange-bar");
+  const last = (page: Page) =>
+    bar(page).getByRole("button", { name: "Send to back" });
+
+  /** How wide its buttons are, and how much of the bar cannot be seen. */
+  const sizes = (page: Page) =>
+    bar(page).evaluate((element) => ({
+      button: element.querySelector("button")?.getBoundingClientRect().width,
+      hidden: Math.max(0, element.scrollWidth - element.clientWidth),
+      left: element.scrollLeft,
+    }));
+
+  test("fits on a laptop, with smaller buttons where it has to", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await page.setViewportSize({ width: 1440, height: 800 });
+    expect(await sizes(page)).toMatchObject({ button: 30, hidden: 0 });
+
+    await page.setViewportSize({ width: 1110, height: 800 });
+    const { button = 0, hidden } = await sizes(page);
+    expect(hidden).toBe(0);
+    expect(button).toBeGreaterThanOrEqual(22);
+    expect(button).toBeLessThan(30);
+  });
+
+  test("scrolls with the wheel where it does not fit", async ({ page }) => {
+    await openKitchen(page);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    expect((await sizes(page)).button).toBe(22);
+    await expect(last(page)).not.toBeInViewport({ ratio: 1 });
+
+    await bar(page).hover();
+    await page.mouse.wheel(0, 600);
+
+    await expect(last(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  test("keeps its buttons large on a phone", async ({ page }) => {
+    await openKitchen(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    expect((await sizes(page)).button).toBe(30);
+  });
+});

@@ -23,7 +23,7 @@ from aiohttp import ClientError, ClientResponseError, InvalidURL
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util.hass_dict import HassKey
-from PIL import Image
+from PIL import ExifTags, Image
 
 from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .render_warnings import RenderWarning, WarningCode
@@ -56,6 +56,19 @@ NOT_A_PICTURE: Final = "this is not a picture Studio can read"
 # The renderer refuses to enlarge a picture for these, and draws nothing at all then.
 FILLING_METHODS: Final = ("cover", "crop")
 
+# Degrees clockwise that the EXIF mark of a camera asks for, by how it was held.
+# The renderer turns a picture by any angle, so these cost nothing more.
+TURNS_BY_MARK: Final = {3: 180, 6: 90, 8: 270}
+# But it cannot mirror one.
+MIRRORINGS_BY_MARK: Final = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    7: Image.Transpose.TRANSVERSE,
+}
+# What Pillow calls the photos of cameras; many phones put several into one file.
+JPEG_FORMATS: Final = ("JPEG", "MPO")
+
 # A decoded picture takes far more memory than its file, so one is decoded at a time.
 DECODING: HassKey[asyncio.Semaphore] = HassKey(f"{DOMAIN}.decoding")
 
@@ -76,6 +89,8 @@ class _Source:
     content: bytes
     size: tuple[int, int]
     for_renderer: str | bytes
+    # Degrees clockwise until the picture stands upright.
+    turn: int = 0
 
 
 async def async_load_images(
@@ -104,11 +119,12 @@ async def async_load_images(
         source = sources[_address(element)]
         if isinstance(source, ImageSourceError):
             continue
+        upright = _upright(element, source.turn)
         if element.get("resize_method") in FILLING_METHODS:
-            fill = partial(_filling_if_possible, element, source)
+            fill = partial(_filling_if_possible, upright, source)
             loaded.append(await _async_decode(hass, fill))
         else:
-            loaded.append({**element, "url": source.for_renderer})
+            loaded.append({**upright, "url": source.for_renderer})
     return loaded
 
 
@@ -120,6 +136,11 @@ def _address(element: dict[str, Any]) -> str:
     """Return the source of an image; an Inklet may give none, or something else."""
     url = element.get("url")
     return url if isinstance(url, str) else ""
+
+
+def picture_address(element: dict[str, Any]) -> str | None:
+    """Return the source of a picture, or None for another element."""
+    return _address(element) if _is_image(element) else None
 
 
 def image_entities(elements: list[dict[str, Any]]) -> set[str]:
@@ -147,7 +168,7 @@ async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceE
         async with asyncio.timeout(DATA_TIMEOUT_SECONDS):
             content = await _async_load(hass, url)
         # Waiting for the decoding of other pictures does not count as a slow source.
-        size = await _async_decode(hass, partial(_checked_size, content))
+        return await _async_decode(hass, partial(_checked_source, url, content))
     except ImageSourceError as err:
         return err
     except TimeoutError:
@@ -156,8 +177,6 @@ async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceE
         # Without the address, which can hold a password.
         LOGGER.exception("A picture of a dashboard could not be loaded")
         return ImageSourceError("the picture cannot be loaded; the log says why")
-    # The renderer reads a picture inside its address in the same way as Studio does.
-    return _Source(content, size, url if url.startswith(DATA_PREFIX) else content)
 
 
 async def _async_decode[Result](
@@ -200,9 +219,23 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
     return await hass.async_add_executor_job(_read, path)
 
 
-def _checked_size(content: bytes) -> tuple[int, int]:
+def _checked_source(url: str, content: bytes) -> _Source:
+    """Return the picture as the renderer gets it, or raise `ImageSourceError`."""
+    size, mark = _checked_size_and_mark(content)
+    mirroring = MIRRORINGS_BY_MARK.get(mark)
+    if mirroring is not None:
+        size, content = _mirrored(content, mirroring)
+        return _Source(content, size, content)
+    # The renderer reads a picture inside its address in the same way as Studio does.
+    for_renderer = url if url.startswith(DATA_PREFIX) else content
+    return _Source(content, size, for_renderer, TURNS_BY_MARK.get(mark, 0))
+
+
+def _checked_size_and_mark(content: bytes) -> tuple[tuple[int, int], int]:
     """
-    Decode the whole picture, so that a broken one shows here, and return its size.
+    Decode the whole picture, so that a broken one shows here.
+
+    Return its size and its EXIF mark, which says how the camera was held.
 
     The pixels are dropped again: those of a few photos together would fill the memory
     of a small computer. The renderer decodes one picture after another.
@@ -217,7 +250,47 @@ def _checked_size(content: bytes) -> tuple[int, int]:
         raise ImageSourceError("the picture has too many pixels") from err
     except (OSError, SyntaxError, ValueError) as err:
         raise ImageSourceError(NOT_A_PICTURE) from err
-    return size
+    # Only now: a PNG can have its mark after the pixels, and Pillow itself turns a TIFF
+    # and takes its mark away.
+    return size, _mark(picture)
+
+
+def _mark(picture: Image.Image) -> int:
+    """Return the EXIF mark of a picture, or 0 if it has none that can be read."""
+    try:
+        mark = picture.getexif().get(ExifTags.Base.Orientation)
+    except Exception:  # noqa: BLE001 - Pillow raises anything for broken EXIF
+        return 0
+    return mark if isinstance(mark, int) else 0
+
+
+def _mirrored(
+    content: bytes, mirroring: Image.Transpose
+) -> tuple[tuple[int, int], bytes]:
+    """
+    Return the size and the file of a picture that is mirrored as its mark asks.
+
+    A file and not the pixels, so that several such photos do not fill the memory.
+    """
+    picture = Image.open(BytesIO(content))
+    mirrored = picture.transpose(mirroring)
+    if mirrored.mode == "CMYK":  # A PNG cannot hold the colors of a printer.
+        mirrored = mirrored.convert("RGB")
+    output = BytesIO()
+    if picture.format in JPEG_FORMATS:
+        # A PNG of a photo takes seconds to write, and this happens for every drawing.
+        mirrored.save(output, format="JPEG", quality=95, subsampling=0)
+    else:
+        mirrored.save(output, format="PNG", compress_level=1, icc_profile=None)
+    return mirrored.size, output.getvalue()
+
+
+def _upright(element: dict[str, Any], turn: int) -> dict[str, Any]:
+    """Return the element with the turn that its photo needs on top of its own."""
+    own_turn = element.get("rotate") or 0
+    if not turn or not isinstance(own_turn, (int, float)):
+        return element  # Only an Inklet can have a turn that the renderer refuses.
+    return {**element, "rotate": own_turn + turn}
 
 
 def _filling_if_possible(element: dict[str, Any], source: _Source) -> dict[str, Any]:

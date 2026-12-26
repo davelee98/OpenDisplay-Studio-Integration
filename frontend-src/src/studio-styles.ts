@@ -415,6 +415,56 @@ export const settingsStyles = css`
   }
 `;
 
+/** What a display does for a while, with the buttons that change that. */
+export const stateStyles = css`
+  .state {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .state.marked {
+    padding: 8px 8px 8px 12px;
+    border-radius: 10px;
+    background: var(--studio-accent-soft);
+  }
+  .state p {
+    flex: 1 1 140px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .state p:empty {
+    position: absolute;
+  }
+  .change {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--studio-border);
+    border-radius: 999px;
+    background: var(--studio-surface);
+    color: var(--studio-text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .change:hover {
+    border-color: var(--studio-accent);
+  }
+  .change[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .change ha-icon {
+    --mdc-icon-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+`;
+
 /** The look of a view that is one large text: the YAML and the ODL of the dashboard. */
 export const codePanelStyles = css`
   .code-workspace {

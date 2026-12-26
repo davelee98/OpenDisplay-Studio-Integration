@@ -54,11 +54,7 @@ class Busy:
         turns.studio.sent_pictures.async_listen(self.note_delivery)
         # An upload that goes on lets nobody wait until everything is done.
         self.settle_all = turns.home.settle
-        turns.home.settle = self.settle  # type: ignore[method-assign]
-
-    async def settle(self) -> None:
-        for _ in range(3):
-            await self.hass.async_add_executor_job(lists.sleep, 0.004)
+        turns.home.settle = turns.home.settle_beside_uploads  # type: ignore[method-assign]
 
     def note_delivery(self, delivery: Any, _has_ended_waiting: bool) -> None:  # noqa: FBT001
         names = {one["id"]: name for name, one in self.turns.wall.dashboards.items()}
@@ -250,8 +246,7 @@ async def test_a_sleeping_display_answers_after_the_next_turn_began(
         while turns.minute < minute:
             turns.home.clock.move_to(lists.at(round(turns.minute + 0.1, 1)))
             lists.async_fire_time_changed(turns.hass, dt_util.utcnow())
-            for _ in range(4):
-                await turns.hass.async_add_executor_job(lists.sleep, 0.004)
+            await turns.home.settle_beside_uploads()
 
     await until(3.5)
     sleeping.gate.set()
