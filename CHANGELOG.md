@@ -6,6 +6,8 @@
   and up to four values, such as the temperature, the humidity and the battery. Name the columns, add
   icons, and let it add up a column, such as the power of all rooms. When space is short, a number is
   never cut: names get shorter first, then the columns on the right go.
+- Change an entity of an Inklet and keep its settings. A new entity in the place of another one takes
+  over the name, the icon, the color and the other columns of a table. Before, they were lost.
 - The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
 - Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so

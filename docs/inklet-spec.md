@@ -1023,7 +1023,7 @@ sensor Inklets.
 |---|---|
 | `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
-| `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
+| `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"` and when it is too large for a number, such as `7e1234567`. Other states give `display_state` |
 | `number_text(text, language)` | Write a numeric string with the decimal sign of the dashboard language. |
 | `format_temperature(value, unit, decimals, language="en")` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
 | `number_of(value)` | The number in a text, or `None` |
@@ -1261,7 +1261,8 @@ primitive, so both use the same controls:
 | Anything else | Home Assistant's `ha-form` |
 
 An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
-Below the picker, each pick has an expandable row with its `perSource` fields.
+Below the picker, each pick has an expandable row with its `perSource` fields. When exactly one pick
+is replaced by another in its place, the new one keeps those fields.
 
 **Properties panel.** Order: `Layout` (position, size, padding, visibility; not in a Basic
 dashboard), `Data sources`, then the option sections, of which the first is open. A section with
