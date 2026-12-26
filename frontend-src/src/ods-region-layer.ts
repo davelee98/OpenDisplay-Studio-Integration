@@ -156,6 +156,13 @@ export class OdsRegionLayer extends LitElement {
         font-size: calc(26px * var(--ui, 1));
         font-weight: 700;
       }
+      /* The display can have any color, so they bring their own. */
+      .outline .letter,
+      .size {
+        padding: 0 calc(5px * var(--ui, 1));
+        border-radius: calc(5px * var(--ui, 1));
+        background: var(--studio-surface);
+      }
       .size {
         color: var(--studio-muted);
         font: calc(10px * var(--ui, 1)) var(--code-font-family, monospace);
@@ -184,11 +191,16 @@ export class OdsRegionLayer extends LitElement {
         box-shadow: inset 0 0 0 calc(1px * var(--ui, 1)) var(--studio-accent);
       }
       .slot.empty {
+        --empty-in-use: color-mix(
+          in srgb,
+          var(--studio-accent) 14%,
+          var(--studio-surface)
+        );
         border: calc(1px * var(--ui, 1)) dashed var(--studio-accent);
         background: color-mix(in srgb, var(--studio-surface) 70%, transparent);
       }
       .slot.empty:hover {
-        background: var(--studio-accent-soft);
+        background: var(--empty-in-use);
         box-shadow: none;
       }
       .slot.selected {
@@ -196,7 +208,7 @@ export class OdsRegionLayer extends LitElement {
         box-shadow: none;
       }
       .slot.empty.selected {
-        background: var(--studio-accent-soft);
+        background: var(--empty-in-use);
       }
       .slot:not(.empty) {
         touch-action: none;

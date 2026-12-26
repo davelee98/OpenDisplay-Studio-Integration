@@ -671,8 +671,8 @@ that does not fit in is refused.
 ### Keep a group as a template
 
 To use a group again and again, right-click it in an Advanced dashboard and choose **Save as
-template…**. It then is under **Templates** in the library of every Advanced dashboard. Click it to
-add a copy where the group was, or drag it to a place. If a container that arranges its elements is
+template…**. It then is under **Templates** in the library of every Advanced dashboard. Click or
+tap it to add a copy where the group was, or drag it to a place with a mouse. If a container that arranges its elements is
 selected, a click adds the copy to it. One undo removes it.
 
 The copy has the same entities as the group, and Studio does not ask for them again. A change of the
@@ -1043,6 +1043,12 @@ When there is little room beside each other, the picture gets the full width and
 into a bar at the bottom. Tap **Add**, **Elements** or **Properties** to open one, in Basic **Layout**,
 **Widgets** or **Properties**, and tap it again to close it. After you add something, its properties
 open by themselves. The menu button at the top left opens the menu of Home Assistant.
+
+Drag the short line at the top of a panel to make it higher, or fling it down to close the panel. A
+tap on the line changes the height too. While no panel is open, a bar under the picture shows what
+you selected: **Edit** opens its properties, **Delete** asks and then deletes it, and **×** lets go of
+it. In the lists, move one finger to scroll and tap an element to add or select it. To drag one out
+of a list, use a mouse.
 
 <p align="center">
   <img src="docs/images/basic-phone.webp" alt="The editor on a phone: the dashboard above, and below it the list of widgets over a bar with the tabs Layout, Widgets and Properties" width="300">

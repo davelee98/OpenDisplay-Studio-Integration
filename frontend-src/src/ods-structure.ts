@@ -26,7 +26,7 @@ import {
 import { emit } from "./events";
 import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
-import { trackPointerGesture } from "./pointer-gesture";
+import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import {
@@ -253,17 +253,8 @@ export class OdsStructure extends LitElement {
       }
       .layer-row {
         cursor: default;
+        touch-action: pan-y;
         user-select: none;
-      }
-      .layer-row .drag {
-        width: 24px;
-        height: 28px;
-        color: var(--studio-muted);
-        cursor: grab;
-        touch-action: none;
-      }
-      .layer-row .drag:active {
-        cursor: grabbing;
       }
       .layer-row .chevron {
         width: 16px;
@@ -494,11 +485,15 @@ export class OdsStructure extends LitElement {
 
   // --- dragging rows -------------------------------------------------------------
 
-  /** A press on a row, away from its buttons, can turn into a drag. */
+  /**
+   * A press on a row, away from its buttons, can turn into a drag. A finger scrolls the list
+   * instead; the commands that move an element up and down are there for it.
+   */
   private onRowPointerDown(event: PointerEvent, item: StudioItem): void {
     const pressed = event.composedPath()[0];
     if (
       event.button !== 0 ||
+      isFinger(event) ||
       !(pressed instanceof HTMLElement) ||
       pressed.closest("button, input")
     ) {

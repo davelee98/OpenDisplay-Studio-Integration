@@ -25,6 +25,13 @@ import {
   row,
   text,
 } from "./layout-helpers";
+import {
+  anySheet,
+  PHONE,
+  PHONE_HELD_SIDEWAYS,
+  selectionBar,
+  tab,
+} from "./narrow-helpers";
 import { dragWithFinger, tap, type Point } from "./touch-helpers";
 import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
@@ -33,7 +40,6 @@ import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 const SAVE = "opendisplay_studio/save_group_template";
 const GET = "opendisplay_studio/get_group_template";
 const DELETE = "opendisplay_studio/delete_group_template";
-const PHONE = { width: 360, height: 740 };
 
 interface Stored {
   id: string;
@@ -696,10 +702,7 @@ test.describe("on a phone", () => {
   test.use({ hasTouch: true });
 
   const openAdd = async (page: Page): Promise<void> => {
-    const tab = page
-      .locator("ods-panel-sheet")
-      .getByRole("tab", { name: "Add", exact: true });
-    await tap(page, await middleOf(tab));
+    await tap(page, await middleOf(tab(page, "Add")));
     await expect(tile(page)).toBeVisible();
     await tile(page).scrollIntoViewIfNeeded();
     // The view follows the new size of the stage a moment later.
@@ -718,14 +721,34 @@ test.describe("on a phone", () => {
     await expect(page.locator("ods-panel-sheet .sheet")).toBeHidden();
   });
 
-  test("a finger drags a copy to the display", async ({ page }) => {
+  test("a finger scrolls over the templates, and only a tap adds one", async ({
+    page,
+  }) => {
+    const more = Array.from({ length: 12 }, (_, index) => ({
+      ...HEADER,
+      id: `more-${index}`,
+      name: `More ${index}`,
+    }));
+    await store(page, [HEADER, ...more]);
     await openAdd(page);
+    const list = library(page).locator(".catalog-scroll");
+    const start = await list.evaluate((part) => part.scrollTop);
     const from = await middleOf(tile(page));
+    await dragWithFinger(page, from, 0, -100);
+    await expect
+      .poll(() => list.evaluate((part) => part.scrollTop))
+      .toBeGreaterThan(start + 40);
+    // Sideways, and onto the display, it adds nothing either.
     const to = await onPage(page, 200, 150);
     await dragWithFinger(page, from, to.x - from.x, to.y - from.y);
-    await expect(rows(page)).toHaveCount(3);
-    await undo(page).click();
+    await page.waitForTimeout(500);
+    await expect(library(page).locator(".catalog-drag-ghost")).toHaveCount(0);
     await expect(rows(page)).toHaveCount(1);
+    await expect(undo(page)).toBeDisabled();
+
+    await tile(page).scrollIntoViewIfNeeded();
+    await tap(page, await middleOf(tile(page)));
+    await expect(rows(page)).toHaveCount(3);
   });
 
   test("the reason of a broken one is not under the sheet", async ({
@@ -736,6 +759,64 @@ test.describe("on a phone", () => {
     await tap(page, await middleOf(tile(page)));
     await expect(page.getByText("cannot be used: the group")).toBeInViewport();
   });
+
+  for (const size of [PHONE, PHONE_HELD_SIDEWAYS]) {
+    test(`a group is saved: ${size.width} x ${size.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await go(page, "Source");
+      await tab(page, "Elements").click();
+      await askToSave(page);
+      await expect(answer(page, "Save")).toBeInViewport({ ratio: 1 });
+      await tap(page, await middleOf(answer(page, "Save")));
+      const notice = page.getByText("Template “Block” saved");
+      await expect(notice).toBeInViewport({ ratio: 1 });
+      // It takes a line at the top for a moment, and the tree is there again after it.
+      await expect(notice).toHaveCount(0, { timeout: 10_000 });
+      await expect(row(page, "block")).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  for (const { name, size, isHigh } of [
+    { name: "half", size: PHONE, isHigh: false },
+    { name: "high", size: PHONE, isHigh: true },
+    { name: "sideways", size: PHONE_HELD_SIDEWAYS, isHigh: false },
+  ]) {
+    test(`all of a template can be reached: ${name}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await store(page, [HEADER, { ...HEADER, id: "row", name: "Row" }]);
+      await openAdd(page);
+      if (isHigh) {
+        await page.getByRole("button", { name: "Panel height" }).click();
+        await page.waitForTimeout(300);
+      }
+      const chooseWithTaps = async (template: string, action: string) => {
+        await actionsOf(page, template).scrollIntoViewIfNeeded();
+        await tap(page, await middleOf(actionsOf(page, template)));
+        await expect(entry(page, action)).toBeInViewport({ ratio: 1 });
+        await tap(page, await middleOf(entry(page, action)));
+      };
+
+      await chooseWithTaps("Header", "Rename…");
+      await nameField(page).fill("Band");
+      await expect(answer(page, "Rename")).toBeInViewport({ ratio: 1 });
+      await tap(page, await middleOf(answer(page, "Rename")));
+      await expect(tile(page, "Band")).toBeVisible();
+
+      await chooseWithTaps("Band", "Delete…");
+      await expect(confirmDeletion(page)).toBeInViewport({ ratio: 1 });
+      await tap(page, await middleOf(confirmDeletion(page)));
+      await expect(actionsOf(page, "Row")).toBeFocused();
+
+      await tile(page, "Row").scrollIntoViewIfNeeded();
+      await tap(page, await middleOf(tile(page, "Row")));
+      await expect(rows(page)).toHaveCount(3);
+      await expect(anySheet(page)).toBeHidden();
+      await expect(selectionBar(page)).toContainText("Row");
+      await expect(selectionBar(page)).toBeInViewport({ ratio: 1 });
+    });
+  }
 });
 
 for (const { language, open, title, save } of [

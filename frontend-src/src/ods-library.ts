@@ -8,7 +8,7 @@ import { inputValue } from "./dom";
 import { emit } from "./events";
 import { findTemplates, templateName } from "./group-templates";
 import { strings } from "./strings";
-import { trackPointerGesture } from "./pointer-gesture";
+import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
   GroupTemplate,
@@ -202,7 +202,8 @@ export class OdsLibrary extends LitElement {
         border-radius: 8px;
         background: var(--studio-surface);
         cursor: grab;
-        touch-action: none;
+        /* A finger scrolls the list, and a tap adds the element. */
+        touch-action: pan-y;
         user-select: none;
       }
       .catalog-item:hover {
@@ -386,7 +387,7 @@ export class OdsLibrary extends LitElement {
     value: string,
     entry: CatalogEntry
   ): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || isFinger(event)) return;
     event.preventDefault();
     const source = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const grabX = event.clientX - source.left;

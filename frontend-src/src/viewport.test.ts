@@ -177,6 +177,17 @@ describe("panBy", () => {
 });
 
 describe("fitViewport", () => {
+  it("fits above the bars at the lower end", () => {
+    const area = { width: 480, height: 800 };
+    const above = fitViewport({ width: 360, height: 324 }, area);
+    expect(fitViewport({ width: 360, height: 420, below: 96 }, area)).toEqual({
+      ...above,
+      panY: -48,
+    });
+    const none = fitViewport({ width: 360, height: 40, below: 96 }, area);
+    expect(none.zoom).toBeGreaterThan(0);
+  });
+
   it("fits 95 % of the stage less a margin of 32 px, centred", () => {
     const fitted = fitViewport(
       { width: 832, height: 532 },

@@ -970,6 +970,8 @@ export const german: StringsOverride = {
     add: "Hinzufügen",
     properties: "Eigenschaften",
     close: "Bereich schließen",
+    height: "Höhe des Bereichs",
+    edit: "Bearbeiten",
   },
 
   library: {
