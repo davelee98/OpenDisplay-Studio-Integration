@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.components.media_source import PlayMedia
-from PIL import ExifTags, Image, features
+from PIL import ExifTags, Image, ImageChops, features
 
 from custom_components.opendisplay_studio import images
 from custom_components.opendisplay_studio.images import async_load_images
@@ -129,6 +129,8 @@ async def test_a_photo_of_a_phone_stands_upright(
 async def test_the_turn_of_the_element_comes_on_top(
     hass: HomeAssistant, mark: int, method: str, rotate: int | None
 ) -> None:
+    # At 30 degrees this holds for the size used here. With an odd size, rounding can move
+    # the picture by a pixel, because the renderer turns by 120 degrees at once.
     upright = upright_picture()
     changes = {"resize_method": method, "rotate": rotate}
 
@@ -389,19 +391,28 @@ async def test_photos_with_marks_are_held_as_files_and_decoded_one_at_a_time(
 
 
 @pytest.mark.parametrize("mark", MIRRORED)
-async def test_a_huge_mirrored_photo_is_made_smaller(
-    hass: HomeAssistant, mark: int
+@pytest.mark.parametrize("image_format", ["PNG", "JPEG"])
+@pytest.mark.parametrize(
+    ("method", "size"), [("crop", (6000, 4500)), ("cover", (12000, 600))]
+)
+async def test_a_huge_mirrored_photo_keeps_its_size(
+    hass: HomeAssistant,
+    mark: int,
+    image_format: str,
+    method: str,
+    size: tuple[int, int],
 ) -> None:
-    upright = Image.new("RGB", (400, 200), "white")
-    upright.paste("red", (0, 0, 200, 100))
+    upright = upright_picture(size)
+    changes = {"resize_method": method, "x": 0, "y": 0, "xsize": 400, "ysize": 240}
 
-    with patch.object(images, "MAX_MIRRORED_SIDE", 100):
-        picture, loaded = await drawn(hass, taken(upright, mark))
+    picture, loaded = await drawn(hass, taken(upright, mark, image_format), **changes)
 
-    with Image.open(BytesIO(loaded["url"])) as smaller:
-        assert smaller.size == (100, 50)
-    assert picture.convert("RGB").getpixel((30, 38)) == (255, 0, 0)
-    assert picture.convert("RGB").getpixel((60, 60)) == (255, 255, 255)
+    with Image.open(BytesIO(loaded["url"])) as handed_on:
+        assert handed_on.size == size
+    expected, _ = await drawn(hass, taken(upright, 1, image_format), **changes)
+    noise = 0 if image_format == "PNG" else 12
+    difference = ImageChops.difference(picture.convert("RGB"), expected.convert("RGB"))
+    assert max(high for _, high in difference.getextrema()) <= noise
 
 
 @pytest.mark.parametrize("mark", [6, 7])

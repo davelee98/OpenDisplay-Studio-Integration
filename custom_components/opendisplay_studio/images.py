@@ -68,8 +68,6 @@ MIRRORINGS_BY_MARK: Final = {
 }
 # What Pillow calls the photos of cameras; many phones put several into one file.
 JPEG_FORMATS: Final = ("JPEG", "MPO")
-# A longer side than any element shows, so that a mirrored photo cannot fill the memory.
-MAX_MIRRORED_SIDE: Final = 4096
 
 # A decoded picture takes far more memory than its file, so one is decoded at a time.
 DECODING: HassKey[asyncio.Semaphore] = HassKey(f"{DOMAIN}.decoding")
@@ -270,7 +268,6 @@ def _mirrored(
     A file and not the pixels, so that several such photos do not fill the memory.
     """
     picture = Image.open(BytesIO(content))
-    picture.thumbnail((MAX_MIRRORED_SIDE, MAX_MIRRORED_SIDE))
     mirrored = picture.transpose(mirroring)
     if mirrored.mode == "CMYK":  # A PNG cannot hold the colors of a printer.
         mirrored = mirrored.convert("RGB")
