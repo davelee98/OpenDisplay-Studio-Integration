@@ -26,7 +26,7 @@ import {
   type CellPosition,
   type CellRectangle,
 } from "./grid-layout";
-import { trackPointerGesture } from "./pointer-gesture";
+import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { isSplit, partsOf, regionIdsOf } from "./region-splits";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
@@ -513,8 +513,17 @@ export class OdsRegionLayer extends LitElement {
     this.dividers?.cancelDrag();
   }
 
-  private onSlotPointerDown(event: PointerEvent, itemId: string): void {
+  private onSlotPointerDown(
+    event: PointerEvent,
+    itemId: string,
+    isSelected: boolean
+  ): void {
     if (event.button !== 0 || this.movesView(event)) return;
+    if (isFinger(event)) {
+      // It drags only what is selected. Everywhere else the canvas moves the view.
+      if (!isSelected) return;
+      event.stopPropagation();
+    }
     this.stopGesture?.();
     this.stopGesture = trackPointerGesture({
       origin: event,
@@ -875,7 +884,7 @@ export class OdsRegionLayer extends LitElement {
         aria-pressed=${selected ? "true" : "false"}
         @click=${() => this.onSlotClick(regionId)}
         @pointerdown=${(event: PointerEvent) => {
-          if (widget) this.onSlotPointerDown(event, widget.id);
+          if (widget) this.onSlotPointerDown(event, widget.id, selected);
         }}
       >
         ${

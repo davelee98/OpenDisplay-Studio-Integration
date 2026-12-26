@@ -217,32 +217,6 @@ for (const key of ["Space", "Control"]) {
   });
 }
 
-test("a finger drags a widget too", async ({ page }) => {
-  await openToMove(page, "A");
-  const from = await middleOf(page, A);
-  const to = await middleOf(page, D);
-  const touches = await page.context().newCDPSession(page);
-  const touch = (type: string, points: Point[]) =>
-    touches.send("Input.dispatchTouchEvent", {
-      type: type as "touchStart",
-      touchPoints: points,
-    });
-
-  await touch("touchStart", [from]);
-  for (const step of [0.25, 0.5, 0.75, 1]) {
-    await touch("touchMove", [
-      {
-        x: from.x + (to.x - from.x) * step,
-        y: from.y + (to.y - from.y) * step,
-      },
-    ]);
-  }
-  await expect(target(page)).toHaveAttribute("aria-label", "Region D");
-  await touch("touchEnd", []);
-
-  expect(await widgetsInRegions(page)).toEqual(["", "", "", "sensor-card_1"]);
-});
-
 test("an arrow key moves the selected widget on, and one undo is one step back", async ({
   page,
 }) => {

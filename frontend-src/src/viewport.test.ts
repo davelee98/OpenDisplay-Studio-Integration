@@ -5,6 +5,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   panBy,
+  pinchViewport,
   toggleFit,
   wheelViewport,
   wheelZoomFactor,
@@ -23,6 +24,70 @@ const onScreen = (
 ) => ({
   x: viewport.panX + viewport.zoom * point.x,
   y: viewport.panY + viewport.zoom * point.y,
+});
+
+describe("pinchViewport", () => {
+  const start = { zoom: 1, panX: 10, panY: -5 };
+  const pair = (x: number, y: number, apart: number) =>
+    [
+      { x: x - apart / 2, y },
+      { x: x + apart / 2, y },
+    ] as const;
+  /** The display point between two fingers. */
+  const pointUnder = (viewport: typeof start, x: number, y: number) => ({
+    x: (x - viewport.panX) / viewport.zoom,
+    y: (y - viewport.panY) / viewport.zoom,
+  });
+
+  it("zooms by how far the fingers go apart, around the point between them", () => {
+    const after = pinchViewport(start, pair(60, 20, 100), pair(60, 20, 150));
+
+    expect(after.zoom).toBeCloseTo(1.5);
+    expect(pointUnder(after, 60, 20)).toEqual(pointUnder(start, 60, 20));
+  });
+
+  it("takes that point along when the fingers move", () => {
+    const after = pinchViewport(start, pair(60, 20, 100), pair(-30, 90, 50));
+
+    expect(after.zoom).toBeCloseTo(0.5);
+    expect(pointUnder(after, -30, 90)).toEqual(pointUnder(start, 60, 20));
+  });
+
+  it("only moves the view when the fingers stay as far apart", () => {
+    const after = pinchViewport(start, pair(0, 0, 80), pair(25, -10, 80));
+
+    expect(after).toEqual({ zoom: 1, panX: 35, panY: -15 });
+  });
+
+  it("keeps the point between the fingers at both limits too", () => {
+    const further = pinchViewport(start, pair(60, 20, 40), pair(70, 20, 4000));
+    const closer = pinchViewport(start, pair(60, 20, 900), pair(50, 20, 25));
+
+    expect(further.zoom).toBe(MAX_ZOOM);
+    expect(closer.zoom).toBe(MIN_ZOOM);
+    const point = pointUnder(start, 60, 20);
+    expect(pointUnder(further, 70, 20).x).toBeCloseTo(point.x);
+    expect(pointUnder(closer, 50, 20).x).toBeCloseTo(point.x);
+  });
+
+  it("zooms in from a fit below the minimum without a jump, and not further out", () => {
+    const low = { zoom: 0.1, panX: 0, panY: 0 };
+    const out = pinchViewport(low, pair(0, 0, 100), pair(0, 0, 110));
+    const closer = pinchViewport(low, pair(0, 0, 100), pair(0, 0, 50));
+
+    expect(out.zoom).toBeCloseTo(0.11);
+    expect(closer).toEqual(low);
+  });
+
+  it("does not jump when the fingers start at the same place", () => {
+    const still = pinchViewport(start, pair(0, 0, 0), pair(0, 0, 2));
+    const apart = pinchViewport(start, pair(0, 0, 0), pair(0, 0, 40));
+
+    expect(still.zoom).toBe(1);
+    expect(apart.zoom).toBeGreaterThan(1);
+    expect(apart.zoom).toBeLessThan(MAX_ZOOM);
+    expect(Number.isFinite(apart.panX)).toBe(true);
+  });
 });
 
 describe("withZoom", () => {

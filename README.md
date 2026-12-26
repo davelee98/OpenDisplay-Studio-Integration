@@ -1002,6 +1002,20 @@ Home Assistant ends that wait, and the time goes on with the next picture.
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd> | Undo and redo |
 | Drag the round handle above a selection, with <kbd>Shift</kbd> | Turn it, in steps of 15° |
 
+On a touch screen:
+
+| Do this | To get this |
+|---|---|
+| Move one finger | Move the view, also when you begin on an element |
+| Tap an element | Select it. Tap beside the elements to let go of it |
+| Move one finger on the selected element | Move the element |
+| Move two fingers apart or together | Zoom, and move the view with them |
+| Tap a group twice | Open it, to select what is in it |
+| Hold a finger on an element | Open its menu, if your browser offers that |
+
+In Basic, on the *Widgets* tab, first tap a region and then drag its widget. To draw a box around
+several elements you need a mouse or a pen.
+
 ### On a phone or a tablet
 
 When there is little room beside each other, the picture gets the full width and the panels move
