@@ -152,7 +152,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Editor** | | |
 | Canvas | Snap to pixels or to columns and rows, guides, align, distribute, rotate, zoom and keyboard shortcuts. In a container that arranges its elements, the arrow keys change their order. On a touch screen one finger moves the view or the selected element, and two fingers zoom | Done |
 | Rotating | Primitives only | Also Inklets and containers with everything in them, in Advanced. Quarter turns come first: one click turns by 90 degrees, and dragging snaps to them. Any other angle is possible too (R 19.7) |
-| Selecting and sizing | Shift or Ctrl and click, or a selection box | Also select all, and make widths or heights equal (R 19.1) |
+| Selecting and sizing | Shift or Ctrl and click, a selection box, or `Ctrl+A` for all. Several elements can get the width or the height of the one selected first. Texts, turned and locked elements and those driven by a template keep theirs | Keep |
 | Editing several elements at once | Only their position and size | Also the settings they share, such as color or font (R 19.2) |
 | Narrow screens | When Studio is narrower than 900 px, a bar at the bottom has a tab for each panel, which opens from there, in both editors. A handle sets the height of an open panel. A bar over the canvas edits, deletes or lets go of the selection. The lists scroll by finger. A button opens the Home Assistant menu | Keep |
 | ODL tab | Read-only ODL YAML with absolute coordinates. With an automatic layout, a notice says that the positions reflect the current layout | Keep read-only. Clipping needs a decision on nested output (B10, B24) |

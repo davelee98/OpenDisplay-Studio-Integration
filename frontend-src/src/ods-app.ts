@@ -45,7 +45,7 @@ import {
 } from "./clipboard";
 import { columnLines } from "./column-grid";
 import { nudgeItems, snappedStep } from "./nudge";
-import { pullToColumns } from "./selection-gesture";
+import { pullToColumns, selectableIds } from "./selection-gesture";
 import { itemLocks } from "./locks";
 import { bringToFront, sendToBack, stepItems } from "./tree";
 import { zoomStep } from "./viewport";
@@ -284,6 +284,11 @@ import {
 } from "./save-conflict";
 import * as api from "./studio-api";
 import { clamp } from "./math";
+import {
+  sizeMatching,
+  type MatchedSide,
+  type SizeMatching,
+} from "./match-size";
 import { baseStyles, chromeStyles, hintStyles } from "./studio-styles";
 import { DEFAULT_VIEWPORT, type Viewport } from "./viewport";
 import type {
@@ -2791,6 +2796,7 @@ export class OdsApp extends LitElement {
     exportGroup: (itemId) => void this.exportGroup(itemId),
     insertGroup: () => void this.insertGroup(),
     deselect: () => this.clearSelection(),
+    selectAll: () => this.setSelection(this.selectableIds),
     copy: (itemIds) => this.copy(itemIds),
     cut: (itemIds) => this.cut(itemIds),
     paste: () => this.paste(),
@@ -2799,6 +2805,7 @@ export class OdsApp extends LitElement {
     arrange: (itemIds, how) => this.arrange(itemIds, how),
     align: (itemIds, edge) => this.align(itemIds, edge),
     distribute: (itemIds, direction) => this.distribute(itemIds, direction),
+    matchSize: (itemIds, side) => this.matchSize(itemIds, side),
     rename: (itemId) => {
       this.renameRequestId = itemId;
       if (this.studioWidth.isNarrow) this.showPanel("elements");
@@ -2872,6 +2879,8 @@ export class OdsApp extends LitElement {
       canEnter: primary ? isGroup(primary) : false,
       entered: this.enteredGroupId !== "",
       canConvert: primary?.kind === "widget" && this.showsValues(primary),
+      matching: this.matchingOf(ids),
+      canSelectAll: this.selectableIds.length > 0,
       canPaste: (this.clipboard?.items.length ?? 0) > 0,
       dirty: this.dirty,
       basic: this.isBasic,
@@ -2939,11 +2948,18 @@ export class OdsApp extends LitElement {
       return;
     }
     const command = commandForKey(event, this.commandContext());
+    if (!command) this.keepFromBrowser(event);
     if (!command || (this.view !== "design" && !command.anywhere)) return;
     event.preventDefault();
     if (event.repeat && command.ignoresRepeat?.(this.commandContext())) return;
     this.runCommand(command.id);
   };
+
+  /** With nothing to select, Ctrl+A would otherwise mark the texts of the page. */
+  private keepFromBrowser(event: KeyboardEvent): void {
+    if (this.view !== "design" || this.isBasic) return;
+    if (commandForKey(event)?.keepsKey) event.preventDefault();
+  }
 
   // --- clipboard, order, nudging, zoom ------------------------------------------
 
@@ -3261,6 +3277,29 @@ export class OdsApp extends LitElement {
     this.applyArrangement(
       planDistribute(this.current, itemIds, direction, this.arrangeOptions)
     );
+  }
+
+  /** What a selection can be matched to in size: the element that was selected first. */
+  private matchingOf(itemIds: string[]): SizeMatching | undefined {
+    const { current: dashboard, preview, widgets, primitives, policy } = this;
+    if (!dashboard) return undefined;
+    return sizeMatching(
+      { dashboard, preview, widgets, primitives, policy },
+      itemIds
+    );
+  }
+
+  private matchSize(itemIds: string[], side: MatchedSide): void {
+    const resized = this.matchingOf(itemIds)?.plan(side) ?? [];
+    this.mutate((next) => {
+      for (const item of resized) replaceItem(next, item);
+    });
+  }
+
+  /** Everything that can be selected together where the user edits. */
+  private get selectableIds(): string[] {
+    if (!this.current) return [];
+    return selectableIds(this.current, this.enteredGroupId || undefined);
   }
 
   private onAlignTargetChange(event: OdsEvent<"align-target-change">): void {

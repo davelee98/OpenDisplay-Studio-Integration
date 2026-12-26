@@ -115,11 +115,11 @@ const areaOf = (
  * The items that take part: each once, not locked, not pinned, not as long as the display
  * along the axis, and not inside another item of the selection (which moves them along with it).
  */
-const participants = (
+export const participants = (
   dashboard: Dashboard,
   ids: string[],
   axis: Axis,
-  options: ArrangeOptions
+  options: Pick<ArrangeOptions, "measure" | "movable">
 ): Participant[] => {
   const chosen = new Set(ids);
   return [...chosen].flatMap((id) => {

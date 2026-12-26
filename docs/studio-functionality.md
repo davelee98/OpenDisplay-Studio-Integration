@@ -396,6 +396,11 @@ moves it. The points of a small line or polygon do not.
   there, and others written beside it are replaced by the size of the display.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
+- Select all with `Ctrl+A` or from the context menu of the canvas: the visible elements directly on
+  the display, or in the group that was entered. Give the selection the width or the height of the
+  element selected first, which has a stronger frame and is named in the tooltip. Icons, circles and
+  QR codes keep their proportions. Text, turned and locked elements, a straight line across its
+  direction, elements driven by an expression or placed by a layout, and full sides keep their size.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
   sibling draws on top. `Alt` with an up or down arrow moves a row. Context menus, toolbars and keyboard commands share the command
   registry. Press `?` for shortcuts and Escape to abandon a gesture.
@@ -425,6 +430,7 @@ moves it. The points of a small line or polygon do not.
 
 See [commands](../frontend-src/src/commands.ts),
 [alignment](../frontend-src/src/align-selection.ts),
+[same size](../frontend-src/src/match-size.ts),
 [rotation](../frontend-src/src/rotation.ts),
 [primitive definitions](../custom_components/opendisplay_studio/primitives/)
 and [field coverage](odl-coverage.md).

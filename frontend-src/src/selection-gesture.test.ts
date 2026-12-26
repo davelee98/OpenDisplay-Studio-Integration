@@ -7,6 +7,7 @@ import {
   snapTargetsFor,
   moveTargets,
   resizeWithSnapping,
+  selectableIds,
   selectionBox,
 } from "./selection-gesture";
 import {
@@ -229,6 +230,51 @@ describe("marqueeSelection", () => {
 
     expect(ids).toEqual(["one", "two"]);
     expect(locate(grouped.items, "one")?.parent?.id).toBe("group");
+  });
+});
+
+describe("selectableIds", () => {
+  const items = [
+    rectangleItem("a"),
+    { ...rectangleItem("hidden"), hidden: true },
+    { ...circleItem("locked"), locked: true },
+    containerItem("group", [textItem("one"), textItem("two")], {
+      grouped: true,
+    }),
+  ];
+
+  it("are those directly on the display, the lowest layer first", () => {
+    expect(selectableIds(dashboardWith(items), undefined)).toEqual([
+      "a",
+      "locked",
+      "group",
+    ]);
+  });
+
+  it("are the elements of the group that was entered", () => {
+    expect(selectableIds(dashboardWith(items), "group")).toEqual([
+      "one",
+      "two",
+    ]);
+  });
+
+  it("are none in a group that is hidden, itself or with what is around it", () => {
+    const group = (hidden: boolean): StudioItem =>
+      containerItem("group", [rectangleItem("one")], { grouped: true, hidden });
+    const around = containerItem("around", [group(false)], { hidden: true });
+
+    for (const item of [group(true), around]) {
+      const dashboard = dashboardWith([item]);
+      expect(selectableIds(dashboard, "group")).toEqual([]);
+      const everywhere = { x: 0, y: 0, width: 400, height: 300 };
+      expect(
+        marqueeSelection(dashboard, everywhere, "group", nothingMeasured)
+      ).toEqual([]);
+    }
+  });
+
+  it("are none on an empty display", () => {
+    expect(selectableIds(dashboardWith(), undefined)).toEqual([]);
   });
 });
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Select everything with Ctrl+A or "Select all" in the menu of the canvas. In a group that you
+  opened, it selects what is in the group. "Same width" and "Same height" beside the align buttons
+  give all selected elements the size of the one you selected first. It has a stronger frame, and
+  the tooltip names it. Icons and QR codes keep their proportions. Texts, turned and locked elements
+  stay as they are. One undo takes it back.
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.
