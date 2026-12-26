@@ -52,6 +52,16 @@ renderer. It goes through the same upload, but with the size of the display and 
 `upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of
 that action, and leaves out what the installed OpenDisplay does not offer.
 
+`message_picture.py` draws the picture of a short message (R 15.12) with the same renderer, black on
+white. No action uses it yet. `message_text` trims the text and removes control characters.
+`message_element` finds the largest size at which all words are whole. If the text does not even fit
+at 12 px, a word that is too long goes on in the next line, and what has no room is cut off with
+"...". The room for it is what the [margins](#margins) leave free, without a twentieth of the
+shorter side at each edge. The text is made for that room and not made smaller afterwards.
+`hanging_rotation.py` says which way up the picture is, because a message has no dashboard. The
+normal dashboard of the display counts first, then the last one that a send showed there, then those
+that are linked to it, if they agree. `hangingRotation` in the panel does not know the second one.
+
 `sent_pictures.py` remembers, in memory only, a digest of the last picture each display
 accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to
 date for every sender in Studio. A listener for calls of OpenDisplay's own actions notices what
