@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable, Iterator
+from functools import cache
+from pathlib import PureWindowsPath
 from typing import Any, Final
 
 import voluptuous as vol
@@ -16,8 +18,15 @@ from custom_components.opendisplay_studio.data_providers.resolver import (
 from custom_components.opendisplay_studio.safe_values import UNKNOWN
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 
-from .options import SIMPLE_SELECTORS, normalize_value, option_fields
+from .options import (
+    SIMPLE_SELECTORS,
+    normalize_value,
+    option_fields,
+    select_choices,
+)
 
+# What makes a folder a package.
+MANIFEST_FILE: Final = "widget.yml"
 WIDGET_API: Final = 1
 WIDGET_ID_PATTERN: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 VERSION_PATTERN: Final = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
@@ -26,8 +35,15 @@ MAX_VERSION_LENGTH: Final = 64
 KEY_PATTERN: Final = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 DEFAULT_CATEGORY: Final = "General"
 SHOW_WHEN: Final = "showWhen"
+# Returns what can be chosen in an option, or None if it is no select.
+type Choices = Callable[[str], frozenset[str] | None]
 # A dashboard can set the clock for all its widgets, whatever this option says.
 CLOCK_OPTION: Final = "use24h"
+
+
+def package_folder(widget_id: str) -> str:
+    """Return the name of the folder that the package with this id has to be in."""
+    return widget_id.replace("-", "_")
 
 
 class ManifestError(ValueError):
@@ -84,6 +100,21 @@ def package_version(value: object) -> str:
         message = f"must have at most {MAX_VERSION_LENGTH} characters"
         raise vol.Invalid(message)
     return value
+
+
+def package_path(value: object) -> str:
+    """
+    Return the path of a file that stays in the folder of its package, or raise.
+
+    An upload is refused without it. The schema below does not ask for it yet, so a
+    package that was copied by hand loads as before.
+    """
+    # Windows also knows drives, and reads everything that is a path elsewhere.
+    path = PureWindowsPath(value) if isinstance(value, str) else None
+    if path is None or path.anchor or ".." in path.parts or "\\" in str(value):
+        message = "must be a path inside the folder of the package, written with /"
+        raise vol.Invalid(message)
+    return str(value)
 
 
 def _api(value: object) -> int:
@@ -301,6 +332,11 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
         if duplicated:
             message = f"{folder}/widget.yml: {label}: duplicate key {min(duplicated)}"
             raise ManifestError(message, label)
+
+    @cache
+    def pick_problem(provider: str, reference: str) -> str | None:
+        return _pick_problem(manifest, provider, reference)
+
     for provider, params in manifest["data"].items():
         for name, value in params.items():
             if not isinstance(value, str):
@@ -310,19 +346,21 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
                 if value.removeprefix(OPTION_REFERENCE_PREFIX) not in option_keys:
                     problem = f"unknown option {value}"
             elif value.startswith(PICK_REFERENCE_PREFIX):
-                problem = _pick_problem(manifest, provider, value)
+                problem = pick_problem(provider, value)
             if problem:
                 message = f"{folder}/widget.yml: data.{provider}.{name}: {problem}"
                 raise ManifestError(message, "data")
 
 
-def _value_problem(needed: str, field: dict[str, Any], values: list[Any]) -> str | None:
+def _value_problem(
+    needed: str, field: dict[str, Any], values: list[Any], choices: Choices
+) -> str | None:
     """Return why the option `needed` could never have one of the values."""
     if next(iter(field["selector"])) not in SIMPLE_SELECTORS:
         return f"{needed} has no single simple value, so nothing can depend on it"
     try:
         for value in values:
-            normalize_value(field["selector"], value, needed)
+            normalize_value(field["selector"], value, needed, choices(needed))
             if isinstance(value, float) and not math.isfinite(value):
                 return f"{needed} can never be {value}"
     except DashboardValidationError as err:
@@ -330,7 +368,9 @@ def _value_problem(needed: str, field: dict[str, Any], values: list[Any]) -> str
     return None
 
 
-def _condition_problem(key: str, fields: dict[str, dict[str, Any]]) -> str | None:
+def _condition_problem(
+    key: str, fields: dict[str, dict[str, Any]], choices: Choices
+) -> str | None:
     """Return what is wrong with the option that `key` depends on, if anything is."""
     needed, values = next(iter(fields[key][SHOW_WHEN].items()))
     if needed not in fields:
@@ -341,7 +381,7 @@ def _condition_problem(key: str, fields: dict[str, dict[str, Any]]) -> str | Non
         return (
             f"{CLOCK_OPTION} can be set by the dashboard, so nothing can depend on it"
         )
-    if problem := _value_problem(needed, fields[needed], values):
+    if problem := _value_problem(needed, fields[needed], values, choices):
         return problem
     seen = {key}
     step: str | None = needed
@@ -362,8 +402,14 @@ def _check_conditions(manifest: dict[str, Any], folder: str) -> None:
         if SHOW_WHEN in field
     }
     fields = option_fields(manifest)
+
+    # Many options, each with many values, may depend on one select with many choices.
+    @cache
+    def choices(needed: str) -> frozenset[str] | None:
+        return select_choices(fields[needed]["selector"])
+
     for key, place in places.items():
-        if problem := _condition_problem(key, fields):
+        if problem := _condition_problem(key, fields, choices):
             message = f"{folder}/widget.yml: {place}: {problem}"
             raise ManifestError(message, place)
 

@@ -151,13 +151,32 @@ _WITHOUT_CONFIG: Final[dict[str, Callable[[object, str], str]]] = {
 _CHECKED: Final = frozenset({"boolean", "select", "opendisplay_color"})
 
 
-def normalize_value(selector: dict[str, Any], value: object, name: str) -> Any:
-    """Check one stored value against the selector that edits it."""
+def select_choices(selector: dict[str, Any]) -> frozenset[str] | None:
+    """Return what can be chosen in a select, or None for another kind."""
+    kind, config = _selector_kind(selector)
+    return frozenset(_select_values(config)) if kind == "select" else None
+
+
+def normalize_value(
+    selector: dict[str, Any],
+    value: object,
+    name: str,
+    choices: frozenset[str] | None = None,
+) -> Any:
+    """
+    Check one stored value against the selector that edits it.
+
+    Who checks many values against one select works out its `choices` only once.
+    """
     kind, config = _selector_kind(selector)
     if kind == "boolean" and not isinstance(value, bool):
         fail(f"{name} must be true or false")
-    if kind == "select" and value not in _select_values(config):
-        fail(f"{name} is not one of the allowed values")
+    if kind == "select":
+        if choices is None:
+            choices = frozenset(_select_values(config))
+        # Only a text can be a choice, and another value may have no hash.
+        if not isinstance(value, str) or value not in choices:
+            fail(f"{name} is not one of the allowed values")
     if kind == "opendisplay_color" and (
         not isinstance(value, str) or value not in COLORS
     ):

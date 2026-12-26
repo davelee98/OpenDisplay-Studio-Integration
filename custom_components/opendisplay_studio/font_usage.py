@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .dashboard_usage import broken_dashboards_with, dashboards_with
 from .primitives import DEFAULT_PRIMITIVES
 
 if TYPE_CHECKING:
@@ -34,36 +35,19 @@ def fonts_used_by(items: list[dict[str, Any]]) -> set[str]:
     return used
 
 
-def _holds(value: object, text: str) -> bool:
-    """Return whether `text` is one of the values anywhere inside `value`."""
-    if isinstance(value, dict):
-        return any(_holds(entry, text) for entry in value.values())
-    if isinstance(value, list):
-        return any(_holds(entry, text) for entry in value)
-    return value == text
-
-
 def dashboards_using(
     dashboards: list[dict[str, Any]], font: str
 ) -> list[dict[str, str]]:
     """Return the id and name of every dashboard that uses `font`."""
-    return [
-        {"id": dashboard["id"], "name": dashboard["name"]}
-        for dashboard in dashboards
-        if font in fonts_used_by(dashboard["items"])
-    ]
+    return dashboards_with(dashboards, lambda items: font in fonts_used_by(items))
 
 
 def stored_dashboards_using(store: DashboardStore, font: str) -> list[dict[str, str]]:
     """
     Return the id and name of every stored dashboard that uses `font`.
 
-    A broken dashboard may recover and need its font again. Its record can have any
-    shape, so it counts when the name of the font is anywhere in it.
+    A broken dashboard counts when the name of the font is anywhere in it.
     """
-    broken = [
-        {"id": entry["id"], "name": entry["name"] or entry["id"]}
-        for entry in store.broken()
-        if _holds(store.broken_record(entry["id"]), font)
-    ]
-    return dashboards_using(store.list(), font) + broken
+    return dashboards_using(store.list(), font) + broken_dashboards_with(
+        store, lambda value: value == font
+    )

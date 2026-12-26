@@ -1,0 +1,1030 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "Community mockup 02",
+    "mode": "advanced",
+    "language": "en",
+    "display": {
+      "width": 800,
+      "height": 480,
+      "palette": "bwry",
+      "columnGrid": {
+        "columns": 12,
+        "rows": 10,
+        "margin": 8,
+        "gap": 8
+      }
+    },
+    "items": [
+      {
+        "id": "today",
+        "kind": "container",
+        "name": "Weather and date",
+        "x": 8,
+        "y": 8,
+        "width": 586,
+        "height": 322,
+        "grouped": true,
+        "children": [
+          {
+            "id": "landscape",
+            "kind": "primitive",
+            "name": "Landscape",
+            "primitive": {
+              "type": "dlimg",
+              "url": "/local/landscape.png",
+              "x": 0,
+              "y": 0,
+              "xsize": 586,
+              "ysize": 250
+            }
+          },
+          {
+            "id": "date",
+            "kind": "widget",
+            "name": "Date",
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 190,
+              "height": 110
+            },
+            "widget": {
+              "type": "clock",
+              "options": {
+                "font": "BarlowCondensed-Bold.ttf",
+                "format": "date",
+                "showFrame": false
+              }
+            }
+          },
+          {
+            "id": "weather",
+            "kind": "widget",
+            "name": "Weather",
+            "frame": {
+              "x": 196,
+              "y": 0,
+              "width": 350,
+              "height": 190
+            },
+            "widget": {
+              "type": "hero-weather",
+              "sources": {
+                "weather": [
+                  {
+                    "id": "weather.home"
+                  }
+                ]
+              },
+              "options": {
+                "font": "BarlowCondensed-Bold.ttf",
+                "showFrame": false,
+                "accentColor": "black"
+              }
+            }
+          },
+          {
+            "id": "metrics",
+            "kind": "container",
+            "name": "Metrics",
+            "x": 0,
+            "y": 220,
+            "width": 586,
+            "height": 102,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 1,
+              "radius": 6
+            },
+            "layoutRules": {
+              "display": "flex",
+              "direction": "row",
+              "align": "center",
+              "justify": "center"
+            },
+            "children": [
+              {
+                "id": "feels-like",
+                "kind": "container",
+                "name": "Feels like",
+                "x": 0,
+                "y": 0,
+                "width": 146,
+                "height": 100,
+                "grouped": true,
+                "children": [
+                  {
+                    "id": "feels-like-value",
+                    "kind": "widget",
+                    "name": "Value",
+                    "frame": {
+                      "x": 0,
+                      "y": 9,
+                      "width": 146,
+                      "height": 91
+                    },
+                    "widget": {
+                      "type": "sensor-card",
+                      "sources": {
+                        "entities": [
+                          {
+                            "id": "sensor.feels_like",
+                            "icon": "mdi:thermometer"
+                          }
+                        ]
+                      },
+                      "options": {
+                        "font": "BarlowCondensed-Bold.ttf",
+                        "showFrame": false,
+                        "showSeparator": false,
+                        "showName": false,
+                        "align": "left"
+                      }
+                    }
+                  },
+                  {
+                    "id": "feels-like-name",
+                    "kind": "primitive",
+                    "name": "Name",
+                    "primitive": {
+                      "type": "text",
+                      "value": "Feels like",
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
+                      "font": "BarlowCondensed-Bold.ttf"
+                    }
+                  }
+                ],
+                "layoutRules": {
+                  "shrink": 0
+                }
+              },
+              {
+                "id": "humidity",
+                "kind": "container",
+                "name": "Humidity",
+                "x": 0,
+                "y": 0,
+                "width": 146,
+                "height": 100,
+                "grouped": true,
+                "children": [
+                  {
+                    "id": "humidity-value",
+                    "kind": "widget",
+                    "name": "Value",
+                    "frame": {
+                      "x": 0,
+                      "y": 9,
+                      "width": 146,
+                      "height": 91
+                    },
+                    "widget": {
+                      "type": "sensor-card",
+                      "sources": {
+                        "entities": [
+                          {
+                            "id": "sensor.humidity",
+                            "icon": "mdi:water-outline"
+                          }
+                        ]
+                      },
+                      "options": {
+                        "font": "BarlowCondensed-Bold.ttf",
+                        "showFrame": false,
+                        "showSeparator": false,
+                        "showName": false,
+                        "align": "left"
+                      }
+                    }
+                  },
+                  {
+                    "id": "humidity-name",
+                    "kind": "primitive",
+                    "name": "Name",
+                    "primitive": {
+                      "type": "text",
+                      "value": "Humidity",
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
+                      "font": "BarlowCondensed-Bold.ttf"
+                    }
+                  },
+                  {
+                    "id": "humidity-line",
+                    "kind": "primitive",
+                    "name": "Line",
+                    "primitive": {
+                      "type": "line",
+                      "x_start": 0,
+                      "y_start": 16,
+                      "x_end": 0,
+                      "y_end": 84,
+                      "width": 1,
+                      "dashed": true,
+                      "dash_length": 2,
+                      "space_length": 2
+                    }
+                  }
+                ],
+                "layoutRules": {
+                  "shrink": 0
+                }
+              },
+              {
+                "id": "wind",
+                "kind": "container",
+                "name": "Wind",
+                "x": 0,
+                "y": 0,
+                "width": 146,
+                "height": 100,
+                "grouped": true,
+                "children": [
+                  {
+                    "id": "wind-value",
+                    "kind": "widget",
+                    "name": "Value",
+                    "frame": {
+                      "x": 0,
+                      "y": 9,
+                      "width": 146,
+                      "height": 91
+                    },
+                    "widget": {
+                      "type": "sensor-card",
+                      "sources": {
+                        "entities": [
+                          {
+                            "id": "sensor.wind",
+                            "icon": "mdi:weather-windy"
+                          }
+                        ]
+                      },
+                      "options": {
+                        "font": "BarlowCondensed-Bold.ttf",
+                        "showFrame": false,
+                        "showSeparator": false,
+                        "showName": false,
+                        "align": "left"
+                      }
+                    }
+                  },
+                  {
+                    "id": "wind-name",
+                    "kind": "primitive",
+                    "name": "Name",
+                    "primitive": {
+                      "type": "text",
+                      "value": "Wind",
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
+                      "font": "BarlowCondensed-Bold.ttf"
+                    }
+                  },
+                  {
+                    "id": "wind-line",
+                    "kind": "primitive",
+                    "name": "Line",
+                    "primitive": {
+                      "type": "line",
+                      "x_start": 0,
+                      "y_start": 16,
+                      "x_end": 0,
+                      "y_end": 84,
+                      "width": 1,
+                      "dashed": true,
+                      "dash_length": 2,
+                      "space_length": 2
+                    }
+                  }
+                ],
+                "layoutRules": {
+                  "shrink": 0
+                }
+              },
+              {
+                "id": "rain",
+                "kind": "container",
+                "name": "Rain",
+                "x": 0,
+                "y": 0,
+                "width": 146,
+                "height": 100,
+                "grouped": true,
+                "children": [
+                  {
+                    "id": "rain-value",
+                    "kind": "widget",
+                    "name": "Value",
+                    "frame": {
+                      "x": 0,
+                      "y": 9,
+                      "width": 146,
+                      "height": 91
+                    },
+                    "widget": {
+                      "type": "sensor-card",
+                      "sources": {
+                        "entities": [
+                          {
+                            "id": "sensor.rain",
+                            "icon": "mdi:weather-rainy"
+                          }
+                        ]
+                      },
+                      "options": {
+                        "font": "BarlowCondensed-Bold.ttf",
+                        "showFrame": false,
+                        "showSeparator": false,
+                        "showName": false,
+                        "align": "left"
+                      }
+                    }
+                  },
+                  {
+                    "id": "rain-name",
+                    "kind": "primitive",
+                    "name": "Name",
+                    "primitive": {
+                      "type": "text",
+                      "value": "Rain",
+                      "x": 50,
+                      "y": 14,
+                      "size": 19,
+                      "font": "BarlowCondensed-Bold.ttf"
+                    }
+                  },
+                  {
+                    "id": "rain-line",
+                    "kind": "primitive",
+                    "name": "Line",
+                    "primitive": {
+                      "type": "line",
+                      "x_start": 0,
+                      "y_start": 16,
+                      "x_end": 0,
+                      "y_end": 84,
+                      "width": 1,
+                      "dashed": true,
+                      "dash_length": 2,
+                      "space_length": 2
+                    }
+                  }
+                ],
+                "layoutRules": {
+                  "shrink": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "agenda",
+        "kind": "widget",
+        "name": "Agenda",
+        "frame": {
+          "x": 602,
+          "y": 8,
+          "width": 190,
+          "height": 322
+        },
+        "widget": {
+          "type": "agenda",
+          "sources": {
+            "calendars": [
+              {
+                "id": "calendar.work",
+                "icon": "mdi:briefcase",
+                "color": "red"
+              },
+              {
+                "id": "calendar.meals",
+                "icon": "mdi:silverware-fork-knife",
+                "color": "black"
+              },
+              {
+                "id": "calendar.projects",
+                "icon": "mdi:account-group",
+                "color": "black"
+              },
+              {
+                "id": "calendar.sport",
+                "icon": "mdi:dumbbell",
+                "color": "black"
+              }
+            ]
+          },
+          "options": {
+            "font": "BarlowCondensed-Bold.ttf",
+            "textSize": 15,
+            "maxEvents": 6,
+            "days": 1,
+            "groupByDay": false,
+            "showLocation": true,
+            "showIcons": true,
+            "showCalendarLabel": false
+          }
+        }
+      },
+      {
+        "id": "light",
+        "kind": "container",
+        "name": "Main light",
+        "x": 8,
+        "y": 338,
+        "width": 190,
+        "height": 134,
+        "grouped": true,
+        "children": [
+          {
+            "id": "light-frame",
+            "kind": "primitive",
+            "name": "Frame",
+            "primitive": {
+              "type": "rectangle",
+              "x_start": 0,
+              "y_start": 0,
+              "x_end": 189,
+              "y_end": 133,
+              "fill": "white",
+              "outline": "black",
+              "width": 1,
+              "radius": 6
+            }
+          },
+          {
+            "id": "light-disc",
+            "kind": "primitive",
+            "name": "Disc",
+            "primitive": {
+              "type": "circle",
+              "x": 34,
+              "y": 57,
+              "radius": 24,
+              "fill": "white",
+              "outline": "white",
+              "width": 1
+            },
+            "expressions": {
+              "fill": "{{ 'yellow' if is_state('light.main', 'on') else 'white' }}",
+              "outline": "{{ 'yellow' if is_state('light.main', 'on') else 'white' }}"
+            }
+          },
+          {
+            "id": "light-card",
+            "kind": "widget",
+            "name": "Value",
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 190,
+              "height": 114
+            },
+            "widget": {
+              "type": "sensor-card",
+              "sources": {
+                "entities": [
+                  {
+                    "id": "light.main",
+                    "icon": "mdi:lightbulb-on"
+                  }
+                ]
+              },
+              "options": {
+                "font": "BarlowCondensed-Bold.ttf",
+                "showFrame": false,
+                "showSeparator": false,
+                "showName": false,
+                "align": "left"
+              }
+            }
+          },
+          {
+            "id": "light-name",
+            "kind": "primitive",
+            "name": "Name",
+            "primitive": {
+              "type": "text",
+              "value": "Main light",
+              "x": 63,
+              "y": 9,
+              "size": 20,
+              "font": "BarlowCondensed-Bold.ttf"
+            }
+          },
+          {
+            "id": "light-words",
+            "kind": "primitive",
+            "name": "Words",
+            "primitive": {
+              "type": "text",
+              "value": "Lights",
+              "x": 63,
+              "y": 79,
+              "size": 17,
+              "font": "BarlowCondensed-Bold.ttf"
+            }
+          },
+          {
+            "id": "light-line",
+            "kind": "primitive",
+            "name": "Line",
+            "primitive": {
+              "type": "line",
+              "x_start": 10,
+              "y_start": 105,
+              "x_end": 179,
+              "y_end": 105,
+              "width": 1,
+              "dashed": true,
+              "dash_length": 2,
+              "space_length": 2
+            }
+          },
+          {
+            "id": "light-icon",
+            "kind": "primitive",
+            "name": "Small icon",
+            "primitive": {
+              "type": "icon",
+              "value": "mdi:brightness-6",
+              "x": 12,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "fill": "black"
+            }
+          },
+          {
+            "id": "light-text",
+            "kind": "primitive",
+            "name": "Small text",
+            "primitive": {
+              "type": "text",
+              "value": "…",
+              "x": 40,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "font": "BarlowCondensed-Bold.ttf"
+            },
+            "expressions": {
+              "value": "{% set brightness = state_attr('light.main', 'brightness') %}{% if brightness is number %}Brightness {{ (brightness / 2.55) | round }}%{% elif is_state('light.main', 'on') %}Not dimmable{% elif is_state('light.main', 'off') %}Switched off{% else %}No answer{% endif %}"
+            }
+          }
+        ]
+      },
+      {
+        "id": "climate",
+        "kind": "container",
+        "name": "Temperature",
+        "x": 206,
+        "y": 338,
+        "width": 190,
+        "height": 134,
+        "grouped": true,
+        "children": [
+          {
+            "id": "climate-frame",
+            "kind": "primitive",
+            "name": "Frame",
+            "primitive": {
+              "type": "rectangle",
+              "x_start": 0,
+              "y_start": 0,
+              "x_end": 189,
+              "y_end": 133,
+              "fill": "white",
+              "outline": "black",
+              "width": 1,
+              "radius": 6
+            }
+          },
+          {
+            "id": "climate-disc",
+            "kind": "primitive",
+            "name": "Disc",
+            "primitive": {
+              "type": "circle",
+              "x": 34,
+              "y": 57,
+              "radius": 24,
+              "fill": "white",
+              "outline": "white",
+              "width": 1
+            }
+          },
+          {
+            "id": "climate-card",
+            "kind": "widget",
+            "name": "Value",
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 190,
+              "height": 114
+            },
+            "widget": {
+              "type": "sensor-card",
+              "sources": {
+                "entities": [
+                  {
+                    "id": "sensor.indoor_temperature",
+                    "icon": "mdi:thermometer"
+                  }
+                ]
+              },
+              "options": {
+                "font": "BarlowCondensed-Bold.ttf",
+                "showFrame": false,
+                "showSeparator": false,
+                "showName": false,
+                "align": "left"
+              }
+            }
+          },
+          {
+            "id": "climate-name",
+            "kind": "primitive",
+            "name": "Name",
+            "primitive": {
+              "type": "text",
+              "value": "Temperature",
+              "x": 63,
+              "y": 9,
+              "size": 20,
+              "font": "BarlowCondensed-Bold.ttf"
+            }
+          },
+          {
+            "id": "climate-words",
+            "kind": "primitive",
+            "name": "Words",
+            "primitive": {
+              "type": "text",
+              "value": "…",
+              "x": 63,
+              "y": 79,
+              "size": 17,
+              "font": "BarlowCondensed-Bold.ttf"
+            },
+            "expressions": {
+              "value": "{{ 'Comfort' if 20 <= states('sensor.indoor_temperature') | float(0) <= 24 else 'Out of range' }}"
+            }
+          },
+          {
+            "id": "climate-line",
+            "kind": "primitive",
+            "name": "Line",
+            "primitive": {
+              "type": "line",
+              "x_start": 10,
+              "y_start": 105,
+              "x_end": 179,
+              "y_end": 105,
+              "width": 1,
+              "dashed": true,
+              "dash_length": 2,
+              "space_length": 2
+            }
+          },
+          {
+            "id": "climate-icon",
+            "kind": "primitive",
+            "name": "Small icon",
+            "primitive": {
+              "type": "icon",
+              "value": "mdi:arrow-up-down",
+              "x": 12,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "fill": "black"
+            }
+          },
+          {
+            "id": "climate-text",
+            "kind": "primitive",
+            "name": "Small text",
+            "primitive": {
+              "type": "text",
+              "value": "…",
+              "x": 40,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "font": "BarlowCondensed-Bold.ttf"
+            },
+            "expressions": {
+              "value": "{{ states('sensor.indoor_lowest') }}° to {{ states('sensor.indoor_highest') }}°"
+            }
+          }
+        ]
+      },
+      {
+        "id": "door",
+        "kind": "container",
+        "name": "Main door",
+        "x": 404,
+        "y": 338,
+        "width": 190,
+        "height": 134,
+        "grouped": true,
+        "children": [
+          {
+            "id": "door-frame",
+            "kind": "primitive",
+            "name": "Frame",
+            "primitive": {
+              "type": "rectangle",
+              "x_start": 0,
+              "y_start": 0,
+              "x_end": 189,
+              "y_end": 133,
+              "fill": "white",
+              "outline": "black",
+              "width": 1,
+              "radius": 6
+            }
+          },
+          {
+            "id": "door-disc",
+            "kind": "primitive",
+            "name": "Disc",
+            "primitive": {
+              "type": "circle",
+              "x": 34,
+              "y": 57,
+              "radius": 24,
+              "fill": "white",
+              "outline": "white",
+              "width": 1
+            }
+          },
+          {
+            "id": "door-card",
+            "kind": "widget",
+            "name": "Value",
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 190,
+              "height": 114
+            },
+            "widget": {
+              "type": "sensor-card",
+              "sources": {
+                "entities": [
+                  {
+                    "id": "lock.main_door",
+                    "icon": "mdi:door"
+                  }
+                ]
+              },
+              "options": {
+                "font": "BarlowCondensed-Bold.ttf",
+                "showFrame": false,
+                "showSeparator": false,
+                "showName": false,
+                "align": "left",
+                "coloredStates": "1",
+                "state1": "unlocked",
+                "stateColor1": "red"
+              }
+            }
+          },
+          {
+            "id": "door-name",
+            "kind": "primitive",
+            "name": "Name",
+            "primitive": {
+              "type": "text",
+              "value": "Main door",
+              "x": 63,
+              "y": 9,
+              "size": 20,
+              "font": "BarlowCondensed-Bold.ttf"
+            }
+          },
+          {
+            "id": "door-words",
+            "kind": "primitive",
+            "name": "Words",
+            "primitive": {
+              "type": "text",
+              "value": "…",
+              "x": 63,
+              "y": 79,
+              "size": 17,
+              "font": "BarlowCondensed-Bold.ttf"
+            },
+            "expressions": {
+              "value": "{{ 'Secure' if is_state('lock.main_door', 'locked') else 'Not secure' }}"
+            }
+          },
+          {
+            "id": "door-line",
+            "kind": "primitive",
+            "name": "Line",
+            "primitive": {
+              "type": "line",
+              "x_start": 10,
+              "y_start": 105,
+              "x_end": 179,
+              "y_end": 105,
+              "width": 1,
+              "dashed": true,
+              "dash_length": 2,
+              "space_length": 2
+            }
+          },
+          {
+            "id": "door-icon",
+            "kind": "primitive",
+            "name": "Small icon",
+            "primitive": {
+              "type": "icon",
+              "value": "mdi:shield-outline",
+              "x": 12,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "fill": "black"
+            }
+          },
+          {
+            "id": "door-text",
+            "kind": "primitive",
+            "name": "Small text",
+            "primitive": {
+              "type": "text",
+              "value": "…",
+              "x": 40,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "font": "BarlowCondensed-Bold.ttf"
+            },
+            "expressions": {
+              "value": "{{ 'All good' if is_state('lock.main_door', 'locked') else 'Look at it' }}"
+            }
+          }
+        ]
+      },
+      {
+        "id": "energy",
+        "kind": "container",
+        "name": "Energy now",
+        "x": 602,
+        "y": 338,
+        "width": 190,
+        "height": 134,
+        "grouped": true,
+        "children": [
+          {
+            "id": "energy-frame",
+            "kind": "primitive",
+            "name": "Frame",
+            "primitive": {
+              "type": "rectangle",
+              "x_start": 0,
+              "y_start": 0,
+              "x_end": 189,
+              "y_end": 133,
+              "fill": "white",
+              "outline": "black",
+              "width": 1,
+              "radius": 6
+            }
+          },
+          {
+            "id": "energy-disc",
+            "kind": "primitive",
+            "name": "Disc",
+            "primitive": {
+              "type": "circle",
+              "x": 34,
+              "y": 57,
+              "radius": 24,
+              "fill": "white",
+              "outline": "white",
+              "width": 1
+            }
+          },
+          {
+            "id": "energy-card",
+            "kind": "widget",
+            "name": "Value",
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 190,
+              "height": 114
+            },
+            "widget": {
+              "type": "sensor-card",
+              "sources": {
+                "entities": [
+                  {
+                    "id": "sensor.power",
+                    "icon": "mdi:lightning-bolt-circle"
+                  }
+                ]
+              },
+              "options": {
+                "font": "BarlowCondensed-Bold.ttf",
+                "showFrame": false,
+                "showSeparator": false,
+                "showName": false,
+                "align": "left",
+                "alertAbove": "400",
+                "alertColor": "red"
+              }
+            }
+          },
+          {
+            "id": "energy-name",
+            "kind": "primitive",
+            "name": "Name",
+            "primitive": {
+              "type": "text",
+              "value": "Energy now",
+              "x": 63,
+              "y": 9,
+              "size": 20,
+              "font": "BarlowCondensed-Bold.ttf"
+            }
+          },
+          {
+            "id": "energy-words",
+            "kind": "primitive",
+            "name": "Words",
+            "primitive": {
+              "type": "text",
+              "value": "Total usage",
+              "x": 63,
+              "y": 79,
+              "size": 17,
+              "font": "BarlowCondensed-Bold.ttf"
+            }
+          },
+          {
+            "id": "energy-line",
+            "kind": "primitive",
+            "name": "Line",
+            "primitive": {
+              "type": "line",
+              "x_start": 10,
+              "y_start": 105,
+              "x_end": 179,
+              "y_end": 105,
+              "width": 1,
+              "dashed": true,
+              "dash_length": 2,
+              "space_length": 2
+            }
+          },
+          {
+            "id": "energy-icon",
+            "kind": "primitive",
+            "name": "Small icon",
+            "primitive": {
+              "type": "icon",
+              "value": "mdi:chart-bar",
+              "x": 12,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "fill": "red"
+            }
+          },
+          {
+            "id": "energy-text",
+            "kind": "primitive",
+            "name": "Small text",
+            "primitive": {
+              "type": "text",
+              "value": "…",
+              "x": 40,
+              "y": 120,
+              "size": 20,
+              "anchor": "lm",
+              "font": "BarlowCondensed-Bold.ttf"
+            },
+            "expressions": {
+              "value": "Today: {{ states('sensor.energy_today') }} kWh"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
