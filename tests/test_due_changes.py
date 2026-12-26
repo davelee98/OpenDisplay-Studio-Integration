@@ -13,8 +13,10 @@ from custom_components.opendisplay_studio.due_changes import (
     after_news,
     due_now,
     new_change,
+    showing,
 )
-from custom_components.opendisplay_studio.send_history import Cause
+from custom_components.opendisplay_studio.send_history import Cause, LoggedSend
+from custom_components.opendisplay_studio.what_runs import Running
 
 from .test_paced_sends import at
 
@@ -151,3 +153,54 @@ def test_a_pause_takes_its_hurry() -> None:
     assert replace(CHANGE, is_return=True).is_hurried
     assert hurried.in_pause() == CHANGE
     assert not CHANGE.is_hurried
+
+
+def logged(who: str, minute: int) -> LoggedSend:
+    return LoggedSend("hall", at(minute), Cause(who), "N", "N")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("latest", "last", "dashboards"),
+    [
+        (None, None, ""),
+        (None, logged("entity", 1), "N"),
+        (picture("delivered"), logged("entity", 1), "G"),
+        # One that is not there for sure leaves both possible.
+        (picture("sending"), logged("entity", 1), "GN"),
+        (picture("queued"), logged("entity", 1), "GN"),
+        (picture("failed"), logged("entity", 1), "GN"),
+        (picture("failed"), None, "G"),
+        (picture("failed"), logged("person", 1), "G"),
+        # That of a person is none of Studio itself.
+        (of_person("queued", 6), logged("entity", 1), "N"),
+        (of_person("delivered", 6), logged("entity", 1), ""),
+        (None, logged("person", 1), ""),
+    ],
+)
+def test_which_dashboards_a_display_may_show(
+    latest: Delivery | None, last: LoggedSend | None, dashboards: str
+) -> None:
+    assert showing(latest, last).dashboards == set(dashboards)
+
+
+@pytest.mark.parametrize(
+    ("latest", "last", "is_newer"),
+    [
+        (of_person("delivered", 6), None, True),
+        (of_person("delivered", 5), None, False),
+        (None, logged("person", 6), True),
+        (None, logged("automation", 6), True),
+        (None, logged("person", 5), False),
+        (None, logged("entity", 6), False),
+        (None, None, False),
+        # The rule may be there already.
+        (picture("failed"), logged("person", 6), False),
+    ],
+)
+def test_whether_a_person_sent_something_after_a_start(
+    latest: Delivery | None, last: LoggedSend | None, *, is_newer: bool
+) -> None:
+    now = showing(latest, last)
+
+    assert now.is_newer_than(Running("rule", at(5), asked=5)) is is_newer
+    assert now.is_newer_than(None) is (now.is_of_others and not now.dashboards)

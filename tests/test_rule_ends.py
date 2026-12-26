@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sending import (
 )
 
 from . import test_running_rules as rules
+from .test_display_entities import AUTOMATION
 from .test_paced_sends import at
 from .test_running_rules import HOUR, QUIET, be_off, load_what_runs, store_what_runs
 from .test_send_dashboard import HacsUploadError, add_display, entry_of
@@ -25,6 +26,7 @@ from .test_unchanged_pictures import HacsLatestWins, media, outside
 
 if TYPE_CHECKING:
     from .test_delivery_status import SleepingDisplays
+    from .test_display_entities import Controls
     from .test_running_rules import Wall
     from .test_send_dashboard import Uploads
     from .test_send_log import Log
@@ -39,6 +41,8 @@ sleeping = rules.sleeping
 studio_entry = rules.studio_entry
 problems = rules.problems
 log = rules.log
+panel = rules.panel
+controls = rules.controls
 
 FOUR_HOURS = 240
 DAY = 1440
@@ -321,6 +325,160 @@ class TestAPictureThatWaits:
         assert not wall.studio.running_rules._changes
 
 
+class TestAPressBeforeThat:
+    @pytest.mark.parametrize("is_press", [True, False])
+    @pytest.mark.parametrize("fails", [True, False])
+    async def test_an_ordinary_start_leaves_what_a_person_sent_since(
+        self, wall: Wall, sleeping: SleepingDisplays, *, is_press: bool, fails: bool
+    ) -> None:
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("L", HOUR)
+        await wall.until(20)
+        sleeping.asleep.add(wall.hall)
+        sleeping.error = HacsUploadError("BLE timeout") if fails else None
+        await wall.start("L", is_press=is_press)
+        sleeping.error = None
+        await wall.until(20.5)
+        await wall.send("X")
+        await wall.until(25)
+        await wall.start("L")
+        await wall.until(30)
+        assert wall.times[-1] == (20.5, "X")
+        sleeping.wake(wall.hall)
+        await wall.until(35)
+
+        assert wall.times[-1] == (30, "L")
+
+
+class TestAPersonAsksAgain:
+    """The picture is there or waits already, but it is what the person wants now."""
+
+    async def test_while_the_picture_waits(
+        self, wall: Wall, sleeping: SleepingDisplays
+    ) -> None:
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("L", HOUR)
+        await wall.until(20)
+        sleeping.asleep.add(wall.hall)
+        await wall.send("X")
+        await wall.until(22)
+        await wall.start("L")
+        await wall.until(24)
+        await wall.send("X")
+        await wall.until(26)
+        sleeping.wake(wall.hall)
+        await wall.until(40)
+
+        assert wall.times == [(0.1, "N"), (20, "X"), (24, "X")]
+        assert not wall.studio.running_rules._changes
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_while_the_picture_is_there(self, wall: Wall) -> None:
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("G")
+        await wall.until(20)
+        await wall.send("X")
+        await wall.until(22)
+        await wall.start("G")
+        await wall.until(24)
+        await wall.send("X")
+        assert not wall.studio.running_rules._changes
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N"), (20, "X"), (24, "X")]
+
+
+class TestNothingIsOverOnTheDisplay:
+    """Then a rule without an end keeps the shortest interval."""
+
+    @pytest.fixture(autouse=True)
+    async def _rules(self, wall: Wall, request: pytest.FixtureRequest) -> None:
+        request.getfixturevalue("uploads")
+        await wall.show_normal(minimumMinutes=FOUR_HOURS, longestMinutes=DAY)
+        await wall.add("G")
+        await wall.add("H")
+        await wall.add("E", 5)
+        await wall.until(20)
+        await wall.start("G")
+        await wall.until(22)
+
+    async def test_its_dashboard_is_a_draft_for_a_while(self, wall: Wall) -> None:
+        await wall.draft("G")
+        await wall.until(23)
+        await wall.draft("G", "ready")
+        await wall.until(HOUR)
+        assert wall.times == [(0.1, "N")]
+        await wall.until(245)
+
+        assert [name for _, name in wall.times] == ["N", "G"]
+
+    async def test_it_gets_another_dashboard(self, wall: Wall) -> None:
+        await wall.change("G", dashboard_id=wall.dashboards["H"]["id"])
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N")]
+
+    async def test_a_short_one_ends_out_of_reach(
+        self, wall: Wall, problems: Problems
+    ) -> None:
+        problems.set_loaded(False)
+        await wall.start("E")
+        await wall.until(28)
+        problems.set_loaded(True)
+        await wall.home.settle()
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N")]
+
+
+class TestTheUserEndsOrChooses:
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("has_rule", [True, False])
+    async def test_an_automation_chooses_another_one(
+        self, wall: Wall, controls: Controls, *, has_rule: bool
+    ) -> None:
+        """What a person sent stays as long as without a rule."""
+        await wall.show_normal(minimumMinutes=HOUR, longestMinutes=DAY)
+        for name in "XO":
+            wall.dashboards[name] = await wall.kept.save(name)
+        await wall.add("G", is_urgent=True)
+        await wall.until(20)
+        if has_rule:
+            await wall.start("G")
+        await wall.until(22)
+        await wall.send("X")
+        await wall.until(24)
+        await controls.act("dashboard", "select_option", AUTOMATION, option="O")
+        await wall.until(81)
+        assert wall.times[-1] == (22, "X")
+        await wall.until(90)
+
+        assert wall.times[-1] == (82, "O")
+
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("is_other_there", [True, False])
+    async def test_the_rule_shows_the_normal_dashboard(
+        self, wall: Wall, *, is_other_there: bool
+    ) -> None:
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("D", HOUR, shows=None)
+        await wall.until(20)
+        await wall.start("D")
+        await wall.until(22)
+        if is_other_there:
+            await wall.send("X")
+        await wall.until(25)
+        sent = len(wall.times)
+        wall.studio.running_rules.end_all(wall.hall)
+        await wall.until(40)
+
+        assert wall.times[sent:] == ([(25, "N")] if is_other_there else [])
+
+
 class TestAPersonSendsAtTheEnd:
     """What a person sent last stays until the next refresh."""
 
@@ -427,6 +585,69 @@ class TestAPersonSendsAtTheEnd:
         assert wall.times[-1] == (25, "N")
 
 
+class TestTheNewsComeEarly:
+    @pytest.mark.parametrize("steps", range(6))
+    async def test_a_picture_arrives_before_the_answer(
+        self, wall: Wall, sleeping: SleepingDisplays, steps: int
+    ) -> None:
+        """Nothing is left to do then, and the next rule waits for the interval."""
+        await wall.show_normal(minimumMinutes=30, longestMinutes=DAY)
+        await wall.add("L", 10)
+        await wall.add("G")
+        await wall.until(40)
+        await wall.start("L")
+        sleeping.asleep.add(wall.hall)
+        queue = sleeping.queue
+
+        def wake_after(left: int) -> None:
+            if left:
+                wall.hass.loop.call_soon(wake_after, left - 1)
+            elif wall.hall in sleeping.waiting:
+                sleeping.wake(wall.hall)
+
+        def queue_and_wake(device_id: str, picture: Any) -> Any:
+            waiting = queue(device_id, picture)
+            wake_after(steps)
+            return waiting
+
+        sleeping.queue = queue_and_wake  # type: ignore[method-assign]
+        await wall.until(51)
+        assert not wall.studio.running_rules._changes
+        await wall.start("G")
+        await wall.until(70)
+
+        assert [name for _, name in wall.times] == ["N", "L", "N"]
+
+
+class TestAReload:
+    """What was started and has not gone out yet is not forgotten."""
+
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("automatic", [True, False])
+    @pytest.mark.parametrize("minutes", [None, 120])
+    async def test_a_start_after_what_a_person_sent(
+        self, wall: Wall, problems: Problems, minutes: int | None, *, automatic: bool
+    ) -> None:
+        await wall.show_normal(
+            quietHours=QUIET, longestMinutes=DAY, automatic=automatic
+        )
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("G", minutes)
+        await wall.until(20)
+        await wall.send("X")
+        await wall.until(22)
+        problems.set_loaded(False)
+        await wall.start("G")
+        await wall.until(25)
+        wall.studio.auto_refresh.stop()
+        wall.studio.auto_refresh.start()
+        await wall.home.settle()
+        problems.set_loaded(True)
+        await wall.until(HOUR)
+
+        assert wall.times[-1][1] == "G"
+
+
 class TestTheClockJumps:
     async def test_without_any_refresh(
         self, wall: Wall, uploads: Uploads, monkeypatch: pytest.MonkeyPatch
@@ -471,7 +692,9 @@ class TestAfterARestart:
     """Nothing tells what was still to do. It follows from the last sends."""
 
     @pytest.fixture(autouse=True)
-    async def _rules(self, wall: Wall) -> None:
+    async def _rules(self, wall: Wall, request: pytest.FixtureRequest) -> None:
+        is_asleep = "sleeping" in request.fixturenames
+        request.getfixturevalue("sleeping" if is_asleep else "uploads")
         await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
         wall.dashboards["X"] = await wall.kept.save("X")
         await wall.add("L", 10)
@@ -613,6 +836,40 @@ class TestAfterARestart:
         await wall.until(HOUR)
 
         assert [name for _, name in wall.times] == ["N", "G", "X", "G"]
+
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("restart_at", [21, 27])
+    async def test_a_rule_that_was_never_shown_ended(
+        self, wall: Wall, problems: Problems, restart_at: int
+    ) -> None:
+        """What a person sent before stays, whether it ended before or after."""
+        await wall.send("X")
+        if restart_at == 21:
+            await be_off(wall, problems, 21, 23)
+        await wall.until(25)
+        problems.set_loaded(False)
+        await wall.start("L")
+        if restart_at == 27:
+            await be_off(wall, problems, 27, 38)
+        await wall.until(40)
+        problems.set_loaded(True)
+        await wall.until(100)
+
+        assert wall.times == [(0.1, "N"), (20, "X")]
+
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("is_enabled", [True, False])
+    async def test_a_rule_that_never_ran_has_the_same_dashboard(
+        self, wall: Wall, problems: Problems, *, is_enabled: bool
+    ) -> None:
+        """The display shows what was the normal one before."""
+        wall.dashboards["O"] = await wall.kept.save("O")
+        await wall.add("R", shows="N", is_enabled=is_enabled)
+        await wall.choose("O")
+        await self.restart(wall, problems)
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N")]
 
     @pytest.mark.usefixtures("uploads")
     async def test_no_rule_ever_ran(self, wall: Wall, problems: Problems) -> None:

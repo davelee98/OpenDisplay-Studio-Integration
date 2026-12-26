@@ -5,13 +5,17 @@ from __future__ import annotations
 import asyncio
 import random
 from collections import Counter
+from copy import deepcopy
 from dataclasses import replace
 from datetime import time, timedelta
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import pytest
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_FINAL_WRITE,
+    EVENT_HOMEASSISTANT_STARTED,
+)
 from homeassistant.core import CoreState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
@@ -56,7 +60,7 @@ from .test_send_log import Log
 from .test_unchanged_pictures import HacsLatestWins, HacsUploads
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Callable
 
     from homeassistant.core import HomeAssistant
 
@@ -104,11 +108,14 @@ class Wall:
         self.rules: dict[str, Rule] = {}
         # Each drawing with its minute after ten.
         self.times: list[tuple[float, str]] = []
+        # Hears of each drawing before it begins.
+        self.note: Callable[[str], None] = lambda _name: None
         # Those that no rule asked for at that moment. A person may send them.
         self.not_wanted: list[tuple[float, str]] = []
         draw = self.home.drawing
 
         async def note(name: str) -> None:
+            self.note(name)
             self.times.append((self.minute, name))
             if name != self.target:
                 self.not_wanted.append((self.minute, name))
@@ -1001,6 +1008,35 @@ class TestTheFile:
         assert await store_what_runs(wall) == {"displays": {}}
 
     @pytest.mark.usefixtures("uploads")
+    async def test_that_of_a_newer_version_is_never_written_over(
+        self, wall: Wall, hass_storage: dict[str, Any], caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Rules run all the same, but a restart forgets them."""
+        await wall.show_normal()
+        await wall.add("L", 10)
+        newer = {
+            "version": 2,
+            "minor_version": 1,
+            "key": RUNNING_KEY,
+            "data": {"displays": {wall.hall: "something"}},
+        }
+        hass_storage[RUNNING_KEY] = deepcopy(newer)
+        wall.studio.auto_refresh.stop()
+        await load_what_runs(wall)
+        wall.studio.auto_refresh.start()
+        await wall.until(20)
+        assert await wall.start("L")
+        await wall.until(25)
+        wall.studio.running_rules.end_all(wall.hall)
+        await wall.until(HOUR)
+        wall.hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+        await wall.home.settle()
+
+        assert wall.times[-2:] == [(20, "L"), (25, "N")]
+        assert hass_storage[RUNNING_KEY] == newer
+        assert caplog.text.count("Could not read which rules run") == 1
+
+    @pytest.mark.usefixtures("uploads")
     async def test_it_is_seldom_written(
         self, wall: Wall, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -1580,6 +1616,11 @@ class Story:
         self.starts: dict[str, float] = {}
         # When a person sent X last.
         self.person_at = -1.0
+        # Whether X is to stay, and whether only a press may replace it.
+        self.is_person_there = False
+        self.may_press = False
+        self.replaced_too_early: list[tuple[float, str]] = []
+        wall.note = self.note_drawing
         self.is_draft = False
         self.is_quiet = self.dice.random() < 0.5
 
@@ -1606,6 +1647,25 @@ class Story:
         ]
         return max(running, key=lambda name: self.starts[name], default="N")
 
+    def note_drawing(self, name: str) -> None:
+        """
+        Check that only a rule that started later replaces what a person sent.
+
+        In quiet hours nothing else may, because all refreshes wait. While X waits for
+        the display, only a press goes first. If it was lost, everything may.
+        """
+        if name == "X":
+            self.is_person_there = True
+            return
+        is_waiting = self.wall.hall in self.sleeping.waiting
+        latest = self.wall.studio.sent_pictures.latest(self.wall.hall)
+        is_lost = latest is not None and latest.has_failed
+        if self.is_quiet and self.is_person_there and not is_lost:
+            is_later = self.starts.get(name, -1.0) > self.person_at
+            if not is_later or (is_waiting and not self.may_press):
+                self.replaced_too_early.append((self.wall.minute, name))
+        self.is_person_there = False
+
     def may_show(self) -> set[str]:
         """
         Return what the display may show once everything works and all is sent.
@@ -1629,7 +1689,10 @@ class Story:
     async def _start(self) -> None:
         name = self.dice.choice("LKJGH")
         self.starts[name] = self.wall.minute
-        await self.wall.start(name, is_press=self.dice.random() < 0.2)
+        is_press = self.dice.random() < 0.2
+        # It goes out later if the display cannot be reached now.
+        self.may_press = self.may_press or is_press
+        await self.wall.start(name, is_press=is_press)
 
     async def _pause(self) -> None:
         if self.dice.random() < 0.5:
@@ -1640,6 +1703,7 @@ class Story:
     async def _person(self) -> None:
         if self.sleeping.error is None:
             self.person_at = self.wall.minute
+            self.may_press = False
             await self.wall.send("X")
 
     async def _draft(self) -> None:
@@ -1648,6 +1712,8 @@ class Story:
 
     async def _restart(self) -> None:
         """OpenDisplay loses what waits for the display."""
+        if self.sleeping.waiting:
+            self.is_person_there = False
         self.sleeping.waiting.clear()
         begin = self.wall.kept.minute
         end = begin + self.dice.choice([0.5, 5, 30])
@@ -1692,6 +1758,7 @@ async def test_nothing_that_is_over_is_sent_and_the_right_one_stays(
     assert wall.target == story.expected()
     # Only a person sent X.
     assert {name for _, name in wall.not_wanted} <= {"X"}
+    assert not story.replaced_too_early
     # Nothing is sent again and again.
     assert max(Counter(minute for minute, _ in wall.times).values()) <= 6
     possible = [await wall.picture(name) for name in story.may_show()]

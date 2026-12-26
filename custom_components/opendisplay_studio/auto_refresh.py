@@ -87,7 +87,7 @@ class AutoRefresh:
     def _is_wanted(self, device_id: str) -> bool:
         """Return whether Studio sends to a display by itself."""
         is_automatic = device_id in self._studio.schedules.automatic()
-        return is_automatic or self._studio.running_rules.is_running(device_id)
+        return is_automatic or self._studio.running_rules.decides_about(device_id)
 
     @callback
     def start(self) -> None:
@@ -162,6 +162,8 @@ class AutoRefresh:
         If that is the saved dashboard of the display, it is up to date now, whoever
         sent it. Edits that are not saved do not count.
         """
+        # Somebody may have asked again for the picture that is there.
+        self._studio.running_rules.check_change(device_id)
         for refresher in self._refreshers_of(device_id):
             if refresher.dashboard_id != dashboard.get("id"):
                 continue

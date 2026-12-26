@@ -19,12 +19,21 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
 from .devices import display_name
-from .due_changes import Change, after_news, due_now, new_change
+from .due_changes import (
+    Change,
+    Pace,
+    Showing,
+    after_news,
+    due_now,
+    is_overtaken,
+    new_change,
+    showing,
+)
 from .listeners import Listeners
 from .rules import Rule
 from .send_checks import dashboard_problem
 from .send_history import Cause
-from .send_rules import OTHERS, OWN
+from .send_rules import OTHERS
 from .stored_file import SparingSave
 from .what_runs import (
     Running,
@@ -80,6 +89,9 @@ class RunningRules:
         self._listeners = Listeners[str]("Could not tell which rule runs")
         self._stops: list[CALLBACK_TYPE] = []
         self._cancel_timer: CALLBACK_TYPE | None = None
+        # A file that could not be read is never written over. A newer Studio may need
+        # it.
+        self._is_readable = True
 
     @property
     def _studio(self) -> OpenDisplayStudioData:
@@ -98,6 +110,7 @@ class RunningRules:
         try:
             data = await self._store.async_load()
         except Exception as err:  # noqa: BLE001 - whatever is wrong with the file
+            self._is_readable = False
             self._note_damage(str(err))
             return
         if data is None:
@@ -145,7 +158,7 @@ class RunningRules:
         studio = self._studio
         self._stops = [
             studio.sent_pictures.async_listen(self._note_delivery),
-            studio.pauses.async_listen(self._note_pause),
+            studio.pauses.async_listen(self.check_change),
             self._hass.bus.async_listen(
                 dr.EVENT_DEVICE_REGISTRY_UPDATED, self._note_device
             ),
@@ -211,7 +224,7 @@ class RunningRules:
         shown = {rule.dashboard_id for rule in rules if rule is not None}
         return {dashboard_id for dashboard_id in (normal_id, *shown) if dashboard_id}
 
-    def is_running(self, device_id: str) -> bool:
+    def decides_about(self, device_id: str) -> bool:
         """Return whether a rule runs, or a display still has to get a change."""
         return bool(self._running.get(device_id)) or device_id in self._changes
 
@@ -275,7 +288,7 @@ class RunningRules:
         )
         shown, was_waiting = self._targets.get(owner), owner in self._changes
         self._look(owner, started=(new, wanted))
-        self._save.plan()
+        self._plan_save()
         self._listeners.tell(owner)
         # What an automation asked for before is older than this.
         self._studio.pending_sends.note_served(owner, asked)
@@ -289,10 +302,10 @@ class RunningRules:
         had_unknown = self._forget_unknown(owner)
         if not self._running.get(owner):
             if had_unknown:
-                self._save.plan()
+                self._plan_save()
             return
         self._look(owner, ended_for=cause)
-        self._save.plan()
+        self._plan_save()
         self._listeners.tell(owner)
 
     def _forget_unknown(self, owner: str) -> bool:
@@ -318,7 +331,7 @@ class RunningRules:
         self._targets.pop(owner, None)
         self._changes.pop(owner, None)
         if self._running.pop(owner, None):
-            self._save.plan()
+            self._plan_save()
 
     @callback
     def look_again(self, owner: str) -> bool:
@@ -331,7 +344,7 @@ class RunningRules:
         target = self._targets.get(owner)
         self._look(owner)
         if ran != self._running.get(owner, ()):
-            self._save.plan()
+            self._plan_save()
         return target != self._targets[owner] or change != self._changes.get(owner)
 
     @callback
@@ -351,10 +364,19 @@ class RunningRules:
         return self._studio.sent_pictures.latest(device_id)
 
     def _set_change(self, device_id: str, change: Change | None) -> None:
+        latest = self._latest(device_id)
+        if change is not None and latest is not None:
+            # It may be there already, or something newer.
+            change = after_news(change, latest, latest)
         if change is None:
             self._changes.pop(device_id, None)
         else:
             self._changes[device_id] = self._as_paused(device_id, change)
+
+    @callback
+    def check_change(self, device_id: str) -> None:
+        """Drop the change of a display that is superfluous, or slow it in a pause."""
+        self._set_change(device_id, self._changes.get(device_id))
 
     @callback
     def note_shown(self, device_id: str, picture: Delivery | None) -> None:
@@ -366,10 +388,11 @@ class RunningRules:
         change = self._changes.get(device_id)
         if change is None:
             return
-        if picture is not None and picture.status == "queued":
-            change = replace(change, brought_by=picture.generation)
-        else:
-            change = None
+        if picture is None or picture.status != "queued":
+            self._set_change(device_id, None)
+            return
+        # It may even have arrived before this answer that it waits.
+        change = replace(change, brought_by=picture.generation)
         self._set_change(device_id, change)
 
     @callback
@@ -379,10 +402,6 @@ class RunningRules:
         if change is not None:
             latest = self._latest(device_id)
             self._set_change(device_id, after_news(change, delivery, latest))
-
-    @callback
-    def _note_pause(self, device_id: str) -> None:
-        self._set_change(device_id, self._changes.get(device_id))
 
     def _as_paused(self, device_id: str, change: Change) -> Change:
         is_paused = self._studio.pauses.current(device_id) is not None
@@ -440,11 +459,13 @@ class RunningRules:
         if shown is None:
             # Its first dashboard is refreshed like any other.
             return self._change_to(target) if target.rule else None
-        if shown.dashboard_id == target.dashboard_id:
+        # Somebody else may have sent something, but the user wants the usual one.
+        is_wanted = ended_for == "rule_ended"
+        if shown.dashboard_id == target.dashboard_id and not is_wanted:
             if change is None or not ended or not self._shows_what_is_over(device_id):
                 return change
             return replace(change, is_return=True)
-        if shown.is_normal and target.is_normal:
+        if shown.is_normal and target.is_normal and not is_wanted:
             # The user chose another one. It is refreshed like any other, unless the
             # display may still show what is over.
             chosen = change and replace(
@@ -468,36 +489,38 @@ class RunningRules:
         """
         Return the change from one dashboard to another without a start.
 
-        If the newest picture is of somebody else, it stays until the next refresh,
-        unless it is older than the rule that is shown now. But the user who ends a rule
-        wants to see it.
+        What somebody else sent stays until the next refresh, unless a rule that still
+        runs is newer. But the user who ends the rules wants to see the dashboard.
         """
-        number = self._number()
-        latest = self._latest(device_id)
-        begun = target.running or shown.running
-        begun_at = begun.started_at if begun else None
-        if ended_for:
-            since = number
-        elif latest is None and self._was_sent_by_others(device_id, begun_at):
+        now = self._showing(device_id)
+        if ended_for is None and now.is_newer_than(target.running):
             return None
-        else:
-            since = target.running.asked if target.running else 0
+        is_over = self._shows_what_is_over(device_id) or (
+            not shown.is_normal and shown.dashboard_id in now.dashboards
+        )
+        if ended_for == "chosen" and not is_over:
+            # It is refreshed like any other that the user chose.
+            return None
+        change = self._change_to(target)
         cause = self._why(device_id, target)
-        if ended_for and ended_for != "rule_ended":
-            cause = Cause(ended_for)
-        change = Change(number, "paced", cause, since, is_return=True)
-        return new_change(change, target.dashboard_id, latest)
+        if ended_for:
+            change = replace(change, since=change.number)
+        if ended_for == "chosen":
+            cause = Cause("chosen")
+        is_return = is_over or ended_for is not None
+        change = replace(change, cause=cause, is_return=is_return)
+        if self._is_there(device_id, target):
+            return None
+        return new_change(change, target.dashboard_id, self._latest(device_id))
 
-    def _was_sent_by_others(self, device_id: str, since: datetime | None) -> bool:
-        """
-        Return whether a display shows what somebody else sent after a rule began.
+    def _showing(self, device_id: str) -> Showing:
+        logged = self._studio.send_log.last_shown(device_id)
+        return showing(self._latest(device_id), logged)
 
-        That is what the log of the last sends tells, also after a restart.
-        """
-        there = self._studio.send_log.last_shown(device_id)
-        if there is None or there.is_of_studio:
-            return False
-        return since is None or there.at > since
+    def _is_there(self, device_id: str, target: Target) -> bool:
+        """Return whether a display shows a dashboard since before the restart."""
+        is_same = self._showing(device_id).dashboards == {target.dashboard_id}
+        return is_same and self._latest(device_id) is None
 
     def _why(self, device_id: str, target: Target) -> Cause:
         """Return why a display goes to another dashboard than before, for the log."""
@@ -523,7 +546,10 @@ class RunningRules:
         shown = self._targets.get(device_id)
         latest = self._latest(device_id)
         change = self._changes.get(device_id)
+        # Nothing may keep what is over, whoever else sends something meanwhile.
         is_return = change is not None and change.is_return
+        if change is not None and is_overtaken(change, latest):
+            change = None
         if ended and self._shows_what_is_over(device_id):
             is_return = True
         wanted = replace(wanted, is_return=is_return)
@@ -540,20 +566,25 @@ class RunningRules:
                 brought_by=change.brought_by,
             )
         # It is there already, unless somebody else sent something since.
-        if latest is None:
-            is_other_there = self._was_sent_by_others(device_id, None)
-        else:
-            is_other_there = not latest.has_failed and latest.origin in OTHERS
-        if not is_other_there:
+        is_on_its_way = (
+            latest is not None and latest.origin in OTHERS and not latest.has_failed
+        )
+        if not is_on_its_way and not self._showing(device_id).is_of_others:
             return None
         return new_change(wanted, target.dashboard_id, latest)
 
     def _change_to(self, target: Target) -> Change:
-        """Return the change to the dashboard of a rule that runs already."""
-        rule = target.rule
+        """
+        Return the change to a dashboard that nothing starts right now.
+
+        It is as fast as the start of its rule was, and as new as that.
+        """
+        running, rule = target.running, target.rule
         is_hurried = rule is not None and (rule.is_urgent or _has_end(rule))
         cause = Cause("rule", rule.name if rule else None)
-        return Change(self._number(), "at_once" if is_hurried else "paced", cause)
+        pace: Pace = "at_once" if is_hurried else "paced"
+        since = running.asked if running else 0
+        return Change(self._number(), pace, cause, since)
 
     def _change_after_restart(
         self, device_id: str, target: Target, ended: list[Running]
@@ -564,28 +595,27 @@ class RunningRules:
         Nothing says what was still to do. So it follows from what the display showed
         last, as far as the log of the last sends tells.
         """
-        there = self._studio.send_log.last_shown(device_id)
-        latest = self._latest(device_id)
-        begun = target.running or (ended[-1] if ended else None)
-        begun_at = begun.started_at if begun else None
-        if self._was_sent_by_others(device_id, begun_at):
+        now = self._showing(device_id)
+        if now.is_newer_than(target.running):
             return None
-        there_id = there.dashboard_id if there and there.is_of_studio else None
-        is_over = there_id not in (None, target.dashboard_id) and (
-            self._was_of_rule(device_id, str(there_id), target)
-        )
+        over = [
+            dashboard_id
+            for dashboard_id in now.dashboards - {target.dashboard_id}
+            if self._was_of_rule(device_id, dashboard_id, target)
+        ]
+        latest = self._latest(device_id)
+        change = replace(self._change_to(target), is_return=bool(over))
         if target.rule is not None:
-            change = replace(self._change_to(target), is_return=is_over)
             if _has_end(target.rule):
                 # It would be over before a refresh may go, so it is sent once more.
                 change = replace(change, cause=Cause("start"))
-            elif there_id == target.dashboard_id:
+            elif self._is_there(device_id, target):
                 return None
             return new_change(change, target.dashboard_id, latest)
-        if not ended and not is_over:
+        if not ended and not over:
             return None
-        cause = Cause("rule_ended", self._name_of(device_id, ended, there_id))
-        change = Change(self._number(), "paced", cause, is_return=True)
+        name = self._name_of(device_id, ended, next(iter(over), None))
+        change = replace(change, cause=Cause("rule_ended", name), is_return=True)
         return new_change(change, target.dashboard_id, latest)
 
     def _was_of_rule(self, device_id: str, dashboard_id: str, target: Target) -> bool:
@@ -595,18 +625,24 @@ class RunningRules:
         A rule without an end waits for the shortest interval, unless it replaces one
         that had an end.
         """
+        causes = {
+            send.cause.kind
+            for send in self._studio.send_log.sends(device_id)
+            if send.dashboard_id == dashboard_id
+        }
         schedule = self._studio.schedules.get(device_id)
         rules = [
             rule
             for rule in (schedule.rules if schedule else ())
             if isinstance(rule, Rule) and rule.dashboard_id == dashboard_id
         ]
-        if target.rule is not None:
-            return any(_has_end(rule) for rule in rules)
-        return bool(rules) or any(
-            send.dashboard_id == dashboard_id and send.cause.kind == "rule"
-            for send in self._studio.send_log.sends(device_id)
-        )
+        if target.rule is not None and not any(_has_end(rule) for rule in rules):
+            return False
+        if causes & {"chosen", "rule_ended"}:
+            # It was the normal one, perhaps also that of a rule.
+            return "rule" in causes
+        # The log may have forgotten the start. Then only the rule tells.
+        return "rule" in causes or any(rule.is_enabled for rule in rules)
 
     def _name_of(
         self, device_id: str, ended: list[Running], dashboard_id: str | None
@@ -623,13 +659,7 @@ class RunningRules:
 
     def _shows_what_is_over(self, device_id: str) -> bool:
         """Return whether a display may show a dashboard that nothing asks for now."""
-        latest = self._latest(device_id)
-        there = self._studio.send_log.last_shown(device_id)
-        shown = {
-            *([latest.dashboard_id] if latest and latest.origin in OWN else []),
-            *([there.dashboard_id] if there and there.is_of_studio else []),
-        }
-        return bool(shown - self.may_return(device_id))
+        return bool(self._showing(device_id).dashboards - self.may_return(device_id))
 
     def _stop_timer(self) -> None:
         if self._cancel_timer is not None:
@@ -666,6 +696,10 @@ class RunningRules:
         for owner in list(self._running):
             self.end_what_is_over(owner)
         self._plan_look()
+
+    def _plan_save(self) -> None:
+        if self._is_readable:
+            self._save.plan()
 
     def _data(self) -> dict[str, Any]:
         """Return what is written now, without displays that were removed."""

@@ -1,5 +1,5 @@
 """
-Which change of its dashboard a display still has to get, and how fast.
+What a display shows now, and which change of its dashboard it still has to get.
 
 A `Change` says what a display should get. It never says how far that is: this always
 follows from the newest picture that Studio sent there. So a picture that is lost, or
@@ -14,15 +14,62 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
-from .send_rules import OTHERS
+from .send_rules import OTHERS, OWN
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from .delivery_record import Delivery
-    from .send_history import Cause
+    from .send_history import Cause, LoggedSend
+    from .what_runs import Running
 
 # How another dashboard goes out: without regard to the shortest interval, or only once
 # that is over.
 type Pace = Literal["at_once", "paced"]
+
+
+@dataclass(frozen=True, slots=True)
+class Showing:
+    """What a display shows now, as far as Studio knows."""
+
+    # The dashboards that Studio itself sent and that may be there. An upload that is
+    # not over, or that did not succeed, may leave the old picture or the new one.
+    dashboards: frozenset[str] = frozenset()
+    # Whether it was somebody else, and the number or the time of what that one sent.
+    is_of_others: bool = False
+    request: int | None = None
+    sent_at: datetime | None = None
+
+    def is_newer_than(self, running: Running | None) -> bool:
+        """Return whether the picture of somebody else is there, sent after a start."""
+        if self.dashboards or not self.is_of_others:
+            return False
+        if running is None:
+            return True
+        if self.request is not None:
+            return self.request > running.asked
+        return self.sent_at is not None and self.sent_at > running.started_at
+
+
+def showing(latest: Delivery | None, logged: LoggedSend | None) -> Showing:
+    """
+    Return what a display shows now.
+
+    `latest` is the newest picture since the start of Studio, and `logged` the last send
+    that was shown according to the log, which knows of earlier ones too.
+    """
+    if latest is not None and latest.counts_from is not None:
+        if latest.origin in OTHERS:
+            return Showing(is_of_others=True, request=latest.request)
+        return Showing(frozenset([latest.dashboard_id]))
+    dashboards: set[str] = set()
+    if latest is not None and latest.origin in OWN:
+        dashboards.add(latest.dashboard_id)
+    if logged is None:
+        return Showing(frozenset(dashboards))
+    if logged.is_of_studio:
+        return Showing(frozenset([*dashboards, logged.dashboard_id]))
+    return Showing(frozenset(dashboards), is_of_others=True, sent_at=logged.at)
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +150,11 @@ def after_news(
         return change
     is_brought = delivery.generation == change.brought_by
     return None if is_brought or _is_newer(delivery, change) else change
+
+
+def is_overtaken(change: Change, latest: Delivery | None) -> bool:
+    """Return whether somebody else sent something after the change that is not lost."""
+    return latest is not None and not latest.has_failed and _is_newer(latest, change)
 
 
 def _was_replaced(change: Change, latest: Delivery) -> bool:

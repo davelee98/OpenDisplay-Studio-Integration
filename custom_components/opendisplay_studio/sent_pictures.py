@@ -27,7 +27,7 @@ from .const import DOMAIN
 from .delivery_record import Delivery, as_moment
 from .devices import OPENDISPLAY_DOMAIN
 from .listeners import Listeners
-from .send_rules import GOES_AFTER, LATE_NEWS_TIME, OWN, is_stuck
+from .send_rules import GOES_AFTER, LATE_NEWS_TIME, OTHERS, OWN, is_stuck
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -207,6 +207,10 @@ class SentPictures:
         """Note that the newest picture for a display is the one that is wanted."""
         display = self._displays[device_id]
         display.latest_request = max(display.latest_request, request)
+        latest = display.latest
+        if latest is not None and latest.origin in OTHERS:
+            # Whoever asks for the same picture again wants it from then on.
+            latest.request = max(latest.request, request)
 
     @contextmanager
     def joined(self, request: int, device_id: str) -> Iterator[None]:
