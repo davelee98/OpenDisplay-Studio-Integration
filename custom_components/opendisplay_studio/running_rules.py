@@ -77,10 +77,6 @@ PRESS_TIME: Final = timedelta(seconds=10)
 LATENESS: Final = timedelta(seconds=2)
 
 
-# What OpenDisplay says at the end of an upload that brought nothing so far.
-ANSWERS: Final = frozenset({"queued", "unconfirmed", "failed"})
-
-
 class _IgnoredStart(NamedTuple):
     """The start of a rule without an end that fired too often."""
 
@@ -131,9 +127,7 @@ class RunningRules:
         # What ran when Studio was loaded, with the rules of then. It is needed until
         # all missed times are made up for.
         self._ran: dict[str, list[tuple[Running, Rule]]] = {}
-        self.places = ListPlaces(
-            hass, self._plan_save, self._plan_save_of_turn, self._is_turn_held
-        )
+        self.places = ListPlaces(hass, self._plan_save, self._plan_save_of_turn)
         # Whether a turn has passed that is not in the file.
         self._has_unsaved_turn = False
         self.limit = RuleLimit(hass)
@@ -221,6 +215,7 @@ class RunningRules:
         studio = self._studio
         self._stops = [
             studio.sent_pictures.async_listen(self._note_delivery),
+            studio.sent_pictures.async_listen_to_senders(self.note_hold),
             studio.pauses.async_listen(self.check_change),
             self.limit.async_listen(self._note_limit),
             self._hass.bus.async_listen(
@@ -713,30 +708,24 @@ class RunningRules:
             return
         if delivery.counts_from is not None:
             self._let_turn_wait(device_id)
-        elif delivery.status in ANSWERS:
-            self.places.note_answer(device_id, delivery.dashboard_id)
-            self._plan_look()
         if device_id not in self._changes:
             self._set_change(device_id, self._change_by_turn(device_id, target, None))
             self._listeners.tell(device_id)
 
-    def _is_turn_held(self, device_id: str) -> bool:
+    @callback
+    def note_hold(self, device_id: str) -> None:
         """
-        Return whether a display gets a picture now, or waits for another display.
+        Let the time of a turn stand still while the display is about to get a picture.
 
+        That is so while anybody sends to it, or if it only waits for other displays.
         Else an upload that takes longer than a turn would leave out dashboards, and
         with bad luck the same ones each time.
         """
-        return self._target_from_list(device_id) is not None and (
+        is_held = self._target_from_list(device_id) is not None and (
             self._studio.sent_pictures.is_busy(device_id)
             or self._studio.auto_refresh.waits_for_others(device_id)
         )
-
-    @callback
-    def note_wait_for_others(self, device_id: str) -> None:
-        """Let a turn begin only now, because other displays were on their way."""
-        if self._target_from_list(device_id) is not None:
-            self.places.note_wait(device_id, dt_util.utcnow())
+        if self.places.hold(device_id, is_held=is_held):
             self._plan_look()
 
     def _let_turn_wait(self, device_id: str) -> None:
@@ -790,6 +779,7 @@ class RunningRules:
         else:
             change = self._next_change(owner, target, ended, ended_for)
         self._targets[owner] = target
+        self.note_hold(owner)
         if target is not None and (change is None or change.is_turn):
             change = self._change_by_turn(owner, target, change)
         self._set_change(owner, change)
@@ -1128,6 +1118,8 @@ class RunningRules:
     def _note_time(self, _now: datetime) -> None:
         self._cancel_timer = None
         for owner in {**self._running, **self._studio.schedules.all()}:
+            # Nobody tells of an upload that never ends.
+            self.note_hold(owner)
             self.end_what_is_over(owner)
         self._plan_look()
 

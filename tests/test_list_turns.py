@@ -11,8 +11,14 @@ from typing import TYPE_CHECKING, Any, ClassVar, override
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import CoreState
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 from homeassistant.util.async_ import get_scheduled_timer_handles
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -52,7 +58,7 @@ from .test_running_rules import (
     load_what_runs,
     store_what_runs,
 )
-from .test_send_dashboard import HacsUploadError, Uploads, add_display
+from .test_send_dashboard import HacsUploadError, Uploads, add_display, entry_of
 from .test_send_log import Log
 from .test_unchanged_pictures import HacsUploads, tell_of_picture
 
@@ -113,10 +119,10 @@ class LongUploads(HacsUploads):
         await is_over.wait()
         return await super()._upload(call)
 
-    async def until(self, turns: Turns, minute: float) -> None:
+    async def until(self, turns: Turns, minute: float, step: float = 0.1) -> None:
         """Let the time pass, and end each upload in its time."""
         while turns.minute < minute:
-            turns.home.clock.move_to(at(round(turns.minute + 0.1, 1)))
+            turns.home.clock.move_to(at(round(turns.minute + step, 1)))
             async_fire_time_changed(turns.hass, dt_util.utcnow())
             now = dt_util.utcnow()
             for end, is_over in self.open:
@@ -133,6 +139,15 @@ class LongUploads(HacsUploads):
             is_over.set()
         turns.studio.auto_refresh.stop()
         await turns.home.settle()
+
+
+async def be_in_state(turns: Turns, entry: Any, state: ConfigEntryState) -> None:
+    """Let Home Assistant load a display, or lose it."""
+    entry.mock_state(turns.hass, state)
+    async_dispatcher_send(
+        turns.hass, SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange.UPDATED, entry
+    )
+    await turns.home.settle()
 
 
 class Turns:
@@ -682,8 +697,9 @@ class TestTheEvents:
         await turns.wall.send("X")
         await turns.until(137)
 
-        # That one is not lost, but the next dashboard is no reason to wait for it.
-        assert [one for one in turns.times if one[0] > 116] == [(135.5, "A")]
+        # So nothing waits for the next try after an hour, and no turn is lost.
+        later = [one for one in turns.times if one[0] > 116]
+        assert later == [(125.5, "B"), (136, "A")]
 
     async def test_13_one_cannot_be_sent(
         self, turns: Turns, slow: SlowUploads, log: Log
@@ -892,7 +908,7 @@ class TestLongUploads:
         assert self.names(turns, turns.hall, arrived)[:3] == "ABC"
 
     async def test_an_upload_fails_after_more_than_a_turn(self, turns: Turns) -> None:
-        """The next dashboard has its turn then, and not the one after it."""
+        """The time stood still during it, so the dashboard has another try."""
         uploads = LongUploads(turns.hass, 0)
         arrived = self.listen(turns)
         await turns.show(("A", 3), ("B", 3), ("C", 3), minimumMinutes=3)
@@ -910,8 +926,8 @@ class TestLongUploads:
         await uploads.until(turns, 18)
         await uploads.end(turns)
 
-        assert turns.times[1:4] == [(3.2, "B"), (11.2, "C"), (14.3, "A")]
-        assert self.names(turns, turns.hall, arrived)[:3] == "ACA"
+        assert turns.times[1:4] == [(3.2, "B"), (11.2, "B"), (14.3, "C")]
+        assert self.names(turns, turns.hall, arrived)[:3] == "ABC"
 
     async def test_the_first_try_fails_after_a_wait_for_others(
         self, turns: Turns
@@ -942,11 +958,23 @@ class TestLongUploads:
         await turns.show(("A", 10), ("B", 10))
         await uploads.until(turns, 5)
         uploads.minutes = 1000
-        await uploads.until(turns, 30)
+        await uploads.until(turns, 80)
         await uploads.end(turns)
 
-        # That is a failure after 15 minutes. The next one is tried a minute later.
-        assert turns.times == [(0.1, "A"), (10.2, "B"), (26.2, "A")]
+        # Each is a failure of the display after 15 minutes. It is tried again 1, 5 and
+        # 15 minutes later. A had a turn meanwhile.
+        assert turns.times == [
+            (0.1, "A"),
+            *((10.2, "B"), (26.2, "B"), (46.2, "B")),
+            (76.2, "B"),
+        ]
+
+
+def warnings(caplog: pytest.LogCaptureFixture) -> int:
+    """Return how often the log warned that a display could not be updated."""
+    text = "could not be kept up to date"
+    told = [one for one in caplog.records if text in one.message]
+    return len([one for one in told if one.levelname == "WARNING"])
 
 
 class TestADisplayThatFails:
@@ -964,7 +992,74 @@ class TestADisplayThatFails:
         await turns.quickly_until(4 * HOUR)
 
         assert len(slow.displays) == 8
-        assert self.warnings(caplog) == 1
+        assert warnings(caplog) == 1
+
+    @pytest.mark.parametrize("minutes", [1, 10, 30])
+    @pytest.mark.parametrize("dies_at", [2, 10])
+    async def test_nor_after_a_rule(
+        self,
+        turns: Turns,
+        slow: SlowUploads,
+        minutes: int,
+        dies_at: float,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The return after a rule is tried at once, but the turns after it are not."""
+        await turns.show(("A", minutes), ("B", minutes), minimumMinutes=minutes)
+        await turns.wall.add("L", 15)
+        await turns.until(dies_at)
+        slow.errors[turns.hall] = HacsUploadError("BLE timeout")
+        await turns.until(max(dies_at, 3))
+        if dies_at < 3:
+            await turns.wall.start("L")
+        else:
+            slow.errors.clear()
+            await turns.wall.start("L")
+            await turns.until(13)
+            slow.errors[turns.hall] = HacsUploadError("BLE timeout")
+        await turns.until(17)
+        tries, told = len(slow.displays), warnings(caplog)
+        await turns.quickly_until(17 + 4 * HOUR)
+
+        assert len(slow.displays) - tries <= 8
+        assert warnings(caplog) - told <= 1
+
+    @pytest.mark.parametrize("minutes", [1, 10])
+    async def test_it_was_away(
+        self, turns: Turns, slow: SlowUploads, minutes: int
+    ) -> None:
+        """Each turn has its own refresher, and none saw it away for long enough."""
+        slow.errors[turns.hall] = HacsUploadError("BLE timeout")
+        await turns.show(("A", minutes), ("B", minutes), minimumMinutes=minutes)
+        await turns.quickly_until(115)
+        entry = entry_of(turns.hass, turns.hall)
+        await be_in_state(turns, entry, ConfigEntryState.SETUP_RETRY)
+        slow.errors.clear()
+        await turns.quickly_until(135)
+        tried = len(turns.times)
+        await be_in_state(turns, entry, ConfigEntryState.LOADED)
+        await turns.quickly_until(136)
+
+        assert len(turns.times) == tried + 1
+
+    async def test_it_also_waits_for_others(self, turns: Turns) -> None:
+        """The time stands still only while it waits for them."""
+        uploads = LongUploads(turns.hass, 0)
+        await turns.show(("A", 3), ("B", 3), ("C", 3), minimumMinutes=3)
+        other = add_display(turns.hass, "Kitchen")
+        made = await turns.studio.dashboards.async_create(live("K", deviceId=None))
+        uploads.errors[turns.hall] = HacsUploadError("BLE timeout")
+        changes = {"dashboardId": made["id"], "minimumMinutes": 1, "longestMinutes": 5}
+        await async_change_schedule(turns.hass, other, changes)
+        uploads.minutes = 3
+        seen = set()
+        while turns.minute < 60:
+            await uploads.until(turns, turns.minute + 1)
+            turns.wall.kept.measure(turns.minute)
+            seen.add(turns.place()["name"])
+        await uploads.end(turns)
+
+        assert seen == {"A", "B", "C"}
 
     async def test_nor_if_each_try_takes_longer_than_a_turn(
         self, turns: Turns, caplog: pytest.LogCaptureFixture
@@ -976,18 +1071,7 @@ class TestADisplayThatFails:
         await uploads.end(turns)
 
         assert len(uploads.displays) == 5
-        assert self.warnings(caplog) == 1
-
-    @staticmethod
-    def warnings(caplog: pytest.LogCaptureFixture) -> int:
-        return len(
-            [
-                one
-                for one in caplog.records
-                if one.levelname == "WARNING"
-                and "could not be kept up to date" in one.message
-            ]
-        )
+        assert warnings(caplog) == 1
 
     @pytest.mark.parametrize("who", [None, AUTOMATION])
     @pytest.mark.parametrize("name", ["A", "B"])
@@ -1090,16 +1174,21 @@ class TestWhatIsLeftAlone:
 
         assert self.stored_place(hass_storage)["entryId"] == turns.stored[1]["id"]
 
+    @staticmethod
+    def timers(hass: HomeAssistant) -> int:
+        handles = get_scheduled_timer_handles(hass.loop)
+        return len([handle for handle in handles if not handle.cancelled()])
+
     @pytest.mark.usefixtures("slow")
     async def test_more_dashboards_need_no_more_timers(self, turns: Turns) -> None:
         await turns.show(("A", 10), ("B", 10))
         await turns.until(1)
-        timers = len(get_scheduled_timer_handles(turns.hass.loop))
+        timers = self.timers(turns.hass)
 
         await turns.show(*[(name, 10) for name in "ABCDEFGH"])
         await turns.until(2)
 
-        assert len(get_scheduled_timer_handles(turns.hass.loop)) == timers
+        assert self.timers(turns.hass) == timers
 
     async def test_a_dead_display_is_reported_in_spite_of_its_turns(
         self, turns: Turns, slow: SlowUploads, problems: Problems

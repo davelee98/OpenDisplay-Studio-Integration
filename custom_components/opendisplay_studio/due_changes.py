@@ -113,8 +113,12 @@ class Change:
 
     @property
     def is_next_turn(self) -> bool:
-        """Return whether a list went on by itself, and nobody chose the dashboard."""
-        return self.is_turn and self.cause.kind == "turn"
+        """
+        Return whether a list went on by itself, and nobody chose the dashboard.
+
+        That can also be the rest of the return after a rule.
+        """
+        return self.cause.kind == "turn"
 
     def in_pause(self) -> Change:
         """Return it without its hurry, because the end of a pause passes nothing."""

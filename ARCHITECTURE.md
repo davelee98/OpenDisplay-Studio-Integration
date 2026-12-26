@@ -445,13 +445,15 @@ that the normal dashboard is another one.
   sleeps or cannot be reached, in a pause, or while a rule is shown. Turns that nobody saw are never
   made up for. If another picture arrives first, the time begins only when the shortest interval lets
   the dashboard go out.
-- **A turn is held** while its first picture has not arrived and the display gets any picture from
-  Studio, or waits only for other displays. Otherwise uploads that take longer than a turn would leave
-  out dashboards, always the same ones if their times fit. The time begins at the end of the hold,
-  also if the upload failed. If it was the picture of this turn that failed, only its end is moved
-  there. An upload that is stuck, a display that sleeps and one that failed before hold nothing. So a
-  dashboard is only left out if the display cannot be updated for a whole turn, or if others send
-  their pictures more often than the shortest interval.
+- **The time stands still** while the first picture of a turn has not arrived and anybody sends to
+  the display through Studio, or it only waits for other displays (`RunningRules.note_hold`).
+  Otherwise uploads that take longer than a turn would leave out dashboards, always the same ones
+  if their times fit. It goes on when that ends, however it ends. So a display that fails cannot
+  stop the list. In a send to several displays each is free once its own upload is done. An upload
+  that never ends counts for 15 minutes. So a dashboard is only left out if the display cannot be
+  updated for a whole turn, or if others send their pictures more often than the shortest interval.
+  What is held is not stored: after a restart of Home Assistant the time of an upload counts, and
+  turns may have passed in it.
 - An entry whose dashboard is deleted, a Draft, broken or of another size is passed over, and has no
   time of its own. If only one can be shown it stays. If none can, the place stays, and the display
   says what is wrong as for a single dashboard.
@@ -466,17 +468,18 @@ that the normal dashboard is another one.
 of now has not arrived. Other than for a change of a rule, a newer picture of a person or an
 automation does not void it: that stays for the shortest interval, and then the turn follows. Only
 a picture that somebody sent past Studio stays for the rest of the turn. This also holds for the
-dashboard that returns after a rule: if another picture takes its place, it has its turn afterwards.
-The turn goes out with the
-origin `turn` and the cause `turn`, or `chosen` if the user made the list or chose the dashboard. It
-does not wait for the five seconds of a refresh. The content of a dashboard is not refreshed if the
-next one would have to wait because of that picture. This holds for each cause, but not for the
-first picture of an entry and not after a failure.
+dashboard that returns after a rule: if another picture takes its place, it has its turn
+afterwards. The turn goes out with the origin `turn` and the cause `turn`, or `chosen` if the user
+made the list or chose the dashboard. It does not wait for the five seconds of a refresh. The
+content of a dashboard is not refreshed if the next one would have to wait because of that picture.
+This holds for each cause, but not for the first picture of an entry and not after a failure.
 
-A turn is nobody's choice, so a display that cannot be reached is not tried more often because of it,
-and only the first failure is a warning in the log. `DisplayRefresher.take_over_failures` hands the
-failures on. Those of drawing stay with their dashboard. A picture that arrives, a choice, a press, a
-pause and the return after a rule forget them.
+A turn is nobody's choice, so a display that cannot be reached is not tried more often because of
+it, and only the first failure is a warning in the log. The failures of a display are therefore in
+one place, `DisplayRetries`, which `AutoRefresh` keeps for all its refreshers. Those of drawing
+stay with the dashboard. A picture that arrives, a choice, a press, a pause, the return after a
+rule and that the display was away forget them. For a list any picture that arrives does, whoever
+sent it. A single dashboard is still tried again at its time after the picture of somebody else.
 
 The place is written 1 second after the user moved it. What follows from the clock is written at
 most every 15 minutes, and at a normal stop. The timer that looks at the next end of a rule also

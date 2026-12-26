@@ -18,6 +18,7 @@ from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN, display_name
 from .display_refresher import DisplayRefresher, Waiting
 from .listeners import Listeners
+from .refresh_rules import DisplayRetries
 from .send_history import Cause
 
 if TYPE_CHECKING:
@@ -58,6 +59,8 @@ class AutoRefresh:
         self._resting: defaultdict[str, dict[str, DisplayRefresher]] = defaultdict(dict)
         # When displays were drawn whose refresher ended. The next one goes on from it.
         self._drawn_at: dict[str, datetime | None] = {}
+        # They belong to a display and not to the refresher of a dashboard.
+        self._retries: defaultdict[str, DisplayRetries] = defaultdict(DisplayRetries)
         self._stops: list[CALLBACK_TYPE] = []
         self._is_ready = False
         # When the refreshing begins, once Home Assistant has started.
@@ -83,6 +86,10 @@ class AutoRefresh:
             return None
         target = self._studio.running_rules.target(device_id)
         return target and Waiting("starting", target.dashboard_id, self._begins_at)
+
+    def retries_of(self, device_id: str) -> DisplayRetries:
+        """Return the failures of a display, for all its refreshers."""
+        return self._retries[device_id]
 
     def waits_for_others(self, device_id: str) -> bool:
         """Return whether a display would get its picture now but for other displays."""
@@ -246,9 +253,11 @@ class AutoRefresh:
         refresher = self._refreshers.get(device_id)
         rules = self._studio.running_rules
         resting = self._resting[device_id]
-        before = refresher
         is_automatic = device_id in self._studio.schedules.automatic()
         if refresher is not None and refresher.dashboard_id != dashboard_id:
+            change = rules.change(device_id)
+            if change is None or not change.is_next_turn:
+                self._retries[device_id].forget()
             self._drawn_at[device_id] = refresher.drawn_at
             refresher.rest()
             resting[refresher.dashboard_id] = self._refreshers.pop(device_id)
@@ -266,24 +275,12 @@ class AutoRefresh:
             refresher.is_automatic = is_automatic
             refresher.drawn_at = self._drawn_at.pop(device_id, None)
         self._refreshers[device_id] = refresher
-        if before not in (None, refresher) and self._is_failing_at_turn(device_id):
-            refresher.take_over_failures(before)
         for one in self._refreshers_of(device_id):
             one.note_automatic(is_automatic=is_automatic)
 
-    def _is_failing_at_turn(self, device_id: str) -> bool:
-        """
-        Return whether the next dashboard of a list comes while a display fails.
-
-        That is no choice of anybody, so it is no reason to try more often.
-        """
-        change = self._studio.running_rules.change(device_id)
-        latest = self._studio.sent_pictures.latest(device_id)
-        has_arrived = latest is None or latest.counts_from is not None
-        return change is not None and change.is_next_turn and not has_arrived
-
     def _stop_one(self, device_id: str) -> None:
         refresher = self._refreshers.pop(device_id)
+        self._retries.pop(device_id, None)
         self._drawn_at[device_id] = refresher.drawn_at
         for one in (refresher, *self._resting.pop(device_id, {}).values()):
             one.stop()
@@ -309,6 +306,11 @@ class AutoRefresh:
 
     @callback
     def _note_delivery(self, delivery: Delivery, has_ended_waiting: bool) -> None:  # noqa: FBT001
+        schedule = self._studio.schedules.get(delivery.device_id)
+        if delivery.counts_from is not None and schedule and schedule.uses_list:
+            # Whoever sent it, the display works. Until an earlier failure would be
+            # tried again, the turn of the next dashboard could be over.
+            self._retries[delivery.device_id].forget()
         if has_ended_waiting:
             for refresher in self._refreshers_of(delivery.device_id):
                 refresher.note_delivery(delivery)
