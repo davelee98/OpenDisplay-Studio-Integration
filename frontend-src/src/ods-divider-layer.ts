@@ -27,7 +27,7 @@ import {
 } from "./divider-move";
 import { emit } from "./events";
 import { regionLetter } from "./grid-layout";
-import { trackPointerGesture } from "./pointer-gesture";
+import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { regionIdsOf } from "./region-splits";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
@@ -326,6 +326,8 @@ export class OdsDividerLayer extends LitElement {
     const key = dividerKey(divider);
     const plan = this.planFor(key);
     if (!plan) return;
+    // A line is thin, so a finger on it means it and not the view.
+    if (isFinger(event)) event.stopPropagation();
     const from = this.positionNow(key, plan);
     // The pointer keeps its shape, and the cells below do not light up.
     if (event.currentTarget instanceof Element) {

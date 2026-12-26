@@ -13,6 +13,7 @@ import {
 } from "./basic-helpers";
 import {
   callCount,
+  cancelPointer,
   importFile,
   lastCall,
   openGallery,
@@ -190,9 +191,7 @@ test("Escape, a canceled pointer and a drop where it began change nothing", asyn
 
   await holdMiddleLine(page, -100);
   await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "296");
-  await page.evaluate(() =>
-    window.dispatchEvent(new PointerEvent("pointercancel"))
-  );
+  await cancelPointer(page);
   await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
   await page.mouse.up();
 

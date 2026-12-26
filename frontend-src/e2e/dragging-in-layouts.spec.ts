@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  cancelPointer,
   callCount,
   finishCommands,
   libraryItem,
@@ -373,13 +374,7 @@ test("settings that only YAML can write are given up on purpose", async ({
 
 for (const [way, stop] of [
   ["Escape", (page: Page) => page.keyboard.press("Escape")],
-  [
-    "a lost pointer",
-    (page: Page) =>
-      page.evaluate(() =>
-        window.dispatchEvent(new PointerEvent("pointercancel"))
-      ),
-  ],
+  ["a lost pointer", (page: Page) => cancelPointer(page)],
   ["undo", (page: Page) => page.keyboard.press("Control+z")],
 ] as const) {
   test(`${way} ends a drag, and the history stays as it was`, async ({

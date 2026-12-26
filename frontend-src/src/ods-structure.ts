@@ -529,7 +529,8 @@ export class OdsStructure extends LitElement {
         if (!this.draggingId) return;
         this.dropTarget = this.dropTargetAt(move, itemId);
       },
-      onEnd: (end) => {
+      onEnd: (end, activated) => {
+        if (!activated) return;
         // The row lands where the mark is, unless a question has opened in front of the panel.
         const target = this.isUncoveredAt(end) ? this.dropTarget : undefined;
         this.clearDrag();

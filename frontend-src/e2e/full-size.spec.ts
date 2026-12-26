@@ -305,7 +305,7 @@ for (const [language, width, height, help] of [
     await row(target, "page").click();
     const edge = await target.locator(".inspector").boundingBox();
     if (!edge) throw new Error("The panel is not visible");
-    const from = { clientX: edge.x, clientY: 300, pointerId: 1 };
+    const from = { clientX: edge.x, clientY: 300, pointerId: 1, buttons: 1 };
     // Farther to the right than the panel can get narrower.
     const to = { ...from, clientX: edge.x + 200 };
     await target

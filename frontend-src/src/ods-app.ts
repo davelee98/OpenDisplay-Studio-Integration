@@ -2545,7 +2545,6 @@ export class OdsApp extends LitElement {
    */
   private async isEditorFree(openingRound: number): Promise<boolean> {
     // The undo step of a drag, and Escape, go back to where the drag began.
-    await this.canvas?.changeEnded;
     await gesturesEnded();
     // A dialog that was asked for before that can have opened since then.
     const isBehindDialog = Boolean(this.settingsDialog ?? this.triedDashboard);
@@ -3884,6 +3883,8 @@ export class OdsApp extends LitElement {
 
   /** Shows a view. An import that waits for an answer was meant for the one before it. */
   private show(view: EditorView): void {
+    // The canvas goes away, and could not put back any more what a drag has moved.
+    if (this.view === "design" && view !== "design") this.canvas?.cancelDrag();
     this.importing = undefined;
     this.importRound += 1;
     this.closeYaml();
@@ -4029,6 +4030,8 @@ export class OdsApp extends LitElement {
 
   /** Escape during a drag or resize puts the dashboard back, without an undo step. */
   private onGestureCancel(event: OdsEvent<"gesture-cancel">): void {
+    // A press that moved nothing has changed nothing.
+    if (this.dirtyBeforeGesture === undefined) return;
     this.restoreGesture(event.detail.before);
   }
 
