@@ -34,6 +34,8 @@ export const polish: StringsOverride = {
     nameTooLong: (most: number): string =>
       `Nazwa jest za długa. Może mieć najwyżej ${most} znaków.`,
     auto: "Auto",
+    save: "Zapisz",
+    saving: "Zapisywanie…",
   },
 
   commands: {
@@ -383,8 +385,6 @@ export const polish: StringsOverride = {
         `Góra i dół mogą mieć razem najwyżej ${most} pikseli.`,
       refused:
         "Te piksele nie pasują do wyświetlacza. Nic nie zostało zmienione.",
-      save: "Zapisz",
-      saving: "Zapisywanie…",
     },
     quietHours: "Cicha pora",
     quietFrom: "Od",
@@ -936,8 +936,6 @@ export const polish: StringsOverride = {
     setReady: "Ustaw jako gotowy",
     sendToDevice: "Wyślij na urządzenie",
     sendingToDevice: "Wysyłanie…",
-    save: "Zapisz",
-    saving: "Zapisywanie…",
   },
 
   sendMenu: {

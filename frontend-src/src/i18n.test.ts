@@ -9,7 +9,7 @@ describe("applyLanguage", () => {
   it("speaks Polish when Home Assistant does", () => {
     applyLanguage("pl");
 
-    expect(strings.header.save).toBe("Zapisz");
+    expect(strings.common.save).toBe("Zapisz");
     expect(strings.gallery.newDashboard).toBe("Nowy dashboard");
   });
 
@@ -25,7 +25,7 @@ describe("applyLanguage", () => {
   it("speaks German when Home Assistant does", () => {
     applyLanguage("de");
 
-    expect(strings.header.save).toBe("Speichern");
+    expect(strings.common.save).toBe("Speichern");
     expect(strings.gallery.count(1)).toBe("1 Dashboard");
     expect(strings.gallery.count(3)).toBe("3 Dashboards");
   });
@@ -33,20 +33,20 @@ describe("applyLanguage", () => {
   it("follows the language whatever its region", () => {
     applyLanguage("pl-PL");
 
-    expect(strings.header.save).toBe("Zapisz");
+    expect(strings.common.save).toBe("Zapisz");
   });
 
   it("falls back to English for a language it has no translation for", () => {
     applyLanguage("fr");
 
-    expect(strings.header.save).toBe("Save");
+    expect(strings.common.save).toBe("Save");
   });
 
   it("goes back to English when the language changes back", () => {
     applyLanguage("pl");
     applyLanguage("en");
 
-    expect(strings.header.save).toBe("Save");
+    expect(strings.common.save).toBe("Save");
     expect(strings.gallery.count(2)).toBe("2 dashboards");
   });
 
@@ -60,16 +60,16 @@ describe("applyLanguage", () => {
   });
 
   it("shows a text that Polish lacks in English", () => {
-    const { header } = polish;
-    polish.header = { ...header };
-    delete polish.header.save;
+    const { common } = polish;
+    polish.common = { ...common };
+    delete polish.common.save;
     try {
       applyLanguage("pl");
 
-      expect(strings.header.save).toBe("Save");
+      expect(strings.common.save).toBe("Save");
       expect(strings.header.help).toBe("Skróty klawiszowe");
     } finally {
-      polish.header = header;
+      polish.common = common;
     }
   });
 

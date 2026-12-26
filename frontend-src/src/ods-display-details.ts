@@ -58,6 +58,10 @@ export class OdsDisplayDetails extends LitElement {
         border-radius: 13px;
         background: var(--studio-surface);
       }
+      /* While one of its rules is edited. */
+      :host([hidden]) {
+        display: none;
+      }
       h2,
       p,
       dl,
@@ -148,10 +152,18 @@ export class OdsDisplayDetails extends LitElement {
   );
 
   @query("h2") private heading?: HTMLElement;
+  @query("ods-display-rules")
+  private rules!: HTMLElementTagNameMap["ods-display-rules"];
 
   /** The name of the display takes it, so that a screen reader says what is open now. */
   public focus(): void {
     if (this.heading) focusOnce(this.heading);
+  }
+
+  /** Puts the focus back where a rule was opened, or on the title if that is gone. */
+  public async focusRule(ruleId: string): Promise<void> {
+    await this.updateComplete;
+    if (!(await this.rules.focusEdit(ruleId))) this.focus();
   }
 
   private onDashboard(event: Event): void {

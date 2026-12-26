@@ -5,7 +5,7 @@ import {
   ruleName,
   storableRule,
 } from "./display-rules";
-import { DisplaySaves } from "./display-saves";
+import { DisplaySaves, NO_SAVE, type DisplaySave } from "./display-saves";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import type { HomeAssistant, RuleChange, ScheduledDisplay } from "./types";
@@ -70,6 +70,11 @@ export class RuleSaves {
       isDeleting: (ruleId) =>
         this.saves.get(ruleId)?.valueOnItsWay(deviceId)?.type === "delete",
     };
+  }
+
+  /** What became of the last change of one rule, without its name. */
+  public ofRule(deviceId: string, ruleId: string): DisplaySave {
+    return this.saves.get(ruleId)?.of(deviceId) ?? NO_SAVE;
   }
 
   /** A display as it is once its changes are stored, so that a switch does not wait. */

@@ -397,7 +397,7 @@ export class OdsHeader extends LitElement {
             .disabled=${!this.dirty || this.saving}
             @click=${() => emit(this, "dashboard-save")}
           >
-            ${this.saving ? strings.header.saving : strings.header.save}
+            ${this.saving ? strings.common.saving : strings.common.save}
           </ha-button>
         </div>
       </header>

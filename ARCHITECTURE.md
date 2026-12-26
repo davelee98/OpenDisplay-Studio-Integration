@@ -478,6 +478,15 @@ does not know gets a neutral sentence. All times there are on the clock of Home 
 `until` is (`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard
 that can be shown, a sentence takes the place of the button that ends what runs.
 
+`ods-rule-page` edits one rule, inside `ods-settings-page`: the frame of a page below the details of
+a display, with the way back, a title and one Save button. `ods-settings-displays` opens and closes
+the page, asks before input is lost, and has the Escape key and the focus. The details stay behind
+the page, hidden, so that what was typed there is kept. `rule-draft.ts` is pure and holds only what
+the user changed, with what the rule had before. A save sends the rule as it was told last with
+these changes, so changes of somebody else stay, and the page says so if it would replace one.
+A refusal about the dashboard is known by its code (`DisplaySave.code`). Without an answer the page
+stays open until the display has the rule as it was sent.
+
 ### Lists of dashboards
 
 The normal dashboard of a display can be a list of dashboards that take turns. The panel cannot make

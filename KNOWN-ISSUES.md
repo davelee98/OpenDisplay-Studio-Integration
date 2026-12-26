@@ -315,3 +315,13 @@ The full tests run on the newest version that the test plugin supports. Older su
 not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
+
+## What starts a rule and how long it lasts cannot be changed in the panel
+The page of a rule changes only its dashboard and its name, and says that the rest stays.
+Planned: 15.2d2 (how long, show at once) and 15.2d3 (what starts it).
+Since: 15.2d1
+
+## What was typed for a rule that somebody else deleted cannot be saved
+The page keeps the input and says that the rule is gone, but offers no way to store it.
+Planned: 15.2d2 saves it as a new rule.
+Since: 15.2d1

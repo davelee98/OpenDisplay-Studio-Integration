@@ -331,7 +331,7 @@ export class OdsDisplayMargins extends LitElement {
           .disabled=${!this.canSave}
           @click=${this.store}
         >
-          ${this.save.isSaving ? text.saving : text.save}
+          ${this.save.isSaving ? strings.common.saving : strings.common.save}
         </ha-button>
       </div>
     `;

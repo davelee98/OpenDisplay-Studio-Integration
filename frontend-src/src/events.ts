@@ -95,7 +95,10 @@ export interface OdsEventMap {
   // what the displays show by themselves
   "display-open": { deviceId: string };
   /** Whether a part of the settings has input that is lost if the user leaves now. */
-  "unsaved-input": { part: "margins" | "quietHours"; isUnsaved: boolean };
+  "unsaved-input": {
+    part: "margins" | "quietHours" | "rule";
+    isUnsaved: boolean;
+  };
   /** Something was changed for one display; what is left out stays as it is. */
   "schedule-change": { changes: Partial<DisplaySchedule> };
   "quiet-hours-change": { hours: QuietHours | null };
@@ -104,6 +107,13 @@ export interface OdsEventMap {
   "battery-mark-change": { shown: boolean };
   "pause-change": { change: PauseChange };
   "rule-change": { change: RuleChange };
+  /** Opens the page of a rule. */
+  "rule-edit": { ruleId: string };
+  /** The display has the rule now as its page sent it, although no answer said so. */
+  "rule-stored": undefined;
+  /** The way back of a page inside the settings, and its button. */
+  "page-leave": undefined;
+  "page-save": undefined;
   /** The last rule went away together with the control that had the focus. */
   "rules-gone": undefined;
   "update-offer-close": undefined;

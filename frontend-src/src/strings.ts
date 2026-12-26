@@ -36,6 +36,8 @@ export const strings = {
     sizeInPixels: (width: number, height: number): string =>
       `${size(width, height)} px`,
     milliseconds: (value: number): string => `${value.toFixed(1)} ms`,
+    save: "Save",
+    saving: "Saving…",
   },
 
   commands: {
@@ -395,8 +397,6 @@ export const strings = {
       tooHigh: (most: number): string =>
         `Top and bottom can be at most ${most} pixels together.`,
       refused: "These pixels do not fit the display. Nothing changed.",
-      save: "Save",
-      saving: "Saving…",
     },
     quietHours: "Quiet hours",
     quietFrom: "From",
@@ -464,6 +464,10 @@ export const strings = {
       usualUntil: (time: string): string =>
         `Goes back to the usual dashboard until ${time}`,
       usual: "Goes back to the usual dashboard",
+      moves: {
+        next: "Goes to the next dashboard",
+        previous: "Goes to the previous dashboard",
+      },
       otherShow: "Changes what the display shows",
       /** Both stand in the place of a name in a sentence. */
       deletedDashboard: "a deleted dashboard",
@@ -481,6 +485,7 @@ export const strings = {
       serverTimes: "These times are those of Home Assistant.",
       inPause:
         "The display is paused, so a rule changes what it shows only after the pause.",
+      edit: "Edit",
       remove: "Delete",
       removeTitle: "Delete this rule?",
       removeBody: (rule: string): string =>
@@ -532,6 +537,23 @@ export const strings = {
         too_many_rules:
           "A display can have at most 20 rules. Delete one of them first.",
       } satisfies Record<Exclude<RuleErrorCode, ScheduleErrorCode>, string>,
+      /** Where one rule is edited. */
+      page: {
+        title: "Edit rule",
+        /** From the rule to its display. */
+        back: (display: string): string => `Back to ${display}`,
+        shows: "What it shows",
+        usual: "The usual dashboard",
+        name: "Name",
+        nameMissing: "Enter a name for the rule.",
+        stays: "When this rule starts and ends stays as it is.",
+        changed:
+          "This rule was changed meanwhile. If you save, what you chose here counts.",
+        deleted:
+          "This rule was deleted meanwhile, so what you changed here cannot be saved.",
+        noAnswer:
+          "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again.",
+      },
     },
     /** The picture of one of the last sends. */
     sentPicture: {
@@ -1062,8 +1084,6 @@ export const strings = {
     setReady: "Set Ready",
     sendToDevice: "Send to device",
     sendingToDevice: "Sending…",
-    save: "Save",
-    saving: "Saving…",
     help: "Keyboard shortcuts",
   },
 

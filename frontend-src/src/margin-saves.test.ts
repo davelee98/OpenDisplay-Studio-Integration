@@ -31,7 +31,11 @@ it("keeps why it did not work until the next try", async () => {
   const { refused } = strings.displays.margins;
 
   expect(await saves.send(refusing, "hall", MARGINS)).toBe(refused);
-  expect(saves.of("hall")).toEqual({ isSaving: false, failure: refused });
+  expect(saves.of("hall")).toEqual({
+    isSaving: false,
+    failure: refused,
+    code: "invalid_margins",
+  });
   const news = { deviceId: "hall", margins: MARGINS } as ScheduledDisplay;
   saves.noteDisplays([news]);
   expect(saves.of("hall").failure).toBe(refused);

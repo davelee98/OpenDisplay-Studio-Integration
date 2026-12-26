@@ -1,6 +1,7 @@
 import { durationText, labelOf, scheduleFailure } from "./display-schedules";
 import { codeFrom } from "./error-message";
 import { momentText, timeOfDayText, type Clock } from "./moment-text";
+import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import type {
   Dashboard,
@@ -45,8 +46,11 @@ export const storableRule = ({
   urgent,
 });
 
+export const isSameRule = (one: DisplayRule, other: DisplayRule): boolean =>
+  sortedJson(storableRule(one)) === sortedJson(storableRule(other));
+
 /** The name of a dashboard, if the panel knows it. The list can be older than a rule. */
-const nameOf = (
+export const nameOf = (
   dashboardId: string,
   { dashboard }: ScheduledDisplay,
   dashboards: Dashboard[]
@@ -64,9 +68,10 @@ export const ruleSentence = (
   clock: Clock
 ): string => {
   const text = strings.displays.rules;
-  // It may move a list instead, or be something that only a newer Studio knows.
-  const show = rule.show as { dashboardId?: string | null } | null | undefined;
-  const dashboardId = show?.dashboardId;
+  // It may also be something that only a newer Studio knows.
+  const show = rule.show as Partial<Record<string, string | null>> | null;
+  const { move, dashboardId } = show ?? {};
+  if (move === "next" || move === "previous") return text.moves[move];
   if (dashboardId === undefined) return text.otherShow;
   const { forMinutes, until } = rule;
   const duration =
@@ -188,10 +193,7 @@ export const isChangedAs = (
   if (change.type === "delete") {
     return !rules.some(({ id }) => id === change.id);
   }
-  const { id, enabled } = change.rule;
-  return rules.some(
-    (rule) => rule.id === id && isUsable(rule) && rule.enabled === enabled
-  );
+  return rules.some((rule) => isUsable(rule) && isSameRule(rule, change.rule));
 };
 
 /** Why a change of a rule was not stored, or that nobody knows. */
