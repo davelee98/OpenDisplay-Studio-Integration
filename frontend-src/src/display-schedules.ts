@@ -195,8 +195,13 @@ const fits = (
   return hasSizeOf(display, { width, height });
 };
 
+export const canShow = (
+  display: ScheduledDisplay,
+  dashboard: Dashboard
+): boolean => dashboard.status === "ready" && fits(dashboard, display);
+
 /** The one that is chosen, with what is wrong with it. */
-const chosenLabel = ({ name, state }: UsualDashboard): string => {
+export const chosenLabel = ({ name, state }: UsualDashboard): string => {
   const { deleted, draft, broken, otherSize } = strings.displays;
   const known = labelOf(name);
   const labels: Record<UsualDashboard["state"], string> = {
@@ -226,14 +231,21 @@ export const dashboardChoices = (
   const usual = usualOf(display, dashboards);
   const choices = dashboards
     .filter(
-      (dashboard) =>
-        dashboard.id !== usual?.id &&
-        dashboard.status === "ready" &&
-        fits(dashboard, display)
+      (dashboard) => dashboard.id !== usual?.id && canShow(display, dashboard)
     )
     .map(({ id, name }) => ({ value: id, label: name }));
   if (!usual) return choices;
   return [{ value: usual.id, label: chosenLabel(usual) }, ...choices];
+};
+
+/** Why there is no dashboard to choose, or not every one that there is. */
+export const choicesHelp = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): string => {
+  if (display.width === null) return strings.displays.sizeUnknown;
+  const isAnyThere = dashboards.some((one) => canShow(display, one));
+  return isAnyThere ? "" : strings.displays.noneFits;
 };
 
 /** Reasons that end at a time that nobody knows, or that is told elsewhere. */

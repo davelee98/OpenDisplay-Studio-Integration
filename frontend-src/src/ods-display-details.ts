@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  choicesHelp,
   dashboardChoices,
   durationText,
   isHardOnBattery,
@@ -57,6 +58,10 @@ export class OdsDisplayDetails extends LitElement {
         border: 1px solid var(--studio-border);
         border-radius: 13px;
         background: var(--studio-surface);
+      }
+      /* While one of its rules is edited. */
+      :host([hidden]) {
+        display: none;
       }
       h2,
       p,
@@ -148,10 +153,18 @@ export class OdsDisplayDetails extends LitElement {
   );
 
   @query("h2") private heading?: HTMLElement;
+  @query("ods-display-rules")
+  private rules!: HTMLElementTagNameMap["ods-display-rules"];
 
   /** The name of the display takes it, so that a screen reader says what is open now. */
   public focus(): void {
     if (this.heading) focusOnce(this.heading);
+  }
+
+  /** Puts the focus back where a rule was opened, or on the title if that is gone. */
+  public async focusRule(ruleId: string): Promise<void> {
+    await this.updateComplete;
+    if (!(await this.rules.focusEdit(ruleId))) this.focus();
   }
 
   private onDashboard(event: Event): void {
@@ -275,9 +288,7 @@ export class OdsDisplayDetails extends LitElement {
     const choices = dashboardChoices(this.display, this.dashboards);
     if (choices.length === 0) {
       return html`
-        <p class="field-help">
-          ${this.display.width === null ? text.sizeUnknown : text.noneFits}
-        </p>
+        <p class="field-help">${choicesHelp(this.display, this.dashboards)}</p>
       `;
     }
     const chosen = scheduleOf(this.display).dashboardId ?? "";

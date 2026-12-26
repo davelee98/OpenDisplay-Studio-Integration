@@ -91,6 +91,11 @@ export class OdsDisplayRules extends LitElement {
         justify-content: space-between;
         gap: 10px;
       }
+      .actions {
+        display: flex;
+        flex: none;
+        gap: 14px;
+      }
       .what p {
         flex: 1;
         min-width: 0;
@@ -137,6 +142,16 @@ export class OdsDisplayRules extends LitElement {
     super.disconnectedCallback();
   }
 
+  /** Puts the focus where a rule is edited. Says whether the rule is still there. */
+  public async focusEdit(ruleId: string): Promise<boolean> {
+    await this.updateComplete;
+    const buttons =
+      this.renderRoot.querySelectorAll<HTMLElement>("[data-edit]");
+    const button = [...buttons].find(({ dataset }) => dataset.edit === ruleId);
+    button?.focus();
+    return button !== undefined;
+  }
+
   protected willUpdate(): void {
     this.lastFocus = this.shadowRoot?.activeElement;
     const isThere = this.display.rules.some(({ id }) => id === this.askedId);
@@ -176,6 +191,11 @@ export class OdsDisplayRules extends LitElement {
     const enabled = Boolean(event.detail.value);
     const stored = storableRule({ ...rule, enabled });
     emit(this, "rule-change", { change: { type: "store", rule: stored } });
+  }
+
+  private edit(rule: StoredRule): void {
+    if (this.save.isDeleting(rule.id)) return;
+    emit(this, "rule-edit", { ruleId: rule.id });
   }
 
   private ask(rule: StoredRule): void {
@@ -292,23 +312,48 @@ export class OdsDisplayRules extends LitElement {
     `;
   }
 
-  private renderRule(rule: StoredRule, clock: Clock): TemplateResult {
+  private renderEdit(rule: StoredRule): TemplateResult | typeof nothing {
+    if (!isUsable(rule)) return nothing;
+    const { edit } = strings.displays.rules;
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        data-edit=${rule.id}
+        aria-label=${`${edit}: ${ruleName(rule)}`}
+        aria-disabled=${this.save.isDeleting(rule.id) ? "true" : "false"}
+        @click=${() => this.edit(rule)}
+      >
+        ${edit}
+      </button>
+    `;
+  }
+
+  private renderRemove(rule: StoredRule): TemplateResult {
     const { remove } = strings.displays.rules;
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        aria-label=${`${remove}: ${ruleName(rule)}`}
+        aria-haspopup="dialog"
+        aria-disabled=${this.save.isDeleting(rule.id) ? "true" : "false"}
+        @click=${() => this.ask(rule)}
+      >
+        ${remove}
+      </button>
+    `;
+  }
+
+  private renderRule(rule: StoredRule, clock: Clock): TemplateResult {
     return html`
       <li>
         ${this.renderSwitch(rule)}
         <div class="what">
           ${this.renderSentence(rule, clock)}
-          <button
-            type="button"
-            class="text-button"
-            aria-label=${`${remove}: ${ruleName(rule)}`}
-            aria-haspopup="dialog"
-            aria-disabled=${this.save.isDeleting(rule.id) ? "true" : "false"}
-            @click=${() => this.ask(rule)}
-          >
-            ${remove}
-          </button>
+          <div class="actions">
+            ${this.renderEdit(rule)} ${this.renderRemove(rule)}
+          </div>
         </div>
         ${this.renderProblem(rule, clock)}
       </li>

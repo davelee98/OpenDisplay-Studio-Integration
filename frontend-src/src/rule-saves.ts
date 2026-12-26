@@ -5,7 +5,7 @@ import {
   ruleName,
   storableRule,
 } from "./display-rules";
-import { DisplaySaves } from "./display-saves";
+import { DisplaySaves, NO_SAVE, type DisplaySave } from "./display-saves";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import type { HomeAssistant, RuleChange, ScheduledDisplay } from "./types";
@@ -72,6 +72,11 @@ export class RuleSaves {
     };
   }
 
+  /** What became of the last change of one rule, without its name. */
+  public ofRule(deviceId: string, ruleId: string): DisplaySave {
+    return this.saves.get(ruleId)?.of(deviceId) ?? NO_SAVE;
+  }
+
   /** A display as it is once its changes are stored, so that a switch does not wait. */
   public applyTo(display: ScheduledDisplay): ScheduledDisplay {
     const rules = display.rules.map((rule) => {
@@ -97,9 +102,13 @@ export class RuleSaves {
     }
   }
 
-  /** For failures that were told elsewhere, or that the user left behind. */
-  public forgetFailure(deviceId: string): void {
-    for (const saves of this.saves.values()) saves.forgetFailure(deviceId);
+  /** For failures that were told elsewhere, or that the user left behind: all, or of one rule. */
+  public forgetFailure(deviceId: string, ruleId?: string): void {
+    for (const [subject, saves] of this.saves) {
+      if (ruleId === undefined || subject === ruleId) {
+        saves.forgetFailure(deviceId);
+      }
+    }
   }
 
   /** Stores a change. Says why that did not work, in words for any place of the panel. */
@@ -108,7 +117,6 @@ export class RuleSaves {
     deviceId: string,
     change: RuleChange
   ): Promise<string> {
-    this.forgetFailure(deviceId);
     const subject = subjectOf(change);
     const name = nameIn(change);
     this.names.set(subject, name);

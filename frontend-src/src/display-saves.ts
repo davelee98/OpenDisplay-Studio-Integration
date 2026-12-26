@@ -1,4 +1,4 @@
-import { isUnanswered } from "./error-message";
+import { codeFrom, isUnanswered } from "./error-message";
 import type { HomeAssistant, ScheduledDisplay } from "./types";
 
 /** What became of the last value that was stored for a display. */
@@ -6,6 +6,8 @@ export interface DisplaySave {
   isSaving: boolean;
   /** Why it was not stored. */
   failure: string;
+  /** What the backend calls that. There is none if no answer came. */
+  code?: string;
 }
 
 /** What differs between the values that a display can have. */
@@ -21,7 +23,7 @@ interface SaveKind<Value> {
   told?: (display: ScheduledDisplay) => string;
 }
 
-const NONE: DisplaySave = { isSaving: false, failure: "" };
+export const NO_SAVE: DisplaySave = { isSaving: false, failure: "" };
 
 /**
  * The values of one kind that are on their way to the backend, one save for each display. The
@@ -44,14 +46,14 @@ export class DisplaySaves<Value> {
   }
 
   public of(deviceId: string): DisplaySave {
-    return this.saves.get(deviceId) ?? NONE;
+    return this.saves.get(deviceId) ?? NO_SAVE;
   }
 
   /** For a failure that was told elsewhere, or whose value the user gave up. */
   public forgetFailure(deviceId: string): void {
     if (!this.of(deviceId).failure) return;
     this.unsure.delete(deviceId);
-    this.note(deviceId, NONE);
+    this.note(deviceId, NO_SAVE);
   }
 
   public valueOnItsWay(deviceId: string): Value | undefined {
@@ -104,7 +106,7 @@ export class DisplaySaves<Value> {
     this.note(deviceId, { isSaving: true, failure: "" });
     try {
       await store(hass, deviceId, value);
-      if (this.isLast(deviceId, sent)) this.note(deviceId, NONE);
+      if (this.isLast(deviceId, sent)) this.note(deviceId, NO_SAVE);
       return "";
     } catch (error) {
       const text = failureText(error);
@@ -112,7 +114,8 @@ export class DisplaySaves<Value> {
       const isUnsure = isUnanswered(error);
       if (isUnsure) this.unsure.set(deviceId, value);
       const failure = isUnsure ? noAnswerHere() : text;
-      this.note(deviceId, { isSaving: false, failure });
+      const code = codeFrom(error);
+      this.note(deviceId, { isSaving: false, failure, code });
       return text;
     }
   }

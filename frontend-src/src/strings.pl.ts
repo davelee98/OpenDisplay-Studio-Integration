@@ -34,6 +34,8 @@ export const polish: StringsOverride = {
     nameTooLong: (most: number): string =>
       `Nazwa jest za długa. Może mieć najwyżej ${most} znaków.`,
     auto: "Auto",
+    save: "Zapisz",
+    saving: "Zapisywanie…",
   },
 
   commands: {
@@ -383,8 +385,6 @@ export const polish: StringsOverride = {
         `Góra i dół mogą mieć razem najwyżej ${most} pikseli.`,
       refused:
         "Te piksele nie pasują do wyświetlacza. Nic nie zostało zmienione.",
-      save: "Zapisz",
-      saving: "Zapisywanie…",
     },
     quietHours: "Cicha pora",
     quietFrom: "Od",
@@ -936,8 +936,6 @@ export const polish: StringsOverride = {
     setReady: "Ustaw jako gotowy",
     sendToDevice: "Wyślij na urządzenie",
     sendingToDevice: "Wysyłanie…",
-    save: "Zapisz",
-    saving: "Zapisywanie…",
   },
 
   sendMenu: {
@@ -1660,7 +1658,7 @@ export const polish: StringsOverride = {
     about: {
       overview: "Rzut oka na to, co już zbudowano.",
       displays:
-        "Twoje wyświetlacze i dashboard, który Studio na każdym z nich aktualizuje. Studio wysyła go ponownie, gdy coś się na nim zmieni. Zmiany tutaj są zapisywane od razu.",
+        "Twoje wyświetlacze i dashboard, który Studio na każdym z nich aktualizuje. Studio wysyła go ponownie, gdy coś się na nim zmieni. Większość zmian tutaj jest zapisywana od razu. Jeśli jest przycisk „Zapisz”, naciśnij go.",
       fonts:
         "Czcionki decydują, jak rysowany jest każdy tekst. Zainstaluj czcionkę raz, a potem wybierz ją w polu Czcionka dowolnego elementu lub widgetu.",
       widgets:

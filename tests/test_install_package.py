@@ -9,11 +9,12 @@ import shutil
 import stat
 import sys
 import threading
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, ClassVar
 from zipfile import ZipFile, ZipInfo
 
@@ -49,7 +50,8 @@ from .uploaded_packages import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterator, Mapping
+    from collections.abc import AsyncIterator, Callable, Coroutine, Iterator, Mapping
+    from types import ModuleType
 
     from homeassistant.core import HomeAssistant
 
@@ -107,6 +109,11 @@ def version(number: str, manifest: str = PLAIN) -> str:
     return manifest.replace("1.2.0", number)
 
 
+# Code that hangs ends by itself after this time, with an error. No test needs that as
+# long as Studio gives up. Without it a test of a missing limit would never end.
+SAFETY_SECONDS = 20
+
+
 class Pause:
     """Lets the code of a package wait until the test ends it."""
 
@@ -119,14 +126,58 @@ class Pause:
         return (
             "import time\nfrom pathlib import Path\n"
             f"Path({str(self._begun)!r}).touch()\n"
+            f"safety_end = time.monotonic() + {SAFETY_SECONDS}\n"
             f"while not Path({str(self._end)!r}).exists():\n    {loop}\n"
+            "    if time.monotonic() > safety_end:\n"
+            "        raise RuntimeError('Nobody gave up this code of a test')\n"
         )
 
     async def begins(self) -> None:
-        await until(self._begun.exists)
+        await until(self.has_begun)
+
+    def has_begun(self) -> bool:
+        return self._begun.exists()
+
+    def began_again(self) -> bool:
+        """Say whether the code began since the last time that this was true."""
+        try:
+            self._begun.unlink()
+        except FileNotFoundError:
+            return False
+        return True
 
     def end(self) -> None:
         self._end.touch()
+
+
+def give_up_once(
+    began: Callable[[], bool], module: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Let the time that `module` gives to packages be over as soon as one of them began.
+
+    With a short time instead, a busy computer may not have come to that package yet.
+    """
+
+    @asynccontextmanager
+    async def timeout(seconds: float) -> AsyncIterator[None]:
+        async with asyncio.timeout(seconds) as limit:
+            assert limit.when() is not None, "there is no limit"
+
+            async def end_it() -> None:
+                while not began():  # noqa: ASYNC110 - nobody tells of it
+                    await asyncio.sleep(0.005)
+                limit.reschedule(asyncio.get_running_loop().time())
+
+            ending = asyncio.create_task(end_it())
+            try:
+                yield
+            finally:
+                ending.cancel()
+
+    # Only this module gets the other `timeout`.
+    changed = SimpleNamespace(**{**vars(asyncio), "timeout": timeout})
+    monkeypatch.setattr(module, "asyncio", changed)
 
 
 async def until(is_true: Callable[[], bool]) -> None:
@@ -1750,7 +1801,7 @@ class TestTheLastReload:
         pause: Pause,
     ) -> None:
         before = studio.widgets
-        monkeypatch.setattr(widget_reload, "LOAD_LIMIT_SECONDS", 0.5)
+        give_up_once(pause.began_again, widget_reload, monkeypatch)
         hangs = usable(
             MANIFEST.replace("id: washing-machine", "id: aaa"),
             pause.code(),
@@ -1764,7 +1815,7 @@ class TestTheLastReload:
         assert response["error"]["translation_placeholders"] == {
             "folder": "aaa",
             "path": str(installer.root / "aaa"),
-            "seconds": "0.5",
+            "seconds": "60",
         }
         assert studio.widgets is before
         assert installer.installed() == as_bytes(usable())

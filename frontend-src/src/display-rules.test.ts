@@ -94,7 +94,16 @@ describe("what a rule does", () => {
     );
   });
 
-  it.each([{ move: "next" }, {}, null, undefined, "next"])(
+  it("a step in the list", () => {
+    expect(sentence({ show: { move: "next" } })).toBe(
+      "Goes to the next dashboard"
+    );
+    expect(sentence({ show: { move: "previous" } })).toBe(
+      "Goes to the previous dashboard"
+    );
+  });
+
+  it.each([{ move: "sideways" }, {}, null, undefined, "next"])(
     "stays neutral about a newer way to show something: %j",
     (show) => {
       const text = sentence({ show: show as unknown as DisplayRule["show"] });
@@ -303,6 +312,8 @@ describe("what is stored", () => {
     expect(isChangedAs(hall(), off)).toBe(false);
     expect(isChangedAs(hall({ rules: [off.rule] }), off)).toBe(true);
     expect(isChangedAs(hall({ rules: [] }), off)).toBe(false);
+    const other = { ...off.rule, name: "Another name" };
+    expect(isChangedAs(hall({ rules: [other] }), off)).toBe(false);
     const gone = { type: "delete", id: RULE.id, name: RULE.name } as const;
     expect(isChangedAs(hall(), gone)).toBe(false);
     expect(isChangedAs(hall({ rules: [DAMAGED] }), gone)).toBe(true);

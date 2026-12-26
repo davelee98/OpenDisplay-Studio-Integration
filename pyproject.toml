@@ -59,6 +59,8 @@ disallow_any_generics = true
 disallow_incomplete_defs = true
 disallow_untyped_defs = true
 explicit_package_bases = true
+# Home Assistant replaces voluptuous, and this tells of it.
+mypy_path = "$MYPY_CONFIG_FILE_DIR/typings"
 no_implicit_optional = true
 show_error_codes = true
 strict_equality = true

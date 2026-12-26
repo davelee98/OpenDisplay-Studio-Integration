@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import re
-import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -30,6 +28,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
 )
 from scripts.widget_schema import LEAF_RULES
 
+from .test_install_package import Pause, give_up_once
 from .test_items import dashboard
 from .test_widgets import HELLO_MANIFEST, HELLO_RENDERER, package, widget_item
 
@@ -211,13 +210,11 @@ class TestReloadsAtOnce:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A package can hang while it loads. Repaired, it loads without a restart."""
-        monkeypatch.setattr(widget_reload, "LOAD_LIMIT_SECONDS", 0.1)
-        hangs = ask(hass)
-        await loads.begun(0)
-        with pytest.raises(HomeAssistantError):
-            await hangs
+        with monkeypatch.context() as patch:
+            give_up_once(loads.all[0].begun.is_set, widget_reload, patch)
+            with pytest.raises(HomeAssistantError):
+                await ask(hass)
 
-        monkeypatch.setattr(widget_reload, "LOAD_LIMIT_SECONDS", 10)
         loads.end(1)
         repaired = await ask(hass)
         # What was given up may end after all, and then changes nothing any more.
@@ -271,30 +268,21 @@ class TestReloadsAtOnce:
         assert await stays is hass.data[DOMAIN].widgets
 
 
-HANGS = """
-import sys
-
-sys.modules["hanging_test"].end.wait(10)
-"""
-
-
 @pytest.mark.usefixtures("studio")
 class TestAPackageThatHangs:
     @pytest.fixture(autouse=True)
     async def hanging(
-        self, hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+        self, hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> AsyncIterator[None]:
         """A package between two good ones, whose code does not end."""
-        module: Any = ModuleType("hanging_test")
-        module.end = threading.Event()
-        monkeypatch.setitem(sys.modules, module.__name__, module)
-        monkeypatch.setattr(widget_reload, "LOAD_LIMIT_SECONDS", 1)
+        pause = Pause(tmp_path)
+        give_up_once(pause.began_again, widget_reload, monkeypatch)
         for widget_id in ("a", "hangs", "z"):
             await install(hass, widget_id)
         folder = installed_widgets_path(hass) / "hangs"
-        (folder / "renderer.py").write_text(HANGS, encoding="utf-8")
+        (folder / "renderer.py").write_text(pause.code(), encoding="utf-8")
         yield
-        module.end.set()
+        pause.end()
 
     async def test_is_named_in_the_log_and_by_the_action(
         self, hass: HomeAssistant, caplog: pytest.LogCaptureFixture
@@ -309,11 +297,11 @@ class TestAPackageThatHangs:
         assert caught.value.translation_placeholders == {
             "folder": "hangs",
             "path": str(installed_widgets_path(hass) / "hangs"),
-            "seconds": "1",
+            "seconds": "60",
         }
         assert hass.data[DOMAIN].widgets is before
         assert (
-            "Loading the widget packages was given up after 1 seconds, while it read "
+            "Loading the widget packages was given up after 60 seconds, while it read "
             f"{installed_widgets_path(hass) / 'hangs'}. No widget was changed"
             in caplog.text
         )

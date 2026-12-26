@@ -18,6 +18,8 @@ export const german: StringsOverride = {
     applying: "Wird übernommen…",
     nameTooLong: (most: number): string =>
       `Der Name ist zu lang. Er kann höchstens ${most} Zeichen haben.`,
+    save: "Speichern",
+    saving: "Wird gespeichert…",
   },
 
   commands: {
@@ -269,6 +271,7 @@ export const german: StringsOverride = {
     /** Asked before input that is not saved goes away. */
     leave: (display: string): string =>
       `Etwas, das du für ${display} geändert hast, ist nicht gespeichert. Trotzdem verlassen?`,
+    leaveSaving: "Die Änderung wird noch gespeichert. Trotzdem verlassen?",
     gone: (display: string): string =>
       `${display} gibt es in Home Assistant nicht mehr.`,
     goneUnsaved: (display: string): string =>
@@ -385,8 +388,6 @@ export const german: StringsOverride = {
         `Oben und unten dürfen zusammen höchstens ${most} Pixel sein.`,
       refused:
         "Diese Pixel passen nicht zum Display. Es wurde nichts geändert.",
-      save: "Speichern",
-      saving: "Wird gespeichert…",
     },
     quietHours: "Ruhezeit",
     quietFrom: "Von",
@@ -457,6 +458,10 @@ export const german: StringsOverride = {
       usualUntil: (time: string): string =>
         `Zeigt bis ${time} wieder das übliche Dashboard`,
       usual: "Zeigt wieder das übliche Dashboard",
+      moves: {
+        next: "Geht zum nächsten Dashboard",
+        previous: "Geht zum vorherigen Dashboard",
+      },
       otherShow: "Ändert, was das Display zeigt",
       deletedDashboard: "ein gelöschtes Dashboard",
       someDashboard: "ein Dashboard",
@@ -471,6 +476,7 @@ export const german: StringsOverride = {
       serverTimes: "Diese Zeiten sind die von Home Assistant.",
       inPause:
         "Das Display ist pausiert. Deshalb ändert eine Regel erst nach der Pause, was es zeigt.",
+      edit: "Bearbeiten",
       remove: "Löschen",
       removeTitle: "Diese Regel löschen?",
       removeBody: (rule: string): string =>
@@ -517,6 +523,21 @@ export const german: StringsOverride = {
         rule_unknown: "Diese Regel wurde schon gelöscht.",
         too_many_rules:
           "Ein Display kann höchstens 20 Regeln haben. Lösche zuerst eine davon.",
+      },
+      page: {
+        title: "Regel bearbeiten",
+        back: (display: string): string => `Zurück zu ${display}`,
+        shows: "Was sie zeigt",
+        usual: "Das übliche Dashboard",
+        name: "Name",
+        nameMissing: "Gib einen Namen für die Regel ein.",
+        stays: "Wann diese Regel beginnt und endet, bleibt, wie es ist.",
+        changed:
+          "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
+        deleted:
+          "Diese Regel wurde inzwischen gelöscht. Deshalb lässt sich nicht speichern, was du hier geändert hast.",
+        noAnswer:
+          "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, schließt sich diese Seite, sobald Home Assistant wieder da ist. Bleibt sie offen, speichere noch einmal.",
       },
     },
     sentPicture: {
@@ -1038,8 +1059,6 @@ export const german: StringsOverride = {
     setReady: "Als fertig markieren",
     sendToDevice: "An Gerät senden",
     sendingToDevice: "Wird gesendet…",
-    save: "Speichern",
-    saving: "Wird gespeichert…",
   },
 
   sendMenu: {
@@ -1786,7 +1805,7 @@ export const german: StringsOverride = {
     about: {
       overview: "Ein Blick auf das, was Sie bisher gebaut haben.",
       displays:
-        "Deine Displays und das Dashboard, das Studio auf jedem aktuell hält. Studio sendet es erneut, wenn sich darin etwas ändert. Änderungen werden hier sofort gespeichert.",
+        "Deine Displays und das Dashboard, das Studio auf jedem aktuell hält. Studio sendet es erneut, wenn sich darin etwas ändert. Die meisten Änderungen hier werden sofort gespeichert. Wo es einen Knopf „Speichern“ gibt, drücke ihn.",
       fonts:
         "Schriftarten bestimmen, wie jeder Text gezeichnet wird. Installieren Sie eine Schriftart einmal und wählen Sie sie dann im Feld Schriftart eines Elements oder Widgets.",
       widgets:

@@ -129,7 +129,7 @@ it.each([true, false])(
   }
 );
 
-it("still says that a rule was deleted once it is gone, until the next change", async () => {
+it("still says that a rule was deleted once it is gone, until that is forgotten", async () => {
   const saves = new RuleSaves(vi.fn());
   const { hass, answers } = slowHass();
   saves.noteDisplays([hall([rule("a"), rule("b")])]);
@@ -143,7 +143,11 @@ it("still says that a rule was deleted once it is gone, until the next change", 
   const text = "Rule “Rule a”: This rule was already deleted.";
   expect(saves.of("hall").failures).toEqual([text]);
 
+  // Another rule can be saved on its page, where nobody sees this.
   void saves.send(hass, "hall", turn(rule("b"), false));
+  saves.forgetFailure("hall", "b");
+  expect(saves.of("hall").failures).toEqual([text]);
+  saves.forgetFailure("hall");
   expect(saves.of("hall").failures).toEqual([]);
 });
 

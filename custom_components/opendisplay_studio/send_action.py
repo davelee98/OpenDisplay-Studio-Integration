@@ -32,7 +32,6 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
-    from homeassistant.helpers.typing import VolSchemaType
 
     from .dashboards import Dashboard, DashboardStore
     from .delivery_record import Delivery
@@ -200,9 +199,7 @@ async def async_register_send_action(hass: HomeAssistant) -> None:
             DOMAIN,
             SERVICE_SEND_DASHBOARD,
             _async_send,
-            # Home Assistant 2026.10 replaces voluptuous when it starts. Type checkers
-            # do not see that, so name the type that this version expects.
-            schema=cast("VolSchemaType", SEND_DASHBOARD_SCHEMA),
+            schema=SEND_DASHBOARD_SCHEMA,
             supports_response=SupportsResponse.OPTIONAL,
         )
         async_set_service_schema(
