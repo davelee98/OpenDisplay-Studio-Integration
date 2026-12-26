@@ -103,6 +103,7 @@ parameters under `data`.
 | `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse. A smaller Inklet gives a warning |
 | `sources` | list | No | `[]` | See [Sources](#sources) |
 | `homeData` | map | No | `{}` | Name to provider. See [Data about the home](#data-about-the-home) |
+| `displayData` | map | No | `{}` | Name to provider. See [Data about the display](#data-about-the-display) |
 | `options` | list of sections | No | `[]` | See [Options](#options) |
 | `data` | map | No | `{}` | Provider name to parameters. See below |
 | `renderer` | string | No | `renderer.py` | File that exports `RENDERER` |
@@ -121,10 +122,10 @@ data:
     days: "@options.days"
 ```
 
-A string that starts with `@pick.` is replaced by that `perSource` field of the pick that is read, and
-by `None` when the pick does not have it. Every source with this provider must have the field. A
-reference to an unknown field, or for a provider that `homeData` uses, is a load error. From
-[Gauge][gauge-yml]:
+A string that starts with `@pick.` is replaced by that `perSource` field of the pick that is read,
+and by `None` when the pick does not have it. Every source with this provider must have the field.
+A reference to an unknown field, or for a provider that `homeData` or `displayData` uses, is a
+load error. From [Gauge][gauge-yml]:
 
 ```yaml
 data:
@@ -135,8 +136,8 @@ A Studio without this key passes the text to the provider, so a package that use
 `minStudioVersion`.
 
 **Keys** of sources, options and `perSource` fields match `^[A-Za-z][A-Za-z0-9_]*$`. Option keys
-must be unique across all sections, and source keys across all sources and `homeData`. Duplicate `perSource` keys
-are not detected.
+must be unique across all sections, and source keys across all sources, `homeData` and
+`displayData`. Duplicate `perSource` keys are not detected.
 
 **Errors** name the folder, the path and the reason. Only the first schema error is reported:
 
@@ -149,7 +150,7 @@ agenda/widget.yml: sources[0].selector: must hold exactly one Home Assistant sel
 - whether an option's `default` is valid for its selector *(tested)*;
 - whether the name of a selector is known *(tested)*;
 - whether the top-level `data` names a provider that exists. Only the `data` key of a source or of a
-  `perSource` field and `homeData` are checked.
+  `perSource` field, `homeData` and `displayData` are checked.
 
 ### Sources
 
@@ -499,6 +500,9 @@ class DataProvider(ABC):
     name: str
 
     async def async_fetch(self, hass, source_id, params, language) -> Any: ...
+    async def async_fetch_for_display(
+        self, hass, device_id, params, language, now
+    ) -> Any: ...
     def entities_read(self, source_id, value) -> set[str]: ...
     def next_change(self, source_id, value) -> datetime | None: ...
     def placeholder(self, source_id) -> Any: ...
@@ -565,6 +569,32 @@ The provider is asked with an empty `source_id` and the parameters under `data`.
 request is not a dependency of the preview, and a warning about it starts with the name of the
 provider. The panel shows nothing for `homeData`.
 
+#### Data about the display
+
+Some data belongs to the display that shows the picture, such as its battery. A manifest asks for it
+with `displayData`, in the same form as `homeData`. From [Status strip][status-strip-yml]:
+
+```yaml
+displayData:
+  display: display_status
+```
+
+- The provider gets the device ID of the display as `source_id`. It is empty when the dashboard has
+  no display, and the provider must be able to answer then.
+- Studio calls `async_fetch_for_display`, which passes on to `async_fetch`. Override it only if you
+  need `now`, the time of the picture. It is the same for all displays of one send.
+- `context.data["display"]` is a list with one value, and `context.sources` has no such key.
+- A dashboard with such an Inklet is drawn for each display it is sent to. The time and the data of
+  the `sources` and `homeData` of all Inklets are the same in these pictures. Templates, images and
+  the history of a `plot` are read again for each display, so they can differ when something changes
+  in between.
+- A preview, the Media Source and the list of dashboards use the linked display.
+- The device ID is no dependency of the preview. What `entities_read` returns is one. A warning
+  starts with the name of the provider.
+- When the provider fails, its placeholder is used and never its [last data](#failure-behaviour).
+- The panel shows nothing for `displayData`. A Studio without this key rejects the package, so set
+  `minStudioVersion`.
+
 #### Shared providers
 
 | Provider | Parameters | Reads |
@@ -577,6 +607,7 @@ provider. The panel shows nothing for `homeData`.
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
 | `home_energy` | none | The sources of the energy dashboard, their power sensors and their long-term statistics. It is for `homeData` |
+| `display_status` | none | The battery sensor of the display, and its signal from Home Assistant's Bluetooth. It is for `displayData` |
 
 **`entity_state`** ([source][entity-state]):
 
@@ -771,6 +802,18 @@ pick. It never returns the names or ids of the meters:
   `context.now`, because it can be that of yesterday.
 - Its [next change](#when-it-changes) is 6 minutes after the next full hour. A power that changes
   before that does not refresh a display, and not an open preview.
+
+**`display_status`** ([source][display-status]) is for [`displayData`](#data-about-the-display):
+
+| Key | Value |
+|---|---|
+| `drawn_at` | When the picture is drawn, as a local `datetime`, the same for all displays of one send. It is always new, so a picture that shows it is never the same as the one before |
+| `battery` | Charge in percent, or `None` when it is not known or the display has no battery |
+| `battery_low` | `True` from 15 % down until the battery has 20 % or more, as for the mark in the corner. It can be `True` while `battery` is `None`, for a display that sleeps |
+| `battery_entity` | The battery sensor, or `None`. Do not show it |
+| `signal` | 0 to 4 bars, or `None` when Bluetooth has not heard the display for some minutes. A bar more from -90, -80, -70 and -60 dBm |
+
+Without a display, all but `drawn_at` are unknown.
 
 #### Package providers
 
@@ -1168,7 +1211,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | A package fails to load, for any reason, also when its code raises `SystemExit` or `CancelledError` | It is skipped, listed in `widgetErrors` and logged. Others load |
 | `minStudioVersion` is newer than Studio | The same, with the message `needs OpenDisplay Studio <version> or newer; this is <version>`. It comes before every other check of the manifest, and no code of the package runs. A beta is older than its release: `0.4.0-beta.1` does not satisfy `0.4.0` |
 | The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
-| A provider raises anything, `SystemExit` included, or a wrong `IncompleteData` | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer; the others are in the log at the debug level |
+| A provider raises anything, `SystemExit` included, or a wrong `IncompleteData` | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. `displayData` always gets the placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer; the others are in the log at the debug level |
 | A provider hangs | The same after 10 s, with the message "no answer within 10 s" |
 | `placeholder` raises | The pick gets `{"id": source_id, "missing": True}` |
 | The history of a `plot` cannot be read, or takes longer than 10 s | All plots of the dashboard are left out. One warning `history_failed` with the error |
@@ -1394,7 +1437,8 @@ For each source in `old_data`, list one entry per pick in order. Use the ISO 860
 of the last reading for old data and `null` for a fresh reading.
 
 At any depth, text under the keys `now`, `start`, `end`, `due` and `datetime` becomes a
-`datetime`. Under `until` only a time with a zone does; any other text stays as it is. From [Weather][weather-states]:
+`datetime`. Under `until` and `drawn_at` only a time with a zone does; any other text stays as
+it is. From [Weather][weather-states]:
 
 ```yaml
 missing-sources:
@@ -1804,6 +1848,8 @@ _To be written._
 [w-energy]: ../custom_components/opendisplay_studio/widgets/energy_overview
 [waste-provider]: ../custom_components/opendisplay_studio/widgets/waste_collection/provider.py
 [home-energy]: ../custom_components/opendisplay_studio/data_providers/home_energy.py
+[display-status]: ../custom_components/opendisplay_studio/data_providers/display_status.py
+[status-strip-yml]: ../custom_components/opendisplay_studio/widgets/status_strip/widget.yml
 [weather-forecast]: ../custom_components/opendisplay_studio/data_providers/weather_forecast.py
 [weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml
 [websocket]: ../custom_components/opendisplay_studio/websocket.py

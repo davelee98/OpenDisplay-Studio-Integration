@@ -339,13 +339,39 @@ describe("the next update", () => {
     );
   });
 
-  it("says when a pause ends, if it has an end", () => {
-    const sendAt = "2026-12-25T10:15:00Z";
+  it.each(["en", "de", "pl"])("is after a pause in %s", (language) => {
+    applyLanguage(language);
+    const { paused } = strings.displays.waiting;
+    const pause = { until: "2026-12-25T10:15:00Z" };
+    const nextWith = (values: Partial<ScheduledDisplay>) =>
+      nextUpdateText(displayWith({}, { pause, ...values }), WEATHER, CLOCK);
 
-    expect(waitingFor("paused", { sendAt })).toBe(
-      "About 10:15. The display is paused."
+    // Nothing is due yet, so nothing waits.
+    expect(nextWith({})).toBe(paused);
+    const held: WaitingReason[] = ["paused", "starting", "display_unavailable"];
+    for (const reason of held) {
+      const pending = { reason, dashboardId: "weather", sendAt: pause.until };
+      expect(nextWith({ pending })).toBe(paused);
+    }
+  });
+
+  it("names what keeps the dashboard away also after the pause", () => {
+    const pending = {
+      reason: "dashboard_draft",
+      dashboardId: "weather",
+    } as const;
+    const display = displayWith({}, { pause: { until: null }, pending });
+
+    expect(nextUpdateText(display, WEATHER, CLOCK)).toBe(
+      "After the pause. The dashboard is a draft. Set it to Ready and save it, and Studio goes on."
     );
-    expect(waitingFor("paused")).toBe("The display is paused.");
+  });
+
+  it("is not promised after a pause to a display that is not kept", () => {
+    const pause = { until: null };
+    const display = displayWith({ automatic: false }, { pause });
+
+    expect(nextUpdateText(display, WEATHER, CLOCK)).toBeUndefined();
   });
 
   it("promises no time that depends on another picture", () => {

@@ -13,17 +13,22 @@ import {
 } from "./display-schedules";
 import { inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
-import type { MarginSave } from "./margin-saves";
+import type { DisplaySave } from "./display-saves";
+import { isOnItsWay } from "./last-sends";
+import { LiveWatch } from "./live-watch";
 import { clockOf, momentText } from "./moment-text";
 import { strings } from "./strings";
+import * as api from "./studio-api";
 import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
 import type {
   Dashboard,
   HomeAssistant,
   PrimitiveField,
   ScheduledDisplay,
+  SendsNews,
 } from "./types";
 import "./ods-display-margins";
+import "./ods-display-pause";
 import "./ods-last-sends";
 import "./ods-quiet-hours";
 import "./ods-value-field";
@@ -103,11 +108,18 @@ export class OdsDisplayCard extends LitElement {
   ];
 
   @property({ attribute: false }) public hass!: HomeAssistant;
+  /** A card is for one display and never gets another one. */
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** Why the last change was not stored. */
   @property() public failure = "";
-  @property({ attribute: false }) public marginSave!: MarginSave;
+  @property({ attribute: false }) public marginSave!: DisplaySave;
+  /** There is none if Studio cannot read the pauses. */
+  @property({ attribute: false }) public pauseSave?: DisplaySave;
+
+  private readonly sends = new LiveWatch<SendsNews>(this, (connection, tell) =>
+    api.subscribeSends(connection, this.display.deviceId, tell)
+  );
 
   private onDashboard(event: Event): void {
     const dashboardId = inputValue(event);
@@ -149,6 +161,18 @@ export class OdsDisplayCard extends LitElement {
         <h2>${name}</h2>
         <p>${[...facts, strings.displays.power[power]].join(" · ")}</p>
       </header>
+    `;
+  }
+
+  private renderPause(): TemplateResult | typeof nothing {
+    if (!this.pauseSave) return nothing;
+    return html`
+      <ods-display-pause
+        .hass=${this.hass}
+        .display=${this.display}
+        .save=${this.pauseSave}
+        .isPictureOnItsWay=${this.sends.news?.sends.some(isOnItsWay) ?? false}
+      ></ods-display-pause>
     `;
   }
 
@@ -356,15 +380,17 @@ export class OdsDisplayCard extends LitElement {
       <ods-last-sends
         .hass=${this.hass}
         .display=${this.display}
+        .news=${this.sends.news}
+        .isRefused=${this.sends.isRefused}
       ></ods-last-sends>
     `;
   }
 
   protected render(): TemplateResult {
     return html`
-      ${this.renderHeader()} ${this.renderAlerts()} ${this.renderDashboard()}
-      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderLastSends()}
-      ${this.renderMore()}
+      ${this.renderHeader()} ${this.renderPause()} ${this.renderAlerts()}
+      ${this.renderDashboard()} ${this.renderAutomatic()} ${this.renderTimes()}
+      ${this.renderLastSends()} ${this.renderMore()}
     `;
   }
 }

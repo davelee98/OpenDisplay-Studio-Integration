@@ -1169,6 +1169,15 @@ export interface Margins {
   left: number;
 }
 
+/** While a display has one, only a person can send. It has no end if it is to be resumed. */
+export interface Pause {
+  until: string | null;
+}
+
+/** What to do with the pause of a display. Without `minutes` it lasts until it is resumed. */
+export type PauseChange =
+  { type: "pause"; minutes: number | null } | { type: "resume" };
+
 /** How full the battery of a display is. */
 export interface DisplayBattery {
   /** In percent. Unknown while the display does not tell. */
@@ -1214,8 +1223,7 @@ export interface ScheduledDisplay {
     dashboardId: string;
     sendAt?: string;
   } | null;
-  /** While it is set, only a person can send. It has no end if it is to be resumed. */
-  pause: { until: string | null } | null;
+  pause: Pause | null;
   /** When a picture of Studio last got there. */
   lastDeliveredAt?: string;
   /** Whose picture was sent last, if it got there and that is known. */

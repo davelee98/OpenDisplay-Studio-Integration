@@ -1,0 +1,11 @@
+{
+  "name": "Pasek stanu",
+  "description": "Kiedy powstał obraz oraz bateria i sygnał wyświetlacza, na którym jest.",
+  "categories.General": "Ogólne",
+  "options.showTime": "Pokaż godzinę ostatniej aktualizacji",
+  "options.showBattery": "Pokaż baterię",
+  "options.showSignal": "Pokaż sygnał",
+  "runtime.updated": "Stan {time}",
+  "runtime.nothing_chosen": "Wybierz, co pokazać",
+  "runtime.nothing_known": "Bateria i sygnał nieznane"
+}

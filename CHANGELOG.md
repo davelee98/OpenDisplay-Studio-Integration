@@ -45,6 +45,13 @@
   right corner of the picture, until the battery has 20 % again. It comes with the next update, so it
   costs one more picture when the battery gets low and one after charging. A switch for each display
   follows in the panel.
+<!-- Do not release this entry before roadmap step 18.3b: until then a display with a Status strip
+     gets a new picture at every check. Then remove the bold part, what follows it and this note. -->
+- See on the display when its picture was made, with the battery and signal of that display. The new
+  widget Status strip needs no setup. When you send one dashboard to several displays, each shows its
+  own battery and signal. What a display does not report is left out. **Not ready for a release:** a
+  display with this widget is updated at every check, because the time is always new. This costs
+  battery.
 - One display whose own configuration is damaged no longer stops the others. The list of displays in
   the settings did not load then, and "Send to displays" and automations failed for all of them. Now
   only that display cannot get pictures, and it is shown as not available. The log of Home Assistant
@@ -132,9 +139,11 @@
   them on Home Assistant dashboards and in automations. What you choose there goes out at once. By
   voice you can switch the refreshing, and use scripts for the rest. A voice satellite waits like an
   automation.
-- Pause a display with the switch "Pause Studio updates". Its picture then stays: Studio sends
-  nothing by itself, and automations that use Studio get the answer `paused`. What you send yourself
-  still goes out at once. The pause survives a restart, until you turn the switch off.
+- Pause a display for 1 hour, 4 hours, 1 day, 1 week or until you resume, on its card in the settings
+  under Displays. The card says until when, and "Resume" goes on. The switch "Pause Studio updates"
+  in Home Assistant pauses until you turn it off. The picture then stays: Studio sends nothing by
+  itself, and automations that use Studio get the answer `paused`. What you send yourself still goes
+  out at once. A pause survives a restart.
 - A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
   again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send

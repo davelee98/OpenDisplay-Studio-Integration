@@ -5,6 +5,7 @@ import {
   afterNews,
   afterSendBegan,
   deliveryMessage,
+  isSentThere,
   messageContext,
   type DeliveryMessage,
   type DeliveryState,
@@ -104,6 +105,11 @@ export class DeliveryWatch {
     if (!hass || !this.subject) return undefined;
     const context = messageContext(hass, this.subject.dashboardId);
     return deliveryMessage(this.state, context);
+  }
+
+  /** Whether the display has the last picture sent from here, or still gets it. */
+  public get isSentThere(): boolean {
+    return isSentThere(this.state);
   }
 
   private isAbout(subject?: Subject): boolean {

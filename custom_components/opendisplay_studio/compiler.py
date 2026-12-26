@@ -25,7 +25,13 @@ from .converted_widget import (
     check_template,
     converted_widget,
 )
-from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
+from .data_providers.resolver import (
+    HOME,
+    NO_DISPLAY,
+    DataResolver,
+    RequestKey,
+    provider_params,
+)
 from .element_check import checked_elements
 from .expressions import (
     Resolution,
@@ -64,6 +70,8 @@ from .widgets.options import option_defaults
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+    from .data_providers.shared_readings import SharedReadings
 
 # Runs a function with these arguments in a thread, and returns what it returns.
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
@@ -271,6 +279,16 @@ class _WidgetSettings:
 
     fonts: InstalledFonts
     time_format: str | None
+    # The display that the picture is for, empty without one.
+    device_id: str
+
+
+def _widget_settings(
+    dashboard: dict[str, Any], fonts: InstalledFonts, device_id: str | None = None
+) -> _WidgetSettings:
+    """Return them for a picture for a display, or else for the linked one."""
+    shown_on = device_id or dashboard["display"].get("deviceId") or NO_DISPLAY
+    return _WidgetSettings(fonts, dashboard.get("timeFormat"), shown_on)
 
 
 def _field_requests(
@@ -328,6 +346,10 @@ def _plan_widget(
     for key, provider_name in manifest["homeData"].items():
         params = provider_params(manifest, provider_name, options)
         job.requests[key] = [resolver.request(provider_name, HOME, params)]
+    for key, provider_name in manifest["displayData"].items():
+        params = provider_params(manifest, provider_name, options)
+        request = resolver.request_display(provider_name, settings.device_id, params)
+        job.requests[key] = [request]
     return job
 
 
@@ -643,7 +665,7 @@ async def async_convert_widget(  # noqa: PLR0913
     placed = _shown_widget(item, items, arrangement)
     if item["widget"]["type"] not in registry.widget_types:
         raise ConversionError(NOTHING, "its widget is not installed", item)
-    settings = _WidgetSettings(installed, dashboard.get("timeFormat"))
+    settings = _widget_settings(dashboard, installed)
     job = _plan_widgets([placed], registry, resolver, settings, failures).get(
         item["id"]
     )
@@ -735,6 +757,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     examples: bool = False,
     run_job: RunJob = asyncio.to_thread,
     run_limited: RunLimited = _async_run_unlimited,
+    device_id: str | None = None,
+    shared: SharedReadings | None = None,
 ) -> CompiledDashboard:
     """
     Resolve declared data once, then compile every item in z-order.
@@ -744,19 +768,22 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     calculation in a thread, one job for the layouts and one for the primitives.
     `run_limited` does it for each Inklet, which is code that may never return. So other
     pictures get their turn between the Inklets of this one.
+
+    `displayData` is about the display `device_id`, or else about the linked one. With
+    `shared` the picture shows the same time and data as others of the same dashboard.
     """
     started = monotonic()
     warnings: list[RenderWarning] = []
     resolution, installed, items = await _async_inputs(hass, dashboard, warnings)
     resolver = DataResolver(
-        registry.providers, registry.last_data, registry.failure_log
+        registry.providers, registry.last_data, registry.failure_log, shared
     )
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
     jobs = _plan_widgets(
         flatten_items(items),
         registry,
         resolver,
-        _WidgetSettings(installed, dashboard.get("timeFormat")),
+        _widget_settings(dashboard, installed, device_id),
         failures,
     )
     await resolver.async_resolve(hass, dashboard["language"])
@@ -774,7 +801,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     widget_elements: dict[str, list[dict[str, Any]]] = {}
     example_messages: dict[str, list[dict[str, Any]]] = {}
     item_bounds: dict[str, dict[str, int]] = {}
-    now = dt_util.now()
+    now = dt_util.now() if shared is None else shared.now
     for placed in placed_items:
         item = placed.item
         try:

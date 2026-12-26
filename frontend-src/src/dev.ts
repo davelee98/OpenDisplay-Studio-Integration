@@ -1703,6 +1703,12 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_margins") {
       return displays.setMargins(message) as T;
     }
+    if (
+      message.type === "opendisplay_studio/pause_display" ||
+      message.type === "opendisplay_studio/resume_display"
+    ) {
+      return displays.changePause(message) as T;
+    }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
       pictures.reload();

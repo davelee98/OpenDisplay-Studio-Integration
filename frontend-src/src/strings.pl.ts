@@ -267,6 +267,30 @@ export const polish: StringsOverride = {
       external: "Kabel",
       unknown: "Nieznane źródło zasilania",
     },
+    pause: {
+      open: "Wstrzymaj aktualizacje",
+      withoutEnd: "Dopóki nie wznowię",
+      until: (time: string): string => `Wstrzymany do ${time}`,
+      untilResumed: "Wstrzymany, dopóki nie wznowisz",
+      resume: "Wznów",
+      effect:
+        "Wyświetlacz zachowuje to, co pokazuje. Nadal możesz wysyłać na niego ręcznie.",
+      mayArrive: "Obraz, który jest już w drodze, może jeszcze dotrzeć.",
+      limits: "Inne aplikacje, które używają OpenDisplay, nie są wstrzymane.",
+      refused: "Takie wstrzymanie nie jest możliwe. Nic nie zostało zmienione.",
+      afterSend: (display: string): string =>
+        `Wyświetlacz ${display} jest wstrzymany. ` +
+        "Ten obraz zostanie, dopóki aktualizacje nie zostaną wznowione albo nie wyślesz innego.",
+      willKeep: (display: string): string =>
+        `Wyświetlacz ${display} jest wstrzymany. ` +
+        "Gdy wyślesz ten dashboard, i tak tam trafi i zostanie, " +
+        "dopóki aktualizacje nie zostaną wznowione. " +
+        "Potem Studio będzie nim aktualizować wyświetlacz.",
+      kept: (display: string): string =>
+        `Wyświetlacz ${display} jest wstrzymany. ` +
+        "Po wznowieniu Studio będzie go aktualizować tym dashboardem. " +
+        "Możesz to zmienić w ustawieniach, w części Wyświetlacze.",
+    },
     dashboard: "Stały dashboard",
     choose: "Wybierz dashboard",
     noneFits:
@@ -332,7 +356,7 @@ export const polish: StringsOverride = {
     quietSame: "Wybierz koniec inny niż początek.",
     studioOnly: "Tylko Studio",
     studioOnlyHelp:
-      "Te ograniczenia dotyczą tylko Studio. Nie wstrzymują innych aplikacji i automatyzacji, które wysyłają obraz przez OpenDisplay. Najpóźniej po najdłuższym odstępie Studio zastąpi ich obraz swoim.",
+      "Te ograniczenia dotyczą tylko Studio. Nie wstrzymują innych aplikacji i automatyzacji, które wysyłają obraz przez OpenDisplay. Najpóźniej po najdłuższym odstępie Studio zastąpi ich obraz swoim, chyba że wyświetlacz jest wstrzymany.",
     waiting: {
       other: (name: string): string => `„${name}” czeka na ten wyświetlacz.`,
       at: (time: string): string => `Około ${time}.`,
@@ -343,7 +367,7 @@ export const polish: StringsOverride = {
         "Wyświetlacz śpi, a czeka na niego obraz wysłany wcześniej. Ten trafi tam najpierw.",
       automation: "Najpierw trafi tam obraz zlecony przez automatyzację.",
       quiet_hours: "Na wyświetlaczu trwa cicha pora.",
-      paused: "Wyświetlacz jest wstrzymany.",
+      paused: "Po wznowieniu aktualizacji.",
       other_display: "Studio najpierw aktualizuje inny wyświetlacz.",
       retry: "Ostatnia próba się nie powiodła. Studio spróbuje ponownie.",
       starting:

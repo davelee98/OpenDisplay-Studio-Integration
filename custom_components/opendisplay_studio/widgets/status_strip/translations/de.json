@@ -1,0 +1,11 @@
+{
+  "name": "Statusleiste",
+  "description": "Wann das Bild entstand, dazu Batterie und Signal des Displays, auf dem es ist.",
+  "categories.General": "Allgemein",
+  "options.showTime": "Zeit der letzten Aktualisierung anzeigen",
+  "options.showBattery": "Batterie anzeigen",
+  "options.showSignal": "Signal anzeigen",
+  "runtime.updated": "Stand {time}",
+  "runtime.nothing_chosen": "Wähle, was gezeigt wird",
+  "runtime.nothing_known": "Batterie und Signal unbekannt"
+}
