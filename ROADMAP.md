@@ -936,7 +936,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   scales to any frame instead of fixed 800 × 480 coordinates; palette-aware
   colors.
 
-- [ ] **9.13 Community compositions** (reference: `docs/design/community/`, eight
+- [x] **9.13 Community compositions** (reference: `docs/design/community/`, eight
   mockups from the community). We realise them over time and as far as they fit.
   The rule is **isolate the widgets that let people build, and do not make every
   block a widget**: a block that is only a layout of other blocks is a *group*.
@@ -967,8 +967,20 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
     that arranges its elements, and a drag with a mouse where it is let go. Entities and web addresses are not
     asked for again. A template that cannot be used is kept and says why. "Insert from file…"
     can save the group as a template too, when it shows its review.
-  - [ ] **9.13h** *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480
+  - [x] **9.13h** *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480
     from catalog Inklets, groups and one background, with no Inklet created just for it.
+    It is a test dashboard (`tests/test_community_dashboard.py`) with a picture of its own.
+    The four status cards have the structure of one group template. The landscape is drawn
+    by `scripts/community_landscape.py`, because that of the mockup is not ours.
+
+    *Not as in the mockup, because the Inklets have no option for it:* the weekday and the
+    date in two colors and with the year (Clock); the weather without its icon and the
+    highest temperature in red (Hero weather); colored times, dotted lines between events
+    and longer titles in a narrow Agenda, which cuts them; a value in another color than its
+    icon (Sensor card). A Sensor card needs a height of 80 pixels, so the strip of metrics is
+    higher. In low cards its name and second line are only 10 to 13 pixels, so they are text
+    elements in the groups. The curve of the temperature needs a Sensor chart, so the card
+    shows its range as text.
 
 - [x] **9.14 Small sizes.** Battery, Calendar, Sensor card, Sensor chart, Sensor list,
   Waste collection and Weather lose nothing between their minimum and default size. Only
