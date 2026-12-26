@@ -1,0 +1,165 @@
+{
+  "now": "2025-08-25T08:00:00+00:00",
+  "states": {
+    "weather.home": {
+      "state": "partlycloudy",
+      "attributes": {
+        "temperature": 23,
+        "temperature_unit": "°C",
+        "supported_features": 1
+      }
+    },
+    "sensor.feels_like": {
+      "state": "24",
+      "attributes": {
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.humidity": {
+      "state": "48",
+      "attributes": {
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.wind": {
+      "state": "12",
+      "attributes": {
+        "unit_of_measurement": "km/h"
+      }
+    },
+    "sensor.rain": {
+      "state": "0",
+      "attributes": {
+        "unit_of_measurement": "mm"
+      }
+    },
+    "calendar.work": {
+      "state": "off",
+      "attributes": {}
+    },
+    "calendar.meals": {
+      "state": "off",
+      "attributes": {}
+    },
+    "calendar.projects": {
+      "state": "off",
+      "attributes": {}
+    },
+    "calendar.sport": {
+      "state": "off",
+      "attributes": {}
+    },
+    "light.main": {
+      "state": "on",
+      "attributes": {
+        "supported_color_modes": [
+          "brightness"
+        ],
+        "color_mode": "brightness",
+        "brightness": 204
+      }
+    },
+    "sensor.indoor_temperature": {
+      "state": "22.5",
+      "attributes": {
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.indoor_lowest": {
+      "state": "21.0",
+      "attributes": {
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.indoor_highest": {
+      "state": "23.5",
+      "attributes": {
+        "unit_of_measurement": "°C"
+      }
+    },
+    "lock.main_door": {
+      "state": "locked",
+      "attributes": {}
+    },
+    "sensor.power": {
+      "state": "412",
+      "attributes": {
+        "unit_of_measurement": "W"
+      }
+    },
+    "sensor.energy_today": {
+      "state": "8.42",
+      "attributes": {
+        "unit_of_measurement": "kWh"
+      }
+    }
+  },
+  "forecast": {
+    "weather.home": [
+      {
+        "datetime": "2025-08-25T00:00:00+00:00",
+        "condition": "partlycloudy",
+        "temperature": 27,
+        "templow": 16
+      }
+    ]
+  },
+  "events": {
+    "calendar.work": [
+      {
+        "start": "2025-08-25T09:00:00+00:00",
+        "end": "2025-08-25T10:00:00+00:00",
+        "summary": "Production meeting",
+        "location": "Conference room"
+      },
+      {
+        "start": "2025-08-25T20:15:00+00:00",
+        "end": "2025-08-25T20:45:00+00:00",
+        "summary": "Call",
+        "location": "Online"
+      }
+    ],
+    "calendar.meals": [
+      {
+        "start": "2025-08-25T12:30:00+00:00",
+        "end": "2025-08-25T13:15:00+00:00",
+        "summary": "Lunch",
+        "location": "Canteen"
+      },
+      {
+        "start": "2025-08-25T19:30:00+00:00",
+        "end": "2025-08-25T20:00:00+00:00",
+        "summary": "Dinner",
+        "location": "Canteen"
+      },
+      {
+        "start": "2025-08-25T21:30:00+00:00",
+        "end": "2025-08-25T21:45:00+00:00",
+        "summary": "Tea",
+        "location": "Canteen"
+      }
+    ],
+    "calendar.projects": [
+      {
+        "start": "2025-08-25T15:00:00+00:00",
+        "end": "2025-08-25T16:00:00+00:00",
+        "summary": "Project review",
+        "location": "Office"
+      },
+      {
+        "start": "2025-08-25T16:30:00+00:00",
+        "end": "2025-08-25T17:00:00+00:00",
+        "summary": "Planning",
+        "location": "Office"
+      }
+    ],
+    "calendar.sport": [
+      {
+        "start": "2025-08-25T18:30:00+00:00",
+        "end": "2025-08-25T19:30:00+00:00",
+        "summary": "Gym",
+        "location": "Fitness"
+      }
+    ]
+  }
+}

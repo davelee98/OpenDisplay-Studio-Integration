@@ -36,6 +36,20 @@ where it fits. The plan and the widgets they call for are in ROADMAP phase 9
    dithering differ from these illustrations. We take the information design
    (what is shown, in which hierarchy), not the pixels.
 
+## Mockup 02, built with Studio
+
+The main dashboard of mockup 02 is rebuilt at 800 × 480 for a black, white, red and yellow display
+(9.13h). A test draws it and compares it with
+[its picture](../../../tests/fixtures/community_dashboard/picture.png).
+[The dashboard](../../../tests/fixtures/community_dashboard/dashboard.json) is a file that can be
+imported. The import does not bring the background: first copy
+[landscape.png](../../../tests/fixtures/community_dashboard/landscape.png) to the folder `www` in the
+configuration folder of Home Assistant (`config/www`). The dashboard has a Clock, a Hero weather, an Agenda and eight Sensor cards. The four
+status cards have the structure of one group template. ROADMAP 9.13h says what differs from the mockup.
+
+The landscape is made for Studio by `scripts/community_landscape.py`, from polygons and dots. The
+drawings in the mockups are not ours, so do not copy them into a dashboard.
+
 ## What they ask for
 
 Mapped to the widgets of ROADMAP phase 9 and what is missing. "Options" means an
@@ -44,7 +58,7 @@ option of an existing widget, not a new one.
 | Need in the mockups | Where it lives |
 |---|---|
 | Hero weather: big temperature, condition, min/max, illustration | Hero weather (9.4, done); illustration is an `image` primitive at the back |
-| Metric strip / small metrics: icon, label, value, unit in a row | A group or a row of sensor cards |
+| Metric strip / small metrics: icon, label, value, unit in a row | A container that arranges a row of sensor cards, each at least 80 px high |
 | Status card: icon, label, big value, secondary text, min/max range, state colour, "all good" line | Sensor card, with a second line and colours by state (9.13c, done). Sensor chart has the sparkline and min/max |
 | Entity tile shapes (square, wide, tall; with/without icon, name, unit) | Already the adaptive Sensor card |
 | Entity list (rows, separators, max rows) | Sensor list (done) and Status list (9.7) |
