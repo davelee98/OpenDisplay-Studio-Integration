@@ -1,0 +1,169 @@
+[
+  {
+    "case": "a group with an Inklet, a text and a line, at half its size",
+    "factor": 0.5,
+    "display": {
+      "width": 296,
+      "height": 128
+    },
+    "group": {
+      "id": "g",
+      "name": "g",
+      "kind": "container",
+      "locked": false,
+      "hidden": false,
+      "x": 100,
+      "y": 41,
+      "width": 301,
+      "height": 201,
+      "grouped": true,
+      "background": null,
+      "children": [
+        {
+          "id": "w",
+          "name": "w",
+          "kind": "widget",
+          "locked": false,
+          "hidden": false,
+          "widget": {
+            "type": "sensor-card",
+            "version": "1.0.0",
+            "sources": {},
+            "options": {}
+          },
+          "frame": {
+            "x": 11,
+            "y": -7,
+            "width": 201,
+            "height": 99
+          },
+          "layout": {
+            "padding": 5
+          }
+        },
+        {
+          "id": "t",
+          "name": "t",
+          "kind": "primitive",
+          "locked": false,
+          "hidden": false,
+          "primitive": {
+            "type": "text",
+            "value": "Hi",
+            "x": 13,
+            "y": 21,
+            "size": 9
+          }
+        },
+        {
+          "id": "l",
+          "name": "l",
+          "kind": "primitive",
+          "locked": false,
+          "hidden": false,
+          "primitive": {
+            "type": "line",
+            "x_start": 4,
+            "y_start": 4,
+            "x_end": 5,
+            "y_end": 4,
+            "width": 1,
+            "fill": "black"
+          }
+        },
+        {
+          "id": "r",
+          "name": "r",
+          "kind": "primitive",
+          "locked": false,
+          "hidden": false,
+          "primitive": {
+            "type": "rectangle",
+            "x_start": 30,
+            "y_start": 30,
+            "x_end": 31,
+            "y_end": 80,
+            "width": 0,
+            "radius": 7
+          }
+        },
+        {
+          "id": "p",
+          "name": "p",
+          "kind": "primitive",
+          "locked": false,
+          "hidden": false,
+          "primitive": {
+            "type": "polygon",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                33,
+                1
+              ],
+              [
+                17,
+                25
+              ]
+            ],
+            "fill": "black"
+          }
+        }
+      ]
+    },
+    "scaled": {
+      "g": {
+        "x": 50,
+        "y": 21,
+        "width": 151,
+        "height": 101
+      },
+      "w": {
+        "x": 6,
+        "y": -3,
+        "width": 101,
+        "height": 50,
+        "padding": 3
+      },
+      "t": {
+        "x": 7,
+        "y": 11,
+        "size": 6
+      },
+      "l": {
+        "x_start": 2,
+        "y_start": 2,
+        "x_end": 3,
+        "y_end": 2,
+        "width": 1
+      },
+      "r": {
+        "x_start": 15,
+        "y_start": 15,
+        "x_end": 16,
+        "y_end": 40,
+        "width": 0,
+        "radius": 4
+      },
+      "p": {
+        "points": [
+          [
+            1,
+            1
+          ],
+          [
+            17,
+            1
+          ],
+          [
+            9,
+            13
+          ]
+        ]
+      }
+    }
+  }
+]

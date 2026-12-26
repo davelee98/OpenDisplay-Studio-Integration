@@ -3,19 +3,23 @@ import version1Basic from "../../tests/fixtures/dashboard_files/version-1-basic.
 import version1Empty from "../../tests/fixtures/dashboard_files/version-1-empty.json";
 import version2Advanced from "../../tests/fixtures/dashboard_files/version-2-advanced.json";
 import version2Basic from "../../tests/fixtures/dashboard_files/version-2-basic.json";
+import groupVersion1 from "../../tests/fixtures/group_files/version-1.json";
 import sharedEntities from "../../tests/fixtures/entity_choices.json";
 import shared from "../../tests/fixtures/web_addresses.json";
 import { MAX_WEB_ADDRESSES } from "./dashboard-file";
 import { freshDashboard } from "./dashboards";
 import {
   exportedFile,
+  exportedGroup,
+  preparedGroup,
   preparedImport,
   readNewDashboard,
 } from "./dev-dashboard-file";
 import { MAX_ENTITIES } from "./dev-entity-choices";
 import { addressId } from "./dev-web-addresses";
+import { primitiveDefinitions } from "./test-support";
 import { allItems } from "./tree";
-import type { ImportChoices, StudioItem } from "./types";
+import type { ContainerItem, ImportChoices, StudioItem } from "./types";
 
 /** The harness has to agree with the files the tests of the backend use. */
 
@@ -266,5 +270,67 @@ describe("the entities of the harness", () => {
     const { design, entities } = read(MAX_ENTITIES + 1);
     expect(entities).toMatchObject({ entities: [], tooMany: true });
     expect(JSON.stringify(design.items)).toContain(`sensor.n${MAX_ENTITIES}`);
+  });
+});
+
+describe("the files of groups in the harness", () => {
+  const { group, display, exportedAt } = groupVersion1;
+  const own = {
+    ...freshDashboard("en").display,
+    ...display,
+    palette: "spectra6" as const,
+  };
+  const prepared = (
+    file: unknown,
+    target = own,
+    choices: Partial<ImportChoices> = {}
+  ) => preparedGroup(file, target, choices, INSTALLED, primitiveDefinitions);
+
+  it("are written as the backend writes them", () => {
+    const block = group as unknown as ContainerItem;
+    const written = exportedGroup(block, own, exportedAt);
+
+    expect(JSON.parse(JSON.stringify(written))).toEqual(groupVersion1);
+  });
+
+  it("keep their place on a display that is as large", () => {
+    const plan = prepared(groupVersion1);
+
+    expect(plan.adjusted).toBe(false);
+    expect(plan.colorsToMap).toEqual([]);
+    expect(plan.group).toMatchObject({ x: 420, y: 220, width: 360 });
+    expect(plan.report.missingFonts).toEqual(["missing.ttf"]);
+    expect(plan.report.webAddresses).toHaveLength(1);
+  });
+
+  it("are made smaller for a small display, with its colors", () => {
+    const small = { ...own, width: 300, height: 120, palette: "bw" as const };
+    const plan = prepared(groupVersion1, small, {
+      colorMap: { blue: "black" },
+    });
+
+    expect(plan.adjusted).toBe(true);
+    expect(plan.colorsToMap).toEqual([]);
+    expect(plan.group).toMatchObject({ x: 120, y: 0, width: 180, height: 120 });
+  });
+
+  it("refuse what is no group, and a dashboard refuses a group", () => {
+    const many = Array.from({ length: 256 }, () => group.children[0]);
+    const deep = Array.from({ length: 8 }).reduce<unknown>(
+      (inner) => ({ ...group, children: [inner] }),
+      group
+    );
+    const code = (file: unknown) => codeOf(() => prepared(file));
+
+    expect(code(version2Advanced)).toBe("file_is_dashboard");
+    expect(code({ hello: "world" })).toBe("not_a_group_file");
+    expect(code({ ...groupVersion1, version: 2 })).toBe("file_too_new");
+    expect(
+      code({ ...groupVersion1, group: { ...group, children: many } })
+    ).toBe("too_many_elements");
+    expect(code({ ...groupVersion1, group: deep })).toBe("nested_too_deep");
+    expect(codeOf(() => readNewDashboard(groupVersion1, INSTALLED))).toBe(
+      "file_is_group"
+    );
   });
 });

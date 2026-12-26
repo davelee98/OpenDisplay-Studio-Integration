@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { filterCatalog, groupByCategory, primitiveSections } from "./catalog";
+import { commandById, commandView, type CommandId } from "./commands";
 import { inputValue } from "./dom";
 import { emit } from "./events";
 import { strings } from "./strings";
@@ -38,6 +39,8 @@ interface DragGhost {
 }
 
 const DRAG_THRESHOLD = 4;
+
+const INSERT_GROUP: CommandId = "insert-group";
 
 /** The one container the library offers; groups are made from a selection. */
 const containerEntry = (): CatalogEntry => ({
@@ -222,6 +225,22 @@ export class OdsLibrary extends LitElement {
       }
       .catalog-item small {
         display: none;
+      }
+      .insert-file {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        margin-top: 6px;
+        padding: 0 8px;
+        border: 0;
+        background: none;
+        color: var(--studio-accent);
+        font-size: 12px;
+        text-align: start;
+      }
+      .insert-file:hover {
+        text-decoration: underline;
       }
       .empty-result {
         grid-column: 1 / -1;
@@ -565,6 +584,27 @@ export class OdsLibrary extends LitElement {
     `;
   }
 
+  private insertFile(): void {
+    emit(this, "command", { id: INSERT_GROUP });
+  }
+
+  private renderInsertFile(): TemplateResult {
+    const { label, icon } = commandView(commandById(INSERT_GROUP), {
+      canUndo: false,
+      canRedo: false,
+    });
+    return html`
+      <button
+        class="insert-file"
+        title=${strings.library.insertFileHint}
+        @click=${this.insertFile}
+      >
+        <ha-icon .icon=${icon}></ha-icon>
+        ${label}
+      </button>
+    `;
+  }
+
   private renderContainerSection(containers: CatalogEntry[]): TemplateResult {
     return this.renderSection(
       "containers",
@@ -574,6 +614,7 @@ export class OdsLibrary extends LitElement {
         <div class="catalog-grid">
           ${this.renderEntries(containers, "container")}
         </div>
+        ${this.renderInsertFile()}
       `
     );
   }

@@ -951,8 +951,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   - [x] **9.13c** Sensor card: a second line and colors by state.
   - [x] **9.13d** Bars: a style of Gauge and an option of Sensor list.
   - [ ] **9.13e** Column grid with margin and gap that snapping can use.
-  - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the
-    review of an import.
+  - [x] **9.13f** Export a group as a file and insert it in another dashboard, with the
+    review of an import. The format is `opendisplay-studio-group`, version 1: one container,
+    the size, padding and palette of its display, and named source slots. "Export as file"
+    writes JSON without asking for a format; "Insert from file…" reads JSON and YAML. A group
+    for a larger display is scaled down as a whole, also inside a container that arranges its
+    elements, and one is never made larger. Templates stay as they are. The review names the
+    elements that did not get as small as the rest.
   - [ ] **9.13g** Save a group as a template and drop it from the Library.
   - [ ] **9.13h** *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480
     from catalog Inklets, groups and one background, with no Inklet created just for it.

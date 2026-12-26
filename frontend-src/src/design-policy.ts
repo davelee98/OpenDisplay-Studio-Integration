@@ -52,6 +52,8 @@ const independentOfGeometry = new Set<Operation>([
   "exit-group",
   // The group stands where the Inklet was, whatever arranges it.
   "convert-widget",
+  "export-group",
+  "insert-group",
   "undo",
   "redo",
   "deselect",

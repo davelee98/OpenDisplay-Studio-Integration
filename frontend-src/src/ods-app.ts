@@ -63,6 +63,7 @@ import {
   findItem,
   isAutomatic,
   isContainer,
+  isDebugGrid,
   isGroup,
   listPosition,
   locate,
@@ -140,6 +141,7 @@ import {
   hasSameContent,
   isPictureOf,
   versionTime,
+  takesSameElements,
 } from "./dashboards";
 import { firstDisplay, misfitDevice } from "./display-choice";
 import {
@@ -206,7 +208,7 @@ import {
   type Direction,
 } from "./region-splits";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
-import { snapToGrid, workingArea } from "./geometry";
+import { keepInReach, snapToGrid, workingArea } from "./geometry";
 import { canvasFrames } from "./canvas-frames";
 import {
   movedBy,
@@ -252,7 +254,8 @@ import {
 } from "./align-selection";
 import { hasEntityQuestions } from "./entity-questions";
 import { settledChange, type DisplayReview } from "./display-review";
-import { hasSomethingToTell } from "./import-notes";
+import { hasGroupReport, hasSomethingToTell } from "./import-notes";
+import { MAX_ITEMS } from "./stored-limits";
 import {
   afterConflict,
   asVersion,
@@ -285,6 +288,7 @@ import type {
   HomeAssistant,
   ImportChoices,
   EntityQuestions,
+  GroupPlan,
   ImportPlan,
   ImportReport,
   WebAddress,
@@ -402,6 +406,8 @@ const NUDGE_BURST_MS = 300;
 /** The user is told of work that takes longer than this. */
 const LONG_WORK_MS = 1000;
 const DEBUG_GRID_TYPE = "debug_grid";
+/** What the file of a group is called when its name has no letter for a file name. */
+const GROUP_FILE_NAME = "group";
 
 /** The move a nudge makes: `step` pixels in a direction. */
 const nudgeVector = (
@@ -448,7 +454,23 @@ interface StarterImport {
   entities: EntityQuestions;
 }
 
-type PendingImport = StarterImport | NewImport | ReplacingImport | YamlReview;
+/** The file of a group that is added to the open dashboard. */
+interface GroupImport {
+  into: "group";
+  file: unknown;
+  plan: GroupPlan;
+}
+
+type PendingImport =
+  StarterImport | NewImport | ReplacingImport | YamlReview | GroupImport;
+
+/** What must not have changed while the user waits for the group of a file. */
+interface GroupMoment {
+  dashboard: Dashboard;
+  openingRound: number;
+  restoreRound: number;
+  typedBefore: ReturnType<typeof fieldInUse>;
+}
 
 /** The dialog with the settings of the open dashboard; another object after every answer. */
 interface SettingsDialog {
@@ -692,6 +714,8 @@ export class OdsApp extends LitElement {
   private yamlCache?: { dashboard: Dashboard; text: string };
   /** Counts the files chosen in the gallery and the views; an import from before is void. */
   private importRound = 0;
+  /** Which file of a group is waited for; an import into the dashboard goes on beside it. */
+  private groupRound = 0;
   private noticeTimer?: number;
   @state() private primitives: PrimitiveDefinition[] = [];
   @state() private current?: Dashboard;
@@ -1444,12 +1468,13 @@ export class OdsApp extends LitElement {
   }
 
   private download(
-    dashboardName: string,
+    name: string,
     content: unknown,
-    format: DashboardFileFormat
+    format: DashboardFileFormat,
+    fallbackName?: string
   ): void {
     const { text, type } = dashboardFile(content, format);
-    downloadFile(exportFileName(dashboardName, format), text, type);
+    downloadFile(exportFileName(name, format, fallbackName), text, type);
   }
 
   /** Says why an action on a stored dashboard failed; the dashboard may be gone by now. */
@@ -1596,7 +1621,10 @@ export class OdsApp extends LitElement {
     try {
       const file = await readDashboardFile(chosen);
       const plan = await api.prepareImport(this.hass, file, current);
-      if (isWanted()) this.importing = { into: "open", file, plan };
+      if (!isWanted()) return;
+      // The review of a group that was asked for later has come first.
+      if (this.importing) this.error = strings.app.importStopped;
+      else this.importing = { into: "open", file, plan };
     } catch (error) {
       if (isWanted()) this.error = importFailure(error);
     }
@@ -1628,6 +1656,9 @@ export class OdsApp extends LitElement {
     }
     if (importing?.into === "open") {
       void this.replaceContent(importing, choices);
+    }
+    if (importing?.into === "group") {
+      void this.confirmGroup(importing, choices);
     }
     if (importing?.into === "yaml") {
       this.importing = undefined;
@@ -1661,6 +1692,138 @@ export class OdsApp extends LitElement {
       this.error = importFailure(error);
     }
     this.importing = undefined;
+  }
+
+  // --- a group as a file --------------------------------------------------------
+
+  /** Downloads a group or a container, as it is where its container has put it. */
+  private async exportGroup(itemId: string): Promise<void> {
+    const { hass, current } = this;
+    if (!hass || !current) return;
+    this.clearErrors();
+    this.refusal = "";
+    const copied = copyItems(current, [itemId]);
+    const [{ name }] = copied.items;
+    const placed = await this.placedForPaste(copied, {});
+    const group = placed?.data.items[0];
+    if (group?.kind !== "container") {
+      this.refusal = strings.groupFile.placeUnknown(name);
+      return;
+    }
+    // What it asked of the container around it means nothing in another dashboard.
+    removeMisplacedRules([group]);
+    keepInReach(group, current.display, this.primitives);
+    try {
+      const file = await api.exportGroup(hass, group, current.display);
+      this.download(name, file, "json", GROUP_FILE_NAME);
+    } catch (error) {
+      this.error = messageFrom(error, strings.groupFile.exportFailed(name));
+    }
+  }
+
+  /** Reads the file of a group, asks what there is to ask, and puts the group in. */
+  private async insertGroup(): Promise<void> {
+    const { hass, current } = this;
+    if (!hass || !current) return;
+    const round = this.groupRound;
+    const moment = this.groupMoment(current);
+    const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
+    // Of several file choosers that are open, the first file counts.
+    if (!chosen || round !== this.groupRound) return;
+    if (!this.isBeingEdited(current.id)) return;
+    this.groupRound += 1;
+    this.clearErrors();
+    this.refusal = "";
+    try {
+      const file = await readDashboardFile(chosen);
+      const plan = await api.prepareGroup(hass, file, current.display);
+      if (!(await this.isStillWaiting(moment))) return;
+      if (this.isGroupRefused(plan.group)) return;
+      if (hasGroupReport(plan) || hasEntityQuestions(plan.entities)) {
+        this.importing = { into: "group", file, plan };
+      } else {
+        this.putGroup(plan.group);
+      }
+    } catch (error) {
+      if (this.isBeingEdited(current.id)) this.error = importFailure(error);
+    }
+  }
+
+  /** Puts in the group of a file that the user has seen the review of. */
+  private async confirmGroup(
+    importing: GroupImport,
+    choices: ImportChoices
+  ): Promise<void> {
+    const { hass, current } = this;
+    if (!hass || !current) return;
+    const moment = this.groupMoment(current);
+    // It may be cancelled, confirmed twice or left while the backend answers.
+    const isWanted = (): boolean =>
+      this.importing === importing && this.isBeingEdited(current.id);
+    try {
+      const { group } = await api.prepareGroup(
+        hass,
+        importing.file,
+        current.display,
+        choices
+      );
+      if (!isWanted()) return;
+      this.importing = undefined;
+      if (!(await this.isStillWaiting(moment))) return;
+      if (!this.isGroupRefused(group)) this.putGroup(group);
+    } catch (error) {
+      if (!isWanted()) return;
+      this.importing = undefined;
+      this.error = importFailure(error);
+    }
+  }
+
+  private groupMoment(dashboard: Dashboard): GroupMoment {
+    const { openingRound, restoreRound } = this;
+    return {
+      dashboard,
+      openingRound,
+      restoreRound,
+      typedBefore: fieldInUse(),
+    };
+  }
+
+  /** Whether a group may come now; it says so when the user went on with something else. */
+  private async isStillWaiting(moment: GroupMoment): Promise<boolean> {
+    const { dashboard, openingRound, typedBefore } = moment;
+    const isFree = await this.isFreeToAsk(openingRound, typedBefore);
+    // Nobody waits for a group in a dashboard that was left.
+    if (!this.current || !this.isBeingEdited(dashboard.id)) return false;
+    const isSame =
+      moment.restoreRound === this.restoreRound &&
+      takesSameElements(dashboard.display, this.current.display);
+    if (isFree && isSame) return true;
+    this.refusal = strings.groupFile.stopped;
+    return false;
+  }
+
+  /** Whether the dashboard has no place for a group, and says why. */
+  private isGroupRefused(group: ContainerItem): boolean {
+    if (!this.current) return true;
+    const count = allItems([group]).length;
+    const room = MAX_ITEMS - allItems(this.current.items).length;
+    if (count > room) {
+      this.refusal = strings.conversion.tooMany(
+        group.name,
+        String(count),
+        String(Math.max(0, room))
+      );
+      return true;
+    }
+    const { parentId } = pasteTarget(this.current, this.selection);
+    return this.isRefused([group], parentId);
+  }
+
+  /** Puts a group in the dashboard as a paste does, where it is on the display. */
+  private putGroup(group: ContainerItem): void {
+    // The sheet of a narrow Studio would hide it.
+    if (this.studioWidth.isNarrow) this.showPanel(undefined);
+    this.pasteWith({ delta: { x: 0, y: 0 } }, { data: { items: [group] } });
   }
 
   private async sendToDevice(): Promise<void> {
@@ -2303,6 +2466,8 @@ export class OdsApp extends LitElement {
     enterGroup: (itemId) => this.enterGroup(itemId),
     exitGroup: () => this.exitGroup(),
     convertWidget: (itemId) => void this.askAboutElements(itemId),
+    exportGroup: (itemId) => void this.exportGroup(itemId),
+    insertGroup: () => void this.insertGroup(),
     deselect: () => this.clearSelection(),
     copy: (itemIds) => this.copy(itemIds),
     cut: (itemIds) => this.cut(itemIds),
@@ -2485,20 +2650,18 @@ export class OdsApp extends LitElement {
     const point = this.menu?.point;
     const dashboard = this.current;
     if (!point || !dashboard) return;
-    this.pasteWith(
-      { anchor: point },
-      {
-        parentId: this.containerUnder(point),
-      }
-    );
+    const forcedTarget = { parentId: this.containerUnder(point) };
+    this.pasteWith({ anchor: point }, { forcedTarget });
   }
 
   private pasteWith(
     placement: PastePlacement,
-    forcedTarget?: { parentId?: string }
+    {
+      forcedTarget,
+      data = this.clipboard ?? readClipboard(),
+    }: { forcedTarget?: PasteTarget; data?: ClipboardData } = {}
   ): void {
     const dashboard = this.current;
-    const data = this.clipboard ?? readClipboard();
     if (!dashboard || !data) return;
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
     if (this.isRefused(data.items, target.parentId)) return;
@@ -3314,10 +3477,7 @@ export class OdsApp extends LitElement {
 
   /** A dashboard has one debug grid: adding another selects the one it has. */
   private selectExistingGrid(dashboard: Dashboard): boolean {
-    const grid = allItems(dashboard.items).find(
-      (item) =>
-        item.kind === "primitive" && item.primitive.type === DEBUG_GRID_TYPE
-    );
+    const grid = allItems(dashboard.items).find(isDebugGrid);
     if (!grid) return false;
     this.selectItem(grid.id);
     return true;
@@ -4839,8 +4999,10 @@ export class OdsApp extends LitElement {
     }
     const { colorsToMap, sourcePalette, adjusted, report, entities } =
       importing.plan;
+    const group = importing.into === "group" ? importing.plan : undefined;
     // A basic dashboard always has a grid to replace.
-    const replaces = current.mode === "basic" || current.items.length > 0;
+    const replaces =
+      !group && (current.mode === "basic" || current.items.length > 0);
     return html`
       <ods-import-dialog
         .hass=${this.hass}
@@ -4850,6 +5012,7 @@ export class OdsApp extends LitElement {
         .colors=${colorsToMap}
         .sourcePalette=${sourcePalette}
         .adjusted=${adjusted}
+        .group=${group}
         .replaces=${replaces ? current.mode : undefined}
         @import-confirm=${this.onImportConfirm}
         @import-cancel=${this.cancelImport}
