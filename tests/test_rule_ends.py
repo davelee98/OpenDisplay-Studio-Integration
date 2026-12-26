@@ -388,6 +388,28 @@ class TestAPersonSendsAtTheEnd:
         await wall.until(35)
         assert wall.studio.sent_pictures.latest(wall.hall) is latest
 
+    async def test_an_earlier_rule_started_after_that(
+        self, wall: Wall, sleeping: SleepingDisplays
+    ) -> None:
+        """It never got to the display so far, but it is newer than the picture."""
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("L", 10)
+        await wall.add("G")
+        await wall.until(20)
+        sleeping.asleep.add(wall.hall)
+        await wall.send("X")
+        await wall.until(22)
+        await wall.start("G")
+        await wall.pause()
+        await wall.until(25)
+        await wall.start("L")
+        sleeping.wake(wall.hall)
+        await wall.resume()
+        await wall.until(HOUR)
+
+        assert [name for _, name in wall.times] == ["N", "X", "G"]
+
     @pytest.mark.usefixtures("uploads")
     async def test_the_user_ends_the_rules_after_that(self, wall: Wall) -> None:
         """That is what the user wants now, so it does not wait."""

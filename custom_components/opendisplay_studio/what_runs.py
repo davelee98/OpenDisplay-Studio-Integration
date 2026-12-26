@@ -33,6 +33,9 @@ class Running:
     rule_id: str
     started_at: datetime
     kind: Literal["rule"] = "rule"
+    # The number of the start, see `SentPictures.number_request`. It is not stored:
+    # after a restart every picture is newer.
+    asked: int = 0
     # What a newer Studio stored beside that.
     more: dict[str, Any] = field(default_factory=dict)
 

@@ -271,8 +271,9 @@ A change is there until its picture arrived, or was accepted by an integration t
 Whether it is **due** is never stored. It follows from the newest picture for the display each
 time: not while that brings the change, or is one that somebody asked for later, but again as soon
 as that is lost. At the end of a rule the newest picture counts as later if somebody else asked for
-it, so what a person sends right before the end stays. If the user ends what runs, only what is
-asked for after that is later.
+it, so what a person sends right before the end stays. Only an earlier rule that still runs replaces
+what was asked for before its start. If the user ends what runs, only what is asked for after that
+is later.
 
 No change is stored either. After a restart it follows from what runs and from the last sends
 (`send_log.py`):

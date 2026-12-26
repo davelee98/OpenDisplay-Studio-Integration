@@ -263,6 +263,7 @@ class RunningRules:
         if not self._not_over(owner, (new,)):
             return False
         asked = self._number()
+        new = replace(new, asked=asked)
         is_hurried = is_press or rule.is_urgent or _has_end(rule)
         wanted = Change(
             asked,
@@ -467,18 +468,20 @@ class RunningRules:
         """
         Return the change from one dashboard to another without a start.
 
-        If the newest picture is of somebody else, that counts as newer than the end and
-        stays until the next refresh. But the user who ends a rule wants to see it.
+        If the newest picture is of somebody else, it stays until the next refresh,
+        unless it is older than the rule that is shown now. But the user who ends a rule
+        wants to see it.
         """
         number = self._number()
         latest = self._latest(device_id)
-        begun_at = shown.running.started_at if shown.running else None
+        begun = target.running or shown.running
+        begun_at = begun.started_at if begun else None
         if ended_for:
             since = number
         elif latest is None and self._was_sent_by_others(device_id, begun_at):
             return None
         else:
-            since = 0
+            since = target.running.asked if target.running else 0
         cause = self._why(device_id, target)
         if ended_for and ended_for != "rule_ended":
             cause = Cause(ended_for)
