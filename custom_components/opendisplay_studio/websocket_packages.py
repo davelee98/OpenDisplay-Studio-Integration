@@ -104,7 +104,7 @@ async def websocket_review_widget_package(
                 _report,
                 msg["data"],
                 installed_widgets_path(hass),
-                data.widget_platforms.names_by_folder(),
+                data.widget_platforms.names_by_folder(hass),
             )
     except PackageError as err:
         _send_failure(connection, msg["id"], err)

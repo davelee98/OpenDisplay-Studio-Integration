@@ -62,13 +62,12 @@ async def async_load_registry(
 
 def _log_errors(errors: Collection[LoadError], before: Collection[LoadError]) -> None:
     """
-    Tell of each package that did not load.
+    Tell of each package that did not load, if this is new.
 
-    Each integration that arrives causes a reload. So what is wrong with another one is
-    only told when it is new.
+    Each integration that arrives causes a reload, and would repeat all of it.
     """
     for error in errors:
-        if error.origin.integration is None or error not in before:
+        if error not in before:
             LOGGER.warning(
                 "Widget package %s was skipped: %s", error.folder, error.message
             )
@@ -115,9 +114,7 @@ class WidgetReloads:
         theirs afterwards.
         """
         data = hass.data[DOMAIN]
-        # Before the time below begins, because it has a limit of its own.
-        await data.widget_platforms.async_try_again(hass)
-        registry = await _load_in_time(hass, data.widget_platforms.packages())
+        registry = await _load_in_time(hass, data.widget_platforms.packages(hass))
         data.widgets = registry
         data.dashboards.revalidate(registry)
         data.group_templates.revalidate(registry)
@@ -158,8 +155,15 @@ async def _load_in_time(
 
 
 async def async_reload_widgets(hass: HomeAssistant) -> WidgetRegistry:
-    """Load the packages again, swap them in and check what is stored against them."""
-    reloads: WidgetReloads = hass.data[DOMAIN].widget_reloads
+    """
+    Load the packages again, swap them in and check what is stored against them.
+
+    This is for somebody who asks for it. So it also tries again what other integrations
+    could not load.
+    """
+    data = hass.data[DOMAIN]
+    await data.widget_platforms.async_try_again(hass)
+    reloads: WidgetReloads = data.widget_reloads
     return await reloads.async_reload(hass)
 
 

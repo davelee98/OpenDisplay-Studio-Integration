@@ -17,8 +17,9 @@ from __future__ import annotations
 import asyncio
 import inspect
 import threading
-from collections.abc import Awaitable, Callable
-from contextlib import suppress
+from collections.abc import Awaitable, Callable, Iterator
+from concurrent.futures import CancelledError as ThreadCancelledError
+from contextlib import contextmanager, suppress
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -53,7 +54,8 @@ if TYPE_CHECKING:
     from . import OpenDisplayStudioData
 
 FUNCTION: Final = "async_get_widget_folder"
-# Each step of an integration, and each of its packages, is given up after this time.
+# After this time, what an integration has not done yet is given up. It is one limit for
+# all of it, because the start of Home Assistant waits.
 LOAD_LIMIT_SECONDS: Final = 30
 
 
@@ -67,17 +69,37 @@ class _GaveUpError(WidgetPackageError):
         )
 
 
-async def _async_in_time[Answer](future: asyncio.Future[Answer]) -> Answer:
+def _was_cancelled() -> WidgetPackageError:
+    return WidgetPackageError("It was cancelled")
+
+
+@contextmanager
+def _not_our_cancellation() -> Iterator[None]:
+    """
+    Turn a cancellation that the code of an integration raises into a plain error.
+
+    Only for code that awaits nothing, where Studio itself cannot be cancelled.
+    """
     try:
-        await asyncio.wait({future}, timeout=LOAD_LIMIT_SECONDS)
+        yield
+    except (asyncio.CancelledError, ThreadCancelledError) as err:
+        raise _was_cancelled() from err
+
+
+async def _async_in_time[Answer](
+    future: asyncio.Future[Answer], deadline: float
+) -> Answer:
+    """Wait for something until `deadline`, a time of the event loop."""
+    try:
+        left = max(0, deadline - asyncio.get_running_loop().time())
+        await asyncio.wait({future}, timeout=left)
         if not future.done():
             raise _GaveUpError
     finally:
         # This does not stop a thread, but nobody waits for it any more.
         future.cancel()
     if future.cancelled():
-        message = "It was cancelled"
-        raise WidgetPackageError(message)
+        raise _was_cancelled()
     return future.result()
 
 
@@ -165,9 +187,9 @@ class _Provider:
         """Return the packages, or the errors in their place."""
         return [self.problem] if self.problem else list(self._packages.values())
 
-    def note_entries(self, hass: HomeAssistant) -> bool:
+    def offers(self, hass: HomeAssistant) -> bool:
         """
-        Look whether its Inklets are offered, and return whether this changed.
+        Return whether the Inklets of the integration can be used.
 
         One that has entries offers them as long as one is not disabled. Whether an
         entry is loaded does not matter, because it is not during each reload. One from
@@ -175,31 +197,46 @@ class _Provider:
         """
         entries = hass.config_entries.async_entries(self.domain, include_ignore=False)
         self._had_entry = self._had_entry or bool(entries)
-        was_offered = self.is_offered
-        self.is_offered = not self._had_entry or any(
+        return not self._had_entry or any(
             entry.disabled_by is None for entry in entries
         )
+
+    def note_entries(self, hass: HomeAssistant) -> bool:
+        """Note in `is_offered` what is true now, and return whether this changed."""
+        was_offered = self.is_offered
+        self.is_offered = self.offers(hass)
         return self.is_offered != was_offered
 
     async def async_load(self, hass: HomeAssistant) -> None:
-        """Load what is not loaded yet, and never raise or wait for long."""
+        """
+        Load what is not loaded yet, and never raise or wait for long.
+
+        The packages are loaded beside each other. So one that hangs takes no time from
+        the others, and each that hangs is named.
+        """
         async with self._lock:
             if self._is_given_up:
                 return
+            deadline = hass.loop.time() + LOAD_LIMIT_SECONDS
             if not self._directories:
-                await self._async_find(hass)
-            for directory in self._directories:
-                loaded = self._packages.get(directory.name)
-                if not isinstance(loaded, WidgetPackage):
-                    package = await self._async_load_one(hass, directory)
-                    self._packages[directory.name] = package
+                await self._async_find(hass, deadline)
+            missing = [
+                directory
+                for directory in self._directories
+                if not isinstance(self._packages.get(directory.name), WidgetPackage)
+            ]
+            loaded = await asyncio.gather(
+                *(self._async_load_one(hass, place, deadline) for place in missing)
+            )
+            for directory, package in zip(missing, loaded, strict=True):
+                self._packages[directory.name] = package
 
-    async def _async_find(self, hass: HomeAssistant) -> None:
+    async def _async_find(self, hass: HomeAssistant, deadline: float) -> None:
         try:
-            function = await self._async_import(hass)
-            folder = await self._async_ask(hass, function)
+            function = await self._async_import(hass, deadline)
+            folder = await self._async_ask(hass, function, deadline)
             self._directories = await self._async_in_thread(
-                hass, "folder", partial(_package_folders, folder)
+                hass, "folder", partial(_package_folders, folder), deadline
             )
         except asyncio.CancelledError:
             raise
@@ -209,7 +246,7 @@ class _Provider:
             self.problem = None
 
     async def _async_import(
-        self, hass: HomeAssistant
+        self, hass: HomeAssistant, deadline: float
     ) -> Callable[[HomeAssistant], Any]:
         """
         Return the function of the integration.
@@ -218,16 +255,16 @@ class _Provider:
         that keeps a failed import to itself, and tries it again in the event loop.
         """
         try:
-            module = await self._async_in_thread(
-                hass, "import", partial(self._integration.get_platform, DOMAIN)
-            )
+            job = partial(self._integration.get_platform, DOMAIN)
+            module = await self._async_in_thread(hass, "import", job, deadline)
         except asyncio.CancelledError, _GaveUpError:
             raise
         except BaseException as err:  # noqa: BLE001 - told by the caller
             # A second import would tell less, because Home Assistant remembers it.
             self._is_given_up = True
             # Home Assistant wraps most errors into one without the reason.
-            raise err.__cause__ or err from None
+            cause = err.__cause__
+            raise (cause if isinstance(cause, Exception) else err) from None
         function: Callable[[HomeAssistant], Any] | None = getattr(
             module, FUNCTION, None
         )
@@ -238,54 +275,66 @@ class _Provider:
         return function
 
     async def _async_ask(
-        self, hass: HomeAssistant, function: Callable[[HomeAssistant], Any]
+        self,
+        hass: HomeAssistant,
+        function: Callable[[HomeAssistant], Any],
+        deadline: float,
     ) -> Path:
         """Call the function of the integration, which may be `async`."""
-        answer = function(hass)
+        with _not_our_cancellation():
+            answer = function(hass)
         if inspect.isawaitable(answer):
             task = hass.async_create_background_task(
                 _answer_or_error(answer), f"Ask {self.domain} for its widgets"
             )
             try:
-                answer = await _async_in_time(task)
+                answer = await _async_in_time(task, deadline)
             except _GaveUpError:
                 self._is_given_up = True
                 raise
         if isinstance(answer, BaseException):
-            raise answer
+            with _not_our_cancellation():
+                raise answer
         if not isinstance(answer, Path):
             message = f"{FUNCTION} has to return the Path of a folder"
             raise WidgetPackageError(message)
         return answer
 
     async def _async_load_one(
-        self, hass: HomeAssistant, directory: Path
+        self, hass: HomeAssistant, directory: Path, deadline: float
     ) -> LoadedPackage:
+        name = f"package {directory.name}"
         job = partial(_load, hass.data[DOMAIN], directory, self._origin)
         try:
-            return await self._async_in_thread(hass, f"package {directory.name}", job)
+            return await self._async_in_thread(hass, name, job, deadline)
         except asyncio.CancelledError:
             raise
         except BaseException as err:  # noqa: BLE001 - one broken package must not stop the rest
             return load_error(directory.name, err, self._origin)
 
     async def _async_in_thread[Answer](
-        self, hass: HomeAssistant, name: str, job: Callable[[], Answer]
+        self,
+        hass: HomeAssistant,
+        name: str,
+        job: Callable[[], Answer],
+        deadline: float,
     ) -> Answer:
         """Run code of the integration in a thread, but not while it still hangs."""
         earlier = self._threads.get(name)
         if earlier is not None and not earlier.is_set():
             raise _GaveUpError
         ended = threading.Event()
-        self._threads[name] = ended
 
         def run() -> Answer:
+            # Not before: while all threads are busy, it may never begin.
+            self._threads[name] = ended
             try:
-                return job()
+                with _not_our_cancellation():
+                    return job()
             finally:
                 ended.set()
 
-        return await _async_in_time(hass.async_add_executor_job(run))
+        return await _async_in_time(hass.async_add_executor_job(run), deadline)
 
 
 class WidgetPlatforms:
@@ -359,30 +408,43 @@ class WidgetPlatforms:
         with suppress(HomeAssistantError):
             await hass.data[DOMAIN].widget_reloads.async_reload(hass)
 
-    def _offered(self) -> list[_Provider]:
+    def _offered(self, hass: HomeAssistant) -> list[_Provider]:
         """Return those whose Inklets can be used, by the alphabet of their domains."""
         return [
             provider
             for _, provider in sorted(self._providers.items())
-            if provider.is_offered and provider.is_ready
+            if provider.is_ready and provider.offers(hass)
         ]
 
     async def async_try_again(self, hass: HomeAssistant) -> None:
-        """Load again what failed. What is loaded stays as it is."""
+        """
+        Load again what failed. What is loaded stays as it is.
+
+        Only for somebody who asks for a reload, and before it takes the lock. An
+        integration that arrives and an installation do not wait for this.
+        """
         await asyncio.gather(
-            *(provider.async_load(hass) for provider in self._offered())
+            *(provider.async_load(hass) for provider in self._offered(hass))
         )
 
-    def packages(self) -> list[LoadedPackage]:
-        """Return all packages in the order in which they win an ID."""
+    def packages(self, hass: HomeAssistant) -> list[LoadedPackage]:
+        """
+        Return all packages for the next catalog, in the order in which they win an ID.
+
+        Home Assistant does not tell of each entry that is disabled. What is noted here
+        is what the catalog has, so that the next change is found.
+        """
+        for provider in self._providers.values():
+            if provider.is_ready:
+                provider.note_entries(hass)
         return [
-            package for provider in self._offered() for package in provider.packages
+            package for provider in self._offered(hass) for package in provider.packages
         ]
 
-    def names_by_folder(self) -> dict[str, str]:
+    def names_by_folder(self, hass: HomeAssistant) -> dict[str, str]:
         """Return which integration brings a package, by the folder of the package."""
         return {
             folder: provider.name
-            for provider in reversed(self._offered())
+            for provider in reversed(self._offered(hass))
             for folder in provider.folders
         }

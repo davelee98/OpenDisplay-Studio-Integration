@@ -39,8 +39,9 @@ something (`user-activity.ts`). See
 
 `widget_platforms.py` finds the integrations that bring Inklets of their own, and offers them as long
 as an entry of theirs is not disabled. It loads each of their packages once, in a thread and with a
-limit of time, before the lock of the reloads is taken. Each reload puts them after the packages of
-Studio and of the user. See
+limit of time, before the lock of the reloads is taken. What failed is tried again in the same way,
+and only when somebody asks for a reload. Each reload puts them after the packages of Studio and of
+the user. See
 [Inklets of other integrations](docs/inklet-spec.md#inklets-of-other-integrations).
 
 An uploaded package of an Inklet is only data until an administrator confirms it.

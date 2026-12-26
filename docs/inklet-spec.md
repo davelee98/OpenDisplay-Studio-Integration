@@ -1391,24 +1391,27 @@ picture. The Media Source and an action in the first seconds can.
 
 **When they go.** An integration with config entries offers its Inklets as long as one entry is not
 disabled. Disabling or deleting the last one takes them away, and a new or enabled one brings them
-back. Reloading an entry or one that fails changes nothing. An integration from YAML offers them
-until the restart. Items keep their settings, and stored dashboards are never written.
+back. Reloading an entry or one that fails changes nothing. Home Assistant does not tell when an
+entry is disabled whose migration failed; the next reload of the Inklets notices it. An integration
+from YAML offers them until the restart. Items keep their settings, and stored dashboards are never written.
 
 **Loaded once.** A package that loaded stays as it is until Home Assistant is restarted, also when an
 update changed its files, because the old code of the integration runs until then too. So do its
-`states.yml` and the list of the packages. A reload only tries again what failed.
+`states.yml` and the list of the packages. What failed is tried again only when somebody asks for a
+reload. An integration that arrives and an installation do not wait for that.
 
 **What goes wrong** is one entry in `widgetErrors` and one warning in the log, each with the name of
-the integration. Nobody else is affected.
+the integration. The warning comes once, and not again at each reload. Nobody else is affected.
 
 | What | `folder` of the entry |
 |---|---|
 | The file cannot be imported or has no such function; the function raises an error, returns something else or a folder that does not exist or has no package | The domain |
 | A package does not load, or its ID is taken | The folder of the package |
 
-Each step and each package may take 30 seconds. Within this time a package with migrations also
-converts what is stored, so that a migration that hangs does not do it in the event loop. What takes
-longer is given up, and is not begun again as long as it runs. A function that does not return at all
+An integration may take 30 seconds for all of it. Its packages are loaded beside each other, so each
+that hangs has its own entry, and the others load. Within this time a package with migrations also
+converts what is stored, so that a migration that hangs does not do it in the event loop. What is not
+done then is given up, and is not begun again as long as it runs. A function that does not return at all
 stops Home Assistant, as any other code in the event loop does.
 
 ### Review of an upload
@@ -1505,7 +1508,8 @@ entry in `widgetErrors`.
 dashboards keep their settings and show the placeholder of a missing Inklet. Without `force`, it
 first names what needs the package: dashboards, group templates, and other Inklets that use its
 provider, with the dashboards and templates that have those. If an integration brings an Inklet with
-the same `id`, that one takes over, and nobody is asked because of the dashboards that use it.
+the same `id`, that one takes over. Then only dashboards and templates that cannot be used with it are
+named, such as one with an option that it does not have.
 
 - **Stored dashboards and templates are never written** by any of this.
 - **A link** in the place of a package is replaced and removed as a link. Its target stays. So do the
@@ -1524,7 +1528,8 @@ the same `id`, that one takes over, and nobody is asked because of the dashboard
   removal.
 - **Code that hangs in the trial** goes on in its thread until it ends or Home Assistant is
   restarted. The message of `load_failed` says so, and a warning in the log names the package. Nothing
-  is installed, and the next reload or installation does not wait for it.
+  is installed, and the next reload or installation does not wait for it. A removal looks in the same
+  way what would break, also with `force`. If that hangs, nothing is removed.
 
 | Error code | When | Details |
 |---|---|---|
@@ -1532,7 +1537,7 @@ the same `id`, that one takes over, and nobody is asked because of the dashboard
 | `changed_upload` | `data` is not the file with this `digest` | |
 | `changed_installed` | What is in the place of the package is not what the review saw. Review again | |
 | `is_checkout` | The installed folder itself has a `.git`. `force` and `accept_broken` do not change this | |
-| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader | |
+| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader. For a removal: a migration of the Inklet that would take over did not finish. Nothing was removed | |
 | `dashboards_would_break` | See step 4. Also when only templates or other Inklets are concerned | `dashboards`, `templates` and `widgets`, each a list of `id` and `name`. `dashboards` and `templates` hold those that cannot be used, and those that lose an Inklet in `widgets`. Without those that are broken already |
 | `write_failed` | The disk is full, a right is missing, or `installing/` and `widgets/` are on different disks. What was installed is still in its place, or comes back at the next start, installation or removal | |
 | `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too |
