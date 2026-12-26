@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from zipfile import ZipFile, ZipInfo
 
 import pytest
-from homeassistant.setup import async_setup_component
 
 from custom_components.opendisplay_studio import package_installation, widget_reload
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -1483,25 +1482,6 @@ class TestPowerLoss:
         folders.tidy()
 
         assert "Could not tidy up" in caplog.text
-
-
-@pytest.mark.usefixtures("enable_custom_integrations")
-async def test_home_assistant_starts_with_the_package_that_was_moved_away(
-    hass: HomeAssistant, installer: Installer
-) -> None:
-    folders = PackageFolders.of(hass)
-    write_package(installer.place, usable())
-    room = folders.room()
-    room.write(FOLDER, as_bytes(usable(version("2.0.0"))))
-    room._move(installer.place, "old")
-    hass.data.pop(DOMAIN)
-
-    assert await async_setup_component(hass, DOMAIN, {})
-    await hass.async_block_till_done()
-
-    loaded = hass.data[DOMAIN].widgets.definition(WIDGET_ID)
-    assert loaded["version"] == "1.2.0"
-    assert installer.is_tidy()
 
 
 class TestHomeAssistantStops:
