@@ -1622,6 +1622,7 @@ class Story:
         self.replaced_too_early: list[tuple[float, str]] = []
         wall.note = self.note_drawing
         self.is_draft = False
+        self.is_in_reach = True
         self.is_quiet = self.dice.random() < 0.5
 
     async def begin(self) -> None:
@@ -1701,7 +1702,7 @@ class Story:
             await self.wall.resume()
 
     async def _person(self) -> None:
-        if self.sleeping.error is None:
+        if self.sleeping.error is None and self.is_in_reach:
             self.person_at = self.wall.minute
             self.may_press = False
             await self.wall.send("X")
@@ -1720,9 +1721,10 @@ class Story:
         await be_off(self.wall, self.problems, begin, end)
 
     async def _display(self) -> None:
-        """The display falls asleep or wakes up, or sending to it fails or works."""
+        """The display sleeps or wakes up, sending fails or works, or it is away."""
         hall = self.wall.hall
-        event = self.dice.choice(["fail", "work", "work", "sleep", "wake", "drop"])
+        events = ["fail", "work", "work", "sleep", "wake", "drop", "leave", "return"]
+        event = self.dice.choice(events)
         if event == "fail":
             self.sleeping.error = HacsUploadError("BLE timeout")
         elif event == "work":
@@ -1731,8 +1733,12 @@ class Story:
             self.sleeping.asleep.add(hall)
         elif event == "wake":
             self.wake()
-        elif hall in self.sleeping.waiting:
-            self.sleeping.drop(hall)
+        elif event == "drop":
+            if hall in self.sleeping.waiting:
+                self.sleeping.drop(hall)
+        elif not self.sleeping.waiting:
+            self.is_in_reach = event == "return"
+            self.problems.set_loaded(self.is_in_reach)
 
     def wake(self) -> None:
         if self.wall.hall in self.sleeping.waiting:
@@ -1751,6 +1757,7 @@ async def test_nothing_that_is_over_is_sent_and_the_right_one_stays(
         await story.go_on()
     # Everything works again, and the last retry and interval pass.
     sleeping.error = None
+    problems.set_loaded(True)
     story.wake()
     await wall.resume()
     await wall.until(wall.kept.minute + 90)

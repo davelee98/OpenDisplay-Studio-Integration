@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
+from custom_components.opendisplay_studio.send_history import Cause
 from custom_components.opendisplay_studio.sending import (
     SendRequest,
     async_send_dashboard,
@@ -647,6 +648,21 @@ class TestAReload:
 
         assert wall.times[-1][1] == "G"
 
+    async def test_nothing_ever_arrived(self, wall: Wall, uploads: Uploads) -> None:
+        """A picture that failed is not on the display, so it does not wait."""
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        await wall.add("G", is_urgent=True)
+        await wall.until(20)
+        await wall.start("G")
+        await wall.until(21)
+        wall.studio.auto_refresh.stop()
+        uploads.errors.clear()
+        wall.studio.auto_refresh.start()
+        await wall.until(40)
+
+        await expect_picture(wall, uploads, "G")
+
 
 class TestTheClockJumps:
     async def test_without_any_refresh(
@@ -870,6 +886,48 @@ class TestAfterARestart:
         await wall.until(HOUR)
 
         assert wall.times == [(0.1, "N")]
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_the_user_ends_a_rule_with_the_normal_dashboard(
+        self, wall: Wall, problems: Problems
+    ) -> None:
+        """It is there since before the restart, so nothing is sent."""
+        await wall.add("D", shows=None)
+        await wall.start("D")
+        await self.restart(wall, problems)
+        wall.studio.running_rules.end_all(wall.hall)
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N")]
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_one_that_stays_waited_for_the_interval(
+        self, wall: Wall, problems: Problems
+    ) -> None:
+        """The other one had no end either, so the new one goes on waiting."""
+        await wall.add("H")
+        await wall.start("H")
+        await wall.until(22)
+        await wall.start("G")
+        await self.restart(wall, problems)
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N"), (20.5, "H"), (35.6, "G")]
+
+    async def test_the_start_is_not_in_the_log_any_more(
+        self, wall: Wall, uploads: Uploads, problems: Problems
+    ) -> None:
+        """It has only the last sends. So a rule that is on tells that it was one."""
+        await wall.start("L")
+        for send in wall.studio.send_log.sends(wall.hall):
+            send.cause = Cause("entity")
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await wall.until(31)
+        uploads.errors.clear()
+        await self.restart(wall, problems)
+        await wall.until(HOUR)
+
+        assert wall.times[-1] == (36, "N")
 
     @pytest.mark.usefixtures("uploads")
     async def test_no_rule_ever_ran(self, wall: Wall, problems: Problems) -> None:
