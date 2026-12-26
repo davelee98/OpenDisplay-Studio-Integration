@@ -29,6 +29,7 @@ from custom_components.opendisplay_studio.group_templates import (
     GroupTemplates,
 )
 from custom_components.opendisplay_studio.package_folders import PackageFolders
+from custom_components.opendisplay_studio.package_upload import PackageError
 from custom_components.opendisplay_studio.widget_reload import (
     async_reload_widgets,
     installed_widgets_path,
@@ -537,6 +538,8 @@ class TestTheTrial:
         installer: Installer,
         monkeypatch: pytest.MonkeyPatch,
         pause: Pause,
+        caplog: pytest.LogCaptureFixture,
+        *,
         loop: str,
     ) -> None:
         monkeypatch.setattr(package_installation, "TRIAL_LIMIT_SECONDS", 0.3)
@@ -547,7 +550,17 @@ class TestTheTrial:
         response = await installer.install(files)
 
         assert code(response) == "load_failed"
+        goes_on = "goes on until it ends or Home Assistant is restarted"
         assert "within 0.3 seconds" in response["error"]["message"]
+        assert goes_on in response["error"]["message"]
+        [warning] = [
+            entry.getMessage()
+            for entry in caplog.records
+            if entry.levelname == "WARNING" and "0.3 seconds" in entry.getMessage()
+        ]
+        assert f"widget package {FOLDER} " in warning
+        assert "Nothing was installed" in warning
+        assert goes_on in warning
         assert installer.installed() == as_bytes(usable(version("1.0.0")))
         assert not installer.waiting.exists()
 
@@ -1548,7 +1561,8 @@ class TestHomeAssistantStops:
         tidying = asyncio.create_task(
             asyncio.to_thread(PackageFolders.of(installer.hass).tidy)
         )
-        await asyncio.wait([tidying], timeout=0.2)
+        _, waiting = await asyncio.wait([tidying], timeout=0.2)
+        assert waiting
         go_on.set()
         await tidying
 
@@ -1702,6 +1716,46 @@ class TestAtOnce:
 
         await until(lambda: WIDGET_ID in studio.widgets.widget_types)
         assert installer.installed() == as_bytes(slow)
+        assert installer.is_tidy()
+
+    @pytest.mark.parametrize("is_expected", [True, False])
+    async def test_a_refusal_that_nobody_waits_for_is_no_error_in_the_log(
+        self,
+        installer: Installer,
+        monkeypatch: pytest.MonkeyPatch,
+        *,
+        is_expected: bool,
+    ) -> None:
+        """A mistake of Studio still is one."""
+        logged: list[BaseException] = []
+        # Home Assistant writes to the log what gets here.
+        installer.hass.loop.set_exception_handler(
+            lambda _loop, context: logged.append(context["exception"])
+        )
+        begun, go_on = asyncio.Event(), asyncio.Event()
+        error = PackageError("load_failed", "no") if is_expected else ValueError("no")
+
+        async def refuse(*_arguments: Any, **_options: Any) -> None:
+            begun.set()
+            await go_on.wait()
+            raise error
+
+        monkeypatch.setattr(package_installation, "_async_try", refuse)
+        confirmed = await installer.confirm(usable())
+        caller = asyncio.create_task(
+            package_installation.async_install_package(
+                installer.hass,
+                package_installation.ConfirmedUpload(**confirmed, accept_broken=False),
+            )
+        )
+        await begun.wait()
+        caller.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await caller
+        go_on.set()
+        await installer.hass.async_block_till_done()
+
+        assert logged == ([] if is_expected else [error])
         assert installer.is_tidy()
 
 

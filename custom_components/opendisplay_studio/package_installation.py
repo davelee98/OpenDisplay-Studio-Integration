@@ -80,8 +80,25 @@ async def _to_its_end[Answer](
     hass: HomeAssistant, work: Coroutine[Any, Any, Answer]
 ) -> Answer:
     """Do all of the work, also when the caller goes away in the middle."""
-    task = hass.async_create_task(work, "Change the widget packages")
-    return await asyncio.shield(task)
+    task = hass.async_create_task(_refusal_or(work), "Change the widget packages")
+    answer = await asyncio.shield(task)
+    if isinstance(answer, PackageError):
+        raise answer
+    return answer
+
+
+async def _refusal_or[Answer](
+    work: Coroutine[Any, Any, Answer],
+) -> Answer | PackageError:
+    """
+    Return a refusal instead of raising it.
+
+    Without a caller nobody would catch it, and the log would show it as a mistake.
+    """
+    try:
+        return await work
+    except PackageError as err:
+        return err
 
 
 async def _install(hass: HomeAssistant, confirmed: ConfirmedUpload) -> str:
@@ -196,7 +213,17 @@ async def _async_try(
             catalog, broken = await hass.async_add_executor_job(_try, data, directory)
     except TimeoutError as err:
         # The thread goes on until the code of the package ends or Home Assistant does.
-        message = f"It did not finish loading within {TRIAL_LIMIT_SECONDS} seconds"
+        LOGGER.warning(
+            "The widget package %s did not finish loading within %s seconds. Nothing "
+            "was installed, but its code goes on until it ends or Home Assistant is "
+            "restarted",
+            directory.name,
+            TRIAL_LIMIT_SECONDS,
+        )
+        message = (
+            f"It did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. Its code "
+            "goes on until it ends or Home Assistant is restarted"
+        )
         raise PackageError("load_failed", message) from err
     details = _with_lost_widgets(data, catalog, broken)
     if any(details.values()) and not accept_broken:

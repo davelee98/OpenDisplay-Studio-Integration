@@ -1464,8 +1464,9 @@ provider, with the dashboards and templates that have those.
   successor, and deletes `installing/`. Moving a package and tidying up never run at the same time.
   What cannot be deleted stays, with a warning in the log, until the next start, installation or
   removal.
-- **Code that hangs in the trial** goes on in its thread until Home Assistant is restarted. Nothing is
-  installed, and the next reload or installation does not wait for it.
+- **Code that hangs in the trial** goes on in its thread until it ends or Home Assistant is
+  restarted. The message of `load_failed` says so, and a warning in the log names the package. Nothing
+  is installed, and the next reload or installation does not wait for it.
 
 | Error code | When | Details |
 |---|---|---|
