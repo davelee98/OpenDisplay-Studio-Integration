@@ -556,9 +556,24 @@ nothing is sent. If nothing at all can be shown, or no list is in use, nothing h
   display has its dashboard already, a press draws it again with the data of now.
 - **One press never moves it twice.** The same rule moves a list at most once a second, for a
   trigger that fires at the begin and at the end, or two triggers for one press. A press can be
-  longer than that, so `Steps` in `rule_triggers.py` leaves out how it goes on and ends (`press_end`
-  or `long_press_start`) once the rule has heard an entity tell of a begin.
+  longer than that, so `Steps` in `rule_triggers.py` leaves out how it goes on and ends. Makers have
+  no common words for that, but they build them alike. `_told_by` finds the begin, the middle and
+  the end by the parts of a word, as in `press_start`, `long_press` and `short_release`. Whether
+  `press` is a begin or a whole press depends on whether the entity can tell of an end at all
+  (`event_types`).
+- What goes on or ends belongs to a press only while that is open: its begin was told, no end yet,
+  and the last news of it is under 10 seconds old. Else it is a press of its own, because
+  OpenDisplay tells only the end if another button was pressed before. Within a second after an end,
+  a summary such as `single_push` belongs to it too. Known words are those of Home Assistant,
+  OpenDisplay, Hue, Shelly, Matter, Lutron and HomematicIP.
+- Not covered: a button held for more than 10 seconds without any news, words of another kind
+  (homee, Z-Wave JS), and a remote without an `event` entity whose trigger names no kind of press.
+  There one press can move the list twice, unless the trigger names one kind of press.
+- "Next" and "previous" count from the dashboard whose turn it is, also if its picture has not
+  arrived yet. For example, if the display still shows A, but it is already the turn of B, "next"
+  goes to C.
 - An entity that comes back or goes away is no step, also for a sensor with a trigger for its state.
+  Nor is a change of its attributes alone, unless the trigger names an attribute.
   What was missed is never made up for, neither a fixed time nor a start that a limit kept back. In
   a pause nothing moves, also not after it.
 - The limit for rules that fire too often refuses no step, because a remote without an entity cannot

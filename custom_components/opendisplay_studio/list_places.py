@@ -290,8 +290,7 @@ class ListPlaces:
         since, now = self._held_since.get(owner), dt_util.utcnow()
         if is_held is (since is not None):
             return False
-        place = self._places.get(owner)
-        is_waiting = place is not None and not place.has_arrived
+        place, is_waiting = self._places.get(owner), self.is_waiting(owner)
         if since is None:
             self._held_since[owner] = now
             return is_waiting
@@ -301,9 +300,12 @@ class ListPlaces:
         return is_waiting
 
     def _is_held(self, owner: str) -> bool:
+        return self.is_waiting(owner) and owner in self._held_since
+
+    def is_waiting(self, owner: str) -> bool:
+        """Return whether a turn has begun, and its first picture is not there yet."""
         place = self._places.get(owner)
-        is_waiting = place is not None and not place.has_arrived
-        return is_waiting and owner in self._held_since
+        return place is not None and not place.has_arrived
 
     def outstanding(self, owner: str) -> Place | None:
         """Return the place if the display has to get the dashboard whose turn it is."""

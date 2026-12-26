@@ -2418,7 +2418,9 @@ the same display.
     once, other triggers after the shortest interval unless the rule is urgent. Each press counts
     once, and in a pause none does. The step ends all rules that run, so such a rule has no end of
     its own. Dashboards that cannot be shown are passed over. Nothing that was missed moves the
-    list. Such rules cannot be made in the panel before 15.7c.
+    list. It counts from the dashboard whose turn it is, also if its picture has not arrived yet: if
+    the display still shows A while it is the turn of B, "next" goes to C. Such rules cannot be made
+    in the panel before 15.7c.
   - [ ] **15.7c** Lists on the tab `Displays`.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.

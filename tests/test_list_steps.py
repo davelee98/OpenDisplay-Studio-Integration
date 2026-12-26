@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import random
 from datetime import timedelta
-from time import sleep
 from typing import TYPE_CHECKING, Any, ClassVar, override
 
 import pytest
@@ -20,11 +19,14 @@ from . import test_display_commands as commands
 from . import test_list_turns as lists
 from .test_armed_rules import at_time, go_to
 from .test_list_turns import LongUploads, Turns, be_in_state
+from .test_paced_sends import at
 from .test_running_rules import QUIET, be_off, button_of
 from .test_send_dashboard import HacsUploadError, entry_of
-from .test_unchanged_pictures import HacsLatestWins
+from .test_unchanged_pictures import HacsLatestWins, HacsUploads
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from .test_delivery_status import SleepingDisplays
     from .test_display_commands import Panel
     from .test_list_turns import SlowUploads
@@ -534,22 +536,107 @@ async def wait_without_an_end(turns: Turns, seconds: float) -> None:
         await asyncio.sleep(0)
 
 
+HUE = ("initial_press", "repeat", "short_release", "long_press", "long_release")
+SHELLY = (
+    *("btn_down", "btn_up", "single_push", "double_push", "triple_push"),
+    "long_push",
+)
+# What the integrations of other makers tell of one press, the seconds after each, and
+# what they can tell at all.
+PRESSES: dict[str, tuple[tuple[str, ...], list[list[tuple[str, float]]]]] = {
+    "Hue": (
+        HUE,
+        [
+            [("initial_press", 0.3), ("short_release", 0)],
+            [
+                *[("initial_press", 0.8), ("repeat", 0.8), ("repeat", 0.8)],
+                *[("long_press", 0.8), ("long_release", 0)],
+            ],
+        ],
+    ),
+    "Shelly": (
+        SHELLY,
+        [
+            [("btn_down", 0.9), ("btn_up", 0.6), ("single_push", 0)],
+            [("btn_down", 1.2), ("long_push", 2), ("btn_up", 0)],
+            [
+                *[("btn_down", 0.2), ("btn_up", 0.2), ("btn_down", 0.9)],
+                *[("btn_up", 0.5), ("double_push", 0)],
+            ],
+        ],
+    ),
+    "Matter": (
+        ("initial_press", "short_release", "long_press", "long_release"),
+        [
+            [("initial_press", 1.5), ("short_release", 0)],
+            [("initial_press", 1.2), ("long_press", 2), ("long_release", 0)],
+        ],
+    ),
+    "Matter without a release": (("initial_press",), [[("initial_press", 0)]]),
+    "Matter with several presses": (
+        ("multi_press_1", "multi_press_2", "long_press", "long_release"),
+        [
+            [("multi_press_1", 0)],
+            [("long_press", 3), ("long_release", 0)],
+            [("multi_press_2", 0)],
+        ],
+    ),
+    "Lutron": (("press", "release"), [[("press", 1.5), ("release", 0)]]),
+    "Home Assistant": (
+        (),
+        [
+            [("press_start", 1.2), ("long_press_start", 1.5), ("long_press_end", 0)],
+            [
+                *[("press_start", 0.3), ("press_end", 0.3), ("press_start", 0.2)],
+                *[("multi_press_ongoing", 0.9), ("press_end", 0.6)],
+                ("multi_press_end", 0),
+            ],
+        ],
+    ),
+    # Such a button tells of no begin.
+    "HomematicIP": (
+        ("short_release", "long_press", "long_release"),
+        [
+            [("short_release", 0)],
+            [("long_press", 3), ("long_release", 0)],
+            # The end of the long one got lost, or the rule leaves it out.
+            [("long_press", 0)],
+        ],
+    ),
+    "with an end of long ones only": (
+        ("press", "long_press", "long_release"),
+        [[("press", 0)], [("long_press", 3), ("long_release", 0)]],
+    ),
+    # Whatever such a button tells is a press of its own.
+    "BTHome": (
+        ("press", "double_press", "long_press"),
+        [[("press", 0)], [("long_press", 0)], [("double_press", 0)]],
+    ),
+}
+
+
 class TestOnePress:
     """OpenDisplay tells of a press and of its end, and of a finger that moves."""
 
     BUTTON = "event.hall_button"
 
     @pytest.fixture(autouse=True)
-    async def _list(self, turns: Turns, slow: SlowUploads) -> None:
+    async def _list(self, turns: Turns) -> None:
+        # Uploads take no time here, because the seconds between the events count.
+        uploads = HacsUploads(turns.hass)
         assert await async_setup_component(turns.hass, "event", {})
         turns.hass.states.async_set(self.BUTTON, "unknown", {"event_type": None})
         await turns.show(*((name, 60) for name in "ABCDEFG"))
         await turns.until(2)
-        assert len(slow.displays) == 1
+        assert len(uploads.displays) == 1
 
-    async def happen(self, turns: Turns, kind: str, seconds: float = 0) -> None:
+    async def happen(
+        self, turns: Turns, kind: str, seconds: float = 0, kinds: Sequence[str] = ()
+    ) -> None:
+        """Let the button tell of one of the `kinds` that it knows."""
         now = dt_util.utcnow().isoformat(timespec="milliseconds")
-        turns.hass.states.async_set(self.BUTTON, now, {"event_type": kind})
+        values = {"event_type": kind, "event_types": list(kinds)}
+        turns.hass.states.async_set(self.BUTTON, now, values)
         await turns.home.settle()
         await wait(turns, seconds)
 
@@ -577,12 +664,58 @@ class TestOnePress:
             await self.happen(turns, types[1], 5)
             assert place(turns) == name
 
-    async def test_two_triggers_for_it(self, turns: Turns) -> None:
-        await add(turns, triggers=[self.state(), self.received("press_start")])
+    @pytest.mark.parametrize("also", ["press_start", "press_end"])
+    async def test_two_triggers_for_it(self, turns: Turns, also: str) -> None:
+        await add(turns, triggers=[self.state(), self.received(also)])
         for name in "BCD":
             await self.happen(turns, "press_start", 3)
             await self.happen(turns, "press_end", 5)
             assert place(turns) == name
+
+    @pytest.mark.parametrize("told", PRESSES)
+    async def test_one_of_another_maker(self, turns: Turns, told: str) -> None:
+        """Each tells in its own words how a press begins, goes on and ends."""
+        kinds, presses = PRESSES[told]
+        await add(turns, triggers=[self.state()])
+        for count, press_told in enumerate(presses * 2, start=1):
+            for kind, seconds in press_told:
+                await self.happen(turns, kind, seconds, kinds)
+            await wait(turns, 4)
+            assert place(turns) == "ABCDEFG"[count % 7], press_told
+
+    @pytest.mark.parametrize("kind", ["state", "event.received"])
+    async def test_the_begin_is_not_told(self, turns: Turns, kind: str) -> None:
+        """
+        OpenDisplay tells only the end if another button was pressed before.
+
+        That is a press like any other, also for a rule that heard a begin earlier.
+        """
+        other = "event.hall_other_button"
+        turns.hass.states.async_set(other, "unknown", {"event_type": None})
+        received = self.received("button_down", "button_up")
+        await add(turns, triggers=[self.state() if kind == "state" else received])
+        await add(
+            turns, "previous", triggers=[{"trigger": "state", "entity_id": other}]
+        )
+        await self.happen(turns, "button_down", 0.3)
+        await self.happen(turns, "button_up", 5)
+        assert place(turns) == "B"
+        now = dt_util.utcnow().isoformat(timespec="milliseconds")
+        turns.hass.states.async_set(other, now, {"event_type": "button_up"})
+        await turns.home.settle()
+        assert place(turns) == "A"
+        for name in "BCD":
+            await self.happen(turns, "button_up", 1.1)
+            assert place(turns) == name
+
+    async def test_the_end_of_a_press_got_lost(self, turns: Turns) -> None:
+        """The next one is a new one, whatever is told of it."""
+        await add(turns, triggers=[self.state()])
+        await self.happen(turns, "button_down", 2)
+        await self.happen(turns, "button_down", 60)
+        assert place(turns) == "C"
+        await self.happen(turns, "button_up", 5)
+        assert place(turns) == "D"
 
     async def test_a_finger_that_stays_and_moves(self, turns: Turns) -> None:
         await add(turns, triggers=[self.state()])
@@ -716,6 +849,28 @@ class TestOtherTriggers:
         turns.hass.states.async_set(DOOR, "off")
         await turns.home.settle()
         assert place(turns) == "B"
+
+    @pytest.mark.usefixtures("slow")
+    @pytest.mark.parametrize("attribute", [None, "temperature"])
+    async def test_only_an_attribute_changes(
+        self, turns: Turns, attribute: str | None
+    ) -> None:
+        """It moves the list only if the user chose the attribute."""
+        room = "climate.room"
+        turns.hass.states.async_set(room, "heat", {"temperature": 20})
+        await turns.show(("A", 60), ("B", 60), ("C", 60))
+        named = {"attribute": attribute} if attribute else {}
+        trigger = {"trigger": "state", "entity_id": [room], **named}
+        await add(turns, triggers=[trigger])
+        await turns.until(2)
+        turns.hass.states.async_set(room, "heat", {"temperature": 21})
+        await turns.home.settle()
+        assert place(turns) == ("B" if attribute else "A")
+        await wait(turns, 5)
+
+        turns.hass.states.async_set(room, "off", {"temperature": 22})
+        await turns.home.settle()
+        assert place(turns) == ("C" if attribute else "B")
 
     @pytest.mark.usefixtures("slow")
     async def test_a_template_without_an_entity(self, turns: Turns) -> None:
@@ -957,6 +1112,40 @@ class TestWithoutTurns:
 
         assert await turns.shows(slow, "A")
 
+    async def test_keep_up_to_date_is_off_and_it_is_there_already(
+        self, turns: Turns, slow: SlowUploads
+    ) -> None:
+        """Whoever presses wants the data of now."""
+        await turns.show(("A", 60), ("B", 60))
+        await add(turns)
+        await turns.until(2)
+        await turns.change(automatic=False)
+        await turns.wall.send("B")
+        await turns.until(21)
+        assert len(slow.displays) == 2
+        turns.wall.kept.measure(55)
+        await press(turns)
+
+        assert place(turns) == "B"
+        assert len(slow.displays) == 3
+        assert await turns.shows(slow, "B")
+
+    async def test_a_rule_ends_as_nothing_can_move(
+        self, turns: Turns, slow: SlowUploads
+    ) -> None:
+        """The end is taken in at that very moment, before its timer."""
+        await turns.wall.show_normal()
+        await turns.wall.add("L", 30)
+        await add(turns)
+        await turns.until(2)
+        await turns.wall.start("L")
+        await turns.until(31.9)
+        turns.home.clock.move_to(at(32.02))
+        await press(turns)
+        await turns.until(60)
+
+        assert await turns.shows(slow, "N")
+
     @pytest.mark.usefixtures("slow")
     async def test_a_rule_that_runs_becomes_one_that_moves(self, turns: Turns) -> None:
         await turns.show(("A", 60), ("B", 60))
@@ -1132,7 +1321,9 @@ async def test_presses_while_uploads_take_long(turns: Turns, seed: int) -> None:
     )
     for move in ("next", "previous"):
         await add(turns, move)
-    settle_all, turns.home.settle = turns.home.settle, no_wait(turns)  # type: ignore[method-assign]
+    # An upload that goes on lets nobody wait until everything is done.
+    settle_all = turns.home.settle
+    turns.home.settle = turns.home.settle_beside_uploads  # type: ignore[method-assign]
     for _ in range(10):
         uploads.minutes = dice.choice([0.3, 0.8, 2.5])
         for _ in range(dice.choice([1, 3])):
@@ -1152,11 +1343,3 @@ async def test_presses_while_uploads_take_long(turns: Turns, seed: int) -> None:
     assert len(uploads.displays) + len(uploads.open) <= count + 1
     turns.home.settle = settle_all  # type: ignore[method-assign]
     await uploads.end(turns)
-
-
-def no_wait(turns: Turns) -> Any:
-    async def settle() -> None:
-        for _ in range(4):
-            await turns.hass.async_add_executor_job(sleep, 0.004)
-
-    return settle

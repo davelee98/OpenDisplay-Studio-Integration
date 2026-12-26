@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Final, Literal
+from datetime import timedelta
+from enum import Enum, auto
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HassJob, HomeAssistant, State, callback
@@ -18,12 +20,14 @@ from homeassistant.helpers.trigger import (
     async_initialize_triggers,
     async_validate_trigger_config,
 )
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .rules import MAX_TRIGGERS, RuleRefusedError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Iterable, Iterator
+    from datetime import datetime
 
     from homeassistant.core import CALLBACK_TYPE
 
@@ -178,22 +182,76 @@ def press_in(variables: dict[str, Any]) -> Literal["pressed", "came_back"] | Non
     return "came_back" if is_away else "pressed"
 
 
-# What an `event` entity tells at the begin of a press or a touch, in the words of Home
-# Assistant and of OpenDisplay, and what it tells later of the same one.
-_BEGINS: Final = frozenset({"press_start", "button_down", "touch_down"})
-_LATER: Final = frozenset(
-    {
-        "press_end",
-        "button_up",
-        "touch_move",
-        "touch_up",
-        "long_press_start",
-        "long_press_end",
-        "multi_press_ongoing",
-        "multi_press_end",
-    }
-)
 _AWAY: Final = frozenset({STATE_UNAVAILABLE, STATE_UNKNOWN})
+
+# How long the end of a press belongs to it after the last news of it. That is long
+# for a finger, but a press whose end got lost must not swallow another one.
+_LONGEST_SILENCE: Final = timedelta(seconds=10)
+# How soon after its end a button sums up what it was, such as `single_push`.
+_SUMMARY_TIME: Final = timedelta(seconds=1)
+
+# Integrations have no common words for a press, but they build them alike. The last
+# part of such a word tells what happened, as in `press_start` or `short_release`.
+_ENDS: Final = frozenset({"end", "release", "released"})
+_PRESSED: Final = frozenset({"press", "pressed"})
+_GOES_ON: Final = frozenset({"long", "hold", "repeat", "move", "ongoing"})
+# What goes down and up in a press. A volume does so too, or a finger that swipes.
+_PRESSED_THINGS: Final = frozenset({"button", "btn", "key", "touch"})
+
+
+class _Told(Enum):
+    """What an event tells of a press."""
+
+    BEGIN = auto()
+    GOES_ON = auto()
+    END = auto()
+    # All of it at once, such as `double_press`. It may sum up a press that is over.
+    WHOLE = auto()
+
+
+def _told_by(kind: str, kinds: Iterable[str]) -> _Told:
+    """Return what an event tells of a press, if its entity can tell of all `kinds`."""
+    parts = kind.split("_")
+    is_of_thing = len(parts) == 2 and parts[0] in _PRESSED_THINGS
+    if parts[-1] in _ENDS or (is_of_thing and parts[1] == "up"):
+        return _Told.END
+    if not _GOES_ON.isdisjoint(parts):
+        return _Told.GOES_ON
+    if kind == "press_start" or (is_of_thing and parts[1] == "down"):
+        return _Told.BEGIN
+    # Many buttons tell only of a whole press and call it the same. Some of them tell of
+    # the end of a long one alone.
+    others = [frozenset(one.split("_")) for one in kinds]
+    has_end = any(one & _ENDS and not one & _GOES_ON for one in others)
+    return _Told.BEGIN if parts[-1] in _PRESSED and has_end else _Told.WHOLE
+
+
+class _LastNews(NamedTuple):
+    """What an entity told last of a press."""
+
+    # Its state, which is the time of the event.
+    state: str
+    kind: str
+    told: _Told
+    # Whether the begin was told, but no end yet.
+    is_open: bool
+    at: datetime
+
+
+def _is_rest(news: _LastNews, last: _LastNews | None) -> bool:
+    """Return whether news belong to the press of which an entity told last."""
+    if last is None or news.told is _Told.BEGIN:
+        return False
+    silence = abs(news.at - last.at)
+    if last.is_open:
+        return silence < _LONGEST_SILENCE
+    if news.told is _Told.END:
+        if last.told is _Told.GOES_ON and not news.kind.startswith("short_"):
+            # Its begin was not told, or the triggers leave it out.
+            return silence < _LONGEST_SILENCE
+        if last.kind == news.kind:
+            return False
+    return silence < _SUMMARY_TIME
 
 
 class Steps:
@@ -206,28 +264,61 @@ class Steps:
 
     def __init__(self) -> None:
         """Have heard of no press."""
-        # The entities that told these triggers of the begin of a press.
-        self._tell_begin: set[str] = set()
+        # What each entity told these triggers last.
+        self._last_news: dict[str, _LastNews] = {}
 
     def is_one(self, variables: dict[str, Any]) -> bool:
         """
         Return whether something happened, and not only the rest of it.
 
-        An entity that comes back, or goes, is no reason. Nor is the end of a press if
-        the triggers have heard of its begin. If they never do, it is what the user
-        chose.
+        An entity that comes back, or goes, is no reason. Nor is how a press goes on or
+        ends, if the triggers heard of its begin. If they did not, it is a press of
+        which nothing else was told, or what the user chose.
         """
         press, fired = press_in(variables), variables.get("trigger")
+        if not isinstance(fired, dict):
+            return press is None
         if press is None:
-            return not (isinstance(fired, dict) and _comes_or_goes(fired))
-        if press == "came_back" or not isinstance(fired, dict):
-            return False
+            return not _comes_or_goes(fired) and not _is_same_state(fired)
         now = fired.get("to_state")
-        kind = now.attributes.get("event_type") if isinstance(now, State) else None
-        entity_id = str(fired.get("entity_id"))
-        if kind in _BEGINS:
-            self._tell_begin.add(entity_id)
-        return not (kind in _LATER and entity_id in self._tell_begin)
+        if press == "came_back":
+            return False
+        return not isinstance(now, State) or self._is_new_press(now)
+
+    def _is_new_press(self, now: State) -> bool:
+        kind = now.attributes.get("event_type")
+        if not isinstance(kind, str):
+            return True
+        last = self._last_news.get(now.entity_id)
+        if last is not None and last.state == now.state:
+            # Another trigger of the rule told of it already.
+            return False
+        kinds = now.attributes.get("event_types")
+        told = _told_by(kind, kinds if isinstance(kinds, list) else ())
+        at = dt_util.utcnow()
+        news = _LastNews(now.state, kind, told, told is _Told.BEGIN, at)
+        is_rest = _is_rest(news, last)
+        if is_rest and last is not None and told is not _Told.END:
+            news = news._replace(is_open=last.is_open)
+        self._last_news[now.entity_id] = news
+        return not is_rest
+
+
+def _is_same_state(fired: dict[str, Any]) -> bool:
+    """
+    Return whether a trigger for any state fired because of an attribute alone.
+
+    A `state` trigger that names an attribute is meant for that. Other kinds of triggers
+    know by themselves what they wait for.
+    """
+    before, now = fired.get("from_state"), fired.get("to_state")
+    return (
+        fired.get("platform") == "state"
+        and fired.get("attribute") is None
+        and isinstance(before, State)
+        and isinstance(now, State)
+        and before.state == now.state
+    )
 
 
 def _comes_or_goes(fired: dict[str, Any]) -> bool:

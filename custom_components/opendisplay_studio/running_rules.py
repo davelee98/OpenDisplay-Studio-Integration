@@ -426,8 +426,10 @@ class RunningRules:
         is_same = moved_at is not None and abs(now - moved_at) < STEP_TIME
         if is_same or self._studio.pauses.current(owner) is not None:
             return False
-        self.look_again(owner)
+        has_news = self.look_again(owner)
         if not self.places.move(owner, move, rule.name):
+            if has_news:
+                self._listeners.tell(owner)
             return False
         self._moved_at[source] = now
         wanted = _change_by(rule, self._number(), is_press=is_press, context=context)
@@ -920,7 +922,7 @@ class RunningRules:
 
     def _is_old_picture(self, device_id: str, target: Target) -> bool:
         """Return whether a turn begins, and a display has its dashboard from before."""
-        if self.places.outstanding(device_id) is None:
+        if not self.places.is_waiting(device_id):
             return False
         now, latest = self._showing(device_id), self._latest(device_id)
         if latest is None:
