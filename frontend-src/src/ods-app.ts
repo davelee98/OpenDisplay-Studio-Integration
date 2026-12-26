@@ -63,6 +63,7 @@ import {
   findItem,
   isAutomatic,
   isContainer,
+  isDebugGrid,
   isGroup,
   listPosition,
   locate,
@@ -698,6 +699,8 @@ export class OdsApp extends LitElement {
   private yamlCache?: { dashboard: Dashboard; text: string };
   /** Counts the files chosen in the gallery and the views; an import from before is void. */
   private importRound = 0;
+  /** Which file of a group is waited for; an import into the dashboard goes on beside it. */
+  private groupRound = 0;
   private noticeTimer?: number;
   @state() private primitives: PrimitiveDefinition[] = [];
   @state() private current?: Dashboard;
@@ -1566,7 +1569,10 @@ export class OdsApp extends LitElement {
     try {
       const file = await readDashboardFile(chosen);
       const plan = await api.prepareImport(this.hass, file, current);
-      if (isWanted()) this.importing = { into: "open", file, plan };
+      if (!isWanted()) return;
+      // The review of a group that was asked for later has come first.
+      if (this.importing) this.error = strings.app.importStopped;
+      else this.importing = { into: "open", file, plan };
     } catch (error) {
       if (isWanted()) this.error = importFailure(error);
     }
@@ -1667,13 +1673,13 @@ export class OdsApp extends LitElement {
   private async insertGroup(): Promise<void> {
     const { hass, current } = this;
     if (!hass || !current) return;
-    const round = this.importRound;
+    const round = this.groupRound;
     const moment = this.groupMoment(current);
     const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
     // Of several file choosers that are open, the first file counts.
-    if (!chosen || round !== this.importRound) return;
+    if (!chosen || round !== this.groupRound) return;
     if (!this.isBeingEdited(current.id)) return;
-    this.importRound += 1;
+    this.groupRound += 1;
     this.clearErrors();
     this.refusal = "";
     try {
@@ -3420,10 +3426,7 @@ export class OdsApp extends LitElement {
 
   /** A dashboard has one debug grid: adding another selects the one it has. */
   private selectExistingGrid(dashboard: Dashboard): boolean {
-    const grid = allItems(dashboard.items).find(
-      (item) =>
-        item.kind === "primitive" && item.primitive.type === DEBUG_GRID_TYPE
-    );
+    const grid = allItems(dashboard.items).find(isDebugGrid);
     if (!grid) return false;
     this.selectItem(grid.id);
     return true;
@@ -4941,10 +4944,10 @@ export class OdsApp extends LitElement {
     }
     const { colorsToMap, sourcePalette, adjusted, report, entities } =
       importing.plan;
-    const forGroup = importing.into === "group";
+    const group = importing.into === "group" ? importing.plan : undefined;
     // A basic dashboard always has a grid to replace.
     const replaces =
-      !forGroup && (current.mode === "basic" || current.items.length > 0);
+      !group && (current.mode === "basic" || current.items.length > 0);
     return html`
       <ods-import-dialog
         .hass=${this.hass}
@@ -4954,7 +4957,7 @@ export class OdsApp extends LitElement {
         .colors=${colorsToMap}
         .sourcePalette=${sourcePalette}
         .adjusted=${adjusted}
-        .forGroup=${forGroup}
+        .group=${group}
         .replaces=${replaces ? current.mode : undefined}
         @import-confirm=${this.onImportConfirm}
         @import-cancel=${this.cancelImport}

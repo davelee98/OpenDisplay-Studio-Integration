@@ -10,7 +10,7 @@ import {
   textItem,
   widgetItem,
 } from "./test-support";
-import { allItems, isAutomatic } from "./tree";
+import { allItems } from "./tree";
 import type { ContainerItem, StudioItem } from "./types";
 
 const display = { width: 800, height: 480 };
@@ -217,9 +217,7 @@ describe("the shared cases of a group that gets smaller", () => {
   it.each(shared)("$case", ({ factor, display: smaller, group, scaled }) => {
     const copy = structuredClone(group) as unknown as ContainerItem;
 
-    if (!isAutomatic(copy)) {
-      scaleChildren(copy, factor, factor, primitiveDefinitions, smaller);
-    }
+    scaleChildren(copy, factor, factor, primitiveDefinitions, smaller);
 
     const expected = Object.entries(scaled).filter(([id]) => id !== copy.id);
     for (const [id, numbers] of expected) {
@@ -227,5 +225,25 @@ describe("the shared cases of a group that gets smaller", () => {
       if (!item) throw new Error(`${id} is missing`);
       expect(numbersOf(item), id).toMatchObject(numbers);
     }
+  });
+});
+
+describe("a container that arranges its elements, in a group that is resized", () => {
+  it("gets another box, but its elements, rules and background stay", () => {
+    const row = containerItem("row", [textItem("t")], {
+      layoutRules: { display: "flex", gap: 8, padding: 12 },
+      background: { fill: null, outline: "black", width: 4, radius: 6 },
+    });
+    const group = containerItem("g", [structuredClone(row)], { grouped: true });
+
+    scale(group, 0.5, 0.5);
+
+    const width = Math.round(row.width / 2);
+    expect(group.children[0]).toMatchObject({
+      width,
+      children: row.children,
+      layoutRules: row.layoutRules,
+      background: row.background,
+    });
   });
 });

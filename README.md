@@ -654,7 +654,9 @@ the group goes into it, as with a paste.
 Studio asks the same as before an import: it names widgets and fonts you do not have, lists web
 addresses, and lets you choose colors and your own entities. If there is nothing to ask, the group
 is inserted at once. A group made for a larger display is made smaller so that it fits, and Studio
-says so. It is never made larger.
+says so. It is never made larger. A place or size that comes from an expression stays as it is, and
+a text or an icon cannot get smaller than its smallest size. Studio names these elements, so that you
+can check them.
 
 The file of a group cannot be imported as a dashboard, and a dashboard file cannot be inserted as a
 group. Studio says where the file belongs. A dashboard can have at most 256 elements, so a group

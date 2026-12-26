@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
 
@@ -24,7 +24,7 @@ from custom_components.opendisplay_studio.dashboard_import import (
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.display_change import Installation
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
-from custom_components.opendisplay_studio.group_scale import scaled_item
+from custom_components.opendisplay_studio.group_scale import GroupScale
 from custom_components.opendisplay_studio.items import MAX_DEPTH, MAX_ITEMS, every_item
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
     from homeassistant.core import HomeAssistant
+    from PIL import Image
 
     type Client = Any
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
@@ -50,6 +51,7 @@ STORED_FILE = FIXTURES / "group_files" / "version-1.json"
 HERE = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
 LARGE = {"width": 800, "height": 480, "palette": "bwr", "padding": 0}
 SMALL = {**LARGE, "width": 296, "height": 128}
+WHITE = (255, 255, 255)
 PHOTO = "https://photos.example/garden.png"
 
 
@@ -139,13 +141,13 @@ class TestRefusals:
         ("change", "code"),
         [
             ({"format": "other"}, "not_a_group_file"),
-            ({"version": "1"}, "not_a_group_file"),
-            ({"version": True}, "not_a_group_file"),
-            ({"version": 0}, "not_a_group_file"),
+            ({"version": "1"}, "incomplete_file"),
+            ({"version": True}, "incomplete_file"),
+            ({"version": 0}, "incomplete_file"),
             ({"version": 2}, "file_too_new"),
-            ({"group": None}, "not_a_group_file"),
-            ({"group": text()}, "not_a_group_file"),
-            ({"display": None}, "not_a_group_file"),
+            ({"group": None}, "incomplete_file"),
+            ({"group": text()}, "incomplete_file"),
+            ({"display": None}, "incomplete_file"),
             ({"display": {}}, "invalid_group"),
             ({"display": {**LARGE, "width": 99_999}}, "invalid_group"),
             ({"display": {**LARGE, "palette": []}}, "invalid_group"),
@@ -168,6 +170,18 @@ class TestRefusals:
         file = {**exported(container(children=[text()])), **change}
 
         assert refusal(file).code == code
+
+    @pytest.mark.parametrize("part", ["version", "group", "display"])
+    def test_a_missing_part_is_named(self, part: str) -> None:
+        file = exported(container())
+        del file[part]
+
+        error = refusal(file)
+
+        assert (error.code, str(error)) == (
+            "incomplete_file",
+            f"The file has no {part}",
+        )
 
     @pytest.mark.parametrize("raw", ["text", None, [], 5])
     def test_what_is_no_object_is_refused(self, raw: object) -> None:
@@ -234,7 +248,7 @@ class TestReview:
         of_dashboard = prepare_import(whole, "advanced", black, Choices(), HERE)
 
         assert of_group.pop("group") == of_dashboard.pop("content")["items"][0]
-        assert of_group == of_dashboard
+        assert of_group == {**of_dashboard, "templated": [], "minimum": []}
         assert of_group["report"]["missingWidgets"] == ["not-installed"]
         assert of_group["report"]["missingFonts"] == ["gone.ttf"]
         assert of_group["report"]["webAddresses"] != []
@@ -334,13 +348,134 @@ class TestAnotherDisplay:
     ) -> None:
         before = deepcopy(case["group"])
 
-        scaled = scaled_item(
-            case["group"], case["factor"], case["display"], DEFAULT_PRIMITIVES
-        )
+        scale = GroupScale(case["factor"], case["display"], DEFAULT_PRIMITIVES)
+        scaled = scale.of(case["group"])
 
         assert case["group"] == before
         for item in every_item([scaled]):
             assert geometry(item).items() >= case["scaled"][item["id"]].items()
+
+
+@pytest.mark.usefixtures("studio")
+class TestScaledPictures:
+    """A group on a display half as large as its own."""
+
+    HALF: ClassVar = {**LARGE, "width": 400, "height": 240}
+
+    async def test_a_container_that_arranges_its_elements_shows_as_many(
+        self, draw: Studio
+    ) -> None:
+        readings = [text(f"t{index}", value="Hi", size=60) for index in range(5)]
+        rules = {"display": "flex", "direction": "column", "gap": 12, "padding": 24}
+        look = {"fill": "white", "outline": "black", "width": 8, "radius": 20}
+        group = container(
+            "g",
+            [container("in", readings, **BOX, layoutRules=rules, background=look)],
+            **BOX,
+        )
+
+        result = prepared(exported(group), self.HALF)
+
+        [inner] = result["group"]["children"]
+        assert inner["layoutRules"] == {**rules, "gap": 6, "padding": 12}
+        assert inner["background"] == {**look, "width": 4, "radius": 10}
+        large = await draw.picture([group], **LARGE)
+        small = await draw.picture([result["group"]], **self.HALF)
+        assert len(text_rows(large)) == 5
+        assert len(text_rows(small)) == 5
+        assert result["minimum"] == []
+
+    async def test_a_template_keeps_its_place_and_is_named(self, draw: Studio) -> None:
+        templated = {**box("far", 10), "expressions": {"x_end": "{{ 700 }}"}}
+        plain = {**box("near", 200), "expressions": {"visible": "{{ true }}"}}
+        group = container("g", [templated, plain], **BOX)
+
+        result = prepared(exported(group), self.HALF)
+
+        assert result["templated"] == ["far"]
+        far = result["group"]["children"][0]
+        assert far["expressions"] == templated["expressions"]
+        # It runs over the right edge now, which is why it is named.
+        picture = await draw.picture([result["group"]], **self.HALF)
+        assert picture.getpixel((399, 10)) == (0, 0, 0)
+        assert picture.getpixel((399, 105)) == (255, 255, 255)
+
+
+BOX = {"x": 0, "y": 0, "width": 800, "height": 480}
+
+
+def box(item_id: str, y: int) -> Item:
+    corners = {"x_start": 0, "y_start": y, "x_end": 100, "y_end": y + 40}
+    primitive = {"type": "rectangle", **corners, "fill": "black"}
+    return {"id": item_id, "name": item_id, "kind": "primitive", "primitive": primitive}
+
+
+def text_rows(picture: Image.Image) -> list[int]:
+    """Return where each line of text begins, looking only at its first letters."""
+    width, height = picture.size
+    column = picture.crop((width // 20, height // 40, width // 6, height * 39 // 40))
+    has_ink = [
+        any(column.getpixel((x, y)) != WHITE for x in range(column.width))
+        for y in range(column.height)
+    ]
+    return [y for y in range(1, len(has_ink)) if has_ink[y] and not has_ink[y - 1]]
+
+
+class TestScale:
+    """What only a group from a file does: it is another scale, not another room."""
+
+    def scaled(self, item: Item, factor: float = 0.5) -> tuple[Item, GroupScale]:
+        scale = GroupScale(factor, SMALL, DEFAULT_PRIMITIVES)
+        [made] = validate_dashboard(dashboard([item]), DEFAULT_REGISTRY)["items"]
+        return scale.of(made), scale
+
+    def test_the_rules_in_pixels_are_scaled_within_their_limits(self) -> None:
+        rules = {
+            "display": "grid",
+            "columns": 2,
+            "gap": 1,
+            "row_gap": 9,
+            "padding": [10, 0, 7, 3],
+        }
+        asked = {"w": 101, "h": "50%", "min_w": 0, "max_h": 30, "aspect_ratio": 2}
+        child = {**card(), "layoutRules": asked}
+
+        group = container("g", [child], layoutRules=rules)
+
+        scaled, _ = self.scaled(group)
+        [as_it_was] = self.scaled(group, 1)[0]["children"]
+
+        assert scaled["layoutRules"] == {
+            **rules,
+            "gap": 1,
+            "row_gap": 5,
+            "padding": [5, 0, 4, 2],
+        }
+        [inklet] = scaled["children"]
+        assert inklet["layoutRules"] == {**asked, "w": 51, "max_h": 15}
+        assert inklet["widget"] == as_it_was["widget"]
+
+    def test_the_background_that_a_group_had_is_scaled_too(self) -> None:
+        look = {"fill": None, "outline": "black", "width": 1, "radius": 0}
+        group = container("g", [text()], grouped=True, savedBackground=look)
+
+        scaled, _ = self.scaled(group)
+
+        assert scaled["savedBackground"] == look
+
+    def test_what_cannot_get_small_enough_is_named(self) -> None:
+        small, large = text("small", size=10), text("large", size=12)
+        code = {"type": "qrcode", "data": "Hi", "x": 0, "y": 0, "boxsize": 1}
+        items = [
+            {**small, "name": "Small"},
+            {**large, "name": "Large"},
+            {"id": "qr", "name": "Code", "kind": "primitive", "primitive": code},
+        ]
+
+        scaled, scale = self.scaled(container("g", items))
+
+        assert scale.minimum == ["Small", "Code"]
+        assert scaled["children"][0]["primitive"]["size"] == 6
 
 
 def geometry(item: Item) -> Item:

@@ -317,6 +317,11 @@ test.describe("insert", () => {
       storedDashboardFile("version-2-advanced"),
       "This file holds a whole dashboard, not a group.",
     ],
+    [
+      "a file without its group",
+      JSON.stringify({ format: "opendisplay-studio-group", version: 1 }),
+      "The file has no group",
+    ],
     ["another file", '{"hello": "world"}', "This is not the file of a group"],
     [
       "a file of a newer version",
@@ -347,6 +352,87 @@ test.describe("insert", () => {
       await expectNothingChanged(page);
     });
   }
+});
+
+test("the review names the elements that did not get smaller", async ({
+  page,
+}) => {
+  const templated = {
+    ...text("bar", "Bar"),
+    expressions: { x: "{{ 200 }}" },
+  } as StudioItem;
+  const tiny = text("tiny", "Tiny");
+  if (tiny.kind === "primitive") Object.assign(tiny.primitive, { size: 10 });
+  const children = [templated, tiny, text("plain", "Plain")];
+  await go(page, "Small");
+  await insert(page, fileOf({ ...block, children }));
+
+  const note = (title: string) =>
+    dialog(page).locator("ods-note").filter({ hasText: title });
+  await expect(
+    note("Driven by an expression").getByRole("listitem")
+  ).toHaveText(["Bar"]);
+  await expect(note("At their smallest size").getByRole("listitem")).toHaveText(
+    ["Tiny"]
+  );
+  await confirm(page).click();
+  await expect.poll(async () => (await items(page)).length).toBe(1);
+  const [group] = await items(page);
+  expect(JSON.stringify(group)).toContain("{{ 200 }}");
+});
+
+test("a second debug grid is refused, from a file and from the clipboard", async ({
+  page,
+}) => {
+  const grid = {
+    ...text("grid", "Lines"),
+    primitive: { type: "debug_grid" },
+  } as StudioItem;
+  const file = fileOf({ ...block, children: [grid] });
+  const message = page.getByText("A dashboard can have only one debug grid");
+  await go(page, "Target");
+  await insert(page, file);
+  await expect.poll(async () => (await items(page)).length).toBe(2);
+  await expect(message).toHaveCount(0);
+
+  await insert(page, file);
+  await expect(message).toBeVisible();
+  expect(await items(page)).toHaveLength(2);
+
+  const [, group] = await items(page);
+  await row(page, group.id).click();
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  await expect(message).toBeVisible();
+  expect(await items(page)).toHaveLength(2);
+});
+
+test("an import that is still prepared is not lost without a word", async ({
+  page,
+}) => {
+  await go(page, "Target");
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await importFile(page, storedDashboardFile("version-2-advanced"));
+  await insert(page, await weather());
+  await expect(dialog(page)).toContainText("Insert a group");
+  await finishCommands(page);
+  await expect(dialog(page)).toContainText("Insert a group");
+  await dialog(page).getByRole("button", { name: "Cancel" }).first().click();
+  await expect(
+    page.getByText("The dashboard was not imported, because you went on")
+  ).toBeVisible();
+});
+
+test("an import goes on after a group was inserted meanwhile", async ({
+  page,
+}) => {
+  await go(page, "Target");
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await importFile(page, storedDashboardFile("version-2-advanced"));
+  await insert(page, fileOf(block));
+  await expect(rows(page)).not.toHaveCount(1);
+  await finishCommands(page);
+  await expect(dialog(page)).toContainText("Import a dashboard");
 });
 
 test.describe("the file of a group where a dashboard file belongs", () => {

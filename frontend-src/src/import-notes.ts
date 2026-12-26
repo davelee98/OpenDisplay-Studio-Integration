@@ -1,7 +1,7 @@
 /** What the user has to know before a file is imported, in words. */
 
 import { strings } from "./strings";
-import type { FileReview, ImportReport, Note } from "./types";
+import type { GroupPlan, ImportReport, Note } from "./types";
 
 /** The notes of a report, in the order the dialog shows them. */
 export const importNotes = (report: ImportReport): Note[] => {
@@ -21,10 +21,25 @@ export const importNotes = (report: ImportReport): Note[] => {
 export const hasSomethingToTell = (report: ImportReport): boolean =>
   importNotes(report).length > 0 || report.webAddresses.length > 0;
 
-type GroupReport = Pick<FileReview, "report" | "colorsToMap" | "adjusted">;
+type GroupReport = Pick<
+  GroupPlan,
+  "report" | "colorsToMap" | "adjusted" | "templated" | "minimum"
+>;
+
+type ScaleReview = Pick<GroupPlan, "templated" | "minimum">;
+
+/** The notes about elements that did not get smaller with the rest of a group. */
+export const scaleNotes = (review: ScaleReview): Note[] => {
+  const text = strings.groupFile;
+  return [
+    { ...text.templated, names: review.templated },
+    { ...text.minimum, names: review.minimum },
+  ].filter(({ names }) => names.length > 0);
+};
 
 /** Whether there is something to know or to choose about a group, besides its entities. */
 export const hasGroupReport = (review: GroupReport): boolean =>
   hasSomethingToTell(review.report) ||
+  scaleNotes(review).length > 0 ||
   review.colorsToMap.length > 0 ||
   review.adjusted;

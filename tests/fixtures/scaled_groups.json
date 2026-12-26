@@ -2,7 +2,10 @@
   {
     "case": "a group with an Inklet, a text and a line, at half its size",
     "factor": 0.5,
-    "display": { "width": 296, "height": 128 },
+    "display": {
+      "width": 296,
+      "height": 128
+    },
     "group": {
       "id": "g",
       "name": "g",
@@ -28,8 +31,15 @@
             "sources": {},
             "options": {}
           },
-          "frame": { "x": 11, "y": -7, "width": 201, "height": 99 },
-          "layout": { "padding": 5 }
+          "frame": {
+            "x": 11,
+            "y": -7,
+            "width": 201,
+            "height": 99
+          },
+          "layout": {
+            "padding": 5
+          }
         },
         {
           "id": "t",
@@ -37,7 +47,13 @@
           "kind": "primitive",
           "locked": false,
           "hidden": false,
-          "primitive": { "type": "text", "value": "Hi", "x": 13, "y": 21, "size": 9 }
+          "primitive": {
+            "type": "text",
+            "value": "Hi",
+            "x": 13,
+            "y": 21,
+            "size": 9
+          }
         },
         {
           "id": "l",
@@ -79,17 +95,51 @@
           "hidden": false,
           "primitive": {
             "type": "polygon",
-            "points": [[1, 1], [33, 1], [17, 25]],
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                33,
+                1
+              ],
+              [
+                17,
+                25
+              ]
+            ],
             "fill": "black"
           }
         }
       ]
     },
     "scaled": {
-      "g": { "x": 50, "y": 21, "width": 151, "height": 101 },
-      "w": { "x": 6, "y": -3, "width": 101, "height": 50, "padding": 3 },
-      "t": { "x": 7, "y": 11, "size": 6 },
-      "l": { "x_start": 2, "y_start": 2, "x_end": 3, "y_end": 2, "width": 1 },
+      "g": {
+        "x": 50,
+        "y": 21,
+        "width": 151,
+        "height": 101
+      },
+      "w": {
+        "x": 6,
+        "y": -3,
+        "width": 101,
+        "height": 50,
+        "padding": 3
+      },
+      "t": {
+        "x": 7,
+        "y": 11,
+        "size": 6
+      },
+      "l": {
+        "x_start": 2,
+        "y_start": 2,
+        "x_end": 3,
+        "y_end": 2,
+        "width": 1
+      },
       "r": {
         "x_start": 15,
         "y_start": 15,
@@ -98,40 +148,22 @@
         "width": 0,
         "radius": 4
       },
-      "p": { "points": [[1, 1], [17, 1], [9, 13]] }
-    }
-  },
-  {
-    "case": "a container that arranges its elements gets smaller, and they do not",
-    "factor": 0.25,
-    "display": { "width": 296, "height": 128 },
-    "group": {
-      "id": "g",
-      "name": "g",
-      "kind": "container",
-      "locked": false,
-      "hidden": false,
-      "x": 8,
-      "y": 8,
-      "width": 400,
-      "height": 200,
-      "grouped": false,
-      "background": null,
-      "layoutRules": { "display": "flex", "gap": 8 },
-      "children": [
-        {
-          "id": "t",
-          "name": "t",
-          "kind": "primitive",
-          "locked": false,
-          "hidden": false,
-          "primitive": { "type": "text", "value": "Hi", "x": 13, "y": 21, "size": 20 }
-        }
-      ]
-    },
-    "scaled": {
-      "g": { "x": 2, "y": 2, "width": 100, "height": 50 },
-      "t": { "x": 13, "y": 21, "size": 20 }
+      "p": {
+        "points": [
+          [
+            1,
+            1
+          ],
+          [
+            17,
+            1
+          ],
+          [
+            9,
+            13
+          ]
+        ]
+      }
     }
   }
 ]

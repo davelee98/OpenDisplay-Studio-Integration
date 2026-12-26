@@ -36,6 +36,7 @@ import type {
   ImportReport,
   PaletteId,
   PrimitiveDefinition,
+  PrimitiveItem,
   StudioItem,
   WebAddress,
   WidgetOptions,
@@ -251,8 +252,17 @@ const readFile = (
   if (file?.format === GROUP_FORMAT) {
     throw refusal("file_is_group", "The file holds a group");
   }
-  if (file?.format !== FILE_FORMAT || !file.dashboard) {
+  if (file?.format !== FILE_FORMAT) {
     throw refusal("not_a_dashboard_file", "This is not a dashboard file");
+  }
+  if (!file.dashboard?.items) {
+    throw refusal("incomplete_file", "The file has no elements");
+  }
+  if (!file.dashboard.display) {
+    throw refusal("incomplete_file", "The file has no display");
+  }
+  if (file.version !== 1 && !file.dashboard.mode) {
+    throw refusal("incomplete_file", "The file has no mode");
   }
   if (file.version !== 1) {
     const { dashboard, slots = [] } = file;
@@ -388,9 +398,13 @@ const readGroup = (
     throw refusal("file_is_dashboard", "The file holds a dashboard");
   }
   const { format, version = 0, display, group, slots = [] } = file ?? {};
-  if (format !== GROUP_FORMAT || group?.kind !== "container" || !display) {
+  if (format !== GROUP_FORMAT) {
     throw refusal("not_a_group_file", "This is not the file of a group");
   }
+  if (group?.kind !== "container") {
+    throw refusal("incomplete_file", "The file has no group");
+  }
+  if (!display) throw refusal("incomplete_file", "The file has no display");
   if (version > 1) throw refusal("file_too_new", "The file is too new");
   if (allItems([group]).length > MAX_ITEMS) {
     throw refusal("too_many_elements", "The group has too many elements");
@@ -399,6 +413,28 @@ const readGroup = (
     throw refusal("nested_too_deep", "The group is nested too deeply");
   }
   return { group: structuredClone(group), madeFor: display, slots };
+};
+
+const SMALLEST_TEXT = 6;
+
+/** The elements that the backend names, as far as the harness needs them. */
+const unscaledNames = (
+  group: ContainerItem,
+  factor: number
+): Pick<GroupPlan, "templated" | "minimum"> => {
+  const primitives = allItems([group]).filter(
+    (item) => item.kind === "primitive"
+  );
+  const isTemplated = ({ expressions = {} }: StudioItem): boolean =>
+    Object.keys(expressions).some((key) =>
+      /^([xy]|[xy]_(start|end)|size)$/.test(key)
+    );
+  const isTooLarge = ({ primitive }: PrimitiveItem): boolean =>
+    primitive.type === "text" && primitive.size * factor < SMALLEST_TEXT;
+  return {
+    templated: primitives.filter(isTemplated).map(({ name }) => name),
+    minimum: primitives.filter(isTooLarge).map(({ name }) => name),
+  };
 };
 
 /** A group on a display that is smaller than its own; it is never made larger. */
@@ -446,6 +482,9 @@ export const preparedGroup = (
     colorsToMap: colorsToMap([group], display.palette, colorMap),
     sourcePalette: madeFor.palette,
     adjusted: JSON.stringify(placed) !== JSON.stringify(group),
+    ...(placed.width < group.width
+      ? unscaledNames(group, placed.width / group.width)
+      : { templated: [], minimum: [] }),
     report: reportOn([prepared], false, installed),
     entities: imported.entities,
   };

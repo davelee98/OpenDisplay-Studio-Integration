@@ -811,6 +811,10 @@ export interface ImportPlan extends FileReview {
 export interface GroupPlan extends FileReview {
   /** A group or a container with its place on the display. */
   group: ContainerItem;
+  /** The names of the elements with a place or size from an expression, which stays. */
+  templated: string[];
+  /** The names of the elements that cannot get as small as the rest of the group. */
+  minimum: string[];
 }
 
 /** Something the user has to know before going on. */

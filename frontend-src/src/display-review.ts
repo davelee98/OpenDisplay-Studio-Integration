@@ -8,7 +8,13 @@ import { PALETTE_SWATCHES } from "./palettes";
 import { pivotOf, rotationOf, type Position } from "./rotation";
 import { strings } from "./strings";
 import * as api from "./studio-api";
-import { absoluteBox, isAutomatic, isContainer, type Offset } from "./tree";
+import {
+  absoluteBox,
+  isAutomatic,
+  isContainer,
+  isDebugGrid,
+  type Offset,
+} from "./tree";
 import type {
   ComposePreviewResponse,
   ContainerItem,
@@ -106,10 +112,6 @@ const drawnBox = (
   return turnedBox(box, pivotOf(box, pivot && { pivot, box }), degrees);
 };
 
-/** The debug grid is drawn anew over the whole of any display. */
-const coversDisplay = (item: StudioItem): boolean =>
-  item.kind === "primitive" && item.primitive.type === "debug_grid";
-
 /** Whether an automatic container places its children anew, so where they were says nothing. */
 const isArrangedAnew = (
   item: ContainerItem,
@@ -177,7 +179,7 @@ export const leftOutside = (
     isAnew: boolean
   ): string[] =>
     items.flatMap((item, index) => {
-      if (coversDisplay(item)) return [];
+      if (isDebugGrid(item)) return [];
       const next = after[index];
       const shown = drawnBox(item, drawn);
       const box =

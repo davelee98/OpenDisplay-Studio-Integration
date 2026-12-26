@@ -107,6 +107,9 @@ export const strings = {
     exportFailed: "Could not export the dashboard",
     importFailed: "Could not read the file",
     notADashboardFile: "This is not a dashboard file",
+    importStopped:
+      "The dashboard was not imported, because you went on with something else. " +
+      "You can choose the file again.",
     fileTooNew:
       "The file was made by a newer version of Studio. Update Studio, then try again.",
     fileTooLarge: (size: string): string =>
@@ -1076,6 +1079,14 @@ export const strings = {
     confirm: "Insert",
     adjusted:
       "The group was made for a larger display. It was made smaller or moved so that it fits this one.",
+    templated: {
+      title: "Driven by an expression",
+      help: "The place or size of these elements is driven by an expression and was not made smaller. Check them after you insert the group.",
+    },
+    minimum: {
+      title: "At their smallest size",
+      help: "These elements cannot get as small as the rest of the group. Parts of the group may be cut off.",
+    },
     stopped:
       "The group was not inserted, because you went on with something else. " +
       "You can choose the file again.",
@@ -1280,6 +1291,8 @@ export const strings = {
       `Its ${label} is not a single expression.`,
     groupFirst: "Group it first.",
     groupOutside: "Add it outside of the container and group it there first.",
+    secondGrid:
+      "A dashboard can have only one debug grid, and there would be two. Remove one of them first.",
     lockedContainer: (name: string): string =>
       `${name} is locked. Unlock it to put something into it.`,
     tooDeep: (name: string, levels: number): string =>

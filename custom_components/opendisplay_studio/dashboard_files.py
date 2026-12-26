@@ -51,6 +51,8 @@ VERSION_1_KEYS: Final = ("name", "display", "items")
 INSTALLATION_DISPLAY_KEYS: Final = frozenset({"deviceId"})
 # What the size and the colors of a group depend on.
 GROUP_DISPLAY_KEYS: Final = ("width", "height", "padding", "palette")
+# The code for a file of the right format that lacks a part, which the message names.
+INCOMPLETE_FILE: Final = "incomplete_file"
 
 
 class DashboardFileError(ValueError):
@@ -133,18 +135,18 @@ def read_file(raw: object) -> DashboardFile:
         raise DashboardFileError(
             "not_a_dashboard_file", "This is not an OpenDisplay Studio dashboard file"
         )
-    version = _version(raw, FILE_VERSION, "not_a_dashboard_file")
+    version = _version(raw, FILE_VERSION)
     dashboard = raw.get("dashboard")
     if not isinstance(dashboard, dict) or not isinstance(dashboard.get("items"), list):
-        raise DashboardFileError("not_a_dashboard_file", "The file has no elements")
+        raise DashboardFileError(INCOMPLETE_FILE, "The file has no elements")
     if not isinstance(dashboard.get("display"), dict):
-        raise DashboardFileError("not_a_dashboard_file", "The file has no display")
+        raise DashboardFileError(INCOMPLETE_FILE, "The file has no display")
     check_nesting(dashboard)
     if version == 1:
         design = _design(dashboard, VERSION_1_KEYS)
         return DashboardFile(version, {**design, "mode": "advanced"})
     if "mode" not in dashboard:
-        raise DashboardFileError("not_a_dashboard_file", "The file has no mode")
+        raise DashboardFileError(INCOMPLETE_FILE, "The file has no mode")
     slots = raw.get("slots", [])
     return DashboardFile(version, _design(dashboard, DESIGN_KEYS), slots)
 
@@ -165,12 +167,12 @@ def read_group_file(raw: object) -> DashboardFile:
         raise DashboardFileError(
             "not_a_group_file", "This is not an OpenDisplay Studio group file"
         )
-    version = _version(raw, GROUP_VERSION, "not_a_group_file")
+    version = _version(raw, GROUP_VERSION)
     group, display = raw.get("group"), raw.get("display")
     if not isinstance(group, dict) or group.get("kind") != CONTAINER_KIND:
-        raise DashboardFileError("not_a_group_file", "The file has no group")
+        raise DashboardFileError(INCOMPLETE_FILE, "The file has no group")
     if not isinstance(display, dict):
-        raise DashboardFileError("not_a_group_file", "The file has no display")
+        raise DashboardFileError(INCOMPLETE_FILE, "The file has no display")
     check_nesting(raw, "a group")
     if count_items([group]) > MAX_ITEMS:
         raise DashboardFileError(
@@ -189,11 +191,11 @@ def read_group_file(raw: object) -> DashboardFile:
     return DashboardFile(version, design, raw.get("slots", []))
 
 
-def _version(raw: dict[str, Any], newest: int, code: str) -> int:
+def _version(raw: dict[str, Any], newest: int) -> int:
     """Return the version of a file, or refuse one that nobody here can read."""
     version = raw.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < 1:
-        raise DashboardFileError(code, "The file has no version")
+        raise DashboardFileError(INCOMPLETE_FILE, "The file has no version")
     if version > newest:
         raise DashboardFileError(
             "file_too_new",

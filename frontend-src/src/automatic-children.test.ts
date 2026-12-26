@@ -255,6 +255,23 @@ describe("what a container refuses", () => {
     expect(refusal(containerItem("two", [containerItem("in")]))).toBe("depth");
   });
 
+  it("does not add a second debug grid, anywhere", () => {
+    const grid = primitiveItem("debug_grid", "grid");
+    const other = containerItem("other", [{ ...grid, id: "copy" }]);
+    const has = dashboardWith([containerItem("box", [grid])]);
+    const refusal = (item: StudioItem, dashboard = has, isMove = false) =>
+      insertionRefusal(dashboard, [item], undefined, primitiveDefinitions, {
+        isMove,
+      });
+
+    expect(refusal(other)).toEqual({ reason: "second-grid" });
+    // A copied one still has the id of the original.
+    expect(refusal(grid)).toEqual({ reason: "second-grid" });
+    expect(refusal(grid, has, true)).toBeUndefined();
+    expect(refusal(grid, dashboardWith([]))).toBeUndefined();
+    expect(refusalText({ reason: "second-grid" })).toMatch(/only one debug/);
+  });
+
   it("does not put a container into itself", () => {
     const dashboard = dashboardWith([layout("outer", [layout("inner", [])])]);
     const before = structuredClone(dashboard);

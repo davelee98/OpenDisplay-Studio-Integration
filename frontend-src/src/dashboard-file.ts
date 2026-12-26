@@ -210,6 +210,7 @@ export const readDashboardFile = async (file: ChosenFile): Promise<unknown> => {
 export const importFailure = (error: unknown): string => {
   const group = strings.groupFile;
   switch (codeFrom(error)) {
+    // What a file of the right format lacks is told in the words of the backend, below.
     case "not_a_dashboard_file":
       return strings.app.notADashboardFile;
     case "file_too_new":

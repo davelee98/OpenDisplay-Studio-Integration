@@ -14,6 +14,7 @@ import {
   hasGroupReport,
   hasSomethingToTell,
   importNotes,
+  scaleNotes,
 } from "./import-notes";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
@@ -22,6 +23,7 @@ import type {
   Dashboard,
   DashboardMode,
   EntityQuestions,
+  GroupPlan,
   HomeAssistant,
   ImportReport,
 } from "./types";
@@ -35,13 +37,12 @@ type Step = "report" | "entities";
 
 /**
  * The dialog that confirms an import: of a new dashboard, or of a dashboard or a group into the
- * open one. It says what
- * is replaced and what the user has to know first. When the file uses colors the dashboard's
- * palette does not have, it lists each of them with a picker for the color of the palette it
- * becomes. Each web address the file would load can be left out. After that comes a second step
- * with the entities of the file, when it has any. A starter has only that step. The dialog
- * changes nothing in the file: it reports the choices with `import-confirm`, and the backend
- * applies them.
+ * open one. It says what is replaced and what the user has to know first. When the file uses
+ * colors the dashboard's palette does not have, it lists each of them with a picker for the color
+ * of the palette it becomes. Each web address the file would load can be left out. After that
+ * comes a second step with the entities of the file, when it has any. A starter has only that
+ * step. The dialog changes nothing in the file: it reports the choices with `import-confirm`, and
+ * the backend applies them.
  */
 @customElement("ods-import-dialog")
 export class OdsImportDialog extends LitElement {
@@ -87,8 +88,8 @@ export class OdsImportDialog extends LitElement {
   @property({ type: Boolean }) public reviewsYaml = false;
   /** It asks for the sources of a new dashboard that begins with a starter. */
   @property({ type: Boolean }) public forStarter = false;
-  /** It asks about a group that is added to the open dashboard. */
-  @property({ type: Boolean }) public forGroup = false;
+  /** The group that it asks about, when one is added to the open dashboard. */
+  @property({ attribute: false }) public group?: GroupPlan;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   @property({ type: Boolean }) public adjusted = false;
   /** The display of the open dashboard; a new one brings its own and maps no colors. */
@@ -127,10 +128,7 @@ export class OdsImportDialog extends LitElement {
 
   /** Whether the first step has something in it; one that replaces a dashboard always asks. */
   private get hasReport(): boolean {
-    if (this.forGroup && this.report) {
-      const { report, colors: colorsToMap, adjusted } = this;
-      return hasGroupReport({ report, colorsToMap, adjusted });
-    }
+    if (this.group) return hasGroupReport(this.group);
     return (
       this.display !== undefined ||
       (this.report !== undefined && hasSomethingToTell(this.report))
@@ -234,7 +232,11 @@ export class OdsImportDialog extends LitElement {
 
   private renderNotes(): TemplateResult[] {
     if (!this.report) return [];
-    return importNotes(this.report).map(
+    const notes = [
+      ...importNotes(this.report),
+      ...(this.group ? scaleNotes(this.group) : []),
+    ];
+    return notes.map(
       (note) => html`
         <ods-note .note=${note}></ods-note>
       `
@@ -255,9 +257,7 @@ export class OdsImportDialog extends LitElement {
 
   private renderAdjusted(): TemplateResult | typeof nothing {
     if (!this.adjusted) return nothing;
-    const { adjusted } = this.forGroup
-      ? strings.groupFile
-      : strings.importDialog;
+    const { adjusted } = this.group ? strings.groupFile : strings.importDialog;
     return html`
       <ha-alert alert-type="info">${adjusted}</ha-alert>
     `;
@@ -333,7 +333,7 @@ export class OdsImportDialog extends LitElement {
   private get confirmLabel(): string {
     if (this.reviewsYaml) return strings.common.apply;
     if (this.forStarter) return strings.newDashboard.create;
-    if (this.forGroup) return strings.groupFile.confirm;
+    if (this.group) return strings.groupFile.confirm;
     return strings.importDialog.confirm;
   }
 
@@ -341,7 +341,7 @@ export class OdsImportDialog extends LitElement {
   private get eyebrow(): string {
     if (this.reviewsYaml) return strings.yaml.title;
     if (this.forStarter) return strings.newDashboard.title;
-    if (this.forGroup) return strings.groupFile.eyebrow;
+    if (this.group) return strings.groupFile.eyebrow;
     return strings.importDialog.eyebrow;
   }
 
@@ -350,7 +350,7 @@ export class OdsImportDialog extends LitElement {
     if (this.reviewsYaml) return strings.yaml.reviewTitle;
     if (this.forStarter) return strings.starters.chooseSources;
     if (this.step === "report") {
-      return this.forGroup ? strings.groupFile.heading : heading;
+      return this.group ? strings.groupFile.heading : heading;
     }
     return this.offersEntities ? entities.heading : entities.nothingToChoose;
   }

@@ -111,6 +111,9 @@ export const polish: StringsOverride = {
     exportFailed: "Nie udało się wyeksportować dashboardu",
     importFailed: "Nie udało się odczytać pliku",
     notADashboardFile: "To nie jest plik dashboardu",
+    importStopped:
+      "Dashboard nie został zaimportowany, ponieważ w międzyczasie zajęto się czymś innym. " +
+      "Możesz wybrać plik ponownie.",
     fileTooNew:
       "Plik pochodzi z nowszej wersji Studio. Zaktualizuj Studio i spróbuj ponownie.",
     fileTooLarge: (size: string): string =>
@@ -1035,6 +1038,14 @@ export const polish: StringsOverride = {
     confirm: "Wstaw",
     adjusted:
       "Grupa powstała dla większego wyświetlacza. Została zmniejszona lub przesunięta, aby zmieścić się na tym.",
+    templated: {
+      title: "Ustawiane przez wyrażenie",
+      help: "Położenie lub rozmiar tych elementów ustala wyrażenie, więc nie zostały zmniejszone. Sprawdź je po wstawieniu grupy.",
+    },
+    minimum: {
+      title: "Mniejsze już nie będą",
+      help: "Te elementy nie mogą być tak małe jak reszta grupy. Część grupy może być ucięta.",
+    },
     stopped:
       "Grupa nie została wstawiona, ponieważ w międzyczasie zajęto się czymś innym. " +
       "Możesz wybrać plik ponownie.",
@@ -1241,6 +1252,8 @@ export const polish: StringsOverride = {
       `Wartość pola ${label} nie jest pojedynczym wyrażeniem.`,
     groupFirst: "Najpierw go zgrupuj.",
     groupOutside: "Dodaj go poza kontenerem i tam najpierw go zgrupuj.",
+    secondGrid:
+      "Dashboard może mieć tylko jeden element „Debug grid”, a byłyby dwa. Najpierw usuń jeden z nich.",
     lockedContainer: (name: string): string =>
       `Kontener ${name} jest zablokowany. Odblokuj go, żeby coś do niego dodać.`,
     tooDeep: (name: string, levels: number): string =>

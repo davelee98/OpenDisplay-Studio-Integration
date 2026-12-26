@@ -116,6 +116,7 @@ describe("importFailure for the file of a group", () => {
     ["not_a_group_file", groupFile.notAGroupFile],
     ["too_many_elements", groupFile.tooManyElements(256)],
     ["nested_too_deep", groupFile.tooDeep(8)],
+    ["incomplete_file", "from the backend"],
     ["invalid_group", groupFile.invalid("from the backend")],
   ])("explains %s", (code, text) => {
     expect(failure(code)).toBe(text);

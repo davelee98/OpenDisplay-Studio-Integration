@@ -948,7 +948,9 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
     review of an import. The format is `opendisplay-studio-group`, version 1: one container,
     the size, padding and palette of its display, and named source slots. "Export as file"
     writes JSON without asking for a format; "Insert from file…" reads JSON and YAML. A group
-    for a larger display is scaled down as a whole, and one is never made larger.
+    for a larger display is scaled down as a whole, also inside a container that arranges its
+    elements, and one is never made larger. Templates stay as they are. The review names the
+    elements that did not get as small as the rest.
   - [ ] **9.13g** Save a group as a template and drop it from the Library.
   - [ ] **9.13h** *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480
     from catalog Inklets, groups and one background, with no Inklet created just for it.

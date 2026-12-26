@@ -820,7 +820,11 @@ check it, and that part stays, even when another part is replaced. That is so fo
 height, padding and palette of its display, and named source slots. `export_group` writes it and
 `prepare_group` reads it, with the same review as an import. The size of the file, 256 elements and 8
 levels are checked before the review. If a side of the open display is smaller than that of the
-file, the group is scaled down as a whole (`group_scale.py`) and moved into the working area. The
+file, the group is scaled down as a whole (`group_scale.py`) and moved into the working area. That
+also scales the elements, the gap, the padding and the sizes in pixels inside a container that
+arranges its elements, and the outline of a background. Dragging the handles of a group does not,
+because there the user changes the room and not the scale. Templates stay as they are, and the review
+names the elements whose place or size comes from one, and those that reached their smallest size. The
 editor inserts it through the clipboard, in one undo step, and not while a drag, a menu or a dialog
 is open. Neither entry exists in Basic.
 

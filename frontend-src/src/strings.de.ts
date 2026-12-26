@@ -95,6 +95,9 @@ export const german: StringsOverride = {
     exportFailed: "Das Dashboard konnte nicht exportiert werden",
     importFailed: "Die Datei konnte nicht gelesen werden",
     notADashboardFile: "Das ist keine Dashboard-Datei",
+    importStopped:
+      "Das Dashboard wurde nicht importiert, weil du mit etwas anderem weitergemacht hast. " +
+      "Du kannst die Datei noch einmal auswählen.",
     fileTooNew:
       "Die Datei stammt aus einer neueren Version von Studio. Aktualisiere Studio und versuche es dann noch einmal.",
     fileTooLarge: (size: string): string =>
@@ -1046,6 +1049,14 @@ export const german: StringsOverride = {
     confirm: "Einfügen",
     adjusted:
       "Die Gruppe wurde für ein größeres Display erstellt. Sie wurde verkleinert oder verschoben, damit sie auf dieses passt.",
+    templated: {
+      title: "Von einem Ausdruck gesteuert",
+      help: "Position oder Größe dieser Elemente wird von einem Ausdruck gesteuert und wurde nicht verkleinert. Prüfe sie, wenn du die Gruppe eingefügt hast.",
+    },
+    minimum: {
+      title: "Schon so klein wie möglich",
+      help: "Diese Elemente können nicht so klein werden wie der Rest der Gruppe. Teile der Gruppe können abgeschnitten sein.",
+    },
     stopped:
       "Die Gruppe wurde nicht eingefügt, weil du mit etwas anderem weitergemacht hast. " +
       "Du kannst die Datei noch einmal auswählen.",
@@ -1256,6 +1267,8 @@ export const german: StringsOverride = {
     groupFirst: "Gruppiere es zuerst.",
     groupOutside:
       "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",
+    secondGrid:
+      "Ein Dashboard kann „Debug grid“ nur einmal haben, und hier wäre es zweimal da. Entferne zuerst eines davon.",
     lockedContainer: (name: string): string =>
       `${name} ist gesperrt. Entsperre den Container, um etwas hineinzulegen.`,
     tooDeep: (name: string, levels: number): string =>

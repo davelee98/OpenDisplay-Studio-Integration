@@ -131,7 +131,9 @@ export const dropPlaceAt = (
   const parent = locate(items, item.id)?.parent;
   const refusal =
     container && container.id !== parent?.id
-      ? insertionRefusal(dashboard, [item], container.id, definitions)
+      ? insertionRefusal(dashboard, [item], container.id, definitions, {
+          isMove: true,
+        })
       : undefined;
   if (refusal) return { kind: "refused", refusal };
   if (container && isAutomatic(container)) {

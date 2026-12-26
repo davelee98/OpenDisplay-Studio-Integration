@@ -3,6 +3,7 @@ import {
   hasGroupReport,
   hasSomethingToTell,
   importNotes,
+  scaleNotes,
 } from "./import-notes";
 import { strings } from "./strings";
 
@@ -60,7 +61,13 @@ describe("hasSomethingToTell", () => {
 });
 
 describe("hasGroupReport", () => {
-  const plain = { report: NOTHING, colorsToMap: [], adjusted: false };
+  const plain = {
+    report: NOTHING,
+    colorsToMap: [],
+    adjusted: false,
+    templated: [],
+    minimum: [],
+  };
 
   it("is about the report, the colors and the size", () => {
     const missing = { ...NOTHING, missingFonts: ["Own.ttf"] };
@@ -70,5 +77,18 @@ describe("hasGroupReport", () => {
     expect(hasGroupReport({ ...plain, report: missing })).toBe(true);
     expect(hasGroupReport({ ...plain, colorsToMap: [color] })).toBe(true);
     expect(hasGroupReport({ ...plain, adjusted: true })).toBe(true);
+  });
+
+  it("is also about elements that did not get smaller, even alone", () => {
+    const text = strings.groupFile;
+    const review = { ...plain, templated: ["Bar"], minimum: ["Label"] };
+
+    expect(hasGroupReport({ ...plain, templated: ["Bar"] })).toBe(true);
+    expect(hasGroupReport({ ...plain, minimum: ["Label"] })).toBe(true);
+    expect(scaleNotes(plain)).toEqual([]);
+    expect(scaleNotes(review)).toEqual([
+      { ...text.templated, names: ["Bar"] },
+      { ...text.minimum, names: ["Label"] },
+    ]);
   });
 });

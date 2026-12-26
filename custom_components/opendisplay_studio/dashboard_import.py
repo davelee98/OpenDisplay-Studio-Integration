@@ -302,7 +302,8 @@ def prepare_group(
     Validate the file of a group and bring it onto the display of the open dashboard.
 
     Returns the `group` with the review of `prepare_import`. One that is too large for
-    the display is scaled down as a whole.
+    the display is scaled down as a whole. `templated` and `minimum` name the elements
+    that did not get smaller with it, or not as much.
     """
     try:
         file = read_group_file(raw_file)
@@ -314,11 +315,16 @@ def prepare_group(
         [group] = made["items"]
         area = checked_area(display)
         placed = group_on_display(group, made["display"], area, installation.primitives)
-        on_display = replace(file, design={**made, "items": [placed]})
+        on_display = replace(file, design={**made, "items": [placed.group]})
         design, review = _for_open(on_display, display, choices, installation)
     except DashboardValidationError as err:
         code = "invalid_group"
         raise DashboardFileError(code, str(err)) from err
     [group_here] = design["items"]
-    adjusted = placed != group or review["adjusted"]
-    return {"group": group_here, **review, "adjusted": adjusted}
+    return {
+        "group": group_here,
+        **review,
+        "adjusted": placed.group != group or review["adjusted"],
+        "templated": placed.templated,
+        "minimum": placed.minimum,
+    }
