@@ -155,6 +155,16 @@ export const focusOnce = (element: HTMLElement): void => {
   element.focus({ preventScroll: true });
 };
 
+/** Puts the focus on a panel. A host without a box of its own cannot have it. */
+export const focusPanelOf = (host: HTMLElement): void => {
+  const parts = [...(host.shadowRoot?.children ?? [])];
+  const shown = parts.find(
+    (part): part is HTMLElement =>
+      part instanceof HTMLElement && part.getClientRects().length > 0
+  );
+  focusOnce(shown ?? host);
+};
+
 /** The topmost element at a point of the window, also inside of web components. */
 export const elementAt = (x: number, y: number): Element | undefined => {
   let element = document.elementFromPoint(x, y);

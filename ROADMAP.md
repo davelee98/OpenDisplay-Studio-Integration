@@ -254,7 +254,8 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
 - [ ] **2.10 Viewport** (`viewport.ts`). Done: zoom 0.25× to 5×; the wheel pans, or zooms with the
   `Pan` toggle off; `Ctrl`/`⌘` + wheel zooms toward the cursor with exponential steps;
   middle-button panning, `Space` + drag, `Ctrl` + drag on the empty canvas; `+`/`−` by 1.2; `Fit` is
-  95 % of the available size minus 32 px and toggles back to 100 %. Open: touch.
+  95 % of the available size minus 32 px, or 10 % if that is less, and toggles back to 100 %.
+  Fitting alone can go below 0.25×. Open: touch.
   - One finger moves the view, also when it begins on an element that is not selected. On the
     selected element it moves that element. A tap selects.
   - Two fingers zoom around the point between them and move the view.

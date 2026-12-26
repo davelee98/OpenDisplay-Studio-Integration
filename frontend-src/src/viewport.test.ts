@@ -88,6 +88,17 @@ describe("zoomStep", () => {
     expect(zoomStep(DEFAULT_VIEWPORT, 1).zoom).toBeCloseTo(1.2);
     expect(zoomStep(DEFAULT_VIEWPORT, -1).zoom).toBeCloseTo(1 / 1.2);
   });
+
+  const fitted = { zoom: 0.12, panX: 0, panY: 0 };
+
+  it("goes on from a fit below the minimum, and not further out", () => {
+    expect(zoomStep(fitted, 1).zoom).toBeCloseTo(0.144);
+    expect(zoomStep(fitted, -1).zoom).toBe(0.12);
+  });
+
+  it("keeps the minimum for everything else", () => {
+    expect(zoomStep({ ...fitted, zoom: 0.26 }, -1).zoom).toBe(MIN_ZOOM);
+  });
 });
 
 describe("panBy", () => {
@@ -111,14 +122,26 @@ describe("fitViewport", () => {
     expect([fitted.panX, fitted.panY]).toEqual([0, 0]);
   });
 
-  it("never zooms in past the maximum or out past the minimum", () => {
+  it("never zooms in past the maximum", () => {
     expect(
       fitViewport({ width: 9000, height: 9000 }, { width: 64, height: 64 }).zoom
     ).toBe(MAX_ZOOM);
-    expect(
-      fitViewport({ width: 200, height: 200 }, { width: 4096, height: 4096 })
-        .zoom
-    ).toBe(MIN_ZOOM);
+  });
+
+  it("shows all of the display in a low stage, further out than one can zoom", () => {
+    const stage = { width: 360, height: 65 };
+    const { zoom } = fitViewport(stage, { width: 800, height: 480 });
+    expect(zoom).toBeLessThan(MIN_ZOOM);
+    expect(zoom * 480).toBeLessThan(65);
+    expect(zoom * 480).toBeGreaterThan(50);
+  });
+
+  it("stays a view without any room", () => {
+    const { zoom } = fitViewport(
+      { width: 360, height: 0 },
+      { width: 800, height: 480 }
+    );
+    expect(zoom).toBeGreaterThan(0);
   });
 });
 

@@ -9,6 +9,8 @@ export interface PanelTab {
   icon: string;
   /** The side at which the wide editor has the panel. */
   slot: "start" | "end";
+  /** Whether the canvas is in the step of Basic that the tab stands for. */
+  isStep?: boolean;
   /** What there is to read in the panel, such as "2 hints". */
   hint?: string;
 }
@@ -54,6 +56,9 @@ export const panelTabs = (mode: Dashboard["mode"]): PanelTab[] =>
     ? [layoutTab(), widgetsTab(), propertiesTab()]
     : [addTab(), elementsTab(), propertiesTab()];
 
-/** The step of the basic editor that a tab stands for; the properties belong to both. */
-export const basicStepOf = (tab: PanelTabId): BasicStep | undefined =>
-  tab === "layout" || tab === "widgets" ? tab : undefined;
+/**
+ * The step that the canvas of the basic editor is in with a tab open. With the properties a tap
+ * selects a widget, as in Widgets; in Layout it would join regions.
+ */
+export const basicStepOf = (tab: PanelTabId): BasicStep =>
+  tab === "layout" ? "layout" : "widgets";

@@ -97,6 +97,14 @@ export class OdsPanelSheet extends LitElement {
       .tabs button[aria-selected="true"] ha-icon {
         color: var(--studio-accent);
       }
+      /* The step that the canvas is in while no sheet is open: a line under the name only. */
+      .tabs button[aria-current] {
+        color: var(--studio-text);
+      }
+      .tabs button[aria-current] .name {
+        box-shadow: 0 2px var(--studio-accent);
+        padding-bottom: 1px;
+      }
       .tabs ha-icon {
         width: 20px;
         height: 20px;
@@ -154,6 +162,21 @@ export class OdsPanelSheet extends LitElement {
     if (!changed.has("open") || !this.narrow || !this.hadFocus) return;
     if (this.openTab && this.sheet) focusOnce(this.sheet);
     else this.focusTab(this.reachedTab);
+  }
+
+  /** The tab whose panel or button an element is in. */
+  public panelOf(element: Element): PanelTabId | undefined {
+    if (this.sheet && isInside(this.sheet, element)) return this.open;
+    if (!this.bar || !isInside(this.bar, element)) return undefined;
+    const button = element.closest<HTMLElement>("[data-tab]");
+    return this.tabs.find(({ id }) => id === button?.dataset.tab)?.id;
+  }
+
+  /** Puts the focus on the sheet if it shows the panel, and otherwise on its tab. */
+  public focusPanel(id: PanelTabId): void {
+    this.reachedTab = id;
+    if (id === this.open && this.sheet) focusOnce(this.sheet);
+    else this.focusTab(id);
   }
 
   private focusTab(id: PanelTabId | undefined): void {
@@ -229,13 +252,17 @@ export class OdsPanelSheet extends LitElement {
     `;
   }
 
-  private renderTab({ id, label, icon, hint }: PanelTab): TemplateResult {
+  private renderTab(tab: PanelTab): TemplateResult {
+    const { id, label, icon, hint } = tab;
+    // An open sheet says it already.
+    const isOnlyStep = tab.isStep && !this.openTab;
     return html`
       <button
         type="button"
         role="tab"
         data-tab=${id}
         aria-selected=${id === this.open ? "true" : "false"}
+        aria-current=${isOnlyStep ? "step" : nothing}
         aria-controls="sheet"
         tabindex=${id === this.tabStop ? 0 : -1}
         @click=${() => this.press(id)}

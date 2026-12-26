@@ -39,7 +39,7 @@ export class StudioWidth implements ReactiveController {
     // Without a width Studio is hidden, and it comes back as it was.
     if (width === 0 || isNarrowWidth(width) === this.isNarrow) return;
     this.isNarrow = !this.isNarrow;
-    this.onChange(this.isNarrow);
     this.host.requestUpdate();
+    this.onChange(this.isNarrow);
   }
 }

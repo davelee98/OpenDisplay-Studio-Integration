@@ -49,6 +49,7 @@ import type {
   StudioItem,
   WidgetDefinition,
 } from "./types";
+import { WhenShown } from "./when-shown";
 
 /** Where a dragged row would land; an empty id is the Root row. */
 interface DropTarget {
@@ -375,6 +376,12 @@ export class OdsStructure extends LitElement {
   /** The item whose row had the focus before the rows change. */
   private focusedItemId?: string;
   private suppressClick = false;
+  /** A selection that is made while the tree is hidden is shown when the tree is. */
+  private readonly showSelected = new WhenShown(
+    this,
+    () => this.layerList,
+    () => this.scrollToRow(this.selectedItemId)
+  );
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -395,7 +402,7 @@ export class OdsStructure extends LitElement {
       emit(this, "rename-handled");
     }
     if (changed.has("selectedItemId") && this.selectedItemId) {
-      this.scrollToRow(this.selectedItemId);
+      this.showSelected.ask();
     }
     if (changed.has("items")) this.keepFocusOnItem();
   }

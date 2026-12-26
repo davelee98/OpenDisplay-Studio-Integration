@@ -121,9 +121,11 @@ A physical display is optional for design and Media Source use.
   bar at the bottom has the tabs **Add**, **Elements** and **Properties**, in Basic **Layout**,
   **Widgets** and **Properties**. A tab opens its panel above the bar and makes the canvas smaller.
   The same tab, the X or `Escape` closes it. Selecting an element never opens a panel. After a tap on
-  an element or widget in the library, its properties are shown. A warning about the selected element
-  is also on the **Properties** tab. The width that counts is that of Studio, so an open sidebar of
-  Home Assistant matters.
+  an element or widget in the library, its properties are shown. While the dashboard has hints, a
+  warning sign with their number is on the **Properties** tab. In Basic the properties open in the
+  **Widgets** step, so a tap on the canvas selects a widget and never joins regions. With the panel
+  closed, a line under **Layout** or **Widgets** marks the step. The width that counts is that of
+  Studio, so an open sidebar of Home Assistant matters.
 - Where Home Assistant hides its sidebar, a button at the left of the header of every page opens it.
 - **Send to device** uses the settings as they are in the editor. The action
   `opendisplay_studio.send_dashboard` keeps the display of the last save.

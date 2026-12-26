@@ -9,7 +9,7 @@ import {
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { isInside } from "./dom";
+import { focusPanelOf, isInside } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import {
   canFill,
@@ -75,6 +75,7 @@ import "./ods-value-field";
 import type { OdsLayoutRules } from "./ods-layout-rules";
 import type { OdsStructure } from "./ods-structure";
 import "./ods-structure";
+import { WhenShown } from "./when-shown";
 
 /** The sheet of a narrow Studio shows the tree or the properties; the wide editor has both. */
 export type InspectorPart = "all" | "elements" | "properties";
@@ -391,6 +392,15 @@ export class OdsInspector extends LitElement {
   @query("ods-structure") private structure?: OdsStructure;
   private stopGesture?: () => void;
 
+  /** The properties of another element begin at the top, also if they were hidden meanwhile. */
+  private readonly startAtTop = new WhenShown(
+    this,
+    () => this.propertiesPanel,
+    () => {
+      if (this.propertiesPanel) this.propertiesPanel.scrollTop = 0;
+    }
+  );
+
   /** Ends a drag in the layers without moving anything. */
   public cancelDrag(): void {
     this.structure?.cancelDrag();
@@ -401,13 +411,17 @@ export class OdsInspector extends LitElement {
     return this.structure ? isInside(this.structure, element) : false;
   }
 
+  /** Puts the focus on the tree or the properties; on the rail if the panel is folded. */
+  public focusPart(part: "elements" | "properties"): void {
+    const panel = part === "elements" ? this.structure : this.propertiesPanel;
+    focusPanelOf(panel ?? this);
+  }
+
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("selectedItemId")) this.showCorners = false;
   }
   protected updated(changed: PropertyValues<this>): void {
-    if (changed.has("selectedItemId") && this.propertiesPanel) {
-      this.propertiesPanel.scrollTop = 0;
-    }
+    if (changed.has("selectedItemId")) this.startAtTop.ask();
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();

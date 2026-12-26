@@ -246,6 +246,7 @@
     "src/ods-panel-sheet.ts",
     "src/panel-tabs.ts",
     "src/studio-width.ts",
+    "src/when-shown.ts",
     "src/viewport.ts",
     "src/widget-definitions.ts",
     "src/widget-fields.ts",

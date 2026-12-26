@@ -28,7 +28,7 @@ describe("basicStepOf", () => {
     expect(basicStepOf("widgets")).toBe("widgets");
   });
 
-  it("gives none for the properties, which belong to both steps", () => {
-    expect(basicStepOf("properties")).toBeUndefined();
+  it("gives Widgets for the properties, where a tap selects and never joins", () => {
+    expect(basicStepOf("properties")).toBe("widgets");
   });
 });

@@ -140,6 +140,7 @@ import {
   chooseFile,
   downloadFile,
   focusedElement,
+  focusPanelOf,
   focusOnce,
   isFilledSearch,
   isInPopup,
@@ -329,7 +330,9 @@ import "./ods-settings";
 import "./ods-header";
 import type { InspectorPart, OdsInspector } from "./ods-inspector";
 import "./ods-inspector";
+import type { OdsLibrary } from "./ods-library";
 import "./ods-library";
+import type { OdsPanelSheet } from "./ods-panel-sheet";
 import "./ods-panel-sheet";
 import "./ods-new-dashboard-dialog";
 
@@ -772,6 +775,8 @@ export class OdsApp extends LitElement {
   @query("ods-header") private header?: OdsHeader;
   @query(".shell") private editor?: HTMLElement;
   @query("ods-inspector") private inspector?: OdsInspector;
+  @query("ods-library") private library?: OdsLibrary;
+  @query("ods-panel-sheet") private panelSheet?: OdsPanelSheet;
   @query("[slot=start]") private startPanel?: HTMLElement;
 
   private previewTimer?: number;
@@ -954,29 +959,68 @@ export class OdsApp extends LitElement {
   private onNarrowChange(isNarrow: boolean): void {
     this.canvas?.cancelDrag();
     this.inspector?.cancelDrag();
-    if (isNarrow) this.openPanel = this.panelInUse ?? this.openPanel;
+    this.library?.cancelDrag();
+    const focused = focusedElement();
+    const panel = focused && this.panelOf(focused);
+    if (isNarrow) {
+      const isInUse =
+        focused?.matches("input, textarea, select") || isAnyPartOpen();
+      this.showPanelAgain(isInUse ? panel : undefined);
+    }
+    if (focused && panel) void this.keepPanelFocus(focused, panel);
   }
 
-  /** The panel with the field that is typed in, or with the control whose popover is open. */
-  private get panelInUse(): PanelTabId | undefined {
-    const focused = focusedElement();
-    const isInUse =
-      focused?.matches("input, textarea, select") || isAnyPartOpen();
-    if (!focused || !isInUse) return undefined;
-    const { inspector, startPanel, isBasic } = this;
-    if (startPanel && isInside(startPanel, focused)) {
-      return isBasic ? this.basicStep : "add";
+  /** Opens the panel in use, or the one from before, in the step that Basic is in now. */
+  private showPanelAgain(inUse: PanelTabId | undefined): void {
+    if (inUse) {
+      this.showPanel(inUse);
+    } else if (this.openPanel && this.isBasic) {
+      const isInStep = basicStepOf(this.openPanel) === this.basicStep;
+      this.openPanel = isInStep ? this.openPanel : this.basicStep;
     }
-    if (!inspector || !isInside(inspector, focused)) return undefined;
-    return inspector.isInTree(focused) ? "elements" : "properties";
+  }
+
+  /** The panel that an element is in, or the one of its tab. */
+  private panelOf(element: Element): PanelTabId | undefined {
+    const { inspector, startPanel } = this;
+    if (startPanel && isInside(startPanel, element)) {
+      return this.isBasic ? this.basicStep : "add";
+    }
+    if (inspector && isInside(inspector, element)) {
+      return inspector.isInTree(element) ? "elements" : "properties";
+    }
+    return this.panelSheet?.panelOf(element);
+  }
+
+  /** What had the focus may be hidden or gone. The focus then goes to its panel or its tab. */
+  private async keepPanelFocus(
+    focused: HTMLElement,
+    panel: PanelTabId
+  ): Promise<void> {
+    await this.updateComplete;
+    await this.panelSheet?.updateComplete;
+    const isShown = focused.isConnected && focused.getClientRects().length > 0;
+    if (isShown) return;
+    if (this.studioWidth.isNarrow) this.panelSheet?.focusPanel(panel);
+    else this.focusWidePanel(panel);
+  }
+
+  private focusWidePanel(panel: PanelTabId): void {
+    if (panel === "elements" || panel === "properties") {
+      this.inspector?.focusPart(panel);
+    } else if (this.startPanel) {
+      focusPanelOf(this.startPanel);
+    }
   }
 
   private get panelTabs(): PanelTab[] {
     const count = this.preview?.warnings.length ?? 0;
     const hint = count > 0 ? strings.warnings.count(count) : undefined;
-    return panelTabs(this.isBasic ? "basic" : "advanced").map((tab) =>
-      tab.id === "properties" ? { ...tab, hint } : tab
-    );
+    return panelTabs(this.isBasic ? "basic" : "advanced").map((tab) => ({
+      ...tab,
+      isStep: this.isBasic && tab.id === this.basicStep,
+      hint: tab.id === "properties" ? hint : undefined,
+    }));
   }
 
   private onPanelOpen(event: OdsEvent<"panel-open">): void {
@@ -985,7 +1029,7 @@ export class OdsApp extends LitElement {
 
   private showPanel(panel: PanelTabId | undefined): void {
     this.openPanel = panel;
-    this.basicStep = (panel && basicStepOf(panel)) ?? this.basicStep;
+    if (panel && this.isBasic) this.basicStep = basicStepOf(panel);
   }
 
   /** Escape closes the sheet first, and only the next one is about the selection. */

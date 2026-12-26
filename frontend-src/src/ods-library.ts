@@ -307,6 +307,16 @@ export class OdsLibrary extends LitElement {
     this.stopGesture?.();
   }
 
+  /** Ends a drag of a tile without adding it. */
+  public cancelDrag(): void {
+    this.stopGesture?.();
+    if (!this.ghost) return;
+    this.endDrag();
+    window.addEventListener("pointerup", () => this.ignoreClick(), {
+      once: true,
+    });
+  }
+
   /** The panel host: the ghost is `position: fixed` in it, so it measures from there. */
   private panelOrigin(): DOMRect {
     const root = this.getRootNode();
@@ -386,11 +396,7 @@ export class OdsLibrary extends LitElement {
       if (event.key !== "Escape" || !this.ghost) return;
       event.preventDefault();
       event.stopPropagation();
-      this.stopGesture?.();
-      this.endDrag();
-      window.addEventListener("pointerup", () => this.ignoreClick(), {
-        once: true,
-      });
+      this.cancelDrag();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);

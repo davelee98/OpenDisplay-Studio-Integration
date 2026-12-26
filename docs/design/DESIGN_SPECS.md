@@ -347,7 +347,8 @@ They should not be merged into one overloaded screen.
   bottom has the tabs `Add`, `Elements` and `Properties`, in Basic `Layout`, `Widgets` and
   `Properties`. A tab opens a sheet above the bar with the same panel as in the wide editor. The
   tab, the X or `Escape` closes it. Only adding or renaming an element opens a panel by itself;
-  selecting one never does ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
+  selecting one never does. In Basic a line under `Layout` or `Widgets` marks the step while the
+  sheet is closed, and `Properties` goes with `Widgets` ([ROADMAP 7.2](../../ROADMAP.md#phase-7--group-scaling-and-responsive-layout)).
 - Every page has the menu button of Home Assistant at the left of its header. It shows only where
   Home Assistant hides its sidebar.
 - Define consistent loading, empty, validation, disabled, and error states using
