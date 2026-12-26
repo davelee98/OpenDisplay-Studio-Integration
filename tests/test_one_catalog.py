@@ -285,12 +285,14 @@ class TestAPackageThatHangs:
         assert caught.value.translation_key == "reload_hangs"
         assert caught.value.translation_placeholders == {
             "folder": "hangs",
+            "path": str(installed_widgets_path(hass) / "hangs"),
             "seconds": "1",
         }
         assert hass.data[DOMAIN].widgets is before
         assert (
             "Loading the widget packages was given up after 1 seconds, while it read "
-            "hangs. No widget was changed" in caplog.text
+            f"{installed_widgets_path(hass) / 'hangs'}. No widget was changed"
+            in caplog.text
         )
 
     async def test_is_named_to_the_panel(self, call: Call) -> None:
@@ -481,6 +483,7 @@ class TestFilesOfAPackage:
                 "folder": "hello",
                 "message": "hello/widget.yml: renderer: must be a path inside the "
                 "folder of the package, written with /",
+                "origin": "user",
             }
         ]
 

@@ -1826,6 +1826,14 @@ export const german: StringsOverride = {
         inUseTitle: (name: string): string => `„${name}“ trotzdem entfernen?`,
         inUseBody:
           "Was hier steht, verwendet es noch. Dashboards und Vorlagen behalten seine Einstellungen und zeigen einen Platzhalter, bis du das Paket wieder hinzufügst.",
+        inUseTakenOver: (integration: string): string =>
+          `Die Integration „${integration}“ bringt ein Widget mit derselben ID mit, das ` +
+          "seinen Platz einnimmt. Was hier steht, funktioniert damit nicht. Dashboards und Vorlagen behalten ihre " +
+          "Einstellungen, aber du kannst das Paket nicht wieder hinzufügen, solange die Integration aktiv ist.",
+        inUseBlocked: (integration: string): string =>
+          `Die Integration „${integration}“ bringt ein Widget mit derselben ID mit, das aber ` +
+          "nicht geladen wurde. Was hier steht, funktioniert dann nicht mehr. Dashboards und Vorlagen behalten ihre " +
+          "Einstellungen, aber du kannst das Paket nicht wieder hinzufügen, solange die Integration aktiv ist.",
         removeAnyway: "Trotzdem entfernen",
         losses: {
           dashboards: "Dashboards",
@@ -1843,6 +1851,13 @@ export const german: StringsOverride = {
         isOtherVersion: (name: string, version: string): string =>
           `„${name}“ ist in Version ${version} installiert.`,
         isRemoved: (name: string): string => `„${name}“ ist entfernt.`,
+        takenOver: (integration: string): string =>
+          `Das Widget der Integration „${integration}“ nimmt jetzt seinen Platz ein.`,
+        successorHangs: (integration: string): string =>
+          `Die Integration „${integration}“ bringt ein Widget mit derselben ID mit, das ` +
+          "seinen Platz einnehmen würde, aber es wurde nicht fertig geladen. Deaktiviere die Integration und entferne dann das Paket.",
+        removalNotChecked:
+          "Studio konnte nicht rechtzeitig feststellen, was dann nicht mehr funktioniert. Starte Home Assistant neu und versuche es noch einmal.",
         brokenNow: "Dashboards, die jetzt nicht angezeigt werden können",
         failedNow: "Pakete, die nicht mehr geladen werden",
         installedNotLoaded: (name: string): string =>
@@ -1875,6 +1890,8 @@ export const german: StringsOverride = {
         reason: "Grund (auf Englisch):",
         noAnswer:
           "Home Assistant hat nicht geantwortet. Versuche es noch einmal.",
+        comesWith: (integration: string): string =>
+          `Sein Widget gehört zur Integration „${integration}“ und wird mit ihr aktualisiert.`,
         errors: {
           invalid_package:
             "Die Datei ist kein Paket, das Studio verwenden kann. Der Autor kann es reparieren.",

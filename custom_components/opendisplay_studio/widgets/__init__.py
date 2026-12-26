@@ -6,7 +6,7 @@ import importlib
 import json
 import sys
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
@@ -57,6 +57,7 @@ from .migrations import (
     read_migrations,
 )
 from .options import option_defaults
+from .origin import BUILT_IN, USER, Origin
 from .preview import read_preview
 from .states import ExampleStates
 
@@ -83,7 +84,7 @@ class WidgetPackage:
     renderer: WidgetRenderer
     providers: dict[str, DataProvider]
     translations: dict[str, dict[str, str]]
-    builtin: bool
+    origin: Origin
     folder: str
     examples: ExampleStates
     # `preview.png` of the folder as a data URL; None when it has none.
@@ -94,28 +95,46 @@ class WidgetPackage:
     # Names what this package runs; another name means that its code changed.
     code: str = ""
 
+    @property
+    def builtin(self) -> bool:
+        """Return whether Studio ships it."""
+        return self.origin == BUILT_IN
+
 
 @dataclass(frozen=True, slots=True)
 class LoadError:
     """A package that could not be loaded, and why."""
 
+    # That of the package. For all packages of an integration at once, its domain.
     folder: str
     message: str
-    builtin: bool = False
+    origin: Origin = USER
     # The same without names and paths, for the problem report.
     reason: SafeError | None = None
 
+    @property
+    def builtin(self) -> bool:
+        """Return whether Studio ships the package."""
+        return self.origin == BUILT_IN
+
     def as_dict(self) -> dict[str, str]:
         """Return the transport representation."""
-        return {"folder": self.folder, "message": self.message}
+        return {
+            "folder": self.folder,
+            "message": self.message,
+            **self.origin.as_dict(),
+        }
+
+
+type LoadedPackage = WidgetPackage | LoadError
 
 
 @dataclass(slots=True)
 class LoadProgress:
     """How far the loader is, for whoever waits for it."""
 
-    # The package that is read now, by the name of its folder.
-    folder: str | None = None
+    # The folder of the package that is read now.
+    folder: Path | None = None
 
 
 def _expose_sdk() -> None:
@@ -239,9 +258,10 @@ def _read_manifest(directory: Path) -> dict[str, Any]:
 
 
 def _load_package(
-    directory: Path, manifest: dict[str, Any], *, builtin: bool
+    directory: Path, manifest: dict[str, Any], origin: Origin
 ) -> WidgetPackage:
     _expose_sdk()
+    builtin = origin == BUILT_IN
     module = _load_module(directory, manifest["renderer"], builtin=builtin)
     renderer = getattr(module, "RENDERER", None)
     if not callable(renderer):
@@ -256,7 +276,7 @@ def _load_package(
         renderer=cast("WidgetRenderer", renderer),
         providers=_load_provider(directory, manifest, builtin=builtin),
         translations=_load_translations(directory),
-        builtin=builtin,
+        origin=origin,
         folder=directory.name,
         examples=ExampleStates(directory, manifest),
         preview=read_preview(directory),
@@ -269,6 +289,56 @@ def _load_package(
             else f"{directory.name}:{_package_digest(directory)}"
         ),
     )
+
+
+def package_directories(root: Path) -> list[Path]:
+    """Return the folders of the packages in a folder, in the order they load."""
+    return [
+        directory
+        for directory in sorted(root.iterdir())
+        if directory.is_dir() and (directory / MANIFEST_FILE).is_file()
+    ]
+
+
+def _read_package(
+    directory: Path, origin: Origin, files: dict[Path, str]
+) -> WidgetPackage:
+    """Load a package, and note in `files` what its code is as soon as this is known."""
+    manifest = _read_manifest(directory)
+    files[directory / MIGRATIONS_FILE] = "migrations"
+    for role in ("provider", "renderer"):
+        if role in manifest:
+            files[directory / manifest[role]] = role
+    return _load_package(directory, manifest, origin)
+
+
+def load_error(
+    folder: str,
+    error: BaseException,
+    origin: Origin,
+    files: dict[Path, str] | None = None,
+) -> LoadError:
+    """Return what to tell of a package that did not load."""
+    message = origin.explain(load_message(error))
+    reason = describe_error(error, files or {}, MANIFEST_KEYS)
+    return LoadError(folder, message, origin, reason)
+
+
+def load_for_good(directory: Path, origin: Origin) -> LoadedPackage:
+    """
+    Load a package that is not read again, or return why it does not load.
+
+    It runs the code of the package: call it in an executor.
+    """
+    files: dict[Path, str] = {}
+    try:
+        package = _read_package(directory, origin, files)
+        # They would be read at the first use, and could be those of a newer version.
+        _ = package.examples.candidates
+    # See `WidgetRegistry._add`.
+    except BaseException as err:  # noqa: BLE001 - one broken package must not stop the rest
+        return load_error(directory.name, err, origin, files)
+    return package
 
 
 def _translate(
@@ -303,6 +373,20 @@ def load_message(error: BaseException) -> str:
     return message_of(error) or type(error).__name__
 
 
+def _taken_by(winner: WidgetPackage, package: WidgetPackage) -> str:
+    """Say why a package is not used whose ID another one has."""
+    widget_id = package.manifest["id"]
+    if package.origin.integration is None:
+        return (
+            f"id {widget_id} is already installed; "
+            "copy a package under a new id to customise it"
+        )
+    owner = winner.origin.integration or "a package in the folder of the widgets"
+    if winner.builtin:
+        owner = "an Inklet of OpenDisplay Studio"
+    return f"id {widget_id} is already used by {owner}"
+
+
 class WidgetRegistry:
     """All installed widgets, loaded independently so one bad package harms no other."""
 
@@ -315,6 +399,8 @@ class WidgetRegistry:
         self.failure_log = FailureLog()
         self.last_data = LastData()
         self.providers: dict[str, DataProvider] = built_in_providers()
+        # What other integrations bring, also what is not used now.
+        self._provided: tuple[WidgetPackage, ...] = ()
 
     @classmethod
     def from_directories(
@@ -322,51 +408,64 @@ class WidgetRegistry:
         builtin_root: Path,
         user_root: Path | None = None,
         progress: LoadProgress | None = None,
+        provided: Sequence[LoadedPackage] = (),
     ) -> WidgetRegistry:
-        """Load the built-in packages, then those an administrator installed."""
+        """
+        Load the built-in packages, then those an administrator installed.
+
+        After them come those of other integrations, which are loaded already. The first
+        package with an ID wins, and can use the providers of those before it.
+        """
         registry = cls()
         progress = progress or LoadProgress()
-        registry._load_root(builtin_root, progress, builtin=True)
+        registry._load_root(builtin_root, progress, BUILT_IN)
         if user_root is not None:
-            registry._load_root(user_root, progress, builtin=False)
+            registry._load_root(user_root, progress, USER)
+        registry._add_provided(provided)
         return registry
 
-    def _load_root(self, root: Path, progress: LoadProgress, *, builtin: bool) -> None:
+    @classmethod
+    def only(cls, package: WidgetPackage) -> WidgetRegistry:
+        """Return a catalog to try one package, whatever providers it needs."""
+        catalog = cls()
+        catalog.failure_log = FailureLog(is_trial=True)
+        catalog._put(package)
+        return catalog
+
+    def _load_root(self, root: Path, progress: LoadProgress, origin: Origin) -> None:
         if not root.is_dir():
             return
-        for directory in sorted(root.iterdir()):
-            if directory.is_dir() and (directory / MANIFEST_FILE).is_file():
-                progress.folder = directory.name
-                self._add(directory, builtin=builtin)
+        for directory in package_directories(root):
+            progress.folder = directory
+            self._add(directory, origin)
 
-    def _add(self, directory: Path, *, builtin: bool) -> None:
+    def _add(self, directory: Path, origin: Origin) -> None:
         files: dict[Path, str] = {}
         try:
-            manifest = _read_manifest(directory)
-            files = {
-                directory / MIGRATIONS_FILE: "migrations",
-                **{
-                    directory / manifest[role]: role
-                    for role in ("provider", "renderer")
-                    if role in manifest
-                },
-            }
-            package = _load_package(directory, manifest, builtin=builtin)
-            self._check_providers(package)
+            self._place(_read_package(directory, origin, files))
         # A package can raise anything, also `sys.exit()` or the panic of a library
         # written in Rust, which would end the setup of Studio. Nothing here is awaited,
         # so a cancellation of the setup or of a reload cannot arrive here.
         except BaseException as err:  # noqa: BLE001 - one broken package must not stop the rest
-            self._report(directory.name, err, files, builtin=builtin)
-            return
-        widget_id = package.manifest["id"]
-        if widget_id in self._packages:
-            duplicate = WidgetPackageError(
-                f"id {widget_id} is already installed; "
-                "copy a package under a new id to customise it"
-            )
-            self._report(directory.name, duplicate, files, builtin=builtin)
-            return
+            self._report(directory.name, err, files, origin)
+
+    def _add_provided(self, provided: Sequence[LoadedPackage]) -> None:
+        for package in provided:
+            if isinstance(package, LoadError):
+                self.errors.append(package)
+                continue
+            self._provided += (package,)
+            try:
+                self._place(package)
+            except (ManifestError, WidgetPackageError) as err:
+                self._report(package.folder, err, {}, package.origin)
+
+    def _place(self, package: WidgetPackage) -> None:
+        """Add a package, or raise if it misses a provider or its ID is taken."""
+        self._check_providers(package)
+        winner = self._packages.get(package.manifest["id"])
+        if winner is not None:
+            raise WidgetPackageError(_taken_by(winner, package))
         self._put(package)
 
     def _put(self, package: WidgetPackage) -> None:
@@ -381,7 +480,7 @@ class WidgetRegistry:
         whatever is wrong with it, also a `SystemExit`. Nothing here changes.
         """
         manifest = _read_manifest(directory)
-        package = _load_package(directory, manifest, builtin=False)
+        package = _load_package(directory, manifest, USER)
         return self._rearranged(manifest["id"], package)
 
     def without(self, widget_id: str) -> WidgetRegistry:
@@ -394,26 +493,26 @@ class WidgetRegistry:
         """
         Return a catalog with `added`, or nothing, in place of the package with an ID.
 
-        Like a reload, it leaves out a package that uses a provider of none before it.
-        For `added` this raises the error.
+        Like a reload, it leaves out a package that uses a provider of none before it,
+        and takes one of an integration whose ID is free now. For `added` this raises
+        the error.
         """
         packages = [] if added is None else [added]
         packages += [
             package
             for package in self._packages.values()
             if package.manifest["id"] != widget_id
+            and package.origin.integration is None
         ]
+        packages.sort(key=lambda package: (not package.builtin, package.folder))
         catalog = WidgetRegistry()
         catalog.failure_log = FailureLog(is_trial=True)
-        packages.sort(key=lambda package: (not package.builtin, package.folder))
-        for package in packages:
+        for package in (*packages, *self._provided):
             try:
-                catalog._check_providers(package)
-            except ManifestError:
+                catalog._place(package)
+            except ManifestError, WidgetPackageError:
                 if package is added:
                     raise
-                continue
-            catalog._put(package)
         return catalog
 
     def missing_in(self, other: WidgetRegistry) -> list[dict[str, str]]:
@@ -429,12 +528,9 @@ class WidgetRegistry:
         folder: str,
         error: BaseException,
         files: dict[Path, str],
-        *,
-        builtin: bool,
+        origin: Origin,
     ) -> None:
-        message = load_message(error)
-        reason = describe_error(error, files, MANIFEST_KEYS)
-        self.errors.append(LoadError(folder, message, builtin, reason))
+        self.errors.append(load_error(folder, error, origin, files))
 
     def _check_providers(self, package: WidgetPackage) -> None:
         """Reject a package that reads data through a provider nobody offers."""
@@ -534,6 +630,7 @@ class WidgetRegistry:
             ),
             "author": shown_text(manifest["author"], MAX_NAME_SHOWN),
             "builtin": package.builtin,
+            **package.origin.as_dict(),
             "preview": package.preview,
             "layout": manifest["layout"],
             "sources": manifest["sources"],

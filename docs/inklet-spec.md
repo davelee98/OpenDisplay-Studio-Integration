@@ -66,18 +66,22 @@ A `preview.png` that breaks a limit is left out with a warning in the log. The I
 **Folder and id.** The folder name must equal the `id` with every `-` replaced by `_`:
 `school-timetable` lives in `school_timetable/`.
 
-**Two roots.** Both use the same format.
+**Three places.** All use the same format.
 
 | Root | Contents | Loaded |
 |---|---|---|
 | `custom_components/opendisplay_studio/widgets/` | Built-in packages | First |
 | `<config>/opendisplay_studio/widgets/` | Packages an administrator installed. The folder is created at setup | Second |
+| A folder that another integration names | The packages of that integration, see [Inklets of other integrations](#inklets-of-other-integrations) | Last, by the alphabet of the domains |
 
 Within a root, folders load in alphabetical order. Only direct subfolders are read.
 
 **Id collisions.** The first package with an id wins. A later one is reported as
 `id <id> is already installed; copy a package under a new id to customise it`. A user package
-therefore cannot replace a built-in.
+therefore cannot replace a built-in. The order is always the same, whatever was there first: built-in,
+the user's, then the integrations by the alphabet of their domains. An Inklet of an integration that
+loses is reported as `From <integration>: id <id> is already used by <who has it>`, and takes over at
+the next reload once the other one is gone. A package can use the providers of those before it.
 
 **Trust.** A package is Python code that runs inside Home Assistant without a sandbox. The backend can
 [review an upload](#review-of-an-upload), which reads it as data only, and
@@ -1286,7 +1290,7 @@ Packages load at setup and on each of these:
 | Trigger | Access | Result |
 |---|---|---|
 | **Reload widgets** in the Library, in Settings, and on an Inklet that is not installed | Admin | Calls the command below, updates the catalog, shows a notice and refreshes the preview |
-| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message", "builtin"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}], "widgetsRevision"}`. The error `reload_failed` if nothing could be loaded |
+| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message", "origin", "originName"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}], "widgetsRevision"}`. The error `reload_failed` if nothing could be loaded |
 | Action `opendisplay_studio.reload_widgets`, no fields | Whoever may call actions | Nothing. It fails with a reason if nothing could be loaded |
 
 All use `async_reload_widgets`, which builds a new registry in the executor and then swaps it in.
@@ -1355,6 +1359,65 @@ stores nothing.
   rest.
 - An edited text in the YAML tab stays as it is. **Apply** converts it.
 
+### Inklets of other integrations
+
+Source: [`widget_platforms.py`][platforms].
+
+An integration for Home Assistant can bring Inklets. They are in the Library as soon as it is loaded.
+Nothing has to be confirmed in Studio, because whoever installed the integration already trusted its
+code. It needs one file, `custom_components/<domain>/opendisplay_studio.py`, with one function:
+
+```python
+from pathlib import Path
+
+
+def async_get_widget_folder(hass):
+    """Return the folder with the packages, one folder for each Inklet."""
+    return Path(__file__).parent / "inklets"
+```
+
+- It returns the `Path` of a folder that exists, and nothing else. It runs in the event loop, so it
+  must not read files or wait. It may be `async def`.
+- Nothing imports Studio. The integration works without it and names it nowhere.
+- Each folder in it is a package like any other, with the same loader and the same checks. A
+  `provider.py` can import its own integration, with the full name:
+  `from custom_components.<domain> import …`.
+- An author best begins each `id` with the domain, such as `acme-solar-today`, so that it is unique.
+
+**When they come.** Home Assistant loads the integration first, so they come after the other Inklets.
+Until then, and without the integration, their items show the placeholder of a missing Inklet.
+Displays that Studio keeps up to date wait two minutes after the start, so they do not get that
+picture. The Media Source and an action in the first seconds can.
+
+**When they go.** An integration with config entries offers its Inklets as long as one entry is not
+disabled. Disabling or deleting the last one takes them away, and a new or enabled one brings them
+back. Reloading an entry or one that fails changes nothing. Home Assistant does not tell when an
+entry is disabled whose migration failed; the next reload of the Inklets notices it. An integration
+from YAML offers them until the restart. Items keep their settings, and stored dashboards are never written.
+
+**Loaded once.** A package that loaded stays as it is until Home Assistant is restarted, also when an
+update changed its files, because the old code of the integration runs until then too. So do its
+`states.yml` and the list of the packages. A package that failed is tried again only when somebody
+asks for a reload. An integration that arrives and an installation do not wait for that. So is a
+function that failed. Studio also asks it again when an entry of the integration gets ready, three
+times at most, because it can need what only a loaded entry has. Three mistakes last until Home
+Assistant is restarted, and the message says so: the file cannot be imported, it has no such function,
+or an `async` function did not return in time.
+
+**What goes wrong** is one entry in `widgetErrors` and one warning in the log, each with the name of
+the integration. The warning comes once, and not again at each reload. Nobody else is affected.
+
+| What | `folder` of the entry |
+|---|---|
+| The file cannot be imported or has no such function; the function raises an error, returns something else or a folder that does not exist or has no package | The domain |
+| A package does not load, or its ID is taken | The folder of the package |
+
+An integration may take 30 seconds for all of it. Its packages are loaded beside each other, so each
+that hangs has its own entry, and the others load. Within this time a package with migrations also
+converts what is stored, so that a migration that hangs does not do it in the event loop. What is not
+done then is given up, and is not begun again as long as it runs. A function that does not return at all
+stops Home Assistant, as any other code in the event loop does.
+
 ### Review of an upload
 
 Sources: [`package_upload.py`][upload], [`installed_packages.py`][installed],
@@ -1408,6 +1471,7 @@ read. A download of a whole repository may have one.
 | `several_packages` | There is more than one `widget.yml` |
 | `needs_newer_studio` | `minStudioVersion` is newer than this Studio. Checked before the rest of the manifest |
 | `reserved_id` | The `id` belongs to a built-in |
+| `provided_id` | The Inklet comes with another integration and is updated with it, also when it did not load. The name of the integration is `integration` in `translation_placeholders`. Only if the user has no package with this `id`: one that is there is used instead of the one of the integration, and can still be replaced |
 | `invalid_package` | Also when the file is no ZIP file or a damaged one, the manifest is wrong, or the renderer, the provider or `translations/en.json` is missing |
 
 Reviews run in the executor, one at a time.
@@ -1449,7 +1513,11 @@ entry in `widgetErrors`.
 **A removal** moves the package out of `widgets/`, deletes it and loads all again. Items on
 dashboards keep their settings and show the placeholder of a missing Inklet. Without `force`, it
 first names what needs the package: dashboards, group templates, and other Inklets that use its
-provider, with the dashboards and templates that have those.
+provider, with the dashboards and templates that have those. If an integration brings an Inklet with
+the same `id`, that one takes over. Then only dashboards and templates that cannot be used with it are
+named, such as one with an option that it does not have. As long as the integration is active, the
+package cannot be added again (`provided_id`), also when the Inklet of the integration does not load.
+The panel says so before it removes a package that something needs.
 
 - **Stored dashboards and templates are never written** by any of this.
 - **A link** in the place of a package is replaced and removed as a link. Its target stays. So do the
@@ -1468,7 +1536,8 @@ provider, with the dashboards and templates that have those.
   removal.
 - **Code that hangs in the trial** goes on in its thread until it ends or Home Assistant is
   restarted. The message of `load_failed` says so, and a warning in the log names the package. Nothing
-  is installed, and the next reload or installation does not wait for it.
+  is installed, and the next reload or installation does not wait for it. A removal looks in the same
+  way what would break, also with `force`. If that hangs, nothing is removed.
 
 | Error code | When | Details |
 |---|---|---|
@@ -1476,12 +1545,12 @@ provider, with the dashboards and templates that have those.
 | `changed_upload` | `data` is not the file with this `digest` | |
 | `changed_installed` | What is in the place of the package is not what the review saw. Review again | |
 | `is_checkout` | The installed folder itself has a `.git`. `force` and `accept_broken` do not change this | |
-| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader | |
+| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader. For a removal: a migration of the Inklet that would take over did not finish. Nothing was removed. Disabling the integration helps | Only for such a removal: `integration`, its name |
 | `dashboards_would_break` | See step 4. Also when only templates or other Inklets are concerned | `dashboards`, `templates` and `widgets`, each a list of `id` and `name`. `dashboards` and `templates` hold those that cannot be used, and those that lose an Inklet in `widgets`. Without those that are broken already |
 | `write_failed` | The disk is full, a right is missing, or `installing/` and `widgets/` are on different disks. What was installed is still in its place, or comes back at the next start, installation or removal | |
-| `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too |
+| `package_in_use` | Only for a removal without `force`: something needs the package | `usedBy` (dashboards), `templates` and `widgets` (other Inklets that would not load), each a list of `id` and `name`. `usedBy` and `templates` hold broken ones too. If an integration brings the Inklet as well: its name as `integration`, and `takesOver`, which is `false` if its Inklet did not load |
 | `not_found` | There is no such package of the user. A folder without a `widget.yml` is none | |
-| `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
+| `not_reloaded` | The package **is** installed or removed, but the reload failed. If the whole reload failed, the widgets from before are used until the next reload that works. If only this package did not load in its place, it is in `widgetErrors` and the others are new | `folder`, `path` and `seconds` if a package hangs. `folder` and `reason` if only this one did not load. Otherwise nothing |
 
 The details are in `translation_placeholders` of the error. The message is English.
 
@@ -1512,7 +1581,9 @@ Sources: [`widgets/__init__.py`][registry], [`websocket.py`][websocket],
 |---|---|
 | `id`, `version`, `icon`, `author`, `layout` | From the manifest |
 | `name`, `description`, `category` | Translated |
-| `builtin` | `false` for a package an administrator installed |
+| `builtin` | Whether Studio ships it |
+| `origin` | `builtin`, `user`, or the domain of the integration that brings it. An entry in `widgetErrors` has it too. Only a package of `user` can be removed |
+| `originName` | The name of that integration, in one line, without control and direction characters, and with at most 100 characters. Its domain if nothing of the name can be seen. Only for one of an integration |
 | `preview` | `preview.png` as a data URL, or `null` |
 | `sources` | From the manifest, with translated labels |
 | `options` | From the manifest, with translated labels, a `default` for every field, and `select` choices as `{value, label}` |
@@ -1975,6 +2046,7 @@ _To be written._
 [next-change]: ../custom_components/opendisplay_studio/next_change.py
 [odl]: ../custom_components/opendisplay_studio/odl.py
 [options]: ../custom_components/opendisplay_studio/widgets/options.py
+[platforms]: ../custom_components/opendisplay_studio/widget_platforms.py
 [palettes]: ../custom_components/opendisplay_studio/palettes.json
 [preview-refresh]: ../frontend-src/src/preview-refresh.ts
 [previewpy]: ../custom_components/opendisplay_studio/widgets/preview.py

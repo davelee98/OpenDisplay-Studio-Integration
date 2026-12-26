@@ -184,6 +184,7 @@ export const loadWidgetDefinitions = (language = "en"): WidgetDefinition[] =>
         category: texts[`categories.${category}`] ?? category,
         author: raw.author ?? "",
         builtin: true,
+        origin: "builtin",
         preview: previewOf(folderOf(path)),
         layout: raw.layout,
         sources: (raw.sources ?? []).map((source) =>

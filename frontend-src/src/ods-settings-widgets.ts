@@ -243,10 +243,9 @@ export class OdsSettingsWidgets extends LitElement {
   private renderWidget(widget: WidgetDefinition): TemplateResult {
     const { width, height } = widget.layout.defaultSize;
     const { id, name, author } = widget;
+    const { custom, builtin } = strings.settings.widgets;
     const isOwn = belongsToUser(widget);
-    const origin = isOwn
-      ? strings.settings.widgets.custom
-      : strings.settings.widgets.builtin;
+    const origin = isOwn ? custom : (widget.originName ?? builtin);
     return html`
       <li class="widget" data-widget=${widget.id}>
         ${this.renderPicture(widget)}
@@ -270,7 +269,7 @@ export class OdsSettingsWidgets extends LitElement {
         }
         <div class="meta">
           <span class="chip">${widget.category}</span>
-          <span class="chip">${origin}</span>
+          <span class="chip"><bdi>${origin}</bdi></span>
           <span class="chip">
             ${strings.settings.widgets.version(widget.version)}
           </span>

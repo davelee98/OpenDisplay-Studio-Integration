@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Collection, Coroutine
+from collections.abc import Callable, Collection, Coroutine, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -26,6 +26,7 @@ from .dashboard_usage import (
     usable_dashboards_with_widgets,
 )
 from .installed_packages import (
+    check_not_provided,
     installed_folders,
     is_built_in,
     is_checkout,
@@ -37,6 +38,8 @@ from .package_folders import PackageFolders, writing
 from .package_upload import PackageError, PackageUpload
 from .widget_reload import WidgetReloads
 from .widgets import WidgetRegistry, load_message
+from .widgets.manifest import package_folder
+from .widgets.origin import USER
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -109,7 +112,8 @@ async def _install(hass: HomeAssistant, confirmed: ConfirmedUpload) -> str:
     async with data.widget_reloads.lock:
         await run(folders.tidy)
         async with data.package_reviews:
-            upload = await run(_checked_again, confirmed, folders.installed)
+            provided = data.widget_platforms.names_by_folder(hass)
+            upload = await run(_checked_again, confirmed, folders.installed, provided)
         try:
             await run(room.write, upload.folder, upload.files)
             await _async_try(
@@ -137,16 +141,19 @@ async def _remove(hass: HomeAssistant, folder: str, *, force: bool) -> None:
         await run(folders.tidy)
         needs_it = await run(_check_removable, folders.installed, folder)
         widget_id = widget_id_in(folder)
-        if needs_it and widget_id is not None and not force:
-            _check_unused(data, widget_id)
+        if needs_it and widget_id is not None:
+            await _async_check_unused(hass, widget_id, force=force)
         await run(folders.room().take_away, folder)
         LOGGER.info("The widget package %s was removed", folder)
         await _async_reload(hass, "removed")
 
 
-def _checked_again(confirmed: ConfirmedUpload, installed_root: Path) -> PackageUpload:
+def _checked_again(
+    confirmed: ConfirmedUpload, installed_root: Path, provided: Mapping[str, str]
+) -> PackageUpload:
     """Return the upload if it and what it replaces are still those of the review."""
     upload = read_package_text(confirmed.data, confirmed.digest)
+    check_not_provided(upload, installed_root, provided)
     _check_installed(installed_root / upload.folder, confirmed.replaces)
     return upload
 
@@ -183,20 +190,58 @@ def _check_removable(installed_root: Path, folder: str) -> bool:
     return not is_built_in(folder)
 
 
-def _check_unused(data: OpenDisplayStudioData, widget_id: str) -> None:
+async def _async_check_unused(
+    hass: HomeAssistant, widget_id: str, *, force: bool
+) -> None:
     """Refuse to remove an Inklet that a dashboard, template or other Inklet needs."""
-    lost = data.widgets.missing_in(data.widgets.without(widget_id))
+    # With `force` too: the reload converts everything for a package of an integration
+    # that takes over, and in the event loop nobody could stop a migration that hangs.
+    data: OpenDisplayStudioData = hass.data[DOMAIN]
+    catalog = data.widgets.without(widget_id)
+    folder = package_folder(widget_id)
+    # As long as an integration brings it, it cannot be added again.
+    integration = data.widget_platforms.names_by_folder(hass).get(folder)
+    takes_over = widget_id in catalog.widget_types
+    losses = await _async_in_time(
+        hass,
+        partial(_losses_without, data, catalog, widget_id),
+        f"{folder} of {integration}" if takes_over else folder,
+        "Nothing was removed",
+        {"integration": integration} if takes_over else None,
+    )
+    if any(losses.values()) and not force:
+        message = f"{widget_id} is needed by {_names(losses)}"
+        details: dict[str, Any] = dict(losses)
+        if integration is not None:
+            details |= {"integration": integration, "takesOver": takes_over}
+        raise PackageError("package_in_use", message, details)
+
+
+def _losses_without(
+    data: OpenDisplayStudioData, catalog: WidgetRegistry, widget_id: str
+) -> Losses:
+    """
+    Return what a removal takes away or breaks, with the catalog after it.
+
+    If an integration brings an Inklet with the same ID, that one takes over. Then only
+    what cannot be used with it counts.
+    """
+    lost = data.widgets.missing_in(catalog)
     others = [widget for widget in lost if widget["id"] != widget_id]
-    gone = {widget_id, *(widget["id"] for widget in others)}
-    used_by = stored_dashboards_with_widgets(data.dashboards, gone)
-    details = {
-        "usedBy": used_by,
-        "templates": data.group_templates.with_value(is_widget_of(gone)),
+    gone = {widget["id"] for widget in others}
+    if widget_id not in catalog.widget_types:
+        gone.add(widget_id)
+    return {
+        "usedBy": _together(
+            stored_dashboards_with_widgets(data.dashboards, gone),
+            data.dashboards.unusable_with(catalog),
+        ),
+        "templates": _together(
+            data.group_templates.with_value(is_widget_of(gone)),
+            data.group_templates.unusable_with(catalog),
+        ),
         "widgets": others,
     }
-    if any(details.values()):
-        message = f"{widget_id} is needed by {_names(details)}"
-        raise PackageError("package_in_use", message, details)
 
 
 def _names(details: Losses) -> str:
@@ -208,27 +253,41 @@ async def _async_try(
 ) -> None:
     """Load a package for the first time, and see what could not be used with it."""
     data: OpenDisplayStudioData = hass.data[DOMAIN]
-    try:
-        async with asyncio.timeout(TRIAL_LIMIT_SECONDS):
-            catalog, broken = await hass.async_add_executor_job(_try, data, directory)
-    except TimeoutError as err:
-        # The thread goes on until the code of the package ends or Home Assistant does.
-        LOGGER.warning(
-            "The widget package %s did not finish loading within %s seconds. Nothing "
-            "was installed, but its code goes on until it ends or Home Assistant is "
-            "restarted",
-            directory.name,
-            TRIAL_LIMIT_SECONDS,
-        )
-        message = (
-            f"It did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. Its code "
-            "goes on until it ends or Home Assistant is restarted"
-        )
-        raise PackageError("load_failed", message) from err
+    job = partial(_try, data, directory)
+    catalog, broken = await _async_in_time(
+        hass, job, directory.name, "Nothing was installed"
+    )
     details = _with_lost_widgets(data, catalog, broken)
     if any(details.values()) and not accept_broken:
         message = f"With this version these cannot be used: {_names(details)}"
         raise PackageError("dashboards_would_break", message, details)
+
+
+async def _async_in_time[Answer](
+    hass: HomeAssistant,
+    job: Callable[[], Answer],
+    package: str,
+    result: str,
+    details: dict[str, Any] | None = None,
+) -> Answer:
+    """Run code of a package in a thread, or give up and say what the `result` is."""
+    try:
+        async with asyncio.timeout(TRIAL_LIMIT_SECONDS):
+            return await hass.async_add_executor_job(job)
+    except TimeoutError as err:
+        # The thread goes on until the code of the package ends or Home Assistant does.
+        LOGGER.warning(
+            "The widget package %s did not finish loading within %s seconds. %s, but "
+            "its code goes on until it ends or Home Assistant is restarted",
+            package,
+            TRIAL_LIMIT_SECONDS,
+            result,
+        )
+        message = (
+            f"{package} did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. "
+            f"{result}. Its code goes on until it ends or Home Assistant is restarted"
+        )
+        raise PackageError("load_failed", message, details) from err
 
 
 def _try(data: OpenDisplayStudioData, directory: Path) -> tuple[WidgetRegistry, Losses]:
@@ -314,9 +373,15 @@ async def _async_reload(hass: HomeAssistant, done: str) -> WidgetRegistry:
 
 def _check_loaded(catalog: WidgetRegistry, folder: str, widget_id: str) -> None:
     """Raise when a package that passed its trial does not load in its place."""
-    if widget_id in catalog.widget_types:
+    is_there = widget_id in catalog.widget_types
+    # Not the one with the same ID that an integration brings.
+    if is_there and catalog.package(widget_id).origin == USER:
         return
-    reasons = (error.message for error in catalog.errors if error.folder == folder)
+    reasons = (
+        error.message
+        for error in catalog.errors
+        if error.folder == folder and error.origin == USER
+    )
     reason = next(reasons, "It is not there any more")
     message = f"The package is installed, but it did not load in its place: {reason}"
     raise PackageError("not_reloaded", message, {"folder": folder, "reason": reason})
