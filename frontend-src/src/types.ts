@@ -1065,6 +1065,11 @@ export interface WidgetCatalog {
   widgetErrors: WidgetLoadError[];
 }
 
+/** The answer to an installation, with the ID of the widget that was installed. */
+export interface InstalledCatalog extends WidgetCatalog {
+  id: string;
+}
+
 /** What `subscribe_widgets` tells, at first and after each reload. */
 export type WidgetsNews = Pick<WidgetCatalog, "widgetsRevision">;
 

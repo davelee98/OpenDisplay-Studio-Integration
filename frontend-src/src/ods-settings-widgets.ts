@@ -13,6 +13,7 @@ import { emit, type OdsEvent } from "./events";
 import { belongsToUser, folderOf } from "./installed-packages";
 import { namedSentence } from "./named-sentence";
 import type { PackageResult } from "./package-results";
+import { workingText } from "./package-texts";
 import {
   nameIn,
   NO_PACKAGE_WORK,
@@ -340,14 +341,12 @@ export class OdsSettingsWidgets extends LitElement {
   /** Tells of the work that goes on after its dialog was closed. */
   private renderWorking(): TemplateResult {
     const { question, isClosed } = this.packages;
-    const { installing, removing } = strings.settings.widgets.packages;
     const isShown = question !== undefined && isClosed;
-    const isUpload = question && "review" in question;
     return html`
       <div class="working ${isShown ? "shown" : ""}" role="status">
         ${
           isShown
-            ? namedSentence(isUpload ? installing : removing, nameIn(question))
+            ? namedSentence(workingText(question), nameIn(question))
             : nothing
         }
       </div>

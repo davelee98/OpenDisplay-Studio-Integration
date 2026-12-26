@@ -11,7 +11,7 @@ import { emit } from "./events";
 import { listedNames } from "./listed-names";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { namedSentence } from "./named-sentence";
-import { authorBefore, questionText } from "./package-texts";
+import { authorBefore, questionText, workingText } from "./package-texts";
 import {
   nameIn,
   type PackageLosses,
@@ -60,6 +60,14 @@ export class OdsPackageDialog extends LitElement {
       .content > .idle {
         height: 0;
         margin-bottom: -14px;
+      }
+      .heard {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       p,
       h3,
@@ -260,14 +268,14 @@ export class OdsPackageDialog extends LitElement {
     `;
   }
 
+  /** A screen reader does not read the changed heading by itself, so it is here once more. */
   private renderWorking(question: PackageQuestion): TemplateResult {
-    const text = strings.settings.widgets.packages;
-    const isUpload = question.kind === "install" || question.kind === "breaks";
-    const sentence = isUpload ? text.installing : text.removing;
     return html`
       <p>
-        <strong>${namedSentence(sentence, nameIn(question))}</strong>
-        ${text.workingBody}
+        <span class="heard">
+          ${namedSentence(workingText(question), nameIn(question))}
+        </span>
+        ${strings.settings.widgets.packages.workingBody}
       </p>
     `;
   }
@@ -343,7 +351,10 @@ export class OdsPackageDialog extends LitElement {
                 ${strings.settings.widgets.packages.eyebrow}
               </span>
               <h2 id="package-title">
-                ${namedSentence(heading, nameIn(question))}
+                ${namedSentence(
+                  working ? workingText(question) : heading,
+                  nameIn(question)
+                )}
               </h2>
             </div>
           </header>

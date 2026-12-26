@@ -1007,9 +1007,10 @@ export const german: StringsOverride = {
         ? `Widgets neu geladen — ${loaded} geladen`
         : `Widgets neu geladen — ${loaded} geladen, ${failed} fehlgeschlagen`,
     reloadFailed: "Die Widgets konnten nicht neu geladen werden",
-    reloadHangs: (folder: string, seconds: string): string =>
+    reloadHangs: (folder: string, seconds: string, path: string): string =>
       `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
-      "Kein Widget wurde geändert. Repariere oder entferne es und lade die Widgets dann neu.",
+      `Kein Widget wurde geändert. Repariere oder lösche den Ordner ${path} von Hand ` +
+      "und lade die Widgets dann neu.",
     conversionFailed:
       "Die Widgets konnten nicht auf ihre neue Version gebracht werden. Nichts ist verloren: Lade die Widgets neu, um es noch einmal zu versuchen.",
     noMatches: "Keine passenden Elemente",
@@ -1767,6 +1768,8 @@ export const german: StringsOverride = {
         busy: "Bitte warten …",
         notZip: (name: string): string => `„${name}“ ist keine .zip-Datei.`,
         onlyOne: "Füge immer nur ein Paket auf einmal hinzu.",
+        unreadable:
+          "Die Datei konnte nicht gelesen werden. Wähle sie noch einmal aus.",
         author: (name: string): string => `Autor: ${name}`,
         authorAsSaid: "laut der Datei",
         noAuthor: "Autor nicht angegeben",
@@ -1802,10 +1805,10 @@ export const german: StringsOverride = {
           "Das installierte Paket hat genau diese Dateien. Fehlt das Widget in der Bibliothek, wähle „Widgets neu laden“.",
         checkoutTitle: (name: string): string =>
           `„${name}“ kann hier nicht ersetzt werden`,
-        checkoutNote: (folder: string): string =>
+        checkoutNote: (path: string): string =>
           "Der installierte Ordner ist ein Git-Checkout, dessen Verlauf verloren ginge. " +
-          `Verschiebe den Ordner /config/opendisplay_studio/widgets/${folder} von Hand ` +
-          "an einen anderen Ort und füge das Paket dann noch einmal hinzu.",
+          `Verschiebe den Ordner ${path} von Hand an einen anderen Ort und füge das ` +
+          "Paket dann noch einmal hinzu.",
         againNote:
           "Was installiert ist, hat sich inzwischen geändert, zum Beispiel in einem anderen Fenster. Bitte sieh noch einmal nach.",
         breaksTitle: (name: string): string =>
@@ -1846,10 +1849,10 @@ export const german: StringsOverride = {
           `„${name}“ ist installiert, wurde aber nicht geladen.`,
         removedNotLoaded: (name: string): string =>
           `„${name}“ ist entfernt, aber die Widgets wurden nicht neu geladen.`,
-        hangs: (folder: string, seconds: string): string =>
+        hangs: (folder: string, seconds: string, path: string): string =>
           `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
-          "Deshalb werden noch die Widgets von vorher verwendet. Repariere oder entferne " +
-          "es und wähle dann „Widgets neu laden“.",
+          "Deshalb werden noch die Widgets von vorher verwendet. Repariere oder lösche " +
+          `den Ordner ${path} von Hand und wähle dann „Widgets neu laden“.`,
         oldStillUsed:
           "Es werden noch die Widgets von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu versuchen.",
         failsInPlace:
@@ -1860,6 +1863,7 @@ export const german: StringsOverride = {
           `Studio weiß nicht, ob „${name}“ entfernt wurde.`,
         connectionLost:
           "Die Verbindung zu Home Assistant ist abgebrochen. Die Arbeit geht dort weiter, außer Home Assistant wurde beendet, und die Liste der Widgets ändert sich, wenn sie fertig ist.",
+        lookAgain: "Wähle „Widgets neu laden“, um zu sehen, was jetzt da ist.",
         notAdded: (name: string): string =>
           `„${name}“ kann nicht installiert werden.`,
         notInstalled: (name: string): string =>

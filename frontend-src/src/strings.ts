@@ -1024,9 +1024,10 @@ export const strings = {
         ? `Widgets reloaded — ${loaded} loaded`
         : `Widgets reloaded — ${loaded} loaded, ${failed} failed`,
     reloadFailed: "Could not reload the widgets",
-    reloadHangs: (folder: string, seconds: string): string =>
+    reloadHangs: (folder: string, seconds: string, path: string): string =>
       `The package “${folder}” did not finish loading within ${seconds} seconds. ` +
-      "No widget was changed. Repair or remove it, then reload the widgets.",
+      `No widget was changed. Repair or delete the folder ${path} by hand, then ` +
+      "reload the widgets.",
     conversionFailed:
       "Could not bring the widgets to their new version. Nothing is lost: reload the widgets to try again.",
     noMatches: "No matching elements",
@@ -1786,6 +1787,7 @@ export const strings = {
         busy: "Please wait…",
         notZip: (name: string): string => `“${name}” is not a .zip file.`,
         onlyOne: "Add one package at a time.",
+        unreadable: "The file could not be read. Choose it again.",
         author: (name: string): string => `Author: ${name}`,
         authorAsSaid: "as the file says",
         noAuthor: "Author not provided",
@@ -1821,10 +1823,9 @@ export const strings = {
           "The installed package has exactly these files. If the widget is not in the Library, choose “Reload widgets”.",
         checkoutTitle: (name: string): string =>
           `“${name}” cannot be replaced here`,
-        checkoutNote: (folder: string): string =>
+        checkoutNote: (path: string): string =>
           "The installed folder is a checkout of Git, whose history would be lost. Move " +
-          `the folder /config/opendisplay_studio/widgets/${folder} to another place by ` +
-          "hand, then add the package again.",
+          `the folder ${path} to another place by hand, then add the package again.`,
         againNote:
           "What is installed has changed meanwhile, for example in another window. Please look again.",
         breaksTitle: (name: string): string => `Install “${name}” anyway?`,
@@ -1864,10 +1865,10 @@ export const strings = {
           `“${name}” is installed, but it did not load.`,
         removedNotLoaded: (name: string): string =>
           `“${name}” is removed, but the widgets did not load again.`,
-        hangs: (folder: string, seconds: string): string =>
+        hangs: (folder: string, seconds: string, path: string): string =>
           `The package “${folder}” did not finish loading within ${seconds} seconds, so ` +
-          "the widgets from before are still used. Repair or remove it, then choose " +
-          "“Reload widgets”.",
+          `the widgets from before are still used. Repair or delete the folder ${path} ` +
+          "by hand, then choose “Reload widgets”.",
         oldStillUsed:
           "The widgets from before are still used. Choose “Reload widgets” to try again.",
         failsInPlace:
@@ -1878,6 +1879,7 @@ export const strings = {
           `Studio does not know whether “${name}” was removed.`,
         connectionLost:
           "The connection to Home Assistant was lost. The work goes on there unless Home Assistant was stopped, and the list of the widgets changes when it is done.",
+        lookAgain: "Choose “Reload widgets” to see what is there now.",
         notAdded: (name: string): string => `“${name}” cannot be installed.`,
         notInstalled: (name: string): string =>
           `“${name}” was not installed. Nothing has changed.`,

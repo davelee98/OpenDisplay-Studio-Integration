@@ -1372,6 +1372,8 @@ command accepts a package does not mean that it is safe.
 - `name`, `author` and `description` come from the manifest, in one line, without control and
   direction characters, and with at most 100, 100 and 300 characters and four marks on a letter.
   `author` is `""` when the manifest has none that can be seen. Such a `name` becomes the `id`.
+  The list of the widgets gives these texts in the same way, also the translated ones
+  ([`strangers_text.py`][strangers]).
 - `replaces` is `null` when the folder of the package is free. Otherwise it is
   `{"version", "author", "change", "fingerprint", "isCheckout", "usedBy"}`. It is read from the disk,
   so a package that did not load is told too. `version` is `null` when its `widget.yml` does not say it.
@@ -2036,6 +2038,7 @@ _To be written._
 [home-energy]: ../custom_components/opendisplay_studio/data_providers/home_energy.py
 [display-status]: ../custom_components/opendisplay_studio/data_providers/display_status.py
 [status-strip-yml]: ../custom_components/opendisplay_studio/widgets/status_strip/widget.yml
+[strangers]: ../custom_components/opendisplay_studio/strangers_text.py
 [upload]: ../custom_components/opendisplay_studio/package_upload.py
 [weather-forecast]: ../custom_components/opendisplay_studio/data_providers/weather_forecast.py
 [weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml

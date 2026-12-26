@@ -5,9 +5,10 @@ import {
   messageFrom,
 } from "./error-message";
 import type { GuideNews } from "./guide-session";
+import { pathOf } from "./installed-packages";
 import type { NamedSentence } from "./named-sentence";
 import { strings } from "./strings";
-import type { PackageReview, WidgetCatalog } from "./types";
+import type { InstalledCatalog, PackageReview, WidgetCatalog } from "./types";
 
 /** What became of a package, until the user closes it. */
 export interface PackageResult {
@@ -82,12 +83,34 @@ const notReloaded = (
   const seconds = values.get("seconds");
   const result: PackageResult = { type: "warning", text, name, details: [] };
   if (seconds !== undefined) {
-    return { ...result, details: [texts().hangs(folder, seconds)] };
+    return {
+      ...result,
+      details: [texts().hangs(folder, seconds, pathOf(folder))],
+    };
   }
   const reason = values.get("reason");
   return reason === undefined
     ? { ...result, details: [texts().oldStillUsed], reason: reasonOf(error) }
     : { ...result, details: [texts().failsInPlace], reason };
+};
+
+/**
+ * Whether the backend said that it changed nothing. Any other failure can have come after the
+ * folder was exchanged, and a disk that fails can have lost a package that was to be removed.
+ */
+const isRefusal = (action: PackageAction, code: string): boolean =>
+  texts().errors[code] !== undefined &&
+  !(action === "remove" && code === "write_failed");
+
+/** Nobody knows whether it was done. */
+const unsure = (
+  action: PackageAction,
+  name: string,
+  more: Pick<PackageResult, "details" | "reason">
+): PackageResult => {
+  const { maybeInstalled, maybeRemoved } = texts();
+  const text = action === "remove" ? maybeRemoved : maybeInstalled;
+  return { type: "warning", text, name, ...more };
 };
 
 export const notDone = (
@@ -98,18 +121,21 @@ export const notDone = (
   const isRemoval = action === "remove";
   const text = texts();
   if (isUnanswered(error)) {
-    return {
-      type: "warning",
-      text: isRemoval ? text.maybeRemoved : text.maybeInstalled,
-      name,
-      details: [text.connectionLost],
-    };
+    return unsure(action, name, { details: [text.connectionLost] });
   }
-  if (codeFrom(error) === "not_reloaded") {
+  const code = codeFrom(error) ?? "";
+  if (code === "not_reloaded") {
     const sentence = isRemoval
       ? text.removedNotLoaded
       : text.installedNotLoaded;
     return notReloaded(sentence, name, error);
+  }
+  if (!isRefusal(action, code)) {
+    const known = text.errors[code];
+    return unsure(action, name, {
+      details: known ? [known, text.lookAgain] : [text.lookAgain],
+      reason: reasonOf(error),
+    });
   }
   return refused(isRemoval ? text.notRemoved : text.notInstalled, name, error);
 };
@@ -150,12 +176,15 @@ const done = (
   losses,
 });
 
+/** Names the package as the Library does, which may have a translation of its name. */
 export const installedResult = (
-  { name, version, replaces }: PackageReview,
+  { name: nameInFile, version, replaces }: PackageReview,
   before: PackageLists,
-  after: PackageLists
+  after: InstalledCatalog
 ): PackageResult => {
   const text = texts();
+  const widget = after.widgets.find(({ id }) => id === after.id);
+  const name = widget?.name ?? nameInFile;
   const losses = lossesBetween(before, after);
   if (!replaces) return done(text.isInstalled, name, [text.inLibrary], losses);
   const sentence =

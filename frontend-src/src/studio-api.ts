@@ -14,6 +14,7 @@ import type {
   DisplaysNews,
   FontInfo,
   HomeAssistant,
+  InstalledCatalog,
   Margins,
   PauseChange,
   SavedDashboard,
@@ -94,8 +95,8 @@ export const installWidgetPackage = (
     replaces: string | null;
     accept_broken: boolean;
   }
-): Promise<WidgetCatalog> =>
-  hass.callWS<WidgetCatalog>({
+): Promise<InstalledCatalog> =>
+  hass.callWS<InstalledCatalog>({
     type: "opendisplay_studio/install_widget_package",
     ...confirmed,
     language: hass.language,

@@ -1,4 +1,4 @@
-import { folderOf } from "./installed-packages";
+import { folderOf, pathOf } from "./installed-packages";
 import type { NamedSentence } from "./named-sentence";
 import type { PackageQuestion } from "./package-work";
 import { strings } from "./strings";
@@ -24,7 +24,7 @@ const textOfChange = (
   if (isCheckout) {
     return {
       heading: text.checkoutTitle,
-      note: text.checkoutNote(folderOf(id)),
+      note: text.checkoutNote(pathOf(folderOf(id))),
     };
   }
   if (change === "newer") {
@@ -48,6 +48,12 @@ export const reviewText = ({ id, replaces }: PackageReview): QuestionText => {
   const { installTitle, install } = texts();
   if (replaces) return textOfChange(id, replaces);
   return { heading: installTitle, confirm: install };
+};
+
+/** What is said instead of the question while it is being done. */
+export const workingText = (question: PackageQuestion): NamedSentence => {
+  const { installing, removing } = texts();
+  return "review" in question ? installing : removing;
 };
 
 export const questionText = (question: PackageQuestion): QuestionText => {

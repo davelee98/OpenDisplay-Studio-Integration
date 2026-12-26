@@ -834,8 +834,11 @@ export class OdsApp extends LitElement {
     },
     isLooking: () => this.isAtPackages,
     tell: (news) => this.tellNews(news),
+    withdraw: (news) => this.withdrawNews(news),
     changed: () => this.requestUpdate(),
   });
+  /** How the last reload failed, if that was told in the settings. */
+  private reloadNews?: GuideNews;
   private readonly catalog = new CatalogWatch(this, {
     isBusy: () =>
       this.reloadsAsked > 0 || this.hasDialog || this.activity.isUnderWay,
@@ -959,6 +962,10 @@ export class OdsApp extends LitElement {
   private readonly tellNews = (news: GuideNews): void => {
     this.guideNews = [...this.guideNews, news];
   };
+
+  private withdrawNews(old: GuideNews): void {
+    this.guideNews = this.guideNews.filter((news) => news !== old);
+  }
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -5094,6 +5101,8 @@ export class OdsApp extends LitElement {
   private async reloadWidgets(): Promise<void> {
     const { hass } = this;
     if (!hass) return;
+    if (this.reloadNews) this.withdrawNews(this.reloadNews);
+    this.reloadNews = undefined;
     try {
       const result = await this.askForReload(
         () => api.reloadWidgets(hass),
@@ -5108,8 +5117,12 @@ export class OdsApp extends LitElement {
     } catch (error) {
       const text = messageFrom(error, strings.library.reloadFailed);
       // The settings have no place of their own for an error.
-      if (this.view === "settings") this.tellNews({ type: "error", text });
-      else this.error = text;
+      if (this.view === "settings") {
+        this.reloadNews = { type: "error", text };
+        this.tellNews(this.reloadNews);
+      } else {
+        this.error = text;
+      }
     }
   }
 
@@ -5944,7 +5957,7 @@ export class OdsApp extends LitElement {
   }
 
   private closeGuideNews(closed: GuideNews): void {
-    this.guideNews = this.guideNews.filter((news) => news !== closed);
+    this.withdrawNews(closed);
     void this.focusPage();
   }
 

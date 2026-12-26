@@ -91,6 +91,8 @@ interface PackageOwner {
   isLooking: () => boolean;
   /** Says it wherever the user is. */
   tell: (news: GuideNews) => void;
+  /** Takes back what was told and is not true any more. */
+  withdraw: (news: GuideNews) => void;
   changed: () => void;
 }
 
@@ -119,12 +121,18 @@ const lossesIn = (error: unknown, dashboards: string): PackageLosses => ({
 export class PackageWork {
   public state = NO_PACKAGE_WORK;
   private readonly owner: PackageOwner;
+  /** Tells of the open question to a user who is somewhere else. */
+  private hint?: GuideNews;
 
   public constructor(owner: PackageOwner) {
     this.owner = owner;
   }
 
   private change(changes: Partial<PackageState>): void {
+    if ("question" in changes && this.hint) {
+      this.owner.withdraw(this.hint);
+      this.hint = undefined;
+    }
     this.state = { ...this.state, ...changes };
     this.owner.changed();
   }
@@ -146,8 +154,15 @@ export class PackageWork {
       return;
     }
     this.change({ isReading: true, result: undefined });
+    let data: string;
     try {
-      const data = await fileAsBase64(file);
+      data = await fileAsBase64(file);
+    } catch {
+      const { notAdded, unreadable } = strings.settings.widgets.packages;
+      this.finish(wrongFile(notAdded, file.name, [unreadable]));
+      return;
+    }
+    try {
       const review = await api.reviewWidgetPackage(hass, data);
       this.ask({ kind: "install", data, review, isAgain: false });
     } catch (error) {
@@ -267,7 +282,8 @@ export class PackageWork {
     this.change({ ...NO_PACKAGE_WORK, question });
     if (this.owner.isLooking()) return;
     const { waitsForAnswer } = strings.settings.widgets.packages;
-    this.owner.tell({ type: "info", text: waitsForAnswer(nameIn(question)) });
+    this.hint = { type: "info", text: waitsForAnswer(nameIn(question)) };
+    this.owner.tell(this.hint);
   }
 
   private finish(result: PackageResult): void {

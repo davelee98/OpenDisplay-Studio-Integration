@@ -7,6 +7,7 @@ import { reviewText } from "./package-texts";
 import { strings } from "./strings";
 import type {
   HomeAssistant,
+  InstalledCatalog,
   PackageReplaced,
   PackageReview,
   WidgetCatalog,
@@ -41,7 +42,10 @@ const replaced = (changes: Partial<PackageReplaced> = {}): PackageReplaced => ({
   ...changes,
 });
 
-const catalog = (changes: Partial<WidgetCatalog> = {}): WidgetCatalog => ({
+const catalog = (
+  changes: Partial<InstalledCatalog> = {}
+): InstalledCatalog => ({
+  id: "washing-machine",
   widgetsRevision: "2",
   dashboards: [],
   brokenDashboards: [],
@@ -105,6 +109,7 @@ const panel = (...answers: Answer[]) => {
       }),
     isLooking: () => looks.atPackages,
     tell: (told) => news.push(told),
+    withdraw: (told) => news.splice(news.indexOf(told), 1),
     changed: () => {},
   });
   return { work, sent, news, shown, looks };
@@ -222,6 +227,38 @@ describe("adding a package", () => {
     expect(news).toHaveLength(1);
     expect(news[0].text).toContain("“Washing machine” is installed.");
     expect(work.state.result).toBeUndefined();
+  });
+
+  it("takes back that it has a question once that is answered", async () => {
+    const { work, news, looks } = panel(
+      () => review(),
+      refuses("dashboards_would_break", {
+        dashboards: [{ id: "k", name: "Kitchen" }],
+      }),
+      () => catalog()
+    );
+    await work.add([zip()]);
+    looks.atPackages = false;
+    await work.confirm();
+    expect(news.map(({ type }) => type)).toEqual(["info"]);
+
+    work.close();
+
+    expect(news).toEqual([]);
+  });
+
+  it("tells a file that cannot be read from an answer that is missing", async () => {
+    const file = zip();
+    file.arrayBuffer = () => Promise.reject(new DOMException("gone"));
+    const { work, sent } = panel();
+
+    await work.add([file]);
+
+    const { unreadable, noAnswer } = strings.settings.widgets.packages;
+    expect(said(work)).toContain(unreadable);
+    expect(said(work)).not.toContain(noAnswer);
+    expect(work.state.isReading).toBe(false);
+    expect(sent).toEqual([]);
   });
 
   it("shows what broke from the answer, and nothing that was broken before", async () => {
@@ -383,8 +420,35 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
     expect(said(work)).toContain("in the words of the backend");
   });
 
+  it("promise nothing when the backend does not say what happened", async () => {
+    const text = strings.settings.widgets.packages;
+    const { work } = panel(() => review(), refuses("unknown_error"));
+    await work.add([zip()]);
+    await work.confirm();
+    expect(work.state.result?.type).toBe("warning");
+    expect(said(work)).toContain(text.maybeInstalled("Washing machine"));
+    expect(said(work)).toContain("in the words of the backend");
+    expect(said(work)).not.toContain(text.connectionLost);
+  });
+
+  // The folder can be gone already when the disk refuses the rest.
+  it.each(["unknown_error", "write_failed"])(
+    "promise nothing about a removal after %s",
+    async (code) => {
+      const text = strings.settings.widgets.packages;
+      const { work } = panel(refuses(code));
+      work.askToRemove(PACKAGE);
+      await work.confirm();
+      expect(said(work)).toContain(text.maybeRemoved("Washing machine"));
+      expect(said(work)).not.toContain(text.notRemoved("Washing machine"));
+    }
+  );
+
   it.each([
-    [{ folder: "slow_one", seconds: 60 }, ["slow_one", "60"]],
+    [
+      { folder: "slow_one", seconds: 60 },
+      ["/config/opendisplay_studio/widgets/slow_one", "60"],
+    ],
     [{ folder: "washing_machine", reason: "no such module" }, ["no such"]],
     [undefined, ["in the words of the backend"]],
   ])(
@@ -456,7 +520,9 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
     });
     expect(of(replaced({ isCheckout: true }))).toEqual({
       heading: text.checkoutTitle,
-      note: text.checkoutNote("washing_machine"),
+      note: text.checkoutNote(
+        "/config/opendisplay_studio/widgets/washing_machine"
+      ),
     });
   });
 

@@ -161,6 +161,7 @@
   "stored_element.py",
   "stored_file.py",
   "stored_look.py",
+  "strangers_text.py",
   "switch.py",
   "template_entities.py",
   "thumbnails.py",

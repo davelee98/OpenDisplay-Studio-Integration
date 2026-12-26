@@ -412,3 +412,24 @@ test("the settings tell how a reload ended", async ({ page }) => {
 
   await expect(page.getByText("Could not reload the widgets")).toBeVisible();
 });
+
+test("the settings show only how the last reload ended", async ({ page }) => {
+  await openGallery(page);
+  await button(page, "Open settings").click();
+  await page.getByRole("tab", { name: "Widgets" }).click();
+  const failure = page.locator("ods-app .guide-news");
+
+  for (const folder of ["slow_one", "slow_two"]) {
+    await onCommand(page, RELOAD, {
+      code: "reload_failed",
+      translation_placeholders: { folder, seconds: "60" },
+    });
+    await button(page, "Reload widgets").click();
+    // The package has no card to remove it with.
+    await expect(failure.last()).toContainText(
+      `/config/opendisplay_studio/widgets/${folder}`
+    );
+  }
+
+  await expect(failure).toHaveCount(1);
+});

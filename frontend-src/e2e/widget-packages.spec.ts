@@ -499,3 +499,90 @@ test("a double click answers one question and not the next one", async ({
   await expect(packageDialog(page)).toContainText("Kitchen display");
   await expect(card(page, "washing-machine")).toContainText("Version 1.1.0");
 });
+
+test("two files at once are refused in one clean sentence", async ({
+  page,
+}) => {
+  await openPackages(page);
+  await page
+    .locator("ods-settings-widgets ods-file-drop .drop")
+    .evaluate((area) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["PK"], "a.zip"));
+      dataTransfer.items.add(new File(["PK"], "b.zip"));
+      area.dispatchEvent(new DragEvent("drop", { dataTransfer }));
+    });
+
+  await expect(result(page).locator("strong")).toHaveText(
+    "Add one package at a time."
+  );
+  expect(await callCount(page, REVIEW)).toBe(0);
+});
+
+test("a mistake of Studio does not promise that nothing changed", async ({
+  page,
+}) => {
+  await openPackages(page);
+  await onCommand(page, INSTALL, { code: "unknown_error" });
+  await choose(page, fileOf(washing()));
+  await press(page, "Install");
+
+  await expect(result(page)).toContainText("does not know whether");
+  await expect(result(page)).toContainText("Reason:");
+  await expect(result(page)).not.toContainText("Nothing has changed");
+  await expect(result(page)).not.toContainText("connection");
+});
+
+test("a file that cannot be read is no silence of Home Assistant", async ({
+  page,
+}) => {
+  await openPackages(page);
+  await page.evaluate(() => {
+    Blob.prototype.arrayBuffer = () =>
+      Promise.reject(new DOMException("gone", "NotReadableError"));
+  });
+  await choose(page, fileOf(washing()));
+
+  await expect(result(page)).toContainText("The file could not be read");
+  await expect(result(page)).not.toContainText("Home Assistant");
+  expect(await callCount(page, REVIEW)).toBe(0);
+});
+
+test("the hint about a question goes with the question", async ({ page }) => {
+  await openPackages(page);
+  await install(page, washing());
+  await onCommand(page, INSTALL, "wait");
+  await choose(page, fileOf(washing({ version: "2.0.0", breaks: ["demo"] })));
+  await press(page, "Update");
+  await press(page, "Close");
+  await page.locator('ods-settings [data-tab="fonts"]').click();
+  await finishCommands(page, INSTALL);
+  const hint = page.getByText("Studio has a question about");
+  await expect(hint).toBeVisible();
+
+  await page.locator('ods-settings [data-tab="widgets"]').click();
+  await expect(packageDialog(page)).toContainText("Kitchen display");
+  await press(page, "Cancel");
+
+  await expect(hint).toHaveCount(0);
+});
+
+test("the heading asks nothing while the work runs", async ({ page }) => {
+  await openPackages(page);
+  await onCommand(page, INSTALL, "wait");
+  await choose(page, fileOf(washing()));
+  await press(page, "Install");
+
+  await expect(packageDialog(page).getByRole("dialog")).toHaveAccessibleName(
+    "“Washing machine” is being installed…"
+  );
+  await finishCommands(page, INSTALL);
+});
+
+test("the result has the name that the Library shows", async ({ page }) => {
+  await openPackages(page);
+  await install(page, washing({ translatedName: "Laundry" }));
+
+  await expect(card(page, "washing-machine")).toContainText("Laundry");
+  await expect(result(page)).toContainText("“Laundry” is installed.");
+});

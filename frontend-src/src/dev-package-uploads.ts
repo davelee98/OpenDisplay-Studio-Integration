@@ -13,6 +13,8 @@ import type {
 export interface MockUpload {
   id: string;
   name: string;
+  /** What its translation calls it. The review knows only the name of the file. */
+  translatedName?: string;
   version: string;
   author?: string;
   description?: string;
@@ -120,7 +122,7 @@ export class MockUploads {
       .map(({ upload }) => ({
         ...base,
         id: upload.id,
-        name: upload.name,
+        name: upload.translatedName ?? upload.name,
         version: upload.version,
         author: upload.author ?? "",
         description: upload.description ?? "",
