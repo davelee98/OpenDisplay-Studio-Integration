@@ -964,8 +964,8 @@ export const german: StringsOverride = {
     title: (name: string): string => `„${name}“ in Elemente umwandeln?`,
     becomes: (count: number): string =>
       count === 1
-        ? "Daraus wird eine Gruppe mit einem Element, das Sie bearbeiten können."
-        : `Daraus wird eine Gruppe mit ${count} Elementen, die Sie einzeln bearbeiten können.`,
+        ? "Daraus wird eine Gruppe mit einem Element, das du bearbeiten kannst."
+        : `Daraus wird eine Gruppe mit ${count} Elementen, die du einzeln bearbeiten kannst.`,
     curve: "Aus der Kurve werden viele kurze Linien.",
     values: "Die Werte bleiben so, wie sie jetzt sind.",
     valuesWithImage:
@@ -974,29 +974,29 @@ export const german: StringsOverride = {
     keepsTemplate:
       "Der Ausdruck für „Sichtbarkeit“ bleibt. " +
       "Die Gruppe kann also weiterhin erscheinen und verschwinden.",
-    canUndo: "Sie können das rückgängig machen.",
+    canUndo: "Du kannst das rückgängig machen.",
     convert: "Umwandeln",
     preparing: "Elemente werden vorbereitet…",
     noAnswer: (name: string): string =>
       `Es kam keine Antwort. Deshalb wurde „${name}“ nicht umgewandelt. ` +
-      "Versuchen Sie es noch einmal, sobald Home Assistant wieder da ist.",
+      "Versuche es noch einmal, sobald Home Assistant wieder da ist.",
     stopped: (name: string): string =>
-      `„${name}“ wurde nicht umgewandelt, weil Sie mit etwas anderem weitergemacht haben. ` +
-      "Sie können es erneut starten.",
+      `„${name}“ wurde nicht umgewandelt, weil du mit etwas anderem weitergemacht hast. ` +
+      "Du kannst es erneut starten.",
     failed: (name: string): string =>
       `„${name}“ konnte nicht umgewandelt werden`,
     changed: (name: string): string =>
       "Das Dashboard wurde inzwischen geändert. " +
-      `Deshalb wurde „${name}“ nicht umgewandelt. Versuchen Sie es noch einmal.`,
+      `Deshalb wurde „${name}“ nicht umgewandelt. Versuche es noch einmal.`,
     sourcesMissing: (name: string): string =>
-      `Wählen Sie zuerst die Quellen von „${name}“. Noch gibt es nichts umzuwandeln.`,
+      `Wähle zuerst die Quellen von „${name}“. Noch gibt es nichts umzuwandeln.`,
     sourcesGone: (name: string, sources: string): string =>
       `„${name}“ kann nicht umgewandelt werden. ` +
       `Home Assistant kennt ${sources} nicht. ` +
-      "Wählen Sie zuerst andere Quellen.",
+      "Wähle zuerst andere Quellen.",
     oneSourceGone: (name: string): string =>
       `„${name}“ kann nicht umgewandelt werden, weil es eine seiner Quellen nicht mehr gibt. ` +
-      "Wählen Sie zuerst eine andere.",
+      "Wähle zuerst eine andere.",
     nothing: (name: string): string =>
       `„${name}“ zeichnet gerade nichts. Es gibt nichts umzuwandeln.`,
     tooMany: (name: string, count: string, room: string): string =>
