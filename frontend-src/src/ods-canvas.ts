@@ -27,6 +27,15 @@ import { emit, type BasicStep, type OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
 import { outwardRange, resizeConstraints, workingArea } from "./geometry";
 import type { Marker } from "./insertion-slot";
+import {
+  handleStyle,
+  outlinedFrame,
+  placedFrame,
+  sizeBadgeGap,
+  HIDDEN_OUTLINE,
+  SMALLEST_FRAME,
+  type Frame,
+} from "./handle-areas";
 import { layoutChoiceOf } from "./layout-controls";
 import {
   layoutHandles,
@@ -86,7 +95,7 @@ import {
   withRotation,
   type Position,
 } from "./rotation";
-import { baseStyles } from "./studio-styles";
+import { baseStyles, blackOrWhiteOn } from "./studio-styles";
 import { sizeContext } from "./size-rules";
 import { strings } from "./strings";
 import type {
@@ -121,6 +130,13 @@ import "./ods-zoom-bar";
 
 const GESTURE_THRESHOLD = 3;
 const MIDDLE_BUTTON = 1;
+/**
+ * The primary color shows on white by itself up to this luminance, about as well as the usual
+ * blue. A lighter one has black beside it, so that one of the two shows on every color.
+ */
+const LIGHTEST_ACCENT_ON_WHITE = 0.36;
+/** As far from black as from white: black text can be read above it, white text below it. */
+const MIDDLE_LUMINANCE = 0.18;
 /** So close to its side, in pixels of the screen, a container in a layout is not entered. */
 const EDGE_OF_CONTAINER = 8;
 
@@ -352,6 +368,16 @@ export class OdsCanvas extends LitElement {
       .canvas {
         --line: calc(1px * var(--ui, 1));
         --line-strong: calc(2px * var(--ui, 1));
+        /*
+         * The overlay lies on a picture of any color, so its frames have two lines: the
+         * primary color of the theme, and beside it one that stands out from that.
+         */
+        --overlay: var(--studio-accent);
+        --overlay-against: var(--studio-surface);
+        --overlay-ring: 0 0 0 var(--line) var(--overlay-against);
+        --badge: var(--studio-text);
+        --badge-text: var(--studio-surface);
+        --guide-color: var(--pink-color, #e91e63);
         position: absolute;
         left: 50%;
         top: 50%;
@@ -361,6 +387,13 @@ export class OdsCanvas extends LitElement {
         user-select: none;
         touch-action: none;
         overflow-anchor: none;
+      }
+      @supports (color: color(from red srgb-linear r g b / 1)) {
+        .canvas {
+          --overlay-against: ${blackOrWhiteOn("var(--studio-accent)", LIGHTEST_ACCENT_ON_WHITE)};
+          --badge: rgb(from var(--studio-text) r g b / 1);
+          --badge-text: ${blackOrWhiteOn("var(--studio-text)", MIDDLE_LUMINANCE)};
+        }
       }
       .canvas > img,
       .canvas-placeholder {
@@ -387,10 +420,11 @@ export class OdsCanvas extends LitElement {
         position: absolute;
         pointer-events: none;
         z-index: 2;
-        border: var(--line) dashed rgba(3, 169, 244, 0.72);
+        border: var(--line) dashed
+          color-mix(in srgb, var(--overlay) 72%, transparent);
         background-image: radial-gradient(
           circle,
-          rgba(3, 169, 244, 0.22) 0.7px,
+          color-mix(in srgb, var(--overlay) 22%, transparent) 0.7px,
           transparent 0.8px
         );
         background-size: max(12px, var(--snap-size)) max(12px, var(--snap-size));
@@ -411,37 +445,41 @@ export class OdsCanvas extends LitElement {
       }
       /* A dashed outline just outside the element, so hovering never moves its border. */
       .selection:hover {
-        outline: var(--line) dashed rgba(3, 169, 244, 0.65);
+        outline: var(--line) dashed
+          color-mix(in srgb, var(--overlay) 65%, transparent);
         outline-offset: calc(2px * var(--ui, 1));
       }
       .selection.selected {
         --border: var(--line-strong);
-        border: var(--border) solid #00aef0;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+        border: var(--border) solid var(--overlay);
+        box-shadow: var(--overlay-ring);
       }
       .selection.container {
         z-index: 2;
         border-color: transparent;
       }
       .selection.container:hover {
-        border-color: rgba(3, 169, 244, 0.5);
+        border-color: color-mix(in srgb, var(--overlay) 50%, transparent);
       }
       .selection.holds-selection {
         --border: var(--line);
-        border: var(--border) solid rgba(3, 169, 244, 0.7);
+        border: var(--border) solid
+          color-mix(in srgb, var(--overlay) 70%, transparent);
       }
       .selection.group {
         border-style: dashed;
       }
       .selection.entered {
         --border: var(--line-strong);
-        border: var(--border) dashed #00aef0;
-        background: rgba(3, 169, 244, 0.05);
+        border: var(--border) dashed var(--overlay);
+        box-shadow: var(--overlay-ring);
+        background: color-mix(in srgb, var(--overlay) 5%, transparent);
       }
       .selection.drop-target {
         --border: var(--line-strong);
-        border: var(--border) solid #00aef0;
-        background: rgba(3, 169, 244, 0.14);
+        border: var(--border) solid var(--overlay);
+        box-shadow: var(--overlay-ring);
+        background: color-mix(in srgb, var(--overlay) 14%, transparent);
       }
       /* Two colors, so that it shows on every picture. */
       .insertion-marker {
@@ -449,7 +487,7 @@ export class OdsCanvas extends LitElement {
         z-index: 8;
         border-radius: calc(2px * var(--ui, 1));
         background: var(--studio-accent);
-        box-shadow: 0 0 0 calc(1.5px * var(--ui, 1)) var(--studio-surface);
+        box-shadow: 0 0 0 calc(1.5px * var(--ui, 1)) var(--overlay-against);
         pointer-events: none;
       }
       .insertion-marker.vertical {
@@ -464,6 +502,8 @@ export class OdsCanvas extends LitElement {
       }
       .layout-handles {
         position: absolute;
+        min-width: calc(${SMALLEST_FRAME} * 1px * var(--ui, 1));
+        min-height: calc(${SMALLEST_FRAME} * 1px * var(--ui, 1));
         z-index: 7;
         pointer-events: none;
       }
@@ -475,7 +515,7 @@ export class OdsCanvas extends LitElement {
         z-index: 7;
         border: var(--line-strong) dashed var(--studio-accent);
         background: color-mix(in srgb, var(--studio-accent) 18%, transparent);
-        box-shadow: 0 0 0 var(--line) var(--studio-surface);
+        box-shadow: 0 0 0 var(--line) var(--overlay-against);
         pointer-events: none;
       }
       .group-hint {
@@ -487,27 +527,28 @@ export class OdsCanvas extends LitElement {
         transform-origin: left bottom;
         padding: 2px 7px;
         border-radius: 4px;
-        color: #fff;
-        background: #283746;
+        color: var(--badge-text);
+        background: var(--badge);
         font-size: 10px;
         pointer-events: none;
       }
       .multi-selection {
         position: absolute;
         z-index: 5;
-        border: var(--line-strong) dashed #00aef0;
+        border: var(--line-strong) dashed var(--overlay);
+        box-shadow: var(--overlay-ring);
         pointer-events: none;
       }
       .guide {
         position: absolute;
         z-index: 7;
-        border: 0 dashed #e91e8c;
+        border: 0 dashed var(--guide-color);
         pointer-events: none;
       }
       .spacing {
         position: absolute;
         z-index: 7;
-        border: 0 solid #e91e8c;
+        border: 0 solid var(--guide-color);
         pointer-events: none;
       }
       .spacing.horizontal {
@@ -522,8 +563,8 @@ export class OdsCanvas extends LitElement {
         position: absolute;
         padding: 1px 4px;
         border-radius: 3px;
-        color: #fff;
-        background: #e91e8c;
+        color: var(--text-primary-color, #fff);
+        background: var(--guide-color);
         font: 700 9px/1.2 var(--code-font-family, monospace);
         transform: translate(-50%, -50%) scale(var(--ui, 1));
       }
@@ -546,8 +587,9 @@ export class OdsCanvas extends LitElement {
       .marquee {
         position: absolute;
         z-index: 6;
-        border: var(--line) solid #00aef0;
-        background: rgba(0, 174, 240, 0.12);
+        border: var(--line) solid var(--overlay);
+        box-shadow: var(--overlay-ring);
+        background: color-mix(in srgb, var(--overlay) 12%, transparent);
         pointer-events: none;
       }
       .selection.locked {
@@ -555,9 +597,10 @@ export class OdsCanvas extends LitElement {
         border-style: dashed;
       }
       .selection.hidden {
-        background: rgba(3, 169, 244, 0.09);
+        background: color-mix(in srgb, var(--overlay) 9%, transparent);
         --border: var(--line);
-        border: var(--border) dashed rgba(3, 169, 244, 0.75);
+        border: var(--border) dashed
+          color-mix(in srgb, var(--overlay) 75%, transparent);
       }
       .selection.zero-sized {
         pointer-events: none;
@@ -568,8 +611,8 @@ export class OdsCanvas extends LitElement {
         top: calc(3px - var(--border));
         transform: scale(var(--ui, 1));
         transform-origin: left top;
-        color: #006d99;
-        background: rgba(255, 255, 255, 0.9);
+        color: var(--badge-text);
+        background: var(--badge);
         padding: 1px 4px;
         font-size: 8px;
       }
@@ -579,9 +622,11 @@ export class OdsCanvas extends LitElement {
         top: calc(2px - var(--border));
         width: 15px;
         height: 15px;
+        transform: scale(var(--ui, 1));
+        transform-origin: right top;
         padding: 2px;
-        color: #fff;
-        background: #283746;
+        color: var(--badge-text);
+        background: var(--badge);
         border-radius: 3px;
       }
       .resize-handle {
@@ -590,13 +635,24 @@ export class OdsCanvas extends LitElement {
         width: calc(8px * var(--ui, 1));
         height: calc(8px * var(--ui, 1));
         padding: 0;
-        border: var(--line) solid #00aef0;
+        border: var(--line) solid var(--overlay);
         border-radius: 1px;
-        background: #fff;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+        background: var(--overlay-against);
+        box-shadow: var(--overlay-ring);
         touch-action: none;
+        /* On a small element the square stands further out (handle-areas.ts). */
+        translate: calc(var(--shift-x) * 1px * var(--ui, 1))
+          calc(var(--shift-y) * 1px * var(--ui, 1));
       }
-      .resize-handle::after,
+      /* What a press takes hold of. It begins inside the border of the square, which is 1 px. */
+      .resize-handle::after {
+        content: "";
+        position: absolute;
+        inset: calc((var(--area-top) + 1) * -1px * var(--ui, 1))
+          calc((var(--area-right) + 1) * -1px * var(--ui, 1))
+          calc((var(--area-bottom) + 1) * -1px * var(--ui, 1))
+          calc((var(--area-left) + 1) * -1px * var(--ui, 1));
+      }
       .point-handle::after {
         content: "";
         position: absolute;
@@ -604,16 +660,17 @@ export class OdsCanvas extends LitElement {
       }
       .rotate-handle {
         position: absolute;
-        z-index: 7;
+        /* Its stem runs behind the handle of the upper edge. */
+        z-index: 6;
         left: 50%;
         top: calc(-22px * var(--ui, 1));
         width: calc(10px * var(--ui, 1));
         height: calc(10px * var(--ui, 1));
         padding: 0;
-        border: var(--line) solid #00aef0;
+        border: var(--line) solid var(--overlay);
         border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+        background: var(--overlay-against);
+        box-shadow: var(--overlay-ring);
         transform: translate(-50%, -50%);
         cursor: grab;
         touch-action: none;
@@ -625,7 +682,7 @@ export class OdsCanvas extends LitElement {
         left: 50%;
         top: 100%;
         height: calc(17px * var(--ui, 1));
-        border-left: var(--line) solid #00aef0;
+        border-left: var(--line) solid var(--overlay);
         transform: translateX(-50%);
       }
       .rotate-handle::after {
@@ -641,10 +698,10 @@ export class OdsCanvas extends LitElement {
         width: calc(12px * var(--ui, 1));
         height: calc(12px * var(--ui, 1));
         padding: 0;
-        border: var(--line) dashed #00aef0;
+        border: var(--line) dashed var(--overlay);
         border-radius: 50%;
-        color: #00aef0;
-        background: rgba(255, 255, 255, 0.92);
+        color: var(--overlay);
+        background: var(--overlay-against);
         transform: translate(-50%, -50%);
         cursor: crosshair;
         touch-action: none;
@@ -664,14 +721,21 @@ export class OdsCanvas extends LitElement {
         width: calc(11px * var(--ui, 1));
         height: calc(11px * var(--ui, 1));
         padding: 0;
-        border: var(--line-strong) solid #00aef0;
+        border: var(--line-strong) solid var(--overlay);
         border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+        background: var(--overlay-against);
+        box-shadow: var(--overlay-ring);
         transform: translate(-50%, -50%);
         /* A cross, not the arrows that move a whole element: this edits one point. */
         cursor: crosshair;
         touch-action: none;
+      }
+      /* The corners of a very small element would cover the handles between them. */
+      .resize-nw,
+      .resize-ne,
+      .resize-se,
+      .resize-sw {
+        z-index: 6;
       }
       .resize-nw {
         left: 0;
@@ -725,15 +789,15 @@ export class OdsCanvas extends LitElement {
         position: absolute;
         z-index: 6;
         left: 50%;
-        top: calc(100% + 9px * var(--ui, 1));
+        top: calc(100% + var(--gap) * 1px * var(--ui, 1));
         transform: translateX(-50%) scale(var(--ui, 1));
         transform-origin: top center;
         min-width: max-content;
         padding: 2px 7px;
-        border: var(--line) solid #2788b8;
+        border: var(--line) solid var(--overlay);
         border-radius: 999px;
-        color: #9cddff;
-        background: #102033;
+        color: var(--badge-text);
+        background: var(--badge);
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
         font: 700 10px/1.2 var(--code-font-family, monospace);
         white-space: nowrap;
@@ -784,6 +848,8 @@ export class OdsCanvas extends LitElement {
   @property({ attribute: false }) public focusSource!: FocusSource;
   /** Pan and zoom live in the shell so they survive a trip to the code view. */
   @property({ attribute: false }) public viewport: Viewport = DEFAULT_VIEWPORT;
+  /** The last press on a handle was that of a finger that meant the element. */
+  private pressedElement = false;
   @query(".canvas") private canvas?: HTMLElement;
   @query(".canvas-stage") private stage?: HTMLElement;
   @query("ods-region-layer") private regionLayer?: OdsRegionLayer;
@@ -1147,12 +1213,30 @@ export class OdsCanvas extends LitElement {
     this.beginMove(event, target, moving);
   }
 
+  /**
+   * A browser gives the press of a finger to a button that is close to it, which on a small
+   * element is always one of the handles. A finger on an element means that element.
+   */
+  private startsMoveOfTouched(event: PointerEvent): boolean {
+    this.pressedElement = false;
+    if (event.pointerType !== "touch") return false;
+    const touched = this.shadowRoot
+      ?.elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>("button, [data-item-id]");
+    const itemId = touched?.dataset.itemId ?? "";
+    const item = locate(this.dashboard.items, itemId)?.item;
+    if (!item) return false;
+    this.pressedElement = true;
+    this.onItemPointerDown(event, item);
+    return true;
+  }
+
   private onHandlePointerDown(
     event: PointerEvent,
     item: StudioItem,
     handle: ResizeHandle
   ): void {
-    if (this.startsViewDrag(event)) return;
+    if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
     event.preventDefault();
     emit(this, "item-select", { itemId: item.id });
@@ -1166,7 +1250,7 @@ export class OdsCanvas extends LitElement {
     item: StudioItem,
     handle: LayoutHandle
   ): void {
-    if (this.startsViewDrag(event)) return;
+    if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
     event.preventDefault();
     emit(this, "item-select", { itemId: item.id });
@@ -1522,7 +1606,7 @@ export class OdsCanvas extends LitElement {
     event: PointerEvent,
     item: PrimitiveItem
   ): void {
-    if (this.startsViewDrag(event)) return;
+    if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
     event.preventDefault();
     emit(this, "item-select", { itemId: item.id });
@@ -1792,24 +1876,38 @@ export class OdsCanvas extends LitElement {
     const width = Math.round(box.width);
     const height = Math.round(box.height);
     const turn = degrees === 0 ? "" : ` · ${degrees}°`;
+    const { zoom } = this.viewport;
+    const gap = sizeBadgeGap(
+      outlinedFrame(box.width * zoom, box.height * zoom)
+    );
     return html`
-      <output class="selection-size" aria-live="off">
+      <output
+        class="selection-size"
+        aria-live="off"
+        style=${styleMap({ "--gap": String(gap) })}
+      >
         ${strings.common.size(width, height)}${turn}
       </output>
     `;
   }
 
-  private renderHandles(item: StudioItem): TemplateResult[] {
+  private renderHandles(item: StudioItem, box: ItemBounds): TemplateResult[] {
     // The handles are those of an upright box; a turned item is moved and turned.
     if (rotationOf(item) !== 0) return [];
     if (item.kind === "primitive" && !isResizable(item.primitive)) return [];
     // A line is shaped by its two ends, which have handles of their own.
     if (item.kind === "primitive" && item.primitive.type === "line") return [];
     const disabled = itemLocks(item, this.primitives).handles;
+    const { zoom } = this.viewport;
+    const frame = outlinedFrame(
+      box.width * zoom,
+      box.height * zoom,
+      item.hidden ? HIDDEN_OUTLINE : undefined
+    );
     return freeHandles(item)
       .filter((handle) => !disabled.includes(handle))
       .map((handle) =>
-        this.renderResizeHandle(item, handle, (event) =>
+        this.renderResizeHandle(item, handle, frame, (event) =>
           this.onHandlePointerDown(event, item, handle)
         )
       );
@@ -1826,6 +1924,8 @@ export class OdsCanvas extends LitElement {
     if (!this.showsHandles(item) || !box || isZeroSized(placed, box)) {
       return nothing;
     }
+    const { zoom } = this.viewport;
+    const frame = placedFrame(box.width * zoom, box.height * zoom);
     return html`
       <div
         class="layout-handles"
@@ -1834,7 +1934,7 @@ export class OdsCanvas extends LitElement {
           this.onItemContextMenu(event, item)}
       >
         ${layoutHandles(item, parent).map((handle) =>
-          this.renderResizeHandle(item, handle, (event) =>
+          this.renderResizeHandle(item, handle, frame, (event) =>
             this.onLayoutHandlePointerDown(event, item, handle)
           )
         )}
@@ -1845,6 +1945,7 @@ export class OdsCanvas extends LitElement {
   private renderResizeHandle(
     item: StudioItem,
     handle: ResizeHandle,
+    frame: Frame,
     onPointerDown: (event: PointerEvent) => void
   ): TemplateResult {
     return html`
@@ -1852,6 +1953,7 @@ export class OdsCanvas extends LitElement {
         data-resize-handle=${handle}
         class=${`resize-handle resize-${handle}`}
         tabindex="-1"
+        style=${styleMap(handleStyle(handle, frame))}
         aria-label=${this.resizeHandleLabel(item, handle)}
         @pointerdown=${onPointerDown}
       ></button>
@@ -1868,7 +1970,7 @@ export class OdsCanvas extends LitElement {
       return nothing;
     }
     return html`
-      ${this.renderHandles(item)} ${this.renderRotateHandle(item)}
+      ${this.renderHandles(item, box)} ${this.renderRotateHandle(item)}
       ${this.renderPointHandles(placed, box)}
     `;
   }
@@ -1991,7 +2093,7 @@ export class OdsCanvas extends LitElement {
               box
             )
           )}
-          @pointerdown=${this.stopHandlePress}
+          @pointerdown=${this.onEdgeAddPointerDown}
           @click=${() => this.addPointAfter(item, points, index)}
         ></button>
       `
@@ -1999,8 +2101,8 @@ export class OdsCanvas extends LitElement {
   }
 
   /** A press on an add handle must not start moving the element under it. */
-  private stopHandlePress(event: PointerEvent): void {
-    if (this.startsViewDrag(event)) return;
+  private onEdgeAddPointerDown(event: PointerEvent): void {
+    if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
     event.preventDefault();
   }
@@ -2015,6 +2117,7 @@ export class OdsCanvas extends LitElement {
     points: Point[],
     index: number
   ): void {
+    if (this.pressedElement) return;
     const next = points[(index + 1) % points.length];
     this.changePoints(
       item,
@@ -2027,6 +2130,7 @@ export class OdsCanvas extends LitElement {
     item: StudioItem,
     index: number
   ): void {
+    if (this.pressedElement) return;
     event.stopPropagation();
     if (item.kind !== "primitive" || item.locked) return;
     const points = editablePoints(item.primitive);
@@ -2039,7 +2143,7 @@ export class OdsCanvas extends LitElement {
     item: StudioItem,
     index: number
   ): void {
-    if (this.startsViewDrag(event)) return;
+    if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
     event.preventDefault();
     emit(this, "item-select", { itemId: item.id });

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Move small elements on the canvas. Drag a selected icon, a short text or a thin rectangle by its
+  middle and it moves, at every zoom and also with a finger. Before, it often became larger instead.
+  The squares that change the size now stand further out on a small element. A short line and a small
+  polygon keep their points, so with a mouse drag them beside the points.
+- The frame, the handles and the guides on the canvas have the colors of your Home Assistant theme.
+  Beside the main color is a black or white line, so that the frame shows on every picture.
 - Show a value as a bar. The Gauge has the new style "Bar", lying or standing, with its minimum and
   maximum and the colors of its ranges. A Sensor list can show a bar beside each value with "Show
   bars", all on one scale, to compare the temperatures of rooms. Gauges and lists you already have do
