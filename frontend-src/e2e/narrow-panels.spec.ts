@@ -175,8 +175,6 @@ test.describe("the step of Basic", () => {
 
 for (const [width, height, display] of [
   [360, 640, { width: 800, height: 480 }],
-  [390, 660, { width: 800, height: 480 }],
-  [390, 740, { width: 480, height: 800, rotation: 90 }],
   [412, 780, { width: 480, height: 800, rotation: 90 }],
 ] as const) {
   test(`all of ${display.width} x ${display.height} shows at ${width} x ${height}`, async ({

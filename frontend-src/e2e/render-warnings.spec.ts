@@ -40,37 +40,29 @@ const hint = (page: Page) =>
 const narrowHint = (page: Page) =>
   page.locator(".narrow-warning", { hasText: TOO_HIGH });
 
-test("says which widget has too little room, whatever is selected", async ({
+test("keeps the overflow hint above the widget settings on selection", async ({
   page,
 }) => {
   await openGallery(page);
   await warnAboutHeight(page);
   await openDashboard(page, "Kitchen display");
-
-  await expect(hint(page)).toBeVisible();
-  await expect(narrowHint(page)).toBeHidden();
-
-  await page.getByRole("treeitem", { name: /Kitchen/ }).click();
-  await expect(hint(page)).toBeVisible();
-});
-
-test("puts the hint of a selected widget above its settings", async ({
-  page,
-}) => {
-  await openGallery(page);
-  await warnAboutHeight(page);
-  await openDashboard(page, "Kitchen display");
-  await page.getByRole("treeitem", { name: /Kitchen/ }).click();
-
-  await expect(hint(page)).toHaveCount(1);
-  const alert = await hint(page).boundingBox();
-  const settings = await page
-    .locator("ods-inspector .inspector-section")
-    .first()
-    .boundingBox();
-  expect((alert?.y ?? 0) + (alert?.height ?? 0)).toBeLessThanOrEqual(
-    settings?.y ?? 0
-  );
+  await test.step("shows the warning before selection", async () => {
+    await expect(hint(page)).toBeVisible();
+    await expect(narrowHint(page)).toBeHidden();
+  });
+  await test.step("shows one warning above the selected widget settings", async () => {
+    await page.getByRole("treeitem", { name: /Kitchen/ }).click();
+    await expect(hint(page)).toBeVisible();
+    await expect(hint(page)).toHaveCount(1);
+    const alert = await hint(page).boundingBox();
+    const settings = await page
+      .locator("ods-inspector .inspector-section")
+      .first()
+      .boundingBox();
+    expect((alert?.y ?? 0) + (alert?.height ?? 0)).toBeLessThanOrEqual(
+      settings?.y ?? 0
+    );
+  });
 });
 
 test("keeps the hint with several elements selected", async ({ page }) => {

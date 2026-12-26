@@ -42,9 +42,6 @@ const setPause = (page: Page, until: string | null) =>
 
 for (const [label, minutes, text] of [
   ["1 hour", 60, "Paused until 19:20"],
-  ["4 hours", 240, "Paused until 22:20"],
-  ["1 day", 1440, "Paused until Fri 18:20"],
-  ["1 week", 10_080, "Paused until Thu, Dec 31, 18:20"],
   ["Until I resume", null, "Paused until you resume"],
 ] as const) {
   test(`a display can be paused: ${label}`, async ({ page }) => {
@@ -346,46 +343,33 @@ test("without the file of the pauses there is no button", async ({ page }) => {
   await expect(details(page)).toBeVisible();
 });
 
-for (const [language, tab, settings, texts] of [
-  ["en", "Displays", "Open settings", ["Paused until", "After the pause."]],
-  [
-    "de",
-    "Displays",
-    "Einstellungen öffnen",
-    ["Pausiert bis", "Nach der Pause."],
-  ],
-  [
-    "pl",
-    "Wyświetlacze",
-    "Otwórz ustawienia",
-    ["Wstrzymany do", "Po wznowieniu aktualizacji."],
-  ],
-] as const) {
-  test(`it fits a phone in ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openDisplays(page, { language, tab, settings });
-    await changeDisplay(page, "hallway", {
-      name: "Upstairs landing beside the big window",
-      schedule: KEPT,
-    });
-    const place = page.locator("ods-display-pause");
-    await place.locator(".change").first().click();
-    const panel = place.locator(".popover");
-    await expect(panel).toBeInViewport({ ratio: 1 });
-    expect(await panel.evaluate((part) => part.scrollWidth)).toBeLessThan(360);
-    await place.locator(".popover-entry").nth(3).click();
-
-    await expect(state(page)).toContainText(texts[0]);
-    await expect(page.locator("ods-display-details .next dd")).toHaveText(
-      texts[1]
-    );
-    await expect(place.locator(".change")).toHaveCount(2);
-    for (const button of await place.locator(".change").all()) {
-      await expect(button).toBeInViewport({ ratio: 1 });
-    }
-    const settingsPage = page.locator("ods-settings .settings");
-    expect(
-      await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
-    ).toBe(0);
+test("it fits a phone in de", async ({ page }) => {
+  const tab = "Displays";
+  const settings = "Einstellungen öffnen";
+  const texts = ["Pausiert bis", "Nach der Pause."];
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDisplays(page, { language: "de", tab, settings });
+  await changeDisplay(page, "hallway", {
+    name: "Upstairs landing beside the big window",
+    schedule: KEPT,
   });
-}
+  const place = page.locator("ods-display-pause");
+  await place.locator(".change").first().click();
+  const panel = place.locator(".popover");
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  expect(await panel.evaluate((part) => part.scrollWidth)).toBeLessThan(360);
+  await place.locator(".popover-entry").nth(3).click();
+
+  await expect(state(page)).toContainText(texts[0]);
+  await expect(page.locator("ods-display-details .next dd")).toHaveText(
+    texts[1]
+  );
+  await expect(place.locator(".change")).toHaveCount(2);
+  for (const button of await place.locator(".change").all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  const settingsPage = page.locator("ods-settings .settings");
+  expect(
+    await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+});

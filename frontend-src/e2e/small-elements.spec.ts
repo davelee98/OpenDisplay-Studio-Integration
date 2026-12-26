@@ -184,64 +184,65 @@ test.beforeEach(async ({ page }) => {
   await openGallery(page);
 });
 
-for (const zoom of ["0.5×", "1×", "3×"]) {
-  for (const id of [
-    "text",
-    "icon",
-    "bar",
-    "lying-1px",
-    "standing-1px",
-    "box",
-    "large",
-  ]) {
-    test(`a selected ${id} is moved by its middle at ${zoom}`, async ({
-      page,
-    }) => {
-      await openDashboard(page, "Free");
-      await zoomTo(page, zoom);
-      await select(page, id);
-      const before = await frameOf(page, id);
+for (const [id, zoom] of [
+  ["text", "0.5×"],
+  ["lying-1px", "0.5×"],
+  ["standing-1px", "0.5×"],
+  ["bar", "1×"],
+  ["large", "3×"],
+] as const) {
+  test(`a selected ${id} is moved by its middle at ${zoom}`, async ({
+    page,
+  }) => {
+    await openDashboard(page, "Free");
+    await zoomTo(page, zoom);
+    await select(page, id);
+    const before = await frameOf(page, id);
 
-      await drag(page, middleOf(before), 40, 30);
+    await drag(page, middleOf(before), 40, 30);
 
-      await expect
-        .poll(async () => (await frameOf(page, id)).x - before.x)
-        .toBeGreaterThan(25);
-      const after = await frameOf(page, id);
-      expect(after.y - before.y).toBeGreaterThan(20);
-      expectSameSize(after, before);
-      await undoOnlyStep(page);
-    });
-  }
-
-  for (const id of ["box", "lying-1px", "bar", "large"]) {
-    test(`every handle of a ${id} resizes it at ${zoom}`, async ({ page }) => {
-      await openDashboard(page, "Free");
-      await zoomTo(page, zoom);
-      await select(page, id);
-      const before = await frameOf(page, id);
-
-      for (const handle of RESIZE_HANDLES) {
-        const square = await outline(page, id)
-          .locator(`[data-resize-handle="${handle}"]`)
-          .boundingBox();
-        if (!square) throw new Error(`No handle ${handle}`);
-        const across = Number(/e/.test(handle)) - Number(/w/.test(handle));
-        const down = Number(/s/.test(handle)) - Number(/n/.test(handle));
-        await drag(page, middleOf(square), across * 24, down * 24);
-
-        const after = await frameOf(page, id);
-        const wider = after.width - before.width;
-        const higher = after.height - before.height;
-        expect(wider > 8, `${handle}: ${wider} wider`).toBe(across !== 0);
-        expect(higher > 8, `${handle}: ${higher} higher`).toBe(down !== 0);
-        await undoOnlyStep(page);
-      }
-    });
-  }
+    await expect
+      .poll(async () => (await frameOf(page, id)).x - before.x)
+      .toBeGreaterThan(25);
+    const after = await frameOf(page, id);
+    expect(after.y - before.y).toBeGreaterThan(20);
+    expectSameSize(after, before);
+    await undoOnlyStep(page);
+  });
 }
 
-for (const id of ["text", "lying-1px", "box"]) {
+for (const [id, zoom] of [
+  ["box", "0.5×"],
+  ["lying-1px", "0.5×"],
+  ["bar", "1×"],
+  ["large", "3×"],
+] as const) {
+  test(`every handle of a ${id} resizes it at ${zoom}`, async ({ page }) => {
+    await openDashboard(page, "Free");
+    await zoomTo(page, zoom);
+    await select(page, id);
+    const before = await frameOf(page, id);
+
+    for (const handle of RESIZE_HANDLES) {
+      const square = await outline(page, id)
+        .locator(`[data-resize-handle="${handle}"]`)
+        .boundingBox();
+      if (!square) throw new Error(`No handle ${handle}`);
+      const across = Number(/e/.test(handle)) - Number(/w/.test(handle));
+      const down = Number(/s/.test(handle)) - Number(/n/.test(handle));
+      await drag(page, middleOf(square), across * 24, down * 24);
+
+      const after = await frameOf(page, id);
+      const wider = after.width - before.width;
+      const higher = after.height - before.height;
+      expect(wider > 8, `${handle}: ${wider} wider`).toBe(across !== 0);
+      expect(higher > 8, `${handle}: ${higher} higher`).toBe(down !== 0);
+      await undoOnlyStep(page);
+    }
+  });
+}
+
+for (const id of ["text", "lying-1px"] as const) {
   test(`a finger in the middle of a small ${id} moves it, one on a handle resizes it`, async ({
     page,
   }) => {

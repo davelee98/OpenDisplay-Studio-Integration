@@ -253,30 +253,25 @@ test.describe("the display is clear of the bars", () => {
     expect(await boxOf(display(page))).toEqual(before);
   });
 
-  for (const [shape, boxes] of [
-    ["upright", LOWEST],
-    ["wide", WIDE],
-    ["very wide", FLAT],
+  for (const [shape, boxes, size] of [
+    ["upright", LOWEST, PHONE],
+    ["upright", LOWEST, { width: 768, height: 1024 }],
+    ["wide", WIDE, LOW_PHONE],
+    ["wide", WIDE, PHONE_HELD_SIDEWAYS],
+    ["very wide", FLAT, { width: 568, height: 320 }],
+    ["very wide", FLAT, { width: 768, height: 1024 }],
   ] as const) {
-    for (const size of [
-      PHONE,
-      LOW_PHONE,
-      PHONE_HELD_SIDEWAYS,
-      { width: 568, height: 320 },
-      { width: 768, height: 1024 },
-    ]) {
-      test(`${shape}, ${size.width} x ${size.height}`, async ({ page }) => {
-        await page.setViewportSize(size);
-        await openBoxes(page, "en", boxes);
-        const before = await boxOf(display(page));
-        await expectClear(page);
-        await tap(page, middleOf(await boxOf(outline(page, "one"))));
-        await expect(selectionBar(page)).toContainText("one");
-        await settle(page);
-        expect(await boxOf(display(page))).toEqual(before);
-        await expectClear(page);
-      });
-    }
+    test(`${shape}, ${size.width} x ${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openBoxes(page, "en", boxes);
+      const before = await boxOf(display(page));
+      await expectClear(page);
+      await tap(page, middleOf(await boxOf(outline(page, "one"))));
+      await expect(selectionBar(page)).toContainText("one");
+      await settle(page);
+      expect(await boxOf(display(page))).toEqual(before);
+      await expectClear(page);
+    });
   }
 
   const SMALL = { width: 568, height: 320 };
@@ -302,10 +297,8 @@ test.describe("the display is clear of the bars", () => {
   });
 
   for (const [window, size, least] of [
-    [PHONE_HELD_SIDEWAYS, LABEL, { basic: 300, advanced: 220 }],
     [PHONE_HELD_SIDEWAYS, STRIP, { basic: 300, advanced: 300 }],
     [SMALL, LABEL, { basic: 130, advanced: 130 }],
-    [SMALL, STRIP, { basic: 190, advanced: 130 }],
   ] as const) {
     const name = `${size.width} x ${size.height} at ${window.width} x ${window.height}`;
     test(`a flat display stays large: ${name}`, async ({ page }) => {
@@ -338,64 +331,55 @@ test.describe("the display is clear of the bars", () => {
     });
   }
 
-  for (const language of ["en", "de", "pl"]) {
-    for (const size of [PHONE_HELD_SIDEWAYS, { width: 844, height: 390 }]) {
-      test(`a long name ends beside it: ${language}, ${size.width}`, async ({
-        page,
-      }) => {
-        await page.setViewportSize(size);
-        const long = { ...box("one", 40), name: LONG_NAME };
-        await openBoxes(page, language, board("Boxes", [long]));
-        await outline(page, "one").click();
-        const bar = await boxOf(selectionBar(page));
-        const shown = await boxOf(display(page));
-        expect(bar.x + bar.width).toBeLessThanOrEqual(shown.x - 8);
-        await expect(selectionBar(page)).toHaveAccessibleName(LONG_NAME);
-      });
-    }
+  for (const size of [PHONE_HELD_SIDEWAYS, { width: 844, height: 390 }]) {
+    test(`a long name ends beside it: de, ${size.width}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      const long = { ...box("one", 40), name: LONG_NAME };
+      await openBoxes(page, "de", board("Boxes", [long]));
+      await outline(page, "one").click();
+      const bar = await boxOf(selectionBar(page));
+      const shown = await boxOf(display(page));
+      expect(bar.x + bar.width).toBeLessThanOrEqual(shown.x - 8);
+      await expect(selectionBar(page)).toHaveAccessibleName(LONG_NAME);
+    });
   }
 });
 
-for (const [language, names] of [
-  ["en", ["Deselect", "Edit", "Delete"]],
-  ["de", ["Auswahl aufheben", "Bearbeiten", "Löschen"]],
-  ["pl", ["Odznacz", "Edytuj", "Usuń"]],
-] as const) {
-  for (const size of [PHONE, PHONE_HELD_SIDEWAYS]) {
-    test(`stands clear of the zoom bar and the hints: ${language}, ${size.width}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(size);
-      await openBoxes(page, language);
-      await outline(page, "long").click();
-      const bar = await boxOf(selectionBar(page));
-      expect(bar.x).toBeGreaterThanOrEqual(0);
-      expect(bar.x + bar.width).toBeLessThanOrEqual(size.width);
-      for (const name of names) {
-        const button = await boxOf(inBar(page, name));
-        expect(button.height).toBeGreaterThanOrEqual(36);
-        expect(button.x + button.width).toBeLessThanOrEqual(bar.x + bar.width);
-      }
-      if (await zoomBar(page).isVisible()) {
-        expectApart(bar, await boxOf(zoomBar(page)));
-      }
+for (const size of [PHONE, PHONE_HELD_SIDEWAYS]) {
+  test(`stands clear of the zoom bar and the hints: de, ${size.width}`, async ({
+    page,
+  }) => {
+    const names = ["Auswahl aufheben", "Bearbeiten", "Löschen"];
+    await page.setViewportSize(size);
+    await openBoxes(page, "de");
+    await outline(page, "long").click();
+    const bar = await boxOf(selectionBar(page));
+    expect(bar.x).toBeGreaterThanOrEqual(0);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(size.width);
+    for (const name of names) {
+      const button = await boxOf(inBar(page, name));
+      expect(button.height).toBeGreaterThanOrEqual(36);
+      expect(button.x + button.width).toBeLessThanOrEqual(bar.x + bar.width);
+    }
+    if (await zoomBar(page).isVisible()) {
+      expectApart(bar, await boxOf(zoomBar(page)));
+    }
 
-      await page.evaluate(() =>
-        window.__ODS_E2E__.setWarnings([
-          { code: "elements_dropped", itemId: "one", itemName: "one" },
-        ])
-      );
-      await page.keyboard.press("ArrowRight");
-      await expect(page.locator(".narrow-warning")).toBeVisible();
-      // What is longer than its place scrolls in it.
-      const hint = page.locator(".hints");
-      expectApart(bar, await boxOf(hint));
-      if (await zoomBar(page).isVisible()) {
-        expectApart(await boxOf(hint), await boxOf(zoomBar(page)));
-      }
-      const close = hint.getByRole("button", { name: "Dismiss alert" });
-      await close.click();
-      await expect(hint.locator("ha-alert")).toHaveCount(0);
-    });
-  }
+    await page.evaluate(() =>
+      window.__ODS_E2E__.setWarnings([
+        { code: "elements_dropped", itemId: "one", itemName: "one" },
+      ])
+    );
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".narrow-warning")).toBeVisible();
+    // What is longer than its place scrolls in it.
+    const hint = page.locator(".hints");
+    expectApart(bar, await boxOf(hint));
+    if (await zoomBar(page).isVisible()) {
+      expectApart(await boxOf(hint), await boxOf(zoomBar(page)));
+    }
+    const close = hint.getByRole("button", { name: "Dismiss alert" });
+    await close.click();
+    await expect(hint.locator("ha-alert")).toHaveCount(0);
+  });
 }

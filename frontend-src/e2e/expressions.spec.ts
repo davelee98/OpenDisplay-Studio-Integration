@@ -27,15 +27,23 @@ test.beforeEach(async ({ page }) => {
   await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
 });
 
-test("shows the expression a field holds instead of its literal", async ({
+test("shows which fields have expressions and offers one for visibility", async ({
   page,
 }) => {
-  await expect(editor(page, "value")).toHaveValue(
-    "{{ states('sensor.kitchen_temperature') }}"
-  );
-  await expect(toggle(page, "value")).toHaveAttribute("aria-pressed", "true");
-  await expect(toggle(page, "x")).toHaveAttribute("aria-pressed", "false");
-  await expect(editor(page, "x")).toHaveCount(0);
+  await test.step("shows existing expressions and literal fields", async () => {
+    await expect(editor(page, "value")).toHaveValue(
+      "{{ states('sensor.kitchen_temperature') }}"
+    );
+    await expect(toggle(page, "value")).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle(page, "x")).toHaveAttribute("aria-pressed", "false");
+    await expect(editor(page, "x")).toHaveCount(0);
+  });
+
+  await test.step("offers an expression for visibility", async () => {
+    await toggle(page, "visible").click();
+
+    await expect(editor(page, "visible")).toHaveValue("{{ true }}");
+  });
 });
 
 test("switching a field on starts from its current value and keeps the literal", async ({
@@ -93,12 +101,6 @@ test("returns to the literal when the delimiters are cleared", async ({
   expect(saved.dashboard.items[0]).not.toHaveProperty("expressions.size");
 });
 
-test("offers a visibility expression on every item", async ({ page }) => {
-  await toggle(page, "visible").click();
-
-  await expect(editor(page, "visible")).toHaveValue("{{ true }}");
-});
-
 test.describe("locks", () => {
   const dragBy = async (page: Page, dx: number, dy: number) => {
     const box = await reading(page).boundingBox();
@@ -153,19 +155,27 @@ test.describe("locks", () => {
     expect(after?.y).toBeCloseTo(before?.y ?? 0, 0);
   });
 
-  test("an expression on the size takes every handle away, but not moving", async ({
+  test("only a size expression takes away the resize handles", async ({
     page,
   }) => {
-    await expect(reading(page).locator("[data-resize-handle]")).toHaveCount(8);
+    await test.step("a text expression leaves the handles available", async () => {
+      await expect(reading(page).locator(".expression-lock")).toHaveCount(0);
+      await expect(reading(page).locator("[data-resize-handle]")).toHaveCount(
+        8
+      );
+    });
 
-    await toggle(page, "size").click();
+    await test.step("a size expression locks only resizing", async () => {
+      await expect(reading(page).locator("[data-resize-handle]")).toHaveCount(
+        8
+      );
 
-    await expect(reading(page).locator("[data-resize-handle]")).toHaveCount(0);
-    await expect(reading(page).locator(".expression-lock")).toHaveCount(0);
-  });
+      await toggle(page, "size").click();
 
-  test("an expression on the text locks nothing", async ({ page }) => {
-    await expect(reading(page).locator(".expression-lock")).toHaveCount(0);
-    await expect(reading(page).locator("[data-resize-handle]")).toHaveCount(8);
+      await expect(reading(page).locator("[data-resize-handle]")).toHaveCount(
+        0
+      );
+      await expect(reading(page).locator(".expression-lock")).toHaveCount(0);
+    });
   });
 });

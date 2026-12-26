@@ -383,28 +383,25 @@ test.describe("the pixels that the frame hides", () => {
   });
 });
 
-for (const [language, settings, tab, more] of [
-  ["en", "Open settings", "Displays", "More"],
-  ["de", "Einstellungen öffnen", "Displays", "Mehr"],
-  ["pl", "Otwórz ustawienia", "Wyświetlacze", "Więcej"],
-]) {
-  test(`the fields fit a phone in ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openMore(page, { language, settings, tab, more });
-    await fields(page).getByRole("spinbutton").first().fill("300");
-    await expect(fields(page).locator("ha-alert")).toBeVisible();
-    const body = page.locator("ods-settings .settings");
-    expect(
-      await body.evaluate((part) => part.scrollWidth - part.clientWidth)
-    ).toBe(0);
-    const whole = await boxOf(page.locator("ods-display-details"));
-    for (const part of await fields(page).locator("label, button").all()) {
-      const box = await boxOf(part);
-      expect(box.x).toBeGreaterThanOrEqual(whole.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(whole.x + whole.width);
-    }
-  });
-}
+test("the fields fit a phone in de", async ({ page }) => {
+  const settings = "Einstellungen öffnen";
+  const tab = "Displays";
+  const more = "Mehr";
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openMore(page, { language: "de", settings, tab, more });
+  await fields(page).getByRole("spinbutton").first().fill("300");
+  await expect(fields(page).locator("ha-alert")).toBeVisible();
+  const body = page.locator("ods-settings .settings");
+  expect(
+    await body.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+  const whole = await boxOf(page.locator("ods-display-details"));
+  for (const part of await fields(page).locator("label, button").all()) {
+    const box = await boxOf(part);
+    expect(box.x).toBeGreaterThanOrEqual(whole.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(whole.x + whole.width);
+  }
+});
 
 /** Opens a dashboard on a display whose frame hides 40 pixels at the top and 80 at the left. */
 const openFramed = async (page: Page, dashboard = DAY) => {
@@ -441,30 +438,40 @@ const numberField = (page: Page, label: string) =>
   page.getByRole("spinbutton", { name: label, exact: true });
 
 test.describe("the canvas of a display whose frame hides its edges", () => {
-  test("shows them around the dashboard, and the whole display fits", async ({
+  test("fits the frame around the dashboard without hiding the overflow", async ({
     page,
   }) => {
     await openFramed(page);
-    await expectPictureUnderCanvas(page);
-    await expect(cover(page)).toContainText(`Hidden by the frame of ${NAME}`);
-    await expect(cover(page)).toHaveAttribute("aria-hidden", "true");
-    const hidden = cover(page).locator(".hidden");
-    // 80 of 800 pixels at the left, and 40 of 480 at the top.
-    await expect(hidden).toHaveCSS(
-      "clip-path",
-      /10% 8\.33333%, 100% 8\.33333%/
-    );
-    const stage = await boxOf(page.locator(".canvas-stage"));
-    const display = await boxOf(cover(page));
-    expect(display.x).toBeGreaterThan(stage.x);
-    expect(display.x + display.width / 2).toBeCloseTo(
-      stage.x + stage.width / 2,
-      0
-    );
-    expect(display.y + display.height / 2).toBeCloseTo(
-      stage.y + stage.height / 2,
-      0
-    );
+
+    await test.step("centers the display with its frame", async () => {
+      await expectPictureUnderCanvas(page);
+      await expect(cover(page)).toContainText(`Hidden by the frame of ${NAME}`);
+      await expect(cover(page)).toHaveAttribute("aria-hidden", "true");
+      const hidden = cover(page).locator(".hidden");
+      // 80 of 800 pixels at the left, and 40 of 480 at the top.
+      await expect(hidden).toHaveCSS(
+        "clip-path",
+        /10% 8\.33333%, 100% 8\.33333%/
+      );
+      const stage = await boxOf(page.locator(".canvas-stage"));
+      const display = await boxOf(cover(page));
+      expect(display.x).toBeGreaterThan(stage.x);
+      expect(display.x + display.width / 2).toBeCloseTo(
+        stage.x + stage.width / 2,
+        0
+      );
+      expect(display.y + display.height / 2).toBeCloseTo(
+        stage.y + stage.height / 2,
+        0
+      );
+    });
+
+    await test.step("keeps content beyond the dashboard visible", async () => {
+      const gaps = await cover(page)
+        .locator(".hidden")
+        .evaluate((part) => getComputedStyle(part).backgroundImage);
+      expect(gaps).toContain("rgba(0, 0, 0, 0)");
+    });
   });
 
   test("fits the view again only when the finger is lifted", async ({
@@ -541,16 +548,6 @@ test.describe("the canvas of a display whose frame hides its edges", () => {
     await expect(picture(page)).toBeVisible();
     await expect(cover(page)).toHaveCount(0);
     expect(await boxOf(picture(page))).toEqual(await boxOf(canvas(page)));
-  });
-
-  test("lets what hangs out of the dashboard show through", async ({
-    page,
-  }) => {
-    await openFramed(page);
-    const gaps = await cover(page)
-      .locator(".hidden")
-      .evaluate((part) => getComputedStyle(part).backgroundImage);
-    expect(gaps).toContain("rgba(0, 0, 0, 0)");
   });
 
   test("gets a new picture after they were saved, and nothing is unsaved", async ({

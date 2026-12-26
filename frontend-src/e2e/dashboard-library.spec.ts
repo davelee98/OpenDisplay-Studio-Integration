@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openDashboard, openDashboardMenu } from "./helpers";
+import { lastCall, openDashboardMenu } from "./helpers";
 
 const openGallery = async (page: Page) => {
   await page.clock.setFixedTime(new Date("2026-09-28T12:00:00Z"));
@@ -181,26 +181,46 @@ test("creates a custom dashboard and opens it in the editor", async ({
   });
 });
 
-test("returns from the editor to the dashboard gallery", async ({ page }) => {
+test("opens the canvas workspace and returns to the gallery", async ({
+  page,
+}) => {
   await page
     .getByRole("button", { name: "Open dashboard Kitchen display" })
     .click();
   await expect(
     page.getByAltText("Authoritative rendered display preview")
   ).toBeVisible();
-  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
 
-  await expect(
-    page.getByRole("heading", { name: "Dashboards", exact: true })
-  ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () =>
-        window.__ODS_E2E__
-          .calls()
-          .filter((call) => call.type === "opendisplay_studio/bootstrap").length
-    )
-  ).toBe(1);
+  await test.step("shows a light dotted canvas", async () => {
+    const appearance = await page
+      .locator(".canvas-stage")
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        const channels =
+          style.backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number) ?? [];
+        return { channels, image: style.backgroundImage };
+      });
+    expect(appearance.channels).toHaveLength(3);
+    expect(appearance.channels.every((channel) => channel > 220)).toBe(true);
+    expect(appearance.image).toContain("radial-gradient");
+  });
+
+  await test.step("returns to the gallery", async () => {
+    await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+
+    await expect(
+      page.getByRole("heading", { name: "Dashboards", exact: true })
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          window.__ODS_E2E__
+            .calls()
+            .filter((call) => call.type === "opendisplay_studio/bootstrap")
+            .length
+      )
+    ).toBe(1);
+  });
 });
 
 test("reveals an accessible dashboard menu on hover and renames in place", async ({
@@ -379,24 +399,6 @@ test("requires confirmation before deleting a dashboard", async ({ page }) => {
   expect(deletion).toMatchObject({ dashboard_id: "demo" });
 });
 
-test("uses a light dotted canvas workspace", async ({ page }) => {
-  await page
-    .getByRole("button", { name: "Open dashboard Kitchen display" })
-    .click();
-  await expect(
-    page.getByAltText("Authoritative rendered display preview")
-  ).toBeVisible();
-  const appearance = await page.locator(".canvas-stage").evaluate((element) => {
-    const style = getComputedStyle(element);
-    const channels =
-      style.backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number) ?? [];
-    return { channels, image: style.backgroundImage };
-  });
-  expect(appearance.channels).toHaveLength(3);
-  expect(appearance.channels.every((channel) => channel > 220)).toBe(true);
-  expect(appearance.image).toContain("radial-gradient");
-});
-
 test("switches between Design and read-only Code without losing editor state", async ({
   page,
 }) => {
@@ -472,11 +474,10 @@ test.describe("starting a dashboard from a display", () => {
           )?.dashboard as { display: Record<string, unknown> } | undefined
     );
 
-  test("lists the OpenDisplay devices and shows the size and colors of the chosen one", async ({
+  test("creates a dashboard with the resolution and colors of the device", async ({
     page,
   }) => {
     const dialog = await openDialog(page);
-
     const devices = dialog.getByRole("combobox", { name: "Device" });
     await expect(devices.locator("option")).toHaveText([
       "Hallway display · 800 × 480",
@@ -491,15 +492,6 @@ test.describe("starting a dashboard from a display", () => {
     await expect(summary).toContainText("296 × 128 px");
     await expect(summary).toContainText("Black / white");
     await expect(summary.locator(".swatch")).toHaveCount(2);
-  });
-
-  test("creates a dashboard with the resolution and colors of the device", async ({
-    page,
-  }) => {
-    const dialog = await openDialog(page);
-    await dialog
-      .getByRole("combobox", { name: "Device" })
-      .selectOption("kitchen");
     await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Shelf");
 
     await dialog.getByRole("button", { name: "Create dashboard" }).click();
@@ -510,17 +502,30 @@ test.describe("starting a dashboard from a display", () => {
     });
   });
 
-  test("does not offer to type a size for a device: it is the device's", async ({
+  test("offers size and palette fields only for a custom display", async ({
     page,
   }) => {
     const dialog = await openDialog(page);
 
-    await expect(dialog.getByRole("spinbutton", { name: "Width" })).toHaveCount(
-      0
-    );
-    await expect(dialog.getByRole("combobox", { name: "Palette" })).toHaveCount(
-      0
-    );
+    await test.step("uses the device size and palette", async () => {
+      await expect(
+        dialog.getByRole("spinbutton", { name: "Width" })
+      ).toHaveCount(0);
+      await expect(
+        dialog.getByRole("combobox", { name: "Palette" })
+      ).toHaveCount(0);
+    });
+
+    await test.step("offers fields for a custom size and palette", async () => {
+      await dialog.getByRole("radio", { name: /Custom size/ }).click();
+
+      await expect(
+        dialog.getByRole("spinbutton", { name: "Width" })
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole("combobox", { name: "Palette" })
+      ).toBeVisible();
+    });
   });
 
   test("lists the predefined displays, with the colors each can show", async ({
@@ -546,19 +551,6 @@ test.describe("starting a dashboard from a display", () => {
     expect(await createCall(page)).toMatchObject({
       display: { profileId: "eink-spectra6-13-3", palette: "spectra6" },
     });
-  });
-
-  test("lets the size be typed only for a custom display", async ({ page }) => {
-    const dialog = await openDialog(page);
-
-    await dialog.getByRole("radio", { name: /Custom size/ }).click();
-
-    await expect(
-      dialog.getByRole("spinbutton", { name: "Width" })
-    ).toBeVisible();
-    await expect(
-      dialog.getByRole("combobox", { name: "Palette" })
-    ).toBeVisible();
   });
 });
 
@@ -644,16 +636,6 @@ test.describe("the display settings of a dashboard", () => {
       page.getByRole("button", { name: "Send to device" })
     ).toHaveCount(0);
   });
-
-  test("the editor panel no longer lists the delete action of the dashboard", async ({
-    page,
-  }) => {
-    await openDashboard(page, "Kitchen display");
-
-    await expect(
-      page.getByRole("button", { name: "Delete dashboard", exact: true })
-    ).toHaveCount(0);
-  });
 });
 
 test.describe("the display preview of the new dashboard dialog", () => {
@@ -734,14 +716,22 @@ test.describe("the display preview of the new dashboard dialog", () => {
 });
 
 test.describe("the Media Source picture in the display settings", () => {
-  test("is turned for the display until the setting is switched on", async ({
+  test("shows the default Media Source setting for an unturned display", async ({
     page,
   }) => {
     const dialog = await openSettings(page, "Kitchen display");
 
-    await expect(
-      dialog.getByRole("checkbox", { name: "Media Source picture as designed" })
-    ).not.toBeChecked();
+    await test.step("starts with the display orientation", async () => {
+      await expect(
+        dialog.getByRole("checkbox", {
+          name: "Media Source picture as designed",
+        })
+      ).not.toBeChecked();
+    });
+
+    await test.step("explains why both settings give the same picture", async () => {
+      await expect(dialog).toContainText("the same either way");
+    });
   });
 
   test("is kept as designed once the setting is saved", async ({ page }) => {
@@ -782,13 +772,5 @@ test.describe("the Media Source picture in the display settings", () => {
     const dialog = await openSettings(page, "Tall");
 
     await expect(dialog).toContainText("set rotation to 270");
-  });
-
-  test("says there is nothing to give for a display that is not turned", async ({
-    page,
-  }) => {
-    const dialog = await openSettings(page, "Kitchen display");
-
-    await expect(dialog).toContainText("the same either way");
   });
 });

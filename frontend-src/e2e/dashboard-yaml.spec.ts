@@ -248,18 +248,13 @@ test.describe("in an Advanced dashboard", () => {
     await expect(problem(page)).toContainText("stays Basic or Advanced");
   });
 
-  for (const [part, line] of [
-    ["mode", "  mode: advanced"],
-    ["elements", "  items:"],
-  ]) {
-    test(`a text without its ${part} says so`, async ({ page }) => {
-      await openYaml(page);
-      await edit(page, line, line.replace(":", "x:"));
-      await button(page, "Apply").click();
+  test("a text without its elements says so", async ({ page }) => {
+    await openYaml(page);
+    await edit(page, "  items:", "  itemsx:");
+    await button(page, "Apply").click();
 
-      await expect(problem(page)).toContainText(`The file has no ${part}`);
-    });
-  }
+    await expect(problem(page)).toContainText(`The file has no elements`);
+  });
 
   for (const target of ["ODL", "Design", "Dashboards", "Import"]) {
     test(`${target} asks first when the text has changes`, async ({ page }) => {

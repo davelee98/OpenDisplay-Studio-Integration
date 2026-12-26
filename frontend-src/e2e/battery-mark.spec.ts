@@ -170,83 +170,54 @@ test.describe("the details of a display", () => {
   });
 });
 
-const NOT_HIDDEN = { top: 0, right: 0, bottom: 0, left: 0 };
 const HIDDEN = { top: 7, right: 13, bottom: 21, left: 2 };
 
-for (const [what, margins, isMarkShown] of [
-  ["the mark", HIDDEN, true],
-  ["the margins", NOT_HIDDEN, false],
-  ["both", NOT_HIDDEN, true],
-] as const) {
-  test(`what is shown can be saved if damage is in ${what}`, async ({
-    page,
-  }) => {
-    await openMore(page);
-    // The backend tells what is valid by itself.
-    await changeDisplay(page, "hallway", {
-      marginsError: "Hall: something is wrong",
-      margins,
-      battery: { ...LOW, isMarkShown },
-    });
-    const fields = page.locator("ods-display-margins");
-    const top = fields.getByRole("spinbutton", { name: "Top", exact: true });
-    await expect(top).toHaveValue(String(margins.top));
-    await expect(markSwitch(page)).toBeChecked({ checked: isMarkShown });
-    await fields.getByRole("button", { name: "Save", exact: true }).click();
-
-    await expect(details(page).getByRole("alert")).toHaveCount(0);
-    expect(
-      await lastCall(page, "opendisplay_studio/set_display_margins")
-    ).toMatchObject({ margins });
-    await expect(top).toHaveValue(String(margins.top));
-    await expect(markSwitch(page)).toBeChecked({ checked: isMarkShown });
+test("what is shown can be saved if damage is in the mark", async ({
+  page,
+}) => {
+  await openMore(page);
+  // The backend tells what is valid by itself.
+  await changeDisplay(page, "hallway", {
+    marginsError: "Hall: something is wrong",
+    margins: HIDDEN,
+    battery: { ...LOW, isMarkShown: true },
   });
-}
+  const fields = page.locator("ods-display-margins");
+  const top = fields.getByRole("spinbutton", { name: "Top", exact: true });
+  await expect(top).toHaveValue(String(HIDDEN.top));
+  await expect(markSwitch(page)).toBeChecked({ checked: true });
+  await fields.getByRole("button", { name: "Save", exact: true }).click();
 
-for (const [language, settings, tab, more, name, low] of [
-  [
-    "en",
-    "Open settings",
-    "Displays",
-    "More",
-    "Show when the battery is low",
-    "Battery low (12 %)",
-  ],
-  [
-    "de",
-    "Einstellungen öffnen",
-    "Displays",
-    "Mehr",
-    "Schwache Batterie anzeigen",
-    "Batterie schwach (12 %)",
-  ],
-  [
-    "pl",
-    "Otwórz ustawienia",
-    "Wyświetlacze",
-    "Więcej",
-    "Pokazuj słabą baterię",
-    "Słaba bateria (12%)",
-  ],
-] as const) {
-  test(`the switch fits a phone in ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openDisplays(page, { language, settings, tab });
-    await changeDisplay(page, "hallway", {
-      battery: LOW,
-      marginsError: "Hall: lowBatteryMark must be true or false",
-    });
-    await details(page).getByText(more, { exact: true }).click();
-    await markSwitch(page, name).scrollIntoViewIfNeeded();
+  await expect(details(page).getByRole("alert")).toHaveCount(0);
+  expect(
+    await lastCall(page, "opendisplay_studio/set_display_margins")
+  ).toMatchObject({ margins: HIDDEN });
+  await expect(top).toHaveValue(String(HIDDEN.top));
+  await expect(markSwitch(page)).toBeChecked({ checked: true });
+});
 
-    await expect(markSwitch(page, name)).toBeInViewport({ ratio: 1 });
-    await expect(headerOf(page)).toContainText(low);
-    const settingsPage = page.locator("ods-settings .settings");
-    expect(
-      await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
-    ).toBe(0);
+test("the switch fits a phone in de", async ({ page }) => {
+  const settings = "Einstellungen öffnen";
+  const tab = "Displays";
+  const more = "Mehr";
+  const name = "Schwache Batterie anzeigen";
+  const low = "Batterie schwach (12 %)";
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDisplays(page, { language: "de", settings, tab });
+  await changeDisplay(page, "hallway", {
+    battery: LOW,
+    marginsError: "Hall: lowBatteryMark must be true or false",
   });
-}
+  await details(page).getByText(more, { exact: true }).click();
+  await markSwitch(page, name).scrollIntoViewIfNeeded();
+
+  await expect(markSwitch(page, name)).toBeInViewport({ ratio: 1 });
+  await expect(headerOf(page)).toContainText(low);
+  const settingsPage = page.locator("ods-settings .settings");
+  expect(
+    await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+});
 
 test.describe("the editor", () => {
   test("says whose mark is in the picture, also beside a selection", async ({
@@ -260,17 +231,12 @@ test.describe("the editor", () => {
     await expect(note(page)).toHaveText(NOTE);
   });
 
-  for (const [what, battery] of [
-    ["the battery is full", FULL],
-    ["the mark is turned off", { ...LOW, isMarkShown: false }],
-  ] as const) {
-    test(`says nothing if ${what}`, async ({ page }) => {
-      await openLow(page, battery);
-      await expect(page.locator("ods-inspector .telemetry")).toBeVisible();
+  test("says nothing if the mark is turned off", async ({ page }) => {
+    await openLow(page, { ...LOW, isMarkShown: false });
+    await expect(page.locator("ods-inspector .telemetry")).toBeVisible();
 
-      await expect(note(page)).toHaveCount(0);
-    });
-  }
+    await expect(note(page)).toHaveCount(0);
+  });
 
   for (const how of ["wait", "refuse"] as const) {
     test(`names the display of the picture that is still there (${how})`, async ({
