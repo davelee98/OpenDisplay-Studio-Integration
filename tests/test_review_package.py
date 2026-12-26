@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import threading
 import time
 from base64 import b64encode
@@ -12,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from custom_components.opendisplay_studio import websocket_packages
+from custom_components.opendisplay_studio import installed_packages
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.installed_packages import read_installed
 from custom_components.opendisplay_studio.widget_reload import (
@@ -150,6 +151,7 @@ async def test_an_installed_package_is_compared(
         "version": version,
         "author": "John",
         "change": change,
+        "isCheckout": False,
         "usedBy": [],
     }
 
@@ -162,6 +164,21 @@ async def test_the_same_files_are_identical(review: Review, installed: Path) -> 
     replaces = (await review(zipped(package_files())))["result"]["replaces"]
 
     assert replaces["change"] == "identical"
+
+
+@pytest.mark.parametrize("repository", [".git/config", ".git"])
+async def test_a_checkout_is_told_unless_it_is_only_linked(
+    review: Review, installed: Path, tmp_path: Path, repository: str
+) -> None:
+    checkout = tmp_path / "checkout"
+    for place in (installed, checkout):
+        write_package(place, {**package_files(), repository: "x"})
+    itself = (await review(zipped(package_files())))["result"]["replaces"]
+    shutil.rmtree(installed)
+    link(installed, checkout)
+    linked = (await review(zipped(package_files())))["result"]["replaces"]
+
+    assert (itself["isCheckout"], linked["isCheckout"]) == (True, False)
 
 
 async def test_the_fingerprint_follows_the_installed_files(
@@ -431,7 +448,7 @@ async def test_reviews_run_one_after_the_other_and_beside_the_event_loop(
 ) -> None:
     """Each one may take some 70 MB, however many are asked for at once."""
     running, most, threads = 0, 0, set()
-    read = websocket_packages.read_upload
+    read = installed_packages.read_upload
 
     def slow_read(data: bytes) -> Any:
         nonlocal running, most
@@ -442,7 +459,7 @@ async def test_reviews_run_one_after_the_other_and_beside_the_event_loop(
         running -= 1
         return read(data)
 
-    monkeypatch.setattr(websocket_packages, "read_upload", slow_read)
+    monkeypatch.setattr(installed_packages, "read_upload", slow_read)
     clients = [await hass_ws_client() for _ in range(4)]
 
     async def ask(client: Any) -> dict[str, Any]:

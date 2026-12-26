@@ -138,7 +138,10 @@ def _load_module(directory: Path, file_name: str, *, builtin: bool) -> Any:
         raise WidgetPackageError(message)
     if builtin:
         return importlib.import_module(f"{__package__}.{directory.name}.{path.stem}")
-    digest = _package_digest(directory)
+    # The place is a part of the name, so that a package on trial never takes the
+    # modules of the installed one, whose code can be the same.
+    origin = f"{directory}:{_package_digest(directory)}"
+    digest = sha256(origin.encode("utf-8", "surrogateescape")).hexdigest()[:16]
     name = f"opendisplay_studio_widget_{directory.name}_{path.stem}_{digest}"
     # Executed from source, not through the import system: its bytecode cache is
     # keyed on modification time and would keep serving code the user just changed.
@@ -287,7 +290,7 @@ def _label_choices(option: dict[str, Any], label: Callable[[str, str], str]) -> 
     ]
 
 
-def _load_message(error: BaseException) -> str:
+def load_message(error: BaseException) -> str:
     """Say why a package did not load, in a text that can be sent to the panel."""
     if not isinstance(error, Exception):
         # Such as an exit code, which alone is no reason.
@@ -359,8 +362,37 @@ class WidgetRegistry:
             )
             self._report(directory.name, duplicate, files, builtin=builtin)
             return
-        self._packages[widget_id] = package
+        self._put(package)
+
+    def _put(self, package: WidgetPackage) -> None:
+        self._packages[package.manifest["id"]] = package
         self.providers.update(package.providers)
+
+    def with_package(self, directory: Path) -> WidgetRegistry:
+        """
+        Return another catalog that has the package in `directory` too.
+
+        It takes the place of a package with the same ID. This runs its code and raises
+        whatever is wrong with it, also a `SystemExit`. Nothing here changes.
+        """
+        manifest = _read_manifest(directory)
+        package = _load_package(directory, manifest, builtin=False)
+        others = [
+            other
+            for widget_id, other in self._packages.items()
+            if widget_id != manifest["id"]
+        ]
+        # It can use the providers of those that are loaded before it, as at a reload.
+        earlier = [
+            other for other in others if other.builtin or other.folder < package.folder
+        ]
+        catalog = WidgetRegistry()
+        for other in earlier:
+            catalog._put(other)
+        catalog._check_providers(package)
+        for other in (package, *others):
+            catalog._put(other)
+        return catalog
 
     def _report(
         self,
@@ -370,7 +402,7 @@ class WidgetRegistry:
         *,
         builtin: bool,
     ) -> None:
-        message = _load_message(error)
+        message = load_message(error)
         reason = describe_error(error, files, MANIFEST_KEYS)
         self.errors.append(LoadError(folder, message, builtin, reason))
 

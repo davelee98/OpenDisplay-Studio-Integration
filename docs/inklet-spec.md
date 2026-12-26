@@ -79,9 +79,11 @@ Within a root, folders load in alphabetical order. Only direct subfolders are re
 `id <id> is already installed; copy a package under a new id to customise it`. A user package
 therefore cannot replace a built-in.
 
-**Trust.** A package is Python code that runs inside Home Assistant without a sandbox. The panel
-cannot upload or install one yet. The backend can already [review an upload](#review-of-an-upload),
-which reads it as data only and installs nothing.
+**Trust.** A package is Python code that runs inside Home Assistant without a sandbox. The backend can
+[review an upload](#review-of-an-upload), which reads it as data only, and
+[install it](#installing-and-removing) after an administrator confirmed exactly that file. The
+confirmation is a warning and no protection: Studio does not check what the code does. The panel
+does not use this yet.
 
 ### Manifest: `widget.yml`
 
@@ -1293,7 +1295,7 @@ Reloading the config entry does not reload packages.
 **Only one reload runs at a time.** Whoever asks while one runs waits for one more run, together with
 all others who ask by then. So everybody gets the files as they were when they asked, or later. A
 run goes on when the one who asked has gone. One that fails changes nothing, and the next one runs as
-usual.
+usual. An installation or a removal waits for a reload in the same way, and a reload waits for it.
 
 **A package whose code hangs** while it is loaded ends the reload after 60 seconds. The message in the
 panel, the error of the action and the log name the package that was read then. Until it is repaired
@@ -1318,8 +1320,9 @@ renderer, load the provider, load translations, read `preview.png`, load `migrat
 the `data` of every source exists, check that the id is free.
 
 **Module names.** A user package's file is run from source under
-`opendisplay_studio_widget_<folder>_<file>_<digest>`, where the digest covers all `*.py` files of
-the folder. Changed code is therefore really loaded again. A built-in is imported normally, so
+`opendisplay_studio_widget_<folder>_<file>_<digest>`, where the digest covers the path of the folder
+and all its `*.py` files. Changed code is therefore really loaded again, and a package on trial
+never shares a module with the installed one. A built-in is imported normally, so
 Python keeps its modules: a reload picks up a changed `widget.yml`, translation or picture, but
 changed Python code only after a restart.
 
@@ -1371,13 +1374,15 @@ command accepts a package does not mean that it is safe.
   direction characters, and with at most 100, 100 and 300 characters and four marks on a letter.
   `author` is `""` when the manifest has none that can be seen. Such a `name` becomes the `id`.
 - `replaces` is `null` when the folder of the package is free. Otherwise it is
-  `{"version", "author", "change", "fingerprint", "usedBy"}`. It is read from the disk, so a package
-  that did not load is told too. `version` is `null` when its `widget.yml` does not say it.
+  `{"version", "author", "change", "fingerprint", "isCheckout", "usedBy"}`. It is read from the disk,
+  so a package that did not load is told too. `version` is `null` when its `widget.yml` does not say it.
 - `change` is `newer`, `older`, `same` for the same version with other files, `identical` for the
   same files, or `unknown` without an installed version.
 - `fingerprint` is a hash over the paths and contents of the installed files. A link in the package
   counts with its target and is not followed. What cannot be read counts as such. `usedBy` lists
   the `id` and `name` of each stored dashboard with this Inklet, also of a broken one.
+- `isCheckout` is `true` when the installed folder itself has a `.git`. Such a folder is neither
+  replaced nor removed, see below. It is `false` for a link to a checkout.
 
 **The ZIP file** holds one package, at any depth: the folder of its only `widget.yml`, which can have
 any name. What is beside that folder is left out, and so are `__pycache__`, `__MACOSX`, `*.pyc` and
@@ -1404,6 +1409,68 @@ read. A download of a whole repository may have one.
 | `invalid_package` | Also when the file is no ZIP file or a damaged one, the manifest is wrong, or the renderer, the provider or `translations/en.json` is missing |
 
 Reviews run in the executor, one at a time.
+
+### Installing and removing
+
+Sources: [`package_installation.py`][installation], [`package_folders.py`][folders],
+[`websocket_packages.py`][review]. The panel does not use these commands yet.
+
+| Command | Access | Result |
+|---|---|---|
+| `opendisplay_studio/install_widget_package`, with `data`, `digest`, `replaces`, optional `accept_broken` (default `false`) and `language` (default `en`) | Admin | The answer of `reload_widgets`, and the `id` of the Inklet |
+| `opendisplay_studio/remove_widget_package`, with `folder`, optional `force` (default `false`) and `language` (default `en`) | Admin | The answer of `reload_widgets` |
+
+`data` is the same ZIP file as in the review, `digest` is what the review answered, and `replaces` is
+its `replaces.fingerprint`, or `null` if that was `null`. The backend keeps nothing between the two
+commands. `folder` is the name of the folder: the `id` with `_` for each `-`, or the `folder` of an
+entry in `widgetErrors`.
+
+**An installation** goes through these steps. Until step 5, the installed package is untouched.
+
+1. Compare `digest`, review the file again, and compare `replaces` with what is on the disk. Before
+   this, nothing of the upload is written.
+2. Write the files to `<config>/opendisplay_studio/installing/<random>/new/<folder>/`, which the
+   loader does not read. They get the usual rights of new files, whatever the ZIP file says.
+3. **Trial:** load the package from there with the normal loader. This is the first time that its code
+   runs. It may take 30 seconds.
+4. Within the same time, convert and check a copy of every stored dashboard and group template with
+   the new package. If some can be used now but not with it, stop and name them, unless `accept_broken`
+   is `true`.
+5. Compare `replaces` again, move the installed package to `installing/`, and move the new one to its
+   place. If that fails, the old one goes back.
+6. Load all packages as in a reload. The code of a package therefore runs twice.
+
+**A removal** moves the package out of `widgets/`, deletes it and loads all again. Items on dashboards
+keep their settings and show the placeholder of a missing Inklet.
+
+- **Stored dashboards and templates are never written** by any of this.
+- **A link** in the place of a package is replaced and removed as a link. Its target stays. So do the
+  targets of links inside a package.
+- **A `.git` directly in the folder** keeps it from being replaced and removed. It is in no
+  fingerprint, and deleting it could delete the only copy of a history.
+- **One at a time.** Of two installations of the same package, the second gets `changed_installed`.
+- **Whoever asked may go away.** The work goes on to its end.
+- **When Home Assistant stops in the middle**, the next start finds the old package or the new one, as
+  a whole. Before it loads the packages, it puts back one that was moved away without a successor, and
+  deletes `installing/`. What cannot be deleted stays, with a warning in the log, until the next
+  start, installation or removal.
+- **Code that hangs in the trial** goes on in its thread until Home Assistant is restarted. Nothing is
+  installed, and the next reload or installation does not wait for it.
+
+| Error code | When | Details |
+|---|---|---|
+| Those of the review | The file is refused | |
+| `changed_upload` | `data` is not the file with this `digest` | |
+| `changed_installed` | What is in the place of the package is not what the review saw. Review again | |
+| `is_checkout` | The installed folder itself has a `.git`. `force` and `accept_broken` do not change this | |
+| `load_failed` | The package raised an error, called `sys.exit()` or did not finish in the trial. The message has the reason of the loader | |
+| `dashboards_would_break` | See step 4 | `dashboards` and `templates`, each a list of `id` and `name` |
+| `write_failed` | The disk is full, a right is missing, or `installing/` and `widgets/` are on different disks. What was installed is still in its place, or comes back at the next start, installation or removal | |
+| `package_in_use` | Only for a removal without `force`: stored dashboards have the Inklet, also broken ones | `usedBy`, a list of `id` and `name` |
+| `not_found` | There is no such package of the user. A folder without a `widget.yml` is none | |
+| `not_reloaded` | The package **is** installed or removed, but the reload failed. The widgets from before are used until the next reload that works | `folder` and `seconds` if a package hangs |
+
+The details are in `translation_placeholders` of the error. The message is English.
 
 ### What the panel receives and shows
 
@@ -1870,6 +1937,8 @@ _To be written._
 [look]: ../custom_components/opendisplay_studio/sdk/look.py
 [look-39]: ../custom_components/opendisplay_studio/sdk/look.py#L39
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
+[folders]: ../custom_components/opendisplay_studio/package_folders.py
+[installation]: ../custom_components/opendisplay_studio/package_installation.py
 [installed]: ../custom_components/opendisplay_studio/installed_packages.py
 [media-source]: ../custom_components/opendisplay_studio/media_source.py
 [migrations]: ../custom_components/opendisplay_studio/widgets/migrations.py

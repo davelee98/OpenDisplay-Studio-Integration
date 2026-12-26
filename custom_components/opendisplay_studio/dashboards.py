@@ -361,6 +361,21 @@ class DashboardStore:
                 )
         self._listeners.tell()
 
+    def unusable_with(self, registry: WidgetRegistry) -> list[dict[str, str]]:
+        """
+        Return the id and name of what can be used now, but not with `registry`.
+
+        Every record is converted as `revalidate` would do it, and nothing changes.
+        This can run beside the event loop, because a record is replaced and not edited.
+        """
+        unusable: list[dict[str, str]] = []
+        for record_id, record in tuple(self._records.items()):
+            checked = _Record(deepcopy(record.stored))
+            checked.check(record_id, registry)
+            if record.dashboard is not None and checked.dashboard is None:
+                unusable.append({"id": record_id, "name": record.text("name").strip()})
+        return sorted(unusable, key=lambda entry: entry["name"].casefold())
+
     def broken(self) -> list[BrokenDashboard]:
         """Return what identifies each dashboard that cannot be used, and why."""
         entries = map(self.broken_entry, self._records)

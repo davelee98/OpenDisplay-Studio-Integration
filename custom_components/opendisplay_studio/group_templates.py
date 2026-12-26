@@ -159,7 +159,7 @@ class GroupTemplates:
     def revalidate(self, registry: WidgetRegistry) -> None:
         """Check every stored template against `registry`, used from now on."""
         self._registry = registry
-        installation = self._installation()
+        installation = self._installation(registry)
         for template_id, record in self._records.items():
             record.check(template_id, installation)
             if record.size is None:
@@ -170,9 +170,26 @@ class GroupTemplates:
                 )
         self._listeners.tell()
 
-    def _installation(self) -> Installation:
+    def unusable_with(self, registry: WidgetRegistry) -> list[dict[str, str]]:
+        """
+        Return the id and name of what can be used now, but not with `registry`.
+
+        Nothing changes. This can run beside the event loop, because a record is
+        replaced and not edited.
+        """
+        installation = self._installation(registry)
+        unusable: list[dict[str, str]] = []
+        for template_id, record in tuple(self._records.items()):
+            checked = _Record(deepcopy(record.stored))
+            checked.check(template_id, installation)
+            if record.size is not None and checked.size is None:
+                name = record.text("name").strip()
+                unusable.append({"id": template_id, "name": name})
+        return sorted(unusable, key=lambda entry: entry["name"].casefold())
+
+    def _installation(self, registry: WidgetRegistry) -> Installation:
         """Return what a check needs. A missing font is told when one is inserted."""
-        return Installation(self._registry, DEFAULT_PRIMITIVES, ())
+        return Installation(registry, DEFAULT_PRIMITIVES, ())
 
     def list(self) -> list[TemplateEntry]:
         """Return what identifies each template, by name, the broken ones too."""
@@ -269,7 +286,7 @@ class GroupTemplates:
         self, template_id: str, stored: dict[str, Any]
     ) -> TemplateEntry:
         record = _Record(stored)
-        record.check(template_id, self._installation())
+        record.check(template_id, self._installation(self._registry))
         await self._async_save({**self._records, template_id: record})
         return record.entry(template_id)
 
