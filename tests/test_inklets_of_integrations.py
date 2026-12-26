@@ -670,14 +670,21 @@ class TestBroken:
 
     @pytest.mark.usefixtures("short_limit")
     async def test_one_that_never_began_is_tried_again(
-        self, hass: HomeAssistant, others: OtherIntegrations
+        self,
+        hass: HomeAssistant,
+        others: OtherIntegrations,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """While Home Assistant is busy, there may be no thread for it."""
         others.add(ACME, GOOD)
         studio = await others.set_up_studio()
         free = threading.Event()
+        # No new threads, because Home Assistant could not end 64 of them in time.
+        executor: Any = vars(hass.loop)["_default_executor"]
+        monkeypatch.setattr(executor, "_max_workers", 4)
         assert await async_setup_component(hass, ACME, {})
-        busy = [hass.loop.run_in_executor(None, free.wait) for _ in range(70)]
+        # More than there are threads.
+        busy = [hass.loop.run_in_executor(None, free.wait) for _ in range(30)]
         await asyncio.sleep(SHORT_LIMIT + 0.5)
         free.set()
         await asyncio.gather(*busy)
