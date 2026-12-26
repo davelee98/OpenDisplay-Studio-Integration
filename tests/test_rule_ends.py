@@ -487,6 +487,35 @@ class TestTheUserEndsOrChooses:
         assert wall.times[sent:] == ([(25, "N")] if is_other_there else [])
 
 
+class TestAnAutomationWaits:
+    """What it asked for goes out later, unless a rule shows something else."""
+
+    @pytest.fixture(autouse=True)
+    async def _rules(self, wall: Wall, request: pytest.FixtureRequest) -> None:
+        request.getfixturevalue("uploads")
+        await wall.show_normal(longestMinutes=DAY)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("L", 30)
+        await wall.draft("L")
+        await wall.until(2)
+        await wall.home.ask(wall.dashboards["X"])
+        await wall.until(4)
+        await wall.start("L")
+
+    async def test_the_dashboard_of_the_rule_is_a_draft(self, wall: Wall) -> None:
+        await wall.until(30)
+
+        assert wall.times == [(0.1, "N"), (15.5, "X")]
+
+    async def test_it_becomes_ready_in_time(self, wall: Wall) -> None:
+        """Then the start is newer than what the automation asked for."""
+        await wall.until(6)
+        await wall.draft("L", "ready")
+        await wall.until(30)
+
+        assert wall.times == [(0.1, "N"), (6, "L")]
+
+
 class TestAPersonSendsAtTheEnd:
     """What a person sent last stays until the next refresh."""
 
@@ -669,6 +698,205 @@ class TestAReload:
         await wall.until(40)
 
         await expect_picture(wall, uploads, "G")
+
+
+class TestTheReturnFindsADraft:
+    """Then the next dashboard takes its place, and what is over goes at once too."""
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_after_it_failed(self, wall: Wall, problems: Problems) -> None:
+        await wall.show_normal(longestMinutes=DAY, minimumMinutes=FOUR_HOURS)
+        await wall.add("M", 600)
+        await wall.add("L", 10)
+        await wall.until(1)
+        await wall.start("M")
+        await wall.until(2)
+        await wall.start("L")
+        await wall.until(10)
+        problems.set_loaded(False)
+        await wall.until(13)
+        await wall.draft("M")
+        await wall.until(14)
+        problems.set_loaded(True)
+        await wall.until(HOUR)
+
+        assert wall.times[-2:] == [(2, "L"), (14, "N")]
+
+
+class TestTheReturnFailedBefore:
+    """That was another return, so it does not delay the next one."""
+
+    @pytest.fixture(autouse=True)
+    async def _rules(self, wall: Wall) -> None:
+        await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+        for name, minutes in {"M": 600, "L": 10, "K": 5}.items():
+            await wall.add(name, minutes)
+
+    async def test_to_the_normal_dashboard(self, wall: Wall, uploads: Uploads) -> None:
+        await wall.until(1)
+        await wall.start("K")
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await wall.until(70)
+        uploads.errors.clear()
+        await wall.start("L")
+        await wall.until(81)
+
+        assert wall.times[-2:] == [(70, "L"), (80, "N")]
+
+    async def test_to_an_earlier_rule(self, wall: Wall, uploads: Uploads) -> None:
+        await wall.until(1)
+        await wall.start("M")
+        await wall.until(2)
+        await wall.start("K")
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await wall.until(35)
+        uploads.errors.clear()
+        await wall.start("L")
+        await wall.until(46)
+
+        assert wall.times[-2:] == [(35, "L"), (45, "M")]
+
+
+@pytest.mark.parametrize("shown", [None, "N"])
+class TestTheNormalDashboardForAWhile:
+    """A rule can show it too, and ends as any other."""
+
+    @pytest.fixture(autouse=True)
+    async def _rules(
+        self, wall: Wall, shown: str | None, request: pytest.FixtureRequest
+    ) -> None:
+        request.getfixturevalue("uploads")
+        await wall.show_normal(
+            quietHours=QUIET, longestMinutes=DAY, minimumMinutes=FOUR_HOURS
+        )
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("G")
+        await wall.add("H")
+        await wall.add("K", 10, shows=shown)
+        await wall.until(1)
+        await wall.start("G")
+        await wall.until(300)
+        assert [name for _, name in wall.times] == ["N", "G"]
+
+    async def test_the_one_below_returns_at_once(self, wall: Wall) -> None:
+        await wall.start("K")
+        await wall.until(HOUR * 6)
+
+        assert wall.times[-2:] == [(300, "N"), (310, "G")]
+
+    async def test_another_one_starts_at_the_end(self, wall: Wall) -> None:
+        """Before the timer of the end."""
+        await wall.start("K")
+        await wall.until(309.5)
+        wall.home.clock.move_to(at(310))
+        wall.kept.minute = 310
+        await wall.start("H")
+        await wall.until(HOUR * 6)
+
+        assert wall.times[-2:] == [(300, "N"), (310, "H")]
+
+    @pytest.mark.parametrize("back", [304, 312])
+    async def test_home_assistant_restarts(
+        self, wall: Wall, problems: Problems, back: float
+    ) -> None:
+        """Before the end, or after it."""
+        await wall.start("K")
+        await be_off(wall, problems, 303, back)
+        await wall.until(HOUR * 6)
+
+        minute, name = wall.times[-1]
+        assert (int(minute), name) == (max(back, 310), "G")
+
+    async def test_the_return_failed_before_a_restart(
+        self, wall: Wall, uploads: Uploads, problems: Problems
+    ) -> None:
+        await wall.start("K")
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await wall.until(310.5)
+        uploads.errors.clear()
+        await be_off(wall, problems, 310.7, 315)
+        await wall.until(HOUR * 6)
+
+        assert wall.times[-1] == (315, "G")
+
+    async def test_it_gets_a_draft(self, wall: Wall) -> None:
+        """Then it shows nothing, although it is not over."""
+        await wall.start("K")
+        await wall.until(303)
+        await wall.draft("H")
+        await wall.change("K", dashboard_id=wall.dashboards["H"]["id"])
+        await wall.until(HOUR * 6)
+
+        assert wall.times[-2:] == [(300, "N"), (303, "G")]
+
+    @pytest.mark.parametrize("restarts", [False, True])
+    @pytest.mark.parametrize("is_automation", [False, True])
+    async def test_what_somebody_sent_meanwhile_stays(
+        self, wall: Wall, problems: Problems, *, is_automation: bool, restarts: bool
+    ) -> None:
+        await wall.start("K")
+        await wall.until(305)
+        if is_automation:
+            changes = {"minimumMinutes": 1}
+            await async_change_schedule(wall.hass, wall.hall, changes)
+            await wall.home.ask(wall.dashboards["X"])
+        else:
+            await wall.send("X")
+        assert wall.times[-1] == (305, "X")
+        if restarts:
+            await be_off(wall, problems, 306, 312)
+        await wall.until(HOUR * 6)
+
+        assert wall.times[-1] == (305, "X")
+
+
+class TestTheNormalDashboardWasThereAlready:
+    """Nothing is sent when a rule asks for it, but its end counts all the same."""
+
+    @pytest.fixture(autouse=True)
+    async def _rules(self, wall: Wall, request: pytest.FixtureRequest) -> None:
+        request.getfixturevalue("uploads")
+        await wall.show_normal(longestMinutes=DAY, minimumMinutes=FOUR_HOURS)
+        await wall.add("G")
+        await wall.add("K", 10, shows=None)
+        await wall.until(20)
+
+    @pytest.mark.parametrize("restarts", [False, True])
+    async def test_it_began_after_one_that_waits(
+        self, wall: Wall, problems: Problems, *, restarts: bool
+    ) -> None:
+        await wall.start("G")
+        await wall.until(30)
+        await wall.start("K")
+        if restarts:
+            await be_off(wall, problems, 33, 42)
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N"), (42 if restarts else 40, "G")]
+
+    async def test_it_began_before_one_that_waits(self, wall: Wall) -> None:
+        await wall.start("K")
+        await wall.until(25)
+        await wall.start("G")
+        await wall.until(HOUR)
+
+        assert wall.times == [(0.1, "N"), (30, "G")]
+
+
+@pytest.mark.usefixtures("uploads")
+async def test_a_rule_that_starts_again_at_its_end_asks_for_nothing(wall: Wall) -> None:
+    """Its dashboard is there, also before the timer of the end."""
+    await wall.show_normal(quietHours=QUIET, longestMinutes=DAY)
+    await wall.add("L", 10)
+    await wall.until(20)
+    assert await wall.start("L")
+    await wall.until(29.5)
+    wall.home.clock.move_to(at(30))
+    wall.kept.minute = 30
+
+    assert not await wall.start("L")
+    await wall.until(39)
+    assert wall.times == [(0.1, "N"), (20, "L")]
 
 
 class TestTheClockJumps:

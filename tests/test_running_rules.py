@@ -8,7 +8,7 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import replace
 from datetime import time, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 from uuid import uuid4
 
 import pytest
@@ -1604,6 +1604,10 @@ class TestTheEntities:
 class Story:
     """What happens by chance at one display, and what it should show by then."""
 
+    # All other rules show the dashboard with their name. These two show the normal one,
+    # without saying which that is and by its name.
+    OTHER_DASHBOARDS: ClassVar = {"D": None, "E": "N"}
+
     def __init__(
         self, wall: Wall, sleeping: SleepingDisplays, problems: Problems, seed: int
     ) -> None:
@@ -1612,7 +1616,7 @@ class Story:
         self.problems = problems
         self.dice = random.Random(seed)  # noqa: S311
         # How long the rules run that have an end, and when each rule started last.
-        self.minutes = {name: self.dice.randint(1, 20) for name in "LKJ"}
+        self.minutes = {name: self.dice.randint(1, 20) for name in "LKJDE"}
         self.starts: dict[str, float] = {}
         # When a person sent X last.
         self.person_at = -1.0
@@ -1628,15 +1632,28 @@ class Story:
     async def begin(self) -> None:
         # Nothing but the rules may bring the right dashboard back.
         quiet = QUIET if self.is_quiet else None
-        await self.wall.show_normal(quietHours=quiet, longestMinutes=24 * HOUR)
+        await self.wall.show_normal(
+            quietHours=quiet,
+            longestMinutes=24 * HOUR,
+            minimumMinutes=self.dice.choice([None, 4 * HOUR]),
+        )
         for name, minutes in self.minutes.items():
-            await self.wall.add(name, minutes)
+            shown = self.OTHER_DASHBOARDS.get(name, name)
+            await self.wall.add(name, minutes, shows=shown)
         for name in "GH":
             await self.wall.add(name, is_urgent=self.dice.random() < 0.5)
         self.wall.dashboards["X"] = await self.wall.kept.save("X")
 
     def expected(self) -> str:
-        """Return what should be shown, from the list of all starts."""
+        """Return the dashboard that should be shown, from the list of all starts."""
+        rule = self.newest_rule()
+        return "N" if rule is None else self.dashboard_of(rule)
+
+    def dashboard_of(self, rule: str) -> str:
+        return self.OTHER_DASHBOARDS.get(rule, rule) or "N"
+
+    def newest_rule(self) -> str | None:
+        """Return the rule that started last, of those that are not over."""
         untimed = [name for name in "GH" if name in self.starts]
         running = sorted(untimed, key=lambda name: self.starts[name])[-1:]
         running += [
@@ -1646,7 +1663,14 @@ class Story:
             and self.wall.minute < round(self.starts[name] + minutes, 1)
             and not (name == "K" and self.is_draft)
         ]
-        return max(running, key=lambda name: self.starts[name], default="N")
+        return max(running, key=lambda name: self.starts[name], default=None)
+
+    def begin_of(self, dashboard: str) -> float:
+        """Return when a rule started last that shows this dashboard and still runs."""
+        rule = self.newest_rule()
+        if rule is None or self.expected() != dashboard:
+            return -1.0
+        return self.starts[rule]
 
     def note_drawing(self, name: str) -> None:
         """
@@ -1662,7 +1686,7 @@ class Story:
         latest = self.wall.studio.sent_pictures.latest(self.wall.hall)
         is_lost = latest is not None and latest.has_failed
         if self.is_quiet and self.is_person_there and not is_lost:
-            is_later = self.starts.get(name, -1.0) > self.person_at
+            is_later = self.begin_of(name) > self.person_at
             if not is_later or (is_waiting and not self.may_press):
                 self.replaced_too_early.append((self.wall.minute, name))
         self.is_person_there = False
@@ -1674,7 +1698,7 @@ class Story:
         What a person sent since the start of a rule stays until the next refresh.
         """
         expected = self.expected()
-        is_newest = self.person_at > self.starts.get(expected, -1.0)
+        is_newest = self.person_at > self.begin_of(expected)
         return {expected, "X"} if is_newest else {expected}
 
     async def go_on(self) -> None:
@@ -1688,7 +1712,7 @@ class Story:
         assert self.wall.target == self.expected()
 
     async def _start(self) -> None:
-        name = self.dice.choice("LKJGH")
+        name = self.dice.choice("LKJGHDE")
         self.starts[name] = self.wall.minute
         is_press = self.dice.random() < 0.2
         # It goes out later if the display cannot be reached now.
@@ -1740,6 +1764,22 @@ class Story:
             self.is_in_reach = event == "return"
             self.problems.set_loaded(self.is_in_reach)
 
+    async def show_one_more_for_a_while(self) -> None:
+        """
+        Let a rule begin and end while everything works.
+
+        Then the right dashboard is there at once, whatever failed or waited before.
+        """
+        await self.wall.until(self.wall.kept.minute + 0.5)
+        # The start of one with the same dashboard would be no new attempt.
+        others = [one for one in "LJDE" if self.dashboard_of(one) != self.expected()]
+        name = self.dice.choice(others)
+        self.starts[name] = self.wall.minute
+        await self.wall.start(name)
+        await self.wall.until(self.wall.kept.minute + self.minutes[name] + 0.5)
+        expected = await self.wall.picture(self.expected())
+        assert self.sleeping.shown[self.wall.hall] == expected
+
     def wake(self) -> None:
         if self.wall.hall in self.sleeping.waiting:
             self.sleeping.wake(self.wall.hall)
@@ -1760,6 +1800,7 @@ async def test_nothing_that_is_over_is_sent_and_the_right_one_stays(
     problems.set_loaded(True)
     story.wake()
     await wall.resume()
+    await story.show_one_more_for_a_while()
     await wall.until(wall.kept.minute + 90)
 
     assert wall.target == story.expected()

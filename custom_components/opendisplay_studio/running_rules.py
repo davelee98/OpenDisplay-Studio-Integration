@@ -46,7 +46,7 @@ from .what_runs import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
     from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
 
@@ -217,12 +217,8 @@ class RunningRules:
     def may_return(self, device_id: str) -> set[str]:
         """Return the dashboards that a display can go back to when a rule ends."""
         normal_id = self._studio.schedules.normal_dashboard_id(device_id)
-        rules = (
-            self._find_rule(device_id, one.rule_id)
-            for one in self._still_running(device_id)
-        )
-        shown = {rule.dashboard_id for rule in rules if rule is not None}
-        return {dashboard_id for dashboard_id in (normal_id, *shown) if dashboard_id}
+        shown = self._dashboards_of(device_id, self._still_running(device_id))
+        return {*shown, normal_id} if normal_id else shown
 
     def decides_about(self, device_id: str) -> bool:
         """Return whether a rule runs, or a display still has to get a change."""
@@ -269,8 +265,8 @@ class RunningRules:
         rule = self._find_rule(owner, rule_id)
         if not self.is_open or rule is None or display_name(self._hass, owner) is None:
             return False
-        if owner not in self._targets:
-            self.look_again(owner)
+        # What is over by now ends first, also if its timer comes later.
+        self.look_again(owner)
         now = dt_util.utcnow()
         new = Running(rule_id, now if at is None else min(at, now))
         if not self._not_over(owner, (new,)):
@@ -290,11 +286,9 @@ class RunningRules:
         self._look(owner, started=(new, wanted))
         self._plan_save()
         self._listeners.tell(owner)
-        # What an automation asked for before is older than this.
-        self._studio.pending_sends.note_served(owner, asked)
         target = self._targets.get(owner)
         is_another = (shown and shown.dashboard_id) != (target and target.dashboard_id)
-        return is_another or (not was_waiting and owner in self._changes)
+        return owner in self._changes and (is_another or not was_waiting)
 
     @callback
     def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
@@ -437,7 +431,7 @@ class RunningRules:
         if target is None:
             change = None
         elif started and target.running == started[0]:
-            change = self._change_by_start(owner, target, started[1], ended)
+            change = self._change_by_start(owner, target, started[1])
         elif owner not in self._targets:
             change = self._change_after_restart(owner, target, ended)
         else:
@@ -445,6 +439,10 @@ class RunningRules:
         self._targets[owner] = target
         self._set_change(owner, change)
         self._plan_look()
+        if target is not None and target.running is not None:
+            # What an automation asked for before that is older. But a rule that cannot
+            # show its dashboard takes the place of nothing.
+            self._studio.pending_sends.note_served(owner, target.running.asked)
 
     def _next_change(
         self,
@@ -462,7 +460,9 @@ class RunningRules:
         # Somebody else may have sent something, but the user wants the usual one.
         is_wanted = ended_for == "rule_ended"
         if shown.dashboard_id == target.dashboard_id and not is_wanted:
-            if change is None or not ended or not self._shows_what_is_over(device_id):
+            if change is None or not ended:
+                return change
+            if not self._what_is_over(device_id, target, ended):
                 return change
             return replace(change, is_return=True)
         if shown.is_normal and target.is_normal and not is_wanted:
@@ -474,7 +474,7 @@ class RunningRules:
             return chosen and new_change(
                 chosen, target.dashboard_id, self._latest(device_id)
             )
-        return self._change_back(device_id, shown, target, ended_for)
+        return self._change_back(device_id, shown, target, ended, ended_for)
 
     def _number(self) -> int:
         return self._studio.sent_pictures.number_request()
@@ -484,6 +484,7 @@ class RunningRules:
         device_id: str,
         shown: Target,
         target: Target,
+        ended: list[Running],
         ended_for: CauseKind | None,
     ) -> Change | None:
         """
@@ -495,8 +496,9 @@ class RunningRules:
         now = self._showing(device_id)
         if ended_for is None and now.is_newer_than(target.running):
             return None
-        is_over = self._shows_what_is_over(device_id) or (
-            not shown.is_normal and shown.dashboard_id in now.dashboards
+        # The dashboard of a rule may also be a Draft now, or the rule has another one.
+        is_over = bool(self._what_is_over(device_id, target, ended)) or (
+            shown.rule is not None and shown.dashboard_id in now.dashboards
         )
         if ended_for == "chosen" and not is_over:
             # It is refreshed like any other that the user chose.
@@ -536,13 +538,9 @@ class RunningRules:
         return Cause("returned")
 
     def _change_by_start(
-        self, device_id: str, target: Target, wanted: Change, ended: list[Running]
+        self, device_id: str, target: Target, wanted: Change
     ) -> Change | None:
-        """
-        Return what the display has to get because a rule starts.
-
-        If it may show what is over, nothing may wait.
-        """
+        """Return what the display has to get because a rule starts."""
         shown = self._targets.get(device_id)
         latest = self._latest(device_id)
         change = self._changes.get(device_id)
@@ -550,8 +548,6 @@ class RunningRules:
         is_return = change is not None and change.is_return
         if change is not None and is_overtaken(change, latest):
             change = None
-        if ended and self._shows_what_is_over(device_id):
-            is_return = True
         wanted = replace(wanted, is_return=is_return)
         if shown is None or shown.dashboard_id != target.dashboard_id:
             return new_change(wanted, target.dashboard_id, latest)
@@ -598,10 +594,12 @@ class RunningRules:
         now = self._showing(device_id)
         if now.is_newer_than(target.running):
             return None
+        shown_by_ended = self._dashboards_of(device_id, ended)
         over = [
             dashboard_id
             for dashboard_id in now.dashboards - {target.dashboard_id}
-            if self._was_of_rule(device_id, dashboard_id, target)
+            if dashboard_id in shown_by_ended
+            or self._was_of_rule(device_id, dashboard_id, target)
         ]
         latest = self._latest(device_id)
         change = replace(self._change_to(target), is_return=bool(over))
@@ -625,16 +623,16 @@ class RunningRules:
         A rule without an end waits for the shortest interval, unless it replaces one
         that had an end.
         """
+        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
         causes = {
             send.cause.kind
             for send in self._studio.send_log.sends(device_id)
             if send.dashboard_id == dashboard_id
         }
-        schedule = self._studio.schedules.get(device_id)
         rules = [
             rule
-            for rule in (schedule.rules if schedule else ())
-            if isinstance(rule, Rule) and rule.dashboard_id == dashboard_id
+            for rule in self._rules_of(device_id)
+            if (rule.dashboard_id or normal_id) == dashboard_id
         ]
         if target.rule is not None and not any(_has_end(rule) for rule in rules):
             return False
@@ -649,18 +647,43 @@ class RunningRules:
         self, device_id: str, ended: list[Running], dashboard_id: str | None
     ) -> str | None:
         """Return the name of the rule that ended while Studio did not run."""
-        schedule = self._studio.schedules.get(device_id)
         ids = {one.rule_id for one in ended[-1:]}
-        for rule in schedule.rules if schedule else ():
-            if isinstance(rule, Rule) and (
-                rule.id in ids if ids else rule.dashboard_id == dashboard_id
-            ):
+        for rule in self._rules_of(device_id):
+            if rule.id in ids if ids else rule.dashboard_id == dashboard_id:
                 return rule.name
         return None
 
-    def _shows_what_is_over(self, device_id: str) -> bool:
-        """Return whether a display may show a dashboard that nothing asks for now."""
-        return bool(self._showing(device_id).dashboards - self.may_return(device_id))
+    def _rules_of(self, device_id: str) -> list[Rule]:
+        """Return the rules of a display that can be used, also those turned off."""
+        schedule = self._studio.schedules.get(device_id)
+        rules = schedule.rules if schedule else ()
+        return [rule for rule in rules if isinstance(rule, Rule)]
+
+    def _dashboards_of(self, device_id: str, running: Iterable[Running]) -> set[str]:
+        """Return the dashboards of what runs or ran, as the rules say it now."""
+        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
+        ids = {one.rule_id for one in running}
+        shown = {
+            rule.dashboard_id or normal_id
+            for rule in self._rules_of(device_id)
+            if rule.id in ids
+        }
+        return {dashboard_id for dashboard_id in shown if dashboard_id}
+
+    def _what_is_over(
+        self, device_id: str, target: Target, ended: list[Running]
+    ) -> set[str]:
+        """
+        Return the dashboards that a display may show although nothing asks for them.
+
+        The normal one is among them only if a rule that just ended showed it.
+        """
+        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
+        wanted = self._dashboards_of(device_id, self._still_running(device_id))
+        if normal_id and normal_id not in self._dashboards_of(device_id, ended):
+            wanted.add(normal_id)
+        shown = self._showing(device_id).dashboards
+        return set(shown - wanted - {target.dashboard_id})
 
     def _stop_timer(self) -> None:
         if self._cancel_timer is not None:

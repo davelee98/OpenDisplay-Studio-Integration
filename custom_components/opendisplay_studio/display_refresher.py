@@ -165,6 +165,8 @@ class DisplayRefresher:
         Unless `RunningRules` asks for it, it goes out only if something changed.
         """
         self._is_resting = False
+        # A return is another one than before, so earlier failures do not delay it.
+        self._had_change = False
 
     @callback
     def stop(self) -> None:
