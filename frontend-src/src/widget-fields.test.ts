@@ -15,6 +15,7 @@ import {
   optionDefaults,
   optionsFromForm,
   picksFromIds,
+  pickContext,
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
@@ -255,6 +256,39 @@ describe("picks", () => {
   });
 });
 
+describe("pickContext", () => {
+  const states = { key: "state1", label: "State", selector: { state: {} } };
+  const attributes = {
+    key: "attribute",
+    label: "Attribute",
+    selector: { attribute: {} },
+  };
+
+  it("tells a list of attributes or states of which entity they are", () => {
+    const pick = { id: "lock.door" };
+
+    expect(pickContext(attributes, pick)).toEqual({ filter_entity: "id" });
+    expect(pickContext(states, pick)).toEqual({ filter_entity: "id" });
+  });
+
+  it("offers the values of the attribute that is shown instead of the state", () => {
+    const pick = { id: "climate.hall", attribute: "hvac_action" };
+
+    expect(pickContext(states, pick)).toEqual({
+      filter_entity: "id",
+      filter_attribute: "attribute",
+    });
+    expect(pickContext(attributes, pick)).toEqual({ filter_entity: "id" });
+  });
+
+  it("is nothing for any other list and without a pick", () => {
+    const entity = { key: "id", label: "Entity", selector: { entity: {} } };
+
+    expect(pickContext(entity, { id: "lock.door" })).toBeUndefined();
+    expect(pickContext(states, undefined)).toBeUndefined();
+  });
+});
+
 describe("optionsFromForm", () => {
   it("keeps the options the widget declares, of a kind it can store", () => {
     const values = {
@@ -474,6 +508,20 @@ describe("the options that show", () => {
     );
     expect(shownOptions(clock, { format: "date" })).not.toContain("use24h");
   });
+});
+
+it("waits for each source that a widget needs, also when another one is chosen", () => {
+  const second = widgetItem("second");
+  second.widget.sources = { entities: [], secondary: [{ id: "sensor.b" }] };
+  const both = widgetItem("both");
+  both.widget.sources = {
+    entities: [{ id: "sensor.a" }],
+    secondary: [{ id: "sensor.b" }],
+  };
+
+  expect(widgetsAwaitingSources([second, both], widgetDefinitions)).toEqual([
+    second,
+  ]);
 });
 
 it("names only visible widgets that still need a source after sending", () => {

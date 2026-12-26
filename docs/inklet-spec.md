@@ -161,7 +161,7 @@ Schema: [`widgets/manifest.py`][manifest]. Validation of picks: [`widgets/option
 | `key` | name | Yes | | Key in `context.sources` and `context.data` |
 | `label` | string | Yes | | Not empty. Label of the picker |
 | `selector` | map with exactly one entry | Yes | | The Home Assistant selector shown in the panel |
-| `required` | boolean | No | `false` | Marks the picker as required in the panel. The backend does not enforce it |
+| `required` | boolean | No | `false` | Marks the picker as required in the panel. The backend does not enforce it. Until every such source has a pick, the Inklet [waits](#development-and-testing): the editor shows an example, and it cannot become elements |
 | `max` | integer from 1 to 100 | No | `10` | Most picks the backend accepts |
 | `data` | string | No | none | The provider that reads each pick. It must exist, or the package is rejected |
 | `perSource` | list of fields | No | `[]` | Extra fields stored with each pick |
@@ -1110,6 +1110,7 @@ sensor Inklets.
 | `Reading(name, icon, value, unit, color, is_attribute=False)` | What one entity shows. `text` joins value and unit. An attribute can be long, so cut it |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
 | `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"` and when it is too large for a number, such as `7e1234567`. Other states give `display_state` |
+| `value_of(data, decimals, language="en")` | The value in the data of `entity_state` as `readings_of` shows it, without its unit |
 | `number_text(text, language)` | Write a numeric string with the decimal sign of the dashboard language. |
 | `format_temperature(value, unit, decimals, language="en")` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
 | `number_of(value)` | The number in a text, or `None` |
@@ -1346,6 +1347,7 @@ primitive, so both use the same controls:
 | `opendisplay_font` | Font list |
 | `opendisplay_ranges` | List of ranges |
 | `attribute` in `perSource` | Home Assistant's `ha-form`, with the attributes of the picked entity except those that hold a secret or say nothing on a picture |
+| `state` | Home Assistant's `ha-form`, with the states of an entity: the picked one in `perSource`, and the first pick of the first source in an option. When that pick has a field `attribute`, the list has the values of that attribute |
 | Anything else | Home Assistant's `ha-form` |
 
 An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
@@ -1402,9 +1404,9 @@ Sources: [`scripts/widget_devkit/`][devkit], [`scripts/widget_docs.py`][docs-gen
 [`tests/widgets/`][golden-tests]. The guide is [`widget-sdk.md`](widget-sdk.md). The devkit needs
 the integration's Python packages, but no running Home Assistant.
 
-**Examples in the dashboard editor.** A visible Inklet with a required source and no picks
-can show a labeled example. The first preview that needs it reads the package's `states.yml`
-off the event loop. Reloading packages clears the cached states. Each candidate needs picks
+**Examples in the dashboard editor.** A visible Inklet waits while any of its required
+sources has no pick, also when another source has one. It can then show a labeled example. The first
+preview that needs it reads the package's `states.yml` off the event loop. Reloading packages clears the cached states. Each candidate needs picks
 for all required sources and corresponding provider data in the same order. Studio prefers
 the most matching provider parameters, then English, then file order. Among as many matches, a
 parameter that the manifest names earlier counts more. The state supplies picks,
@@ -1415,7 +1417,8 @@ The ODL tab, warnings, dependencies and delivered pictures use the actual config
 Only an image prepared for upload resolves as sent media. The send response lists the names
 of visible Inklets that drew a missing-source prompt in `sourcePrompts`.
 An unusable example falls back to the normal drawing. Simulated picks never request live
-images or recorder history. Choosing any source ends the example, even if that source fails.
+images or recorder history. The example ends once every required source has a pick, even if one
+fails.
 
 **`states.yml`** maps each state ID to a scenario. Include at least one state.
 
@@ -1533,7 +1536,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`section-title`][w-section] | none | 280 × 48 | 80 × 24 | none | `text`, `icon`, `align`, `showLine`, `size` |
-| [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
+| [`sensor-card`][w-card] | `entities`, 1; `secondary`, 1 (optional) | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `secondaryText`, `alertBelow`, `alertAbove`, `coloredStates` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
@@ -1545,9 +1548,8 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
 Clock and date, Energy overview, Section title and Sun and moon have no source. Each other one has
-one, marked `required` except in Countdown, which can use a typed date instead. All are version
-1.1.0 except Energy overview and Table, which are 1.0.0, Sensor card, which is 2.1.0, and History
-chart, which is 1.3.0.
+one, marked `required` except in Countdown, which can use a typed date instead. Sensor card has a
+second, optional one. The versions are in each `widget.yml`.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1609,7 +1611,6 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
-| [`ROADMAP.md` 767][roadmap-767] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
 | [`ROADMAP.md` 889][roadmap-889] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
 | [`ROADMAP.md` 895][roadmap-895] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
 | [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 39][look-39]) |
@@ -1805,7 +1806,6 @@ _To be written._
 [roadmap-692]: ../ROADMAP.md#L692
 [roadmap-712]: ../ROADMAP.md#L712
 [roadmap-730]: ../ROADMAP.md#L730
-[roadmap-767]: ../ROADMAP.md#L767
 [roadmap-889]: ../ROADMAP.md#L889
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
@@ -1827,7 +1827,6 @@ _To be written._
 [w-battery-overview]: ../custom_components/opendisplay_studio/widgets/battery_overview
 [w-calendar]: ../custom_components/opendisplay_studio/widgets/calendar
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
-[w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
 [w-history]: ../custom_components/opendisplay_studio/widgets/history_chart
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
 [w-clock]: ../custom_components/opendisplay_studio/widgets/clock

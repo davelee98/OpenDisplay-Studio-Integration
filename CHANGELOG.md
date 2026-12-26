@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Give a Sensor card a second line, such as "Feels like 18.2 °C" under the temperature. Pick a second
+  entity, write a text, or do both. Without a text the entity shows its name.
+- Color a Sensor card by its state, such as red for "Unlocked" and green for "Locked". Choose how many
+  states get a color, up to four, and pick them from Home Assistant's list. "Alert below" and "Alert
+  above" still come first. Cards you already have do not change.
 - Make a container as large as the display. Turn on "Full width", "Full height" or both in the
   properties of a container that is directly on the display. It then follows when you turn the
   display, choose another one or change the outer padding, also in "Try another display". A row,

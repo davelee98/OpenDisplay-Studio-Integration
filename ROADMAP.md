@@ -792,11 +792,11 @@ Built-in widgets, each a package following phase 8, with translations `en` and
 renderer is pure Python producing ODL — **no Liquid, no HTML, no browser
 rendering**. The 0.9.5 widgets are reference for data handling only.
 
-- [x] **9.1 Sensor card** (replaces `temperature`). Sources: one or more
-  entities (any domain), per-source `label` and `icon` override. Options:
-  layout `single | list | grid`, show icon/name/unit, decimals, value size,
-  accent color for values out of `min`/`max` thresholds. Single entity = big
-  value tile (today's Temperature look); several = aligned list or grid.
+- [x] **9.1 Sensor card** (replaces `temperature`). Source: one entity of any
+  domain, with a `label` and `icon` of its own. Options: show icon/name/unit,
+  decimals, value size, a color for values out of the thresholds. The tile
+  follows the shape of its frame. Several entities are a Sensor list, or
+  several cards in a group or a layout.
   Migration: stored `temperature` items become `sensor-card` with
   `sources.entities = [entity]` and matching options; the `temperature` package
   is removed.
@@ -928,7 +928,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   - [x] **9.13a** Agenda says how many events it leaves out.
   - [x] **9.13b** Table: rows with a name and up to four entities, column titles, a
     total.
-  - [ ] **9.13c** Sensor card: a second line and colors by state.
+  - [x] **9.13c** Sensor card: a second line and colors by state.
   - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.
   - [ ] **9.13e** Column grid with margin and gap that snapping can use.
   - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the

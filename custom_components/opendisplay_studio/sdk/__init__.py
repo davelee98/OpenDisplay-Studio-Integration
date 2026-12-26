@@ -79,6 +79,7 @@ from .readings import (
     number_of,
     number_text,
     readings_of,
+    value_of,
 )
 from .wrapping import clip, one_line, wrap
 
@@ -155,6 +156,7 @@ __all__ = [
     "text_room",
     "text_width",
     "truncate",
+    "value_of",
     "value_width",
     "week_start",
     "weekday_name",

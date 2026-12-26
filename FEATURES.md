@@ -68,13 +68,13 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |
 | Writing a template | A plain text box | Entities are suggested while typing (R 19.4) |
 | Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |
-| Rules instead of templates | Only alert colors in some Inklets; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
+| Rules instead of templates | Only alert colors in some Inklets, and colors for up to four states in Sensor card; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
 | Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists, weather and the energy of the home | Keep |
 | Attributes | Sensor card, Sensor list, Gauge and Thermometer can show an attribute instead of the main value of an entity, such as the target temperature of a thermostat. A number has the usual unit, where Studio knows it. Web addresses and secrets, such as the token of a camera, are not shown (R 18.2) | Keep |
 | Long-term charts | History chart also shows 4 weeks, 3 months, 12 months or 5 years from Home Assistant's long-term statistics, for sensors with a state class. Sensor chart and plots use recorded history, which Home Assistant deletes after 10 days by default | Keep |
 | Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
 | **Inklets** | | |
-| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card, a table with up to four values in each row and a history chart for up to four entities with two scales | Keep |
+| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card, a table with up to four values in each row and a history chart for up to four entities with two scales. A Sensor card can have a second line: a text, another entity or both | Keep |
 | Calendar and tasks | Agenda, calendar, to-do list, school timetable and waste collection. The first three count what has no place, as "+N more" | Keep |
 | Day and week against the hours | Two views of Calendar show one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour, and what lies outside them is named or counted. A line for the time of the last refresh is off by default | Keep |
 | Room or person status | Free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door | Keep |

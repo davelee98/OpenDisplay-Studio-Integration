@@ -363,7 +363,7 @@ and [field coverage](odl-coverage.md).
 ## Widgets and live data
 
 Both editors mark widgets showing **Example data** on the canvas and in their properties.
-A widget with a required source can show an example until the first pick. The ODL tab,
+A widget can show an example until each source that it requires has a pick. The ODL tab,
 earlier versions, Media Source and device use the widget's own source prompt. Sending proceeds
 immediately and names the widgets whose source prompts appear in the sent picture.
 
@@ -389,7 +389,7 @@ only when it matters. A hidden one keeps its value, and
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
-| Sensor card | Fit one entity reading to a tile |
+| Sensor card | Fit one entity reading to a tile, with a second line for a text or another entity and colors for up to four states |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
 | Table | Show a row for each room or thing with a name, up to four entities, column titles and a total |

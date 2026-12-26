@@ -16,6 +16,7 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
+from custom_components.opendisplay_studio.widgets.manifest import is_awaiting_source
 from custom_components.opendisplay_studio.widgets.options import option_defaults
 
 from .test_items import container, dashboard
@@ -89,6 +90,42 @@ async def test_no_example_for_optional_picks_selected_entities_or_hidden_items(
         hass, value, DEFAULT_REGISTRY, examples=True
     )
     assert not compiled.example_messages
+
+
+SECOND_ONLY = {"entities": [], "secondary": [{"id": "sensor.b"}]}
+
+
+async def test_a_card_with_only_its_second_line_still_shows_an_example(hass):
+    hass.states.async_set("sensor.b", "8.4")
+    item = widget_item("sensor-card", sources=SECOND_ONLY)
+    value = validate_dashboard(dashboard([item]), DEFAULT_REGISTRY)
+
+    compiled = await async_compile_dashboard(
+        hass, value, DEFAULT_REGISTRY, examples=True
+    )
+
+    assert list(compiled.example_messages) == ["w"]
+
+
+@pytest.mark.parametrize(
+    ("picks", "waits"),
+    [
+        ({}, True),
+        ({"first": ["a"], "second": []}, True),
+        ({"first": [], "second": ["b"]}, True),
+        ({"first": [], "second": [], "extra": ["c"]}, True),
+        ({"first": ["a"], "second": ["b"]}, False),
+        ({"first": ["a"], "second": ["b"], "extra": []}, False),
+    ],
+)
+def test_a_widget_waits_until_every_source_that_it_needs_has_a_pick(picks, waits):
+    sources = [
+        {"key": "first", "required": True},
+        {"key": "second", "required": True},
+        {"key": "extra", "required": False},
+    ]
+
+    assert is_awaiting_source({"sources": sources}, picks) is waits
 
 
 @pytest.fixture
@@ -260,6 +297,17 @@ def accept_uploads(hass):
         pass
 
     hass.services.async_register("opendisplay", "upload_image", upload)
+
+
+@pytest.mark.usefixtures("accept_uploads")
+async def test_send_names_a_card_with_only_its_second_line(call):
+    item = {**widget_item("sensor-card", sources=SECOND_ONLY), "name": "Balcony"}
+    value = dashboard([item])
+    value["display"]["deviceId"] = "test-device"
+
+    response = await call("send_to_device", dashboard=value)
+
+    assert response["result"]["sourcePrompts"] == ["Balcony"]
 
 
 @pytest.mark.usefixtures("accept_uploads")
