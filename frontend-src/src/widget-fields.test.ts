@@ -157,6 +157,38 @@ describe("picks", () => {
     ]);
   });
 
+  it("keep the fields of a place when one thing replaces another there", () => {
+    const row = { id: "b", label: "Kitchen", value2: "sensor.humidity" };
+    const previous = [{ id: "a", label: "Hall" }, row, { id: "c" }];
+
+    expect(picksFromIds(previous, ["a", "x", "c"])).toEqual([
+      previous[0],
+      { ...row, id: "x" },
+      { id: "c" },
+    ]);
+    expect(picksFromIds([row], "x")).toEqual([{ ...row, id: "x" }]);
+  });
+
+  it("start without fields when it is not clear which thing was replaced", () => {
+    const previous = [
+      { id: "a", label: "Hall" },
+      { id: "b", label: "Attic" },
+    ];
+
+    expect(picksFromIds(previous, ["x", "y"])).toEqual([
+      { id: "x" },
+      { id: "y" },
+    ]);
+    expect(picksFromIds(previous, ["b", "x"])).toEqual([
+      previous[1],
+      { id: "x" },
+    ]);
+    expect(picksFromIds(previous, ["a", "b", "x"])).toEqual([
+      ...previous,
+      { id: "x" },
+    ]);
+  });
+
   it("accept a single id, and none", () => {
     expect(picksFromIds([], "x")).toEqual([{ id: "x" }]);
     expect(picksFromIds([{ id: "x" }], "")).toEqual([]);

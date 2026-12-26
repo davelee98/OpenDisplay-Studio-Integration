@@ -18,7 +18,6 @@ from custom_components.opendisplay_studio.sdk import (
     show_old_data,
     size_limit,
     text_room,
-    text_width,
     truncate,
 )
 from custom_components.opendisplay_studio.widgets.table.cells import (
@@ -45,9 +44,6 @@ USUAL_TEXT: Final = 28
 # The text takes this part of the height of a row.
 TEXT_SHARE: Final = 0.6
 TOTAL_LINE: Final = 2
-# `text_room` leaves this much more than the letters need.
-SLACK: Final = 4
-ELLIPSIS: Final = "…"
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,14 +104,12 @@ def _name(look: Look, value: str, width: int, size: int) -> dict[str, Any]:
 
 def _title(column: Column, width: int, size: int) -> str:
     """Return a title. When it is cut, its unit stays, because the cells have none."""
-    room = width - SLACK
-    if not column.unit or text_width(column.title, size) <= room:
+    if not column.unit or text_room(column.title, size) <= width:
         return column.title
-    words = column.title.removesuffix(column.unit).rstrip()
-    left = room - text_width(f" {column.unit}", size)
-    short = truncate(words, left, size)
+    left = width - text_room(f" {column.unit}", size)
+    short = truncate(column.words, left, size, CUT_MARK)
     # Dots without a letter say nothing.
-    return f"{short} {column.unit}" if short != ELLIPSIS else column.unit
+    return f"{short} {column.unit}" if short != CUT_MARK else column.unit
 
 
 def _value(look: Look, cell: Cell, width: int, size: int) -> dict[str, Any]:
@@ -148,7 +142,6 @@ class _Drawing:
         self._lines = lines
         self._widths = widths
         self._total = total
-        self._columns = table.columns[: len(widths.columns)]
 
     def _name(self, value: str, icon: str = "") -> list[dict[str, Any]]:
         """Return the name of a row, behind the place for the icons if there is one."""
@@ -177,19 +170,21 @@ class _Drawing:
             )
             if column.title
             else {"type": "spacer", "w": width}
-            for column, width in zip(self._columns, self._widths.columns, strict=True)
+            for column, width in zip(
+                self._table.columns, self._widths.columns, strict=True
+            )
         ]
         return _row(children, self._lines.title_height)
 
     def row(self, index: int) -> dict[str, Any]:
         """Return one row of values."""
-        cells = [column.cells[index] for column in self._columns]
+        cells = [column.cells[index] for column in self._table.columns]
         name = self._name(self._table.names[index], self._table.icons[index])
         return self._line(name, cells)
 
     def total(self) -> dict[str, Any]:
         """Return the last line. A column that cannot be added stays empty."""
-        cells = [column.total or Cell("") for column in self._columns]
+        cells = [column.total or Cell("") for column in self._table.columns]
         return self._line(self._name(self._total), cells)
 
     def _line(self, name: list[dict[str, Any]], cells: list[Cell]) -> dict[str, Any]:
@@ -203,21 +198,37 @@ class _Drawing:
         return _row([*name, *values], self._lines.rows.height)
 
 
-def _table(context: WidgetContext, look: Look, table: Table) -> dict[str, Any]:
+def _fitted(context: WidgetContext) -> tuple[Table, Lines, Widths]:
+    """
+    Return the columns that fit, with the lines and widths for just these.
+
+    A column that goes can take the only title or total with it, which gives their line
+    to the rows. Every round has fewer columns than the one before, so this ends.
+    """
+    whole, total = table_of(context), context.t("total")
+    count = len(whole.columns)
+    while True:
+        lines = _lines(context, whole.first(count))
+        table = table_of(
+            context, with_titles=lines.has_titles, with_total=lines.has_total
+        ).first(count)
+        widths = widths_of(
+            table,
+            context.options,
+            lines.rows.height,
+            context.box.width,
+            total if lines.has_total else "",
+        )
+        if len(widths.columns) == count:
+            return table, lines, widths
+        count = len(widths.columns)
+
+
+def _table(context: WidgetContext, look: Look) -> dict[str, Any]:
     """Lay out the lines of a table, one below the other."""
-    lines = _lines(context, table)
-    if table.has_titles and not lines.has_titles:
-        # The cells then need the units that the titles would have shown.
-        table = table_of(context, with_titles=False)
-    width, total = context.box.width, context.t("total")
-    widths = widths_of(
-        table,
-        context.options,
-        lines.rows.height,
-        width,
-        total if lines.has_total else "",
-    )
-    drawing = _Drawing(look, table, lines, widths, total)
+    table, lines, widths = _fitted(context)
+    width = context.box.width
+    drawing = _Drawing(look, table, lines, widths, context.t("total"))
     children: list[dict[str, Any]] = []
     if lines.has_titles:
         children += [drawing.titles(), look.divider()]
@@ -240,7 +251,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     look = Look.of(context)
     if not context.sources[SOURCE]:
         return compose(context, look.message(context.box, context.t("choose_entities")))
-    return compose(context, _table(context, look, table_of(context)))
+    return compose(context, _table(context, look))
 
 
 RENDERER = render

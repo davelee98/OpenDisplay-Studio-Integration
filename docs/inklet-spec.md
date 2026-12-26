@@ -971,7 +971,7 @@ renderer's own fonts, in the font the user chose.
 | `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
 | `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
-| `truncate(value, width, size)` | Cuts text with an ellipsis |
+| `truncate(value, width, size, mark="…")` | Cuts text with an ellipsis, or with `mark` such as `CUT_MARK` |
 | `without_line_breaks(value)` | `value` without its line breaks |
 | `CUT_MARK` | The dots that a text with `truncate` ends with when the layout cuts it |
 | `REACH` | How many pixels too much still look right and give no hint |

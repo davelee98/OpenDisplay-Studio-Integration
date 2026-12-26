@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any
+from time import perf_counter
+from typing import TYPE_CHECKING, Any, ClassVar
 from unittest.mock import patch
 
 import pytest
@@ -162,6 +163,8 @@ class TestTotal:
             ([("1", "kWh"), ("on", "")], None),
             ([("20", "°C"), ("21", "°C")], None),
             ([("20", "%"), None], None),
+            ([("7e1234567", ""), ("1", "")], None),
+            ([("0e-9999", ""), ("1", "")], "1.0"),
         ],
     )
     def test_only_numbers_of_one_unit_are_added(
@@ -172,6 +175,26 @@ class TestTotal:
         assert len(found) == len(values) + (total is not None)
         if total is not None:
             assert found[-1] == ["Total", total]
+
+    @pytest.mark.parametrize(
+        ("units", "total"),
+        [
+            (["°C", "°C"], None),
+            (["%", "%"], None),
+            (["W", "°C"], None),
+            (["W", "W"], "—"),
+        ],
+    )
+    def test_the_unit_counts_also_when_no_entity_has_a_value(
+        self, units: list[str], total: str | None
+    ) -> None:
+        state = table([None], [None], showTotal=True)
+        for data, unit in zip(state["data"]["rows"], units, strict=True):
+            data["unit"] = unit
+
+        found = lines(state)
+
+        assert found[2:] == ([] if total is None else [["Total", total]])
 
     def test_a_cell_without_an_entity_is_not_missing_in_the_sum(self) -> None:
         state = table(
@@ -196,6 +219,121 @@ class TestTotal:
         state = table([("1.4", "W")], [("1.4", "W")], showTotal=True, decimals="0")
 
         assert [line[-1] for line in lines(state)] == ["1 W", "1 W", "3 W"]
+
+
+class TestTexts:
+    """States that look like a number but are far too large for one."""
+
+    @pytest.mark.parametrize("decimals", ["auto", "1"])
+    @pytest.mark.parametrize("state", ["7e1234567", "7e1234567890", "1e999"])
+    def test_a_state_too_large_for_a_number_is_a_text(
+        self, state: str, decimals: str
+    ) -> None:
+        found = lines(table([(state, "")], [("1", "")], decimals=decimals))
+
+        assert found[0] == ["Row 0", state]
+
+    @pytest.mark.parametrize("state", ["1e50000", "1e200000", "1e-200000", "1.5e308"])
+    def test_a_huge_exponent_is_drawn_at_once(self, state: str) -> None:
+        begin = perf_counter()
+
+        assert lines(table([(state, "")], [(state, "")], showTotal=True))
+
+        assert perf_counter() - begin < 2
+
+    @pytest.mark.parametrize("state", ["nan", "-inf", "Infinity"])
+    def test_a_device_without_a_value_has_a_dash(self, state: str) -> None:
+        assert lines(table([(state, "W")])) == [["Row 0", "—"]]
+
+
+class TestLinesOfTheColumnsShown:
+    """A column that has no place takes its title and its total with it."""
+
+    READINGS: ClassVar[list[Value]] = [("21.4", "°C"), ("48", "%"), ("180", "W")]
+    TITLES: ClassVar = {"title1": "Temp.", "title2": "Humidity", "title3": "Power"}
+
+    def test_the_place_of_a_total_that_went_is_for_the_rows(self) -> None:
+        state = table(*[self.READINGS] * 4, **self.TITLES, showTotal=True)
+        without = with_options(state, {"showTotal": False})
+
+        assert lines(state, (160, 80)) == lines(without, (160, 80))
+        assert "Total" not in str(lines(state, (160, 80)))
+        assert lines(state, (296, 160))[-1] == ["Total", "720 W"]
+
+    def test_the_place_of_titles_that_went_is_for_the_rows(self) -> None:
+        state = table(*[self.READINGS] * 3, title3="Power")
+        without = with_options(state, {"title3": ""})
+
+        assert drawn(state, (160, 80)) == drawn(without, (160, 80))
+        assert lines(state, (296, 160))[0] == ["Power"]
+
+    @pytest.mark.parametrize("height", [80, 100, 128])
+    def test_the_first_and_last_line_always_say_something(self, height: int) -> None:
+        readings = [*self.READINGS[:2], ("87", "%"), ("1234", "W")]
+        state = table(*[readings] * 4, title4="Power", showTotal=True)
+
+        for width in range(100, 300, 5):
+            found = lines(state, (width, height))
+            assert found[0], width
+            assert found[-1] != ["Total"], width
+
+
+class TestTitlesOverShortNumbers:
+    ROW: ClassVar[list[Value]] = [("21.4", "°C"), ("3", ""), ("2", ""), ("180", "W")]
+
+    @pytest.mark.parametrize(
+        ("titles", "size"),
+        [
+            (["", "Temperature", "Windows", "Lights", "Power"], (240, 128)),
+            (
+                ["Room", "Temperature", "Open windows", "Lights on", "Consumption"],
+                (300, 200),
+            ),
+        ],
+    )
+    def test_every_title_keeps_its_first_letters(
+        self, titles: list[str], size: tuple[int, int]
+    ) -> None:
+        name, *others = titles
+        named = {f"title{number}": text for number, text in enumerate(others, 1)}
+        state = table(*[self.ROW] * 3, nameTitle=name, **named)
+
+        found = lines(state, size)
+
+        shown = found[0][1:] if name else found[0]
+        assert len(shown) == len(self.ROW)
+        for title, cut in zip(others, shown, strict=True):
+            assert cut == title or len(cut.removesuffix("...")) >= 3, found[0]
+        assert found[1] == ["Row 0", "21.4 °C", "3", "2", "180 W"]
+
+    @pytest.mark.parametrize("width", range(100, 400, 7))
+    def test_no_title_is_only_dots(self, width: int) -> None:
+        titles = {"title1": "Temperature", "title2": "Windows", "title3": "Lights"}
+        state = table(*[self.ROW] * 2, **titles, title4="Now (W)")
+
+        assert "..." not in lines(state, (width, 128))[0]
+
+    def test_the_title_of_short_names_is_not_only_dots(self) -> None:
+        state = table(*[self.ROW] * 2, nameTitle="Apartment")
+        for pick in state["sources"]["rows"]:
+            pick["label"] = "A"
+
+        for width in range(100, 300, 5):
+            assert lines(state, (width, 128))[0] != ["..."], width
+
+    def test_a_title_with_a_unit_keeps_letters_as_long_as_it_can(self) -> None:
+        [_, _, today], *rows = lines(STATES["power"], (170, 80))
+
+        assert re.fullmatch(r"T\w*\.\.\. \(kWh\)", today)
+        assert rows[0][1:] == ["180 W", "2.31"]
+
+    def test_a_line_has_one_kind_of_dots(self) -> None:
+        state = table(
+            [("180", "W"), ("5", "")], title1="Right now (W)", title2="Another title"
+        )
+
+        for width in range(100, 300, 5):
+            assert "…" not in str(lines(state, (width, 90))), width
 
 
 ALL_NUMBERS = {

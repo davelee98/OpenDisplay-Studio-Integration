@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from dataclasses import dataclass, replace
+from decimal import Decimal
+from math import isfinite
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
     WidgetContext,
     drawable_icon,
     format_value,
+    number_of,
     without_line_breaks,
 )
 
@@ -19,6 +21,8 @@ NO_VALUE: Final = "—"
 OTHER_COLUMNS: Final = ("value2", "value3", "value4")
 # Nobody wants to know what the temperatures of all rooms add up to.
 NEVER_ADDED: Final = frozenset({"%", "°", "°C", "°F", "K"})
+# What some devices report without a value.
+NOT_A_NUMBER: Final = frozenset({"nan", "inf", "infinity"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +46,11 @@ class Column:
     cells: list[Cell]
     total: Cell | None
 
+    @property
+    def words(self) -> str:
+        """Return the title without that unit."""
+        return self.title.removesuffix(self.unit).rstrip()
+
 
 @dataclass(frozen=True, slots=True)
 class Table:
@@ -62,24 +71,29 @@ class Table:
         """Return whether any column has a total."""
         return any(column.total is not None for column in self.columns)
 
+    def first(self, count: int) -> Table:
+        """Return the table with only its first `count` columns."""
+        return replace(self, columns=self.columns[:count])
+
 
 def _number(data: dict[str, Any]) -> Decimal | None:
-    """Return a state as the exact number it is written as, or None."""
-    try:
-        number = Decimal(data["state"])
-    except InvalidOperation:
+    """
+    Return a state as the exact number it is written as, or None.
+
+    A text such as "7e1234567" is not one. An exact "1e-9999" would have thousands of
+    digits, so a state with an exponent is only as exact as a float.
+    """
+    state = data["state"]
+    number = number_of(state)
+    if number is None or not isfinite(number):
         return None
-    return number if number.is_finite() else None
+    return Decimal(repr(number) if "e" in state.lower() else state)
 
 
 def _is_readable(data: dict[str, Any]) -> bool:
-    """Return whether an entity has a value. Some devices report "nan" without one."""
-    if not data["available"]:
-        return False
-    try:
-        return Decimal(data["state"]).is_finite()
-    except InvalidOperation:
-        return True
+    """Return whether an entity has a value."""
+    state = data["state"].strip().lower().lstrip("+-")
+    return data["available"] and state not in NOT_A_NUMBER
 
 
 def _names_unit(title: str, unit: str) -> bool:
@@ -116,7 +130,9 @@ def _total(
     entities = [data for data in column if data is not None]
     readable = [data for data in entities if _is_readable(data)]
     numbers = [number for data in readable if (number := _number(data)) is not None]
+    # An entity without a value now may still have its unit.
     units = {data["unit"] for data in readable}
+    units |= {data["unit"] for data in entities if data["unit"]}
     if len(numbers) < len(readable) or len(units) > 1 or units & NEVER_ADDED:
         return None
     if len(readable) < len(entities):
@@ -127,11 +143,15 @@ def _total(
 
 
 def _column(
-    context: WidgetContext, title: str, column: list[dict[str, Any] | None]
+    context: WidgetContext,
+    title: str,
+    column: list[dict[str, Any] | None],
+    *,
+    with_total: bool,
 ) -> Column:
     units = {data["unit"] for data in column if data is not None}
     named = next((unit for unit in units if _names_unit(title, unit)), None)
-    total = _total(context, column, title) if context.options["showTotal"] else None
+    total = _total(context, column, title) if with_total else None
     return Column(
         title=title,
         unit=f"({named})" if named else "",
@@ -140,8 +160,15 @@ def _column(
     )
 
 
-def table_of(context: WidgetContext, *, with_titles: bool = True) -> Table:
-    """Read the rows. A column in which no row has an entity is left out."""
+def table_of(
+    context: WidgetContext, *, with_titles: bool = True, with_total: bool = True
+) -> Table:
+    """
+    Read the rows. A column in which no row has an entity is left out.
+
+    Without titles the cells have the units that the titles would have shown.
+    """
+    with_total = with_total and context.options["showTotal"]
 
     def title(key: str) -> str:
         return without_line_breaks(context.options[key]) if with_titles else ""
@@ -161,7 +188,7 @@ def table_of(context: WidgetContext, *, with_titles: bool = True) -> Table:
         ],
         icons=[drawable_icon(pick.get("icon"), "") for pick in picks],
         columns=[
-            _column(context, title(f"title{number}"), column)
+            _column(context, title(f"title{number}"), column, with_total=with_total)
             for number, column in enumerate(found, start=1)
             if any(entity is not None for entity in column)
         ],
