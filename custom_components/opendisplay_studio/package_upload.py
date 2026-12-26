@@ -13,6 +13,7 @@ from collections import Counter
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import cached_property
 from hashlib import sha256
 from io import BytesIO
@@ -26,7 +27,13 @@ import yaml  # type: ignore[import-untyped]
 
 from .item_failures import error_text
 from .widgets import DEFAULT_LANGUAGE, check_studio_version
-from .widgets.manifest import ManifestError, package_path, parse_manifest
+from .widgets.manifest import (
+    MANIFEST_FILE,
+    ManifestError,
+    package_folder,
+    package_path,
+    parse_manifest,
+)
 from .widgets.preview import PREVIEW_FILE, PreviewError, picture_url
 
 # Home Assistant carries the file inside one WebSocket message, which is limited.
@@ -36,11 +43,12 @@ MAX_FILES: Final = 200
 # Of the whole ZIP file, also of what is not in the package.
 MAX_ENTRIES: Final = 1000
 MAX_PATH_LENGTH: Final = 200
+# What the usual disks allow for the name of one file or folder.
+MAX_NAME_BYTES: Final = 255
 MAX_MANIFEST_BYTES: Final = 64 * 1024
 MAX_PACKAGE_ID_LENGTH: Final = 64
 MAX_REASON_LENGTH: Final = 500
 
-MANIFEST_FILE: Final = "widget.yml"
 TRANSLATIONS_FILE: Final = f"translations/{DEFAULT_LANGUAGE}.json"
 # What a computer adds to a folder by itself.
 LEFT_OUT_NAMES: Final = frozenset({"__pycache__", "__MACOSX"})
@@ -54,6 +62,11 @@ CONTROL_CHARACTER: Final = "Cc"
 MISLEADING: Final = frozenset({CONTROL_CHARACTER, "Cf", "Cs"})
 # They belong into the words of some languages and into many emojis.
 JOINERS: Final = frozenset({"\u200c", "\u200d"})
+MARKS: Final = frozenset({"Mn", "Me"})
+# No language stacks more on one letter, and a pile of them covers other lines.
+MAX_MARKS: Final = 4
+# Letters and signs that draw nothing: fillers of Korean and an empty Braille cell.
+BLANKS: Final = frozenset("\u115f\u1160\u2800\u3164\uffa0")
 
 # The panel has a text of its own for each.
 type PackageErrorCode = Literal[
@@ -66,14 +79,35 @@ type PackageErrorCode = Literal[
 
 
 def shown_text(text: str, limit: int) -> str:
-    """Return a text of a stranger in one line, without what could mislead."""
-    clean = "".join(
-        character
-        for character in " ".join(text.split())
-        if character in JOINERS or category(character) not in MISLEADING
-    )
+    """
+    Return a text of a stranger in one line, without what could mislead.
+
+    It is empty when nothing of it can be seen.
+    """
+    clean = "".join(_without_piles(" ".join(text.split())))
     line = " ".join(clean.split())
+    if not any(map(_can_be_seen, line)):
+        return ""
     return line if len(line) <= limit else line[: limit - 1] + "…"
+
+
+def _without_piles(text: str) -> Iterator[str]:
+    """Yield the characters that may stay, and only a few marks on each letter."""
+    marks = 0
+    for character in text:
+        kind = category(character)
+        marks = marks + 1 if kind in MARKS else 0
+        if marks <= MAX_MARKS and (character in JOINERS or kind not in MISLEADING):
+            yield character
+
+
+def _can_be_seen(character: str) -> bool:
+    return not (
+        character.isspace()
+        or character in BLANKS
+        or character in JOINERS
+        or category(character) in MARKS
+    )
 
 
 class PackageError(Exception):
@@ -109,23 +143,43 @@ class PackageUpload:
     @cached_property
     def fingerprint(self) -> str:
         """Names the files, however they were packed."""
-        return package_fingerprint(
-            {path: sha256(content).digest() for path, content in self.files.items()}
-        )
+        records = {
+            path: Record(Kind.FILE, sha256(content).digest())
+            for path, content in self.files.items()
+        }
+        return package_fingerprint(Record(Kind.FOLDER), records)
 
 
-def package_folder(widget_id: str) -> str:
-    """Return the name of the folder that a package has to be in."""
-    return widget_id.replace("-", "_")
+class Kind(StrEnum):
+    """What there is at a path. Each value is one letter, as a hash is made of it."""
+
+    FILE = "f"
+    FOLDER = "d"
+    LINK = "l"
+    # Also a pipe or a device, which nobody opens.
+    UNREADABLE = "u"
 
 
-def package_fingerprint(digests: Mapping[str, bytes]) -> str:
-    """Return a hash over the paths of a package and the SHA-256 of each file."""
-    whole = sha256()
-    for path in sorted(digests):
+@dataclass(frozen=True, slots=True)
+class Record:
+    """What a fingerprint knows of one path, always with the same length."""
+
+    kind: Kind
+    # The SHA-256 of a file, or of the target of a link.
+    digest: bytes = bytes(32)
+
+    def as_bytes(self) -> bytes:
+        """Return what goes into the hash."""
+        return self.kind.encode() + self.digest
+
+
+def package_fingerprint(place: Record, records: Mapping[str, Record]) -> str:
+    """Return a hash over what is in the place of a package and at each path in it."""
+    whole = sha256(place.as_bytes())
+    for path in sorted(records):
         # A name on the disk need not be text.
         name = path.encode("utf-8", "surrogateescape")
-        whole.update(sha256(name).digest() + digests[path])
+        whole.update(sha256(name).digest() + records[path].as_bytes())
     return whole.hexdigest()
 
 
@@ -159,7 +213,8 @@ def read_upload(data: bytes) -> PackageUpload:
     """
     Return what an uploaded ZIP file holds, or raise `PackageError`.
 
-    It takes up to half a second and, with a picture made for that, 70 MB of memory.
+    A usual package takes milliseconds. One that is made for it takes up to half a
+    second and, with its picture, 70 MB of memory.
     So call it in an executor, and only once at a time.
     """
     if len(data) > MAX_ZIP_BYTES:
@@ -170,7 +225,9 @@ def read_upload(data: bytes) -> PackageUpload:
     with _reading("The ZIP file"), ZipFile(BytesIO(data)) as archive:
         entries = _checked_entries(archive.infolist())
         root = _package_root(entries)
-        files = _unpacked(archive, _entries_in(root, entries))
+        package = _entries_in(root, entries)
+        _check_kinds(package)
+        files = _unpacked(archive, package)
     manifest = _checked_manifest(files, root)
     return PackageUpload(
         digest=sha256(data).hexdigest(),
@@ -181,7 +238,7 @@ def read_upload(data: bytes) -> PackageUpload:
 
 
 def _checked_entries(infos: list[ZipInfo]) -> dict[PurePosixPath, ZipInfo]:
-    """Return the files of a ZIP file, or refuse all if one could do harm."""
+    """Return the files of a ZIP file, or refuse all because of one name."""
     if len(infos) > MAX_ENTRIES:
         _refuse(
             f"The ZIP file has more than {MAX_ENTRIES} entries", "package_too_large"
@@ -204,15 +261,6 @@ def _checked_path(info: ZipInfo) -> PurePosixPath:
             )
         if not _is_safe(name):
             _refuse(f"{name} in the ZIP file is not a safe name for a file")
-    if stat.S_IFMT(info.external_attr >> 16) not in FILES_AND_FOLDERS:
-        _refuse(f"{info.filename} in the ZIP file is a link or a device, not a file")
-    if info.flag_bits & IS_ENCRYPTED:
-        _refuse("The ZIP file has a password")
-    if info.compress_type not in {ZIP_STORED, ZIP_DEFLATED}:
-        _refuse(
-            f"{info.filename} is packed in an unusual way. Make a ZIP file with the "
-            "usual settings"
-        )
     return PurePosixPath(info.filename)
 
 
@@ -222,6 +270,8 @@ def _is_safe(name: str) -> bool:
     try:
         path = PurePosixPath(package_path(name))
     except vol.Invalid:
+        return False
+    if any(len(part.encode()) > MAX_NAME_BYTES for part in path.parts):
         return False
     # Only the folder that everything is in may have no name of its own.
     return bool(path.parts) or name == "./"
@@ -271,6 +321,24 @@ def _entries_in(
         for path, info in entries.items()
         if path.is_relative_to(root) and not is_left_out(path)
     }
+
+
+def _check_kinds(entries: Mapping[str, ZipInfo]) -> None:
+    """
+    Refuse a package with something else than plain files.
+
+    What is beside it is never read, and a repository may well have a link there.
+    """
+    for path, info in entries.items():
+        if stat.S_IFMT(info.external_attr >> 16) not in FILES_AND_FOLDERS:
+            _refuse(f"{path} in the package is a link or a device, not a file")
+        if info.flag_bits & IS_ENCRYPTED:
+            _refuse("The ZIP file has a password")
+        if info.compress_type not in {ZIP_STORED, ZIP_DEFLATED}:
+            _refuse(
+                f"{path} is packed in an unusual way. Make a ZIP file with the usual "
+                "settings"
+            )
 
 
 def _unpacked(archive: ZipFile, entries: Mapping[str, ZipInfo]) -> dict[str, bytes]:

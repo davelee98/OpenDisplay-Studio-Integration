@@ -1344,15 +1344,16 @@ command accepts a package does not mean that it is safe.
 
 - `digest` is the SHA-256 of the ZIP file. `preview` is a data URL, or `null` without a usable picture.
 - `name`, `author` and `description` come from the manifest, in one line, without control and
-  direction characters, and with at most 100, 100 and 300 characters. `author` is `""` when the
-  manifest has none.
+  direction characters, and with at most 100, 100 and 300 characters and four marks on a letter.
+  `author` is `""` when the manifest has none that can be seen. Such a `name` becomes the `id`.
 - `replaces` is `null` when the folder of the package is free. Otherwise it is
   `{"version", "author", "change", "fingerprint", "usedBy"}`. It is read from the disk, so a package
   that did not load is told too. `version` is `null` when its `widget.yml` does not say it.
 - `change` is `newer`, `older`, `same` for the same version with other files, `identical` for the
   same files, or `unknown` without an installed version.
-- `fingerprint` is a hash over the paths and contents of the installed files. `usedBy` lists the
-  `id` and `name` of each stored dashboard with this Inklet, also of a broken one.
+- `fingerprint` is a hash over the paths and contents of the installed files. A link in the package
+  counts with its target and is not followed. What cannot be read counts as such. `usedBy` lists
+  the `id` and `name` of each stored dashboard with this Inklet, also of a broken one.
 
 **The ZIP file** holds one package, at any depth: the folder of its only `widget.yml`, which can have
 any name. What is beside that folder is left out, and so are `__pycache__`, `__MACOSX`, `*.pyc` and
@@ -1365,8 +1366,11 @@ names that begin with a dot.
 | Package, unpacked | 8 MB and 200 files, counted while reading | `package_too_large` |
 | `widget.yml` | 64 KB, UTF-8, without YAML aliases | `invalid_package` |
 | `id` | 64 characters | `invalid_package` |
-| Path of an entry | 200 characters. Not absolute, and without `..`, a backslash, a colon and control characters. None twice, also not in other case. No links or devices | `invalid_package` |
-| Packing | Stored or deflate, without a password | `invalid_package` |
+| Path of an entry, also beside the package | 200 characters, and 255 bytes for each part. Not absolute, and without `..`, a backslash, a colon and control characters. None twice, also not in other case | `invalid_package` |
+| Entries of the package | Files and folders, no links or devices. Stored or deflate, without a password | `invalid_package` |
+
+A link, a password or another packing beside the package does no harm, because nothing there is
+read. A download of a whole repository may have one.
 
 | Error code | When |
 |---|---|

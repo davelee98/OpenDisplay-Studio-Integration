@@ -2,28 +2,27 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath
-from typing import Final, Literal
+from typing import Literal
 
 import voluptuous as vol
 
 from .package_upload import (
-    MANIFEST_FILE,
     MAX_MANIFEST_BYTES,
+    Kind,
     PackageError,
     PackageUpload,
+    Record,
     is_left_out,
     package_fingerprint,
     read_manifest_content,
 )
 from .widgets import BUILTIN_WIDGET_DIRECTORY
-from .widgets.manifest import package_version
+from .widgets.manifest import MANIFEST_FILE, package_version
 from .widgets.migrations import is_newer
-
-# Stands for a link to a folder, or for a file that cannot be read.
-NO_CONTENT: Final = b""
 
 type Change = Literal["newer", "older", "same", "identical", "unknown"]
 
@@ -83,26 +82,41 @@ def _read_manifest(path: Path) -> object:
 
 
 def _fingerprint(directory: Path) -> str:
-    """Return the fingerprint of the files that an upload of this folder would have."""
-    digests: dict[str, bytes] = {}
-    for folder, folders, names in directory.walk():
-        inside = PurePosixPath(folder.relative_to(directory).as_posix())
+    """
+    Return the fingerprint of what is in the place of a package.
+
+    A folder has the one that an upload of its files would have. It may be linked
+    itself, as the checkout of an author. No link in it is followed.
+    """
+    if not directory.is_dir():
+        return package_fingerprint(_record(directory), {})
+    records: dict[str, Record] = {}
+
+    def path_in_package(path: Path) -> str:
+        return path.relative_to(directory).as_posix()
+
+    def record_unreadable(error: OSError) -> None:
+        records[path_in_package(Path(error.filename))] = Record(Kind.UNREADABLE)
+
+    for folder, folders, names in directory.walk(on_error=record_unreadable):
         folders[:] = [name for name in folders if not is_left_out(PurePosixPath(name))]
         for name in names:
             if not is_left_out(PurePosixPath(name)):
-                digests[str(inside / name)] = _digest(folder / name)
-    return package_fingerprint(digests)
+                records[path_in_package(folder / name)] = _record(folder / name)
+    return package_fingerprint(Record(Kind.FOLDER), records)
 
 
-def _digest(path: Path) -> bytes:
-    # Opening a pipe would wait for somebody to write into it.
-    if not path.is_file():
-        return NO_CONTENT
+def _record(path: Path) -> Record:
     try:
-        with path.open("rb") as file:
-            return file_digest(file, "sha256").digest()
+        if path.is_symlink():
+            return Record(Kind.LINK, sha256(os.fsencode(path.readlink())).digest())
+        # Opening a pipe would wait for somebody to write into it.
+        if path.is_file():
+            with path.open("rb") as file:
+                return Record(Kind.FILE, file_digest(file, "sha256").digest())
     except OSError:
-        return NO_CONTENT
+        pass
+    return Record(Kind.UNREADABLE)
 
 
 def change_by(upload: PackageUpload, installed: InstalledPackage) -> Change:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 import time
 from base64 import b64encode
@@ -13,6 +14,7 @@ import pytest
 
 from custom_components.opendisplay_studio import websocket_packages
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.installed_packages import read_installed
 from custom_components.opendisplay_studio.widget_reload import (
     async_reload_widgets,
     installed_widgets_path,
@@ -103,7 +105,7 @@ async def test_a_new_package_is_reported(review: Review) -> None:
 
 async def test_a_package_without_an_author_or_a_readable_name(review: Review) -> None:
     manifest = MANIFEST.replace("author: Jane Doe\n", "").replace(
-        "name: Washing machine", 'name: "\\u202E"'
+        "name: Washing machine", 'name: "\\u202E\\u3164"'
     )
 
     result = (await review(zipped(package_files(manifest=manifest))))["result"]
@@ -243,6 +245,70 @@ async def test_links_and_unreadable_files_in_the_installed_package_do_no_harm(
     assert replaces["change"] == "same"
 
 
+def fingerprint(place: Path) -> str:
+    found = read_installed(place)
+    assert found is not None
+    return found.fingerprint
+
+
+def test_an_unreadable_file_is_not_the_name_of_another(tmp_path: Path) -> None:
+    """Records without a fixed length would make these two folders the same."""
+    one, two = tmp_path / "one", tmp_path / "two"
+    write_package(one, {"a": "b"})
+    link(two / "a", tmp_path / "gone")
+    link(two / "b", tmp_path / "gone")
+
+    assert fingerprint(one) != fingerprint(two)
+
+
+def test_whatever_is_in_the_place_has_a_fingerprint_of_its_own(tmp_path: Path) -> None:
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "file").write_text("one")
+    (tmp_path / "other file").write_text("two")
+    link(tmp_path / "link", tmp_path / "gone")
+    link(tmp_path / "other link", tmp_path / "gone too")
+    write_package(tmp_path / "package", {"a": ""})
+    places = ["empty", "file", "other file", "link", "other link", "package"]
+
+    assert len({fingerprint(tmp_path / place) for place in places}) == len(places)
+
+
+def test_a_folder_that_cannot_be_read_is_not_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_package(tmp_path, {"widget.yml": MANIFEST})
+    without = fingerprint(tmp_path)
+    write_package(tmp_path, {"code/draw.py": ""})
+    readable = fingerprint(tmp_path)
+    scan = os.scandir
+
+    def refuse_code(path: Any) -> Any:
+        if Path(path).name == "code":
+            raise PermissionError(13, "Permission denied", str(path))
+        return scan(path)
+
+    # An administrator could read it whatever its rights are.
+    monkeypatch.setattr(os, "scandir", refuse_code)
+
+    assert len({without, readable, fingerprint(tmp_path)}) == 3
+
+
+def test_a_link_counts_with_its_target_and_is_not_followed(tmp_path: Path) -> None:
+    package = tmp_path / "package"
+    write_package(package, package_files())
+    write_package(tmp_path / "one", {"a": "1"})
+    write_package(tmp_path / "two", {"a": "1"})
+    link(package / "assets", tmp_path / "one")
+    before = fingerprint(package)
+    write_package(tmp_path / "one", {"a": "changed"})
+    unfollowed = fingerprint(package)
+    (package / "assets").unlink()
+    link(package / "assets", tmp_path / "two")
+
+    assert unfollowed == before
+    assert fingerprint(package) != before
+
+
 async def test_the_dashboards_that_use_the_package_are_named(
     review: Review, installed: Path, studio: OpenDisplayStudioData, hass: HomeAssistant
 ) -> None:
@@ -363,7 +429,7 @@ async def test_a_review_runs_nothing_and_changes_nothing(
 async def test_reviews_run_one_after_the_other_and_beside_the_event_loop(
     hass_ws_client: Any, studio: OpenDisplayStudioData, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each one may take some 20 MB, however many are asked for at once."""
+    """Each one may take some 70 MB, however many are asked for at once."""
     running, most, threads = 0, 0, set()
     read = websocket_packages.read_upload
 

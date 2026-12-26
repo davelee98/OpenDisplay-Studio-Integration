@@ -211,12 +211,15 @@ def test_only_the_usual_ways_to_pack_are_read(method: int) -> None:
     assert refusal(zipped(package_files(), method=method)).code == INVALID
 
 
-def test_a_zip_file_with_a_password_is_refused() -> None:
-    data = bytearray(zipped(package_files()))
-    # The flags of the first entry in the list at the end.
-    data[data.index(b"PK\x01\x02") + 8] |= 1
+def with_password(data: bytes) -> bytes:
+    """Mark the last entry in the list at the end as encrypted."""
+    marked = bytearray(data)
+    marked[data.rindex(b"PK\x01\x02") + 8] |= 1
+    return bytes(marked)
 
-    refused = refusal(bytes(data))
+
+def test_a_zip_file_with_a_password_is_refused() -> None:
+    refused = refusal(with_password(zipped(package_files())))
 
     assert refused.code == INVALID
     assert "password" in str(refused)
@@ -298,15 +301,50 @@ def test_two_spellings_of_the_same_letter_are_the_same_name() -> None:
     assert refusal(data).code == INVALID
 
 
+def entry_of_kind(name: str, kind: int) -> ZipInfo:
+    entry = ZipInfo(name)
+    entry.create_system = 3
+    entry.external_attr = (kind | 0o777) << 16
+    return entry
+
+
 @pytest.mark.parametrize(
     "kind", [stat.S_IFLNK, stat.S_IFIFO, stat.S_IFCHR, stat.S_IFBLK, stat.S_IFSOCK]
 )
 def test_a_link_or_a_device_is_refused(kind: int) -> None:
-    entry = ZipInfo("washing_machine/other.py")
-    entry.create_system = 3
-    entry.external_attr = (kind | 0o777) << 16
+    entry = entry_of_kind("washing_machine/other.py", kind)
 
     assert refusal(zipped_entries([(entry, "/etc/passwd")])).code == INVALID
+
+
+def test_a_link_or_unusual_packing_beside_the_package_does_no_harm() -> None:
+    """A download from GitHub has everything of its repository."""
+    unusual = ZipInfo("beside/packed.txt")
+    unusual.compress_type = ZIP_BZIP2
+    entries: list[tuple[ZipInfo | str, str | bytes]] = [
+        (entry_of_kind("beside/link", stat.S_IFLNK), "/etc/passwd"),
+        (entry_of_kind(f"{FOLDER}.venv/python", stat.S_IFLNK), "/usr/bin/python"),
+        (unusual, "x"),
+        ("beside/secret.txt", "x"),
+    ]
+
+    upload = read_upload(with_password(zipped_entries(entries)))
+
+    assert set(upload.files) == set(package_files())
+
+
+@pytest.mark.parametrize("name", ["beside/a:b", "../beside", "beside/../x"])
+def test_an_unsafe_name_beside_the_package_is_refused(name: str) -> None:
+    assert refusal(zipped_entries([(name, "")])).code == INVALID
+
+
+def test_a_name_must_fit_on_a_disk() -> None:
+    """A disk allows 255 bytes for each part, and one letter can have four."""
+    longest = "\U0001f600" * 63 + "abc"
+    assert len(longest.encode()) == 255
+
+    assert longest in read_upload(with_file(longest)).files
+    assert refusal(with_file(longest + "d")).code == INVALID
 
 
 def test_files_and_folders_of_unix_are_read() -> None:
@@ -457,6 +495,19 @@ def test_text_of_a_stranger_loses_what_could_mislead() -> None:
     assert shown_text("half \ud83d pair", 100) == "half pair"
     # The joiner in the picture of a mechanic, which is one character for the eye.
     assert shown_text("\U0001f469\u200d\U0001f527", 100) == "\U0001f469\u200d\U0001f527"
+
+
+@pytest.mark.parametrize(
+    "text", ["\u3164", "\u2800", "\u034f", "\u200d\u200c", "\u115f \u1160\uffa0\ufe0f"]
+)
+def test_text_that_shows_nothing_is_empty(text: str) -> None:
+    assert shown_text(text, 100) == ""
+
+
+def test_marks_are_not_stacked_over_other_lines() -> None:
+    assert shown_text("a" + "\u0301" * 50 + "b", 100) == "a" + "\u0301" * 4 + "b"
+    # Vietnamese has two on one letter.
+    assert shown_text("e\u0302\u0301", 100) == "e\u0302\u0301"
 
 
 def test_text_of_a_stranger_is_cut() -> None:
