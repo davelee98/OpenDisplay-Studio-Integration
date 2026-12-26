@@ -84,6 +84,9 @@ class WidgetContext:
     picks, so `data[key][i]` belongs to `sources[key][i]`. When a source could not be
     read, `data[key][i]` can be its last data, and `old_data[key][i]` is when that was
     read. It is None for data of this render.
+
+    `field_data[key][i]` holds the data of the entities in the fields of the same pick,
+    by field. It lacks a field that is not set. Their old data counts for the pick.
     """
 
     instance_id: str
@@ -96,6 +99,7 @@ class WidgetContext:
     now: datetime
     strings: dict[str, str] = field(default_factory=dict)
     old_data: dict[str, list[datetime | None]] = field(default_factory=dict)
+    field_data: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     def old_data_from(self, key: str) -> datetime | None:
         """Return when the oldest data of `key` was read, or None when all is new."""

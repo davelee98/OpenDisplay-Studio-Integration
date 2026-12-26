@@ -5,20 +5,21 @@ from __future__ import annotations
 import asyncio
 import json
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import SupportsResponse
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 from .validation import ROTATIONS
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Mapping
+    from collections.abc import Callable, Iterable, Iterator, Mapping
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
@@ -33,6 +34,9 @@ UPLOAD_ACTION: Final = "upload_image"
 # display's own rotation. What the dashboard chooses comes on top.
 UPLOAD_SETTINGS: Final[dict[str, Any]] = {"rotation": 0}
 QUARTER_TURNS: Final = (90, 270)
+# What was loaded for the displays whose configuration is damaged, by their entries. The
+# log has told of these.
+_DAMAGED: HassKey[dict[str, Any]] = HassKey(f"{DOMAIN}_damaged_displays")
 
 
 class Drawing(NamedTuple):
@@ -64,15 +68,70 @@ def known_palette(color_scheme: Any) -> str | None:
     return PALETTE_BY_COLOR_SCHEME.get(str(getattr(color_scheme, "name", None)))
 
 
-def _size(display: Any) -> tuple[int, int]:
-    """
-    Return the width and height of the picture that fills the display.
+class _Panel(NamedTuple):
+    """What the configuration of a display says about its panel."""
 
-    The OpenDisplay library turns every upload by the rotation in the display's own
-    configuration, and shrinks a picture that does not fit after that.
+    width: int
+    height: int
+    color_scheme: Any
+    # In degrees, None for a version of the library that does not know it.
+    rotation: Any
+
+    @property
+    def size(self) -> tuple[int, int]:
+        """
+        Return the width and height of the picture that fills the display.
+
+        The OpenDisplay library turns every upload by the rotation in the display's own
+        configuration, and shrinks a picture that does not fit after that.
+        """
+        return _turned(self.width, self.height, self.rotation)
+
+
+def _read_panel(runtime: Any) -> _Panel:
+    """Read the panel, or raise what is wrong. Only reading belongs here."""
+    panel = runtime.device_config.displays[0]
+    width, height = int(panel.pixel_width), int(panel.pixel_height)
+    if width <= 0 or height <= 0:
+        raise ValueError("a panel without a size")
+    color_scheme = panel.color_scheme_enum
+    # Its name is needed later.
+    getattr(color_scheme, "name", None)
+    return _Panel(width, height, color_scheme, getattr(panel, "rotation_enum", None))
+
+
+def _read_power_mode(runtime: Any) -> object:
+    """Read the name of the power mode, None if there is none."""
+    power = getattr(getattr(runtime, "device_config", None), "power", None)
+    return getattr(getattr(power, "power_mode_enum", None), "name", None)
+
+
+def _read_safely[Reading](
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    runtime: Any,
+    read: Callable[[Any], Reading],
+) -> Reading | None:
     """
-    width, height = int(display.pixel_width), int(display.pixel_height)
-    return _turned(width, height, getattr(display, "rotation_enum", None))
+    Read something of the configuration of a loaded display, None if it is damaged.
+
+    It comes from the display and a library that Studio does not choose, so anything
+    can be wrong with it. The other displays go on then. The log has the kind of error
+    once for each time that the display is loaded, but nothing of the configuration.
+    """
+    try:
+        return read(runtime)
+    except Exception as err:  # noqa: BLE001
+        told = hass.data.setdefault(_DAMAGED, {})
+        if told.get(entry.entry_id) is not runtime:
+            told[entry.entry_id] = runtime
+            LOGGER.warning(
+                "Could not read the configuration of the display %s: %s. Studio may be "
+                "unable to send to it",
+                entry.entry_id,
+                type(err).__name__,
+            )
+        return None
 
 
 def _turned(width: int, height: int, rotation: Any) -> tuple[int, int]:
@@ -119,14 +178,23 @@ def _loaded_data(entry: ConfigEntry) -> Any:
 def display_device(
     entry: ConfigEntry, registry: dr.DeviceRegistry
 ) -> dict[str, Any] | None:
-    """Describe the display of a loaded entry, or return `None` if it is not loaded."""
+    """
+    Describe the display of a loaded entry, or return `None` if it is not loaded.
+
+    This raises what is wrong with a damaged configuration, for the problem report.
+    """
     runtime = _loaded_data(entry)
     if runtime is None:
         return None
-    display = runtime.device_config.displays[0]
+    return _describe_display(entry, registry, _read_panel(runtime))
+
+
+def _describe_display(
+    entry: ConfigEntry, registry: dr.DeviceRegistry, panel: _Panel
+) -> dict[str, Any]:
     device = _entry_device(entry, registry)
-    width, height = _size(display)
-    palette = _palette(display.color_scheme_enum)
+    width, height = panel.size
+    palette = _palette(panel.color_scheme)
     return {
         "id": device.id if device else entry.entry_id,
         "name": _entry_name(entry, device),
@@ -139,11 +207,27 @@ def display_device(
     }
 
 
+def _usable_display(
+    hass: HomeAssistant, entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dict[str, Any] | None:
+    """Describe a display like `display_device`, None also if it is damaged."""
+    panel = _usable_panel(hass, entry)
+    return None if panel is None else _describe_display(entry, registry, panel)
+
+
+def _usable_panel(hass: HomeAssistant, entry: ConfigEntry) -> _Panel | None:
+    """Return the panel of a loaded display whose configuration can be read."""
+    runtime = _loaded_data(entry)
+    if runtime is None:
+        return None
+    return _read_safely(hass, entry, runtime, _read_panel)
+
+
 def list_display_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Return every OpenDisplay device that is set up, with its size and colours."""
     registry = dr.async_get(hass)
     described = (
-        display_device(entry, registry)
+        _usable_display(hass, entry, registry)
         for entry in hass.config_entries.async_entries(OPENDISPLAY_DOMAIN)
     )
     return sorted(
@@ -179,7 +263,7 @@ def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
     names = (
         _entry_name(entry, device)
         for entry, device in _set_up_displays(hass)
-        if display_device(entry, registry) is None
+        if _usable_display(hass, entry, registry) is None
     )
     return sorted(names, key=str.casefold)
 
@@ -207,7 +291,7 @@ def list_known_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     for entry, device in _set_up_displays(hass):
         if device is None:
             continue
-        loaded = display_device(entry, registry)
+        loaded = _usable_display(hass, entry, registry)
         known.append(
             {
                 "deviceId": device.id,
@@ -264,40 +348,48 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
     return next((data for data in loaded if data is not None), None)
 
 
-def _own_display(hass: HomeAssistant, device_id: str) -> Any:
-    """Return the configuration of a display's panel, None while it is not loaded."""
-    runtime = cast("Any", loaded_display(hass, device_id))
-    return None if runtime is None else runtime.device_config.displays[0]
+def _own_panel(hass: HomeAssistant, device_id: str) -> _Panel | None:
+    """Return the panel of a display, None if it is not loaded or damaged."""
+    entries = _display_entries(hass, device_id)
+    panels = (_usable_panel(hass, entry) for entry in entries)
+    return next((panel for panel in panels if panel is not None), None)
+
+
+def is_damaged(hass: HomeAssistant, device_id: str) -> bool:
+    """Return whether a display is loaded, but with a configuration of no use."""
+    is_loaded = loaded_display(hass, device_id) is not None
+    return is_loaded and _own_panel(hass, device_id) is None
 
 
 def display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
     """Return the size of the picture that fills a display, None if it is not loaded."""
-    display = _own_display(hass, device_id)
-    return None if display is None else _size(display)
+    panel = _own_panel(hass, device_id)
+    return None if panel is None else panel.size
 
 
 def configured_rotation(hass: HomeAssistant, device_id: str) -> int | None:
     """Return how far OpenDisplay turns each picture, None if it is not loaded."""
-    display = _own_display(hass, device_id)
-    if display is None:
+    panel = _own_panel(hass, device_id)
+    if panel is None:
         return None
-    rotation = getattr(display, "rotation_enum", None)
     # The library does not turn a picture by a value that it does not know.
-    return int(rotation) if rotation in ROTATIONS else 0
+    return int(panel.rotation) if panel.rotation in ROTATIONS else 0
 
 
 def power_source(hass: HomeAssistant, device_id: str) -> Power:
     """Return what feeds a display, as far as its configuration tells."""
-    runtime = loaded_display(hass, device_id)
-    power = getattr(getattr(runtime, "device_config", None), "power", None)
-    name = getattr(getattr(power, "power_mode_enum", None), "name", None)
+    names = (
+        _read_safely(hass, entry, runtime, _read_power_mode)
+        for entry in _display_entries(hass, device_id)
+        if (runtime := _loaded_data(entry)) is not None
+    )
     # A solar panel charges a battery.
     sources: dict[object, Power] = {
         "USB": "external",
         "BATTERY": "battery",
         "SOLAR": "battery",
     }
-    return sources.get(name, "unknown")
+    return sources.get(next(names, None), "unknown")
 
 
 def png_digest(png: bytes) -> str:
@@ -313,11 +405,10 @@ def picture_key(hass: HomeAssistant, device_id: str, drawing: Drawing) -> str:
     rotation: after its configuration turns it round, the same picture has to be sent
     again.
     """
-    display = _own_display(hass, device_id)
+    panel = _own_panel(hass, device_id)
     traits: list[Any] = []
-    if display is not None:
-        rotation = getattr(display, "rotation_enum", None)
-        traits = [*_size(display), _palette(display.color_scheme_enum), rotation]
+    if panel is not None:
+        traits = [*panel.size, _palette(panel.color_scheme), panel.rotation]
     settings = {**UPLOAD_SETTINGS, **drawing.settings}
     return json.dumps([drawing.digest, settings, traits], sort_keys=True, default=str)
 

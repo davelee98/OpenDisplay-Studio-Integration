@@ -1,0 +1,206 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+rooms:
+  name: The climate of three rooms
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    nameTitle: "Room"
+    title1: "Temp."
+    title2: "Humidity"
+    title3: "Battery"
+  sources:
+    rows:
+      - {id: sensor.living_room_temperature, label: Living room, value2: sensor.living_room_humidity, value3: sensor.living_room_battery}
+      - {id: sensor.bedroom_temperature, label: Bedroom, value2: sensor.bedroom_humidity, value3: sensor.bedroom_battery}
+      - {id: sensor.bathroom_temperature, label: Bathroom, value2: sensor.bathroom_humidity}
+  data:
+    rows:
+      - {id: sensor.living_room_temperature, missing: false, name: "Living room temperature", state: "21.4", display_state: "21.4", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.bedroom_temperature, missing: false, name: "Bedroom temperature", state: "19.8", display_state: "19.8", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.bathroom_temperature, missing: false, name: "Bathroom temperature", state: "23.0", display_state: "23.0", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+  field_data:
+    rows:
+      - value2: {id: sensor.living_room_humidity, missing: false, name: "sensor.living_room_humidity", state: "48", display_state: "48", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.living_room_battery, missing: false, name: "sensor.living_room_battery", state: "87", display_state: "87", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.bedroom_humidity, missing: false, name: "sensor.bedroom_humidity", state: "52", display_state: "52", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.bedroom_battery, missing: false, name: "sensor.bedroom_battery", state: "64", display_state: "64", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.bathroom_humidity, missing: false, name: "sensor.bathroom_humidity", state: "61", display_state: "61", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+
+power:
+  name: Power by room with a total
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    nameTitle: "Room"
+    title1: "Now"
+    title2: "Today (kWh)"
+    showTotal: true
+  sources:
+    rows:
+      - {id: sensor.living_room_power, label: Living room, value2: sensor.living_room_energy}
+      - {id: sensor.bedroom_power, label: Bedroom, value2: sensor.bedroom_energy}
+      - {id: sensor.office_power, label: Office, value2: sensor.office_energy}
+      - {id: sensor.bathroom_power, label: Bathroom, value2: sensor.bathroom_energy}
+  data:
+    rows:
+      - {id: sensor.living_room_power, missing: false, name: "sensor.living_room_power", state: "180", display_state: "180", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+      - {id: sensor.bedroom_power, missing: false, name: "sensor.bedroom_power", state: "120", display_state: "120", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+      - {id: sensor.office_power, missing: false, name: "sensor.office_power", state: "210", display_state: "210", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+      - {id: sensor.bathroom_power, missing: false, name: "sensor.bathroom_power", state: "60", display_state: "60", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+  field_data:
+    rows:
+      - value2: {id: sensor.living_room_energy, missing: false, name: "sensor.living_room_energy", state: "2.31", display_state: "2.31", unit: "kWh", icon: lightning-bolt, device_class: energy, available: true, last_changed: ""}
+      - value2: {id: sensor.bedroom_energy, missing: false, name: "sensor.bedroom_energy", state: "1.12", display_state: "1.12", unit: "kWh", icon: lightning-bolt, device_class: energy, available: true, last_changed: ""}
+      - value2: {id: sensor.office_energy, missing: false, name: "sensor.office_energy", state: "3.45", display_state: "3.45", unit: "kWh", icon: lightning-bolt, device_class: energy, available: true, last_changed: ""}
+      - value2: {id: sensor.bathroom_energy, missing: false, name: "sensor.bathroom_energy", state: "0.72", display_state: "0.72", unit: "kWh", icon: lightning-bolt, device_class: energy, available: true, last_changed: ""}
+
+unavailable:
+  name: A value that is unavailable leaves no total
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    nameTitle: "Room"
+    title1: "Now"
+    title2: "Today (kWh)"
+    showTotal: true
+  sources:
+    rows:
+      - {id: sensor.living_room_power, label: Living room, value2: sensor.living_room_energy}
+      - {id: sensor.bedroom_power, label: Bedroom, value2: sensor.bedroom_energy}
+      - {id: sensor.office_power, label: Office, value2: sensor.office_energy}
+  data:
+    rows:
+      - {id: sensor.living_room_power, missing: false, name: "sensor.living_room_power", state: "180", display_state: "180", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+      - {id: sensor.bedroom_power, missing: false, name: "sensor.bedroom_power", state: "120", display_state: "120", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+      - {id: sensor.office_power, missing: false, name: "sensor.office_power", state: "210", display_state: "210", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+  field_data:
+    rows:
+      - value2: {id: sensor.living_room_energy, missing: false, name: "sensor.living_room_energy", state: "2.31", display_state: "2.31", unit: "kWh", icon: lightning-bolt, device_class: energy, available: true, last_changed: ""}
+      - value2: {id: sensor.bedroom_energy, missing: false, name: "Bedroom", state: "unavailable", display_state: "Unavailable", unit: "", icon: eye, device_class: null, available: false, last_changed: ""}
+      - value2: {id: sensor.office_energy, missing: false, name: "sensor.office_energy", state: "3.45", display_state: "3.45", unit: "kWh", icon: lightning-bolt, device_class: energy, available: true, last_changed: ""}
+
+one-entity:
+  name: One entity and nothing else set
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    rows:
+      - {id: sensor.living_room_temperature}
+  data:
+    rows:
+      - {id: sensor.living_room_temperature, missing: false, name: "Living room temperature", state: "21.4", display_state: "21.4", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+
+eight-rows-german:
+  name: Eight rooms in German
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    nameTitle: "Raum"
+    title1: "Temperatur"
+    title2: "Luftfeuchtigkeit"
+    title3: "Batterie"
+  sources:
+    rows:
+      - {id: sensor.wohnzimmer_temperature, label: Wohnzimmer, value2: sensor.wohnzimmer_humidity, value3: sensor.wohnzimmer_battery}
+      - {id: sensor.schlafzimmer_temperature, label: Schlafzimmer, value2: sensor.schlafzimmer_humidity, value3: sensor.schlafzimmer_battery}
+      - {id: sensor.kinderzimmer_temperature, label: Kinderzimmer, value2: sensor.kinderzimmer_humidity, value3: sensor.kinderzimmer_battery}
+      - {id: sensor.badezimmer_temperature, label: Badezimmer, value2: sensor.badezimmer_humidity}
+      - {id: sensor.kueche_temperature, label: Küche, value2: sensor.kueche_humidity, value3: sensor.kueche_battery}
+      - {id: sensor.arbeitszimmer_temperature, label: Arbeitszimmer, value2: sensor.arbeitszimmer_humidity, value3: sensor.arbeitszimmer_battery}
+      - {id: sensor.flur_temperature, label: Flur, value2: sensor.flur_humidity, value3: sensor.flur_battery}
+      - {id: sensor.waschkueche_temperature, label: Waschküche, value2: sensor.waschkueche_humidity, value3: sensor.waschkueche_battery}
+  data:
+    rows:
+      - {id: sensor.wohnzimmer_temperature, missing: false, name: "Wohnzimmer temperature", state: "21.4", display_state: "21.4", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.schlafzimmer_temperature, missing: false, name: "Schlafzimmer temperature", state: "19.8", display_state: "19.8", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.kinderzimmer_temperature, missing: false, name: "Kinderzimmer temperature", state: "20.6", display_state: "20.6", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.badezimmer_temperature, missing: false, name: "Badezimmer temperature", state: "23.0", display_state: "23.0", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.kueche_temperature, missing: false, name: "Küche temperature", state: "22.1", display_state: "22.1", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.arbeitszimmer_temperature, missing: false, name: "Arbeitszimmer temperature", state: "21.0", display_state: "21.0", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.flur_temperature, missing: false, name: "Flur temperature", state: "18.7", display_state: "18.7", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.waschkueche_temperature, missing: false, name: "Waschküche temperature", state: "17.9", display_state: "17.9", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+  field_data:
+    rows:
+      - value2: {id: sensor.wohnzimmer_humidity, missing: false, name: "sensor.wohnzimmer_humidity", state: "48", display_state: "48", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.wohnzimmer_battery, missing: false, name: "sensor.wohnzimmer_battery", state: "87", display_state: "87", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.schlafzimmer_humidity, missing: false, name: "sensor.schlafzimmer_humidity", state: "52", display_state: "52", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.schlafzimmer_battery, missing: false, name: "sensor.schlafzimmer_battery", state: "64", display_state: "64", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.kinderzimmer_humidity, missing: false, name: "sensor.kinderzimmer_humidity", state: "50", display_state: "50", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.kinderzimmer_battery, missing: false, name: "sensor.kinderzimmer_battery", state: "100", display_state: "100", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.badezimmer_humidity, missing: false, name: "sensor.badezimmer_humidity", state: "61", display_state: "61", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.kueche_humidity, missing: false, name: "sensor.kueche_humidity", state: "55", display_state: "55", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.kueche_battery, missing: false, name: "sensor.kueche_battery", state: "15", display_state: "15", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.arbeitszimmer_humidity, missing: false, name: "sensor.arbeitszimmer_humidity", state: "47", display_state: "47", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.arbeitszimmer_battery, missing: false, name: "sensor.arbeitszimmer_battery", state: "72", display_state: "72", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.flur_humidity, missing: false, name: "sensor.flur_humidity", state: "49", display_state: "49", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.flur_battery, missing: false, name: "sensor.flur_battery", state: "91", display_state: "91", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+      - value2: {id: sensor.waschkueche_humidity, missing: false, name: "sensor.waschkueche_humidity", state: "66", display_state: "66", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.waschkueche_battery, missing: false, name: "sensor.waschkueche_battery", state: "38", display_state: "38", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+
+icons-polish:
+  name: Four columns with icons in Polish
+  language: pl
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    nameTitle: "Pokój"
+    title1: "Temp."
+    title2: "Wilgotność"
+    title3: "Bateria"
+    title4: "Powietrze"
+  sources:
+    rows:
+      - {id: sensor.salon_temperature, label: Salon, icon: mdi:sofa, value2: sensor.salon_humidity, value3: sensor.salon_battery, value4: sensor.salon_air}
+      - {id: sensor.sypialnia_temperature, label: Sypialnia, icon: mdi:bed, value2: sensor.sypialnia_humidity, value3: sensor.sypialnia_battery, value4: sensor.sypialnia_air}
+      - {id: sensor.lazienka_temperature, label: Łazienka, icon: mdi:shower, value2: sensor.lazienka_humidity, value3: sensor.lazienka_battery, value4: sensor.lazienka_air}
+  data:
+    rows:
+      - {id: sensor.salon_temperature, missing: false, name: "Salon temperature", state: "21.4", display_state: "21.4", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.sypialnia_temperature, missing: false, name: "Sypialnia temperature", state: "19.8", display_state: "19.8", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+      - {id: sensor.lazienka_temperature, missing: false, name: "Łazienka temperature", state: "23.0", display_state: "23.0", unit: "°C", icon: thermometer, device_class: temperature, available: true, last_changed: ""}
+  field_data:
+    rows:
+      - value2: {id: sensor.salon_humidity, missing: false, name: "sensor.salon_humidity", state: "48", display_state: "48", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.salon_battery, missing: false, name: "sensor.salon_battery", state: "87", display_state: "87", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value4: {id: sensor.salon_air, missing: false, name: "sensor.salon_air", state: "Dobre", display_state: "Dobre", unit: "", icon: eye, device_class: null, available: true, last_changed: ""}
+      - value2: {id: sensor.sypialnia_humidity, missing: false, name: "sensor.sypialnia_humidity", state: "52", display_state: "52", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.sypialnia_battery, missing: false, name: "sensor.sypialnia_battery", state: "64", display_state: "64", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value4: {id: sensor.sypialnia_air, missing: false, name: "sensor.sypialnia_air", state: "Dobre", display_state: "Dobre", unit: "", icon: eye, device_class: null, available: true, last_changed: ""}
+      - value2: {id: sensor.lazienka_humidity, missing: false, name: "sensor.lazienka_humidity", state: "61", display_state: "61", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value3: {id: sensor.lazienka_battery, missing: false, name: "sensor.lazienka_battery", state: "100", display_state: "100", unit: "%", icon: water-percent, device_class: humidity, available: true, last_changed: ""}
+        value4: {id: sensor.lazienka_air, missing: false, name: "sensor.lazienka_air", state: "Wilgotne", display_state: "Wilgotne", unit: "", icon: eye, device_class: null, available: true, last_changed: ""}
+
+mixed:
+  name: Values that cannot be added, and an entity that is gone
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    title1: "Power"
+    title2: "State"
+    showTotal: true
+  sources:
+    rows:
+      - {id: sensor.oven_power, label: Oven, value2: switch.oven}
+      - {id: sensor.fridge_power, label: Fridge, value2: switch.fridge}
+      - {id: sensor.old_washer}
+  data:
+    rows:
+      - {id: sensor.oven_power, missing: false, name: "sensor.oven_power", state: "1.8", display_state: "1.8", unit: "kW", icon: eye, device_class: null, available: true, last_changed: ""}
+      - {id: sensor.fridge_power, missing: false, name: "sensor.fridge_power", state: "95", display_state: "95", unit: "W", icon: flash, device_class: power, available: true, last_changed: ""}
+      - {id: sensor.old_washer, missing: true, name: sensor.old_washer, state: unavailable, display_state: "—", unit: "", icon: eye, device_class: null, available: false, last_changed: ""}
+  field_data:
+    rows:
+      - value2: {id: switch.oven, missing: false, name: "switch.oven", state: "on", display_state: "On", unit: "", icon: eye, device_class: null, available: true, last_changed: ""}
+      - value2: {id: switch.fridge, missing: false, name: "switch.fridge", state: "off", display_state: "Off", unit: "", icon: eye, device_class: null, available: true, last_changed: ""}
+      - {}
+
+missing-sources:
+  name: No entity chosen yet
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    rows: []
+  data:
+    rows: []

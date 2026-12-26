@@ -690,7 +690,7 @@ async def test_an_automatic_layout_is_made_first_and_then_gets_smaller(
 
     after = await async_render_dashboard(hass, dashboard, for_device=True)
 
-    fit = after.fit
+    fit = after.traits.fit
     assert fit is not None
     assert after.compiled.item_bounds == before.compiled.item_bounds
     for name in ("a", "b", "c"):

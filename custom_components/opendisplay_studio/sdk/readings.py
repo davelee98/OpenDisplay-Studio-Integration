@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import WidgetContext
@@ -65,11 +66,13 @@ def format_value(
 
     A state that is not a number is shown as Home Assistant words it. A number is shown
     as reported, with `decimals` as "auto", or rounded to that many places.
+    A text such as "7e1234567" is no number, because none is that large.
     """
     number = number_of(state)
     if number is None:
         return display_state
-    text = state if decimals == "auto" else f"{number:.{int(decimals)}f}"
+    as_reported = decimals == "auto" or not isfinite(number)
+    text = state if as_reported else f"{number:.{int(decimals)}f}"
     return number_text(text, language)
 
 

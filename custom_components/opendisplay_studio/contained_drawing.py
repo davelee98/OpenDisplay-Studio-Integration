@@ -14,19 +14,24 @@ from typing import TYPE_CHECKING, Any, Final, Protocol
 from .debug_grid import expand_debug_grids
 from .fit_elements import fitted
 from .flatten import flatten_items, translate_elements
-from .item_failures import ItemFailures
+from .item_failures import ItemFailures, error_text
 from .odl import Box
 from .placeholders import failed_widget_elements
 from .render_warnings import RenderWarning, WarningCode
 from .rendering import OdlElementError, OdlRenderResult
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from .compiler import CompiledDashboard, RunJob
     from .margins import Fit
     from .widgets import WidgetRegistry
 
 # An element and the id of the item that it belongs to.
 type Part = tuple[str, dict[str, Any]]
+
+# No item has an empty id, so this is none of the dashboard.
+MARK_ID: Final = ""
 
 # They are about a content that is not in the picture any more.
 WARNINGS_ABOUT_CONTENT: Final = frozenset(
@@ -59,12 +64,14 @@ class ContainedDrawing:
         run_job: RunJob,
         *,
         fit: Fit | None = None,
+        mark: Iterable[dict[str, Any]] = (),
     ) -> None:
         """
         Prepare the elements for a picture with a margin around the display.
 
         `run_job` runs the drawing of a placeholder. With a `fit` the elements are made
-        smaller for the frame of the display.
+        smaller for the frame of the display. The elements of a `mark` lie above
+        everything else and belong to no item.
         """
         self._display = dashboard["display"]
         self._language = dashboard["language"]
@@ -81,9 +88,10 @@ class ContainedDrawing:
         self._run_job = run_job
         self._fit = fit
         self._replaced: set[str] = set()
-        self._compiled_parts = list(
-            zip(compiled.element_items, compiled.elements, strict=True)
-        )
+        self._compiled_parts = [
+            *zip(compiled.element_items, compiled.elements, strict=True),
+            *((MARK_ID, element) for element in mark),
+        ]
         self._parts: list[Part] = []
         self.warnings: list[RenderWarning] = list(compiled.warnings)
         self._failures = ItemFailures(
@@ -119,6 +127,9 @@ class ContainedDrawing:
         ]
 
     async def _async_contain(self, item_id: str, error: BaseException) -> None:
+        if item_id == MARK_ID:
+            self._drop_mark(error)
+            return
         item = self._items[item_id]
         placeholder: list[dict[str, Any]] = []
         if item_id in self.example_messages:
@@ -144,6 +155,13 @@ class ContainedDrawing:
             [(item_id, element) for element in placeholder]
         )
         self._parts = rest
+
+    def _drop_mark(self, error: BaseException) -> None:
+        """Draw without the mark. It may never cost the dashboard."""
+        self._parts = [part for part in self._parts if part[0] != MARK_ID]
+        self._registry.failure_log.write_once(
+            (MARK_ID,), "draw the mark of a low battery", error_text(error), error
+        )
 
     async def _async_placeholder(self, item: dict[str, Any]) -> list[dict[str, Any]]:
         """Return what takes the place of an Inklet; other items have no placeholder."""

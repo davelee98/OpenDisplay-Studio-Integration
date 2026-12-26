@@ -41,6 +41,7 @@ from custom_components.opendisplay_studio.widget_fit import fit_warnings
 from custom_components.opendisplay_studio.widgets import WidgetRegistry, WidgetRenderer
 from custom_components.opendisplay_studio.widgets.options import option_defaults
 from custom_components.opendisplay_studio.widgets.states import (
+    field_data_of,
     load_states,
     with_datetimes,
 )
@@ -168,6 +169,7 @@ def context_for(
             key: [datetime.fromisoformat(value) if value else None for value in times]
             for key, times in resolved.get("old_data", {}).items()
         },
+        field_data=field_data_of(resolved, registry.definition(widget_id)),
         strings=registry.strings(widget_id, language),
     )
 
