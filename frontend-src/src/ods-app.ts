@@ -30,6 +30,7 @@ import { loadHomeAssistantElements } from "./home-assistant-elements";
 import { applyLanguage } from "./i18n";
 import { backgroundFromForm } from "./container-fields";
 import {
+  besideOthers,
   copyItems,
   duplicateItems,
   pasteIntoLayout,
@@ -131,6 +132,7 @@ import {
   type CommandId,
   type MenuEntry,
   type MenuLayout,
+  TEMPLATE_MENU,
 } from "./commands";
 import {
   copyName,
@@ -242,6 +244,15 @@ import {
   type SplitChoice,
   type SplitRefusal,
 } from "./split-room";
+import {
+  templateFailure,
+  templateIdOf,
+  templateName,
+  templateReview,
+  templateStandIn,
+} from "./group-templates";
+import { TemplateLibrary, type TemplateQuestion } from "./template-library";
+import "./ods-template-dialog";
 import { strings } from "./strings";
 import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
@@ -292,6 +303,7 @@ import type {
   ImportChoices,
   EntityQuestions,
   GroupPlan,
+  GroupTemplate,
   ImportPlan,
   ImportReport,
   WebAddress,
@@ -383,6 +395,8 @@ interface OpenMenu {
   itemId?: string;
   /** The display pixel under the pointer, for Paste Here. */
   point?: { x: number; y: number };
+  /** The template of the library that the menu is about. */
+  template?: GroupTemplate;
 }
 
 const readClipboard = (): ClipboardData | undefined => {
@@ -408,6 +422,15 @@ const writeClipboard = (data: ClipboardData): void => {
     // The clipboard still works in memory when storage is not available.
   }
 };
+
+/** Where a group starts when its middle is at a point. */
+const centredAt = (
+  { x, y }: Offset,
+  { width, height }: ContainerItem
+): Offset => ({
+  x: Math.round(x - width / 2),
+  y: Math.round(y - height / 2),
+});
 
 const NUDGE_BURST_MS = 300;
 /** The user is told of work that takes longer than this. */
@@ -461,10 +484,20 @@ interface StarterImport {
   entities: EntityQuestions;
 }
 
-/** The file of a group that is added to the open dashboard. */
-interface GroupImport {
-  into: "group";
+/** Where a template goes. Without a center it keeps the place it had on the display. */
+interface TemplateSpot {
+  target: PasteTarget;
+  center?: Offset;
+}
+
+/** A group that comes into the open dashboard: from a file, or as a template with its spot. */
+interface GroupSource {
   file: unknown;
+  spot?: TemplateSpot;
+}
+
+interface GroupImport extends GroupSource {
+  into: "group";
   plan: GroupPlan;
 }
 
@@ -782,6 +815,7 @@ export class OdsApp extends LitElement {
   @state() private alignTo: AlignTarget = "selection";
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
   private readonly focusSource = new FocusSource(this);
+  private readonly templates = new TemplateLibrary(this);
   private readonly studioWidth = new StudioWidth(this, (isNarrow) =>
     this.onNarrowChange(isNarrow)
   );
@@ -1670,7 +1704,8 @@ export class OdsApp extends LitElement {
       void this.replaceContent(importing, choices);
     }
     if (importing?.into === "group") {
-      void this.confirmGroup(importing, choices);
+      const { alsoTemplate = false } = event.detail;
+      void this.confirmGroup(importing, choices, alsoTemplate);
     }
     if (importing?.into === "yaml") {
       this.importing = undefined;
@@ -1708,23 +1743,35 @@ export class OdsApp extends LitElement {
 
   // --- a group as a file --------------------------------------------------------
 
-  /** Downloads a group or a container, as it is where its container has put it. */
-  private async exportGroup(itemId: string): Promise<void> {
-    const { hass, current } = this;
-    if (!hass || !current) return;
-    this.clearErrors();
-    this.refusal = "";
-    const copied = copyItems(current, [itemId]);
-    const [{ name }] = copied.items;
-    const placed = await this.placedForPaste(copied, {});
+  /**
+   * A copy of a group or a container where its container has put it. There is none when nobody
+   * knows that place.
+   */
+  private async placedGroup(
+    current: Dashboard,
+    itemId: string
+  ): Promise<ContainerItem | undefined> {
+    const placed = await this.placedForPaste(copyItems(current, [itemId]), {});
     const group = placed?.data.items[0];
-    if (group?.kind !== "container") {
-      this.refusal = strings.groupFile.placeUnknown(name);
-      return;
-    }
+    if (group?.kind !== "container") return undefined;
     // What it asked of the container around it means nothing in another dashboard.
     removeMisplacedRules([group]);
     keepInReach(group, current.display, this.primitives);
+    return group;
+  }
+
+  /** Downloads a group or a container. */
+  private async exportGroup(itemId: string): Promise<void> {
+    const { hass, current } = this;
+    const name = current && findItem(current.items, itemId)?.name;
+    if (!hass || !current || name === undefined) return;
+    this.clearErrors();
+    this.refusal = "";
+    const group = await this.placedGroup(current, itemId);
+    if (!group) {
+      this.refusal = strings.groupFile.placeUnknown(name);
+      return;
+    }
     try {
       const file = await api.exportGroup(hass, group, current.display);
       this.download(name, file, "json", GROUP_FILE_NAME);
@@ -1733,7 +1780,7 @@ export class OdsApp extends LitElement {
     }
   }
 
-  /** Reads the file of a group, asks what there is to ask, and puts the group in. */
+  /** Reads the file of a group that the user chooses, and brings the group in. */
   private async insertGroup(): Promise<void> {
     const { hass, current } = this;
     if (!hass || !current) return;
@@ -1748,26 +1795,40 @@ export class OdsApp extends LitElement {
     this.refusal = "";
     try {
       const file = await readDashboardFile(chosen);
-      const plan = await api.prepareGroup(hass, file, current.display);
-      if (!(await this.isStillWaiting(moment))) return;
-      if (this.isGroupRefused(plan.group)) return;
-      if (hasGroupReport(plan) || hasEntityQuestions(plan.entities)) {
-        this.importing = { into: "group", file, plan };
-      } else {
-        this.putGroup(plan.group);
-      }
+      await this.bringGroup(hass, { file }, moment);
     } catch (error) {
       if (this.isBeingEdited(current.id)) this.error = importFailure(error);
+    }
+  }
+
+  /** Asks what there is to ask about a group, and puts it in. */
+  private async bringGroup(
+    hass: HomeAssistant,
+    source: GroupSource,
+    moment: GroupMoment
+  ): Promise<void> {
+    const { file, spot } = source;
+    const { display } = moment.dashboard;
+    const prepared = await api.prepareGroup(hass, file, display);
+    if (!(await this.isStillWaiting(moment, spot))) return;
+    const plan = spot ? templateReview(prepared) : prepared;
+    if (this.isGroupRefused(plan.group, spot)) return;
+    if (hasGroupReport(plan) || hasEntityQuestions(plan.entities)) {
+      this.importing = { into: "group", ...source, plan };
+    } else {
+      this.putGroup(plan.group, spot);
     }
   }
 
   /** Puts in the group of a file that the user has seen the review of. */
   private async confirmGroup(
     importing: GroupImport,
-    choices: ImportChoices
+    choices: ImportChoices,
+    alsoTemplate: boolean
   ): Promise<void> {
     const { hass, current } = this;
     if (!hass || !current) return;
+    const { file, spot } = importing;
     const moment = this.groupMoment(current);
     // It may be cancelled, confirmed twice or left while the backend answers.
     const isWanted = (): boolean =>
@@ -1775,14 +1836,16 @@ export class OdsApp extends LitElement {
     try {
       const { group } = await api.prepareGroup(
         hass,
-        importing.file,
+        file,
         current.display,
         choices
       );
       if (!isWanted()) return;
       this.importing = undefined;
-      if (!(await this.isStillWaiting(moment))) return;
-      if (!this.isGroupRefused(group)) this.putGroup(group);
+      if (!(await this.isStillWaiting(moment, spot))) return;
+      if (this.isGroupRefused(group, spot)) return;
+      this.putGroup(group, spot);
+      if (alsoTemplate) await this.keepAsTemplate(group.name, file, choices);
     } catch (error) {
       if (!isWanted()) return;
       this.importing = undefined;
@@ -1801,7 +1864,10 @@ export class OdsApp extends LitElement {
   }
 
   /** Whether a group may come now; it says so when the user went on with something else. */
-  private async isStillWaiting(moment: GroupMoment): Promise<boolean> {
+  private async isStillWaiting(
+    moment: GroupMoment,
+    spot: TemplateSpot | undefined
+  ): Promise<boolean> {
     const { dashboard, openingRound, typedBefore } = moment;
     const isFree = await this.isFreeToAsk(openingRound, typedBefore);
     // Nobody waits for a group in a dashboard that was left.
@@ -1810,12 +1876,16 @@ export class OdsApp extends LitElement {
       moment.restoreRound === this.restoreRound &&
       takesSameElements(dashboard.display, this.current.display);
     if (isFree && isSame) return true;
-    this.refusal = strings.groupFile.stopped;
+    const { groupFile, templates } = strings;
+    this.refusal = spot ? templates.stopped : groupFile.stopped;
     return false;
   }
 
   /** Whether the dashboard has no place for a group, and says why. */
-  private isGroupRefused(group: ContainerItem): boolean {
+  private isGroupRefused(
+    group: ContainerItem,
+    spot: TemplateSpot | undefined
+  ): boolean {
     if (!this.current) return true;
     const count = allItems([group]).length;
     const room = MAX_ITEMS - allItems(this.current.items).length;
@@ -1827,15 +1897,220 @@ export class OdsApp extends LitElement {
       );
       return true;
     }
-    const { parentId } = pasteTarget(this.current, this.selection);
-    return this.isRefused([group], parentId);
+    const target = spot?.target ?? pasteTarget(this.current, this.selection);
+    return this.isRefused([group], target.parentId);
   }
 
-  /** Puts a group in the dashboard as a paste does, where it is on the display. */
-  private putGroup(group: ContainerItem): void {
+  /** Puts a group in the dashboard as a paste does: a template in its spot, one step to undo. */
+  private putGroup(group: ContainerItem, spot: TemplateSpot | undefined): void {
+    if (!this.current) return;
     // The sheet of a narrow Studio would hide it.
     if (this.studioWidth.isNarrow) this.showPanel(undefined);
-    this.pasteWith({ delta: { x: 0, y: 0 } }, { data: { items: [group] } });
+    const data = { items: [group], keepsNames: true };
+    if (!spot) {
+      this.pasteWith({ delta: { x: 0, y: 0 } }, { data });
+      return;
+    }
+    const placement = spot.center
+      ? { anchor: this.droppedAt(spot.center, group, spot.target) }
+      : { delta: besideOthers(this.current, group) };
+    this.pasteWith(placement, { data, forcedTarget: spot.target });
+  }
+
+  /** Where a template starts that was let go there. On the display, columns attract it. */
+  private droppedAt(
+    center: Offset,
+    group: ContainerItem,
+    { parentId }: PasteTarget
+  ): Offset {
+    const placed = { ...group, ...centredAt(center, group) };
+    if (this.current && !parentId && this.snapEnabled) {
+      pullToColumns(placed, this.current);
+    }
+    return { x: placed.x, y: placed.y };
+  }
+
+  // --- group templates ----------------------------------------------------------
+
+  /** Puts in a copy of a template: in the spot where it was let go, or as a click does. */
+  private async insertTemplate(id: string, spot: TemplateSpot): Promise<void> {
+    const { hass, current } = this;
+    if (!hass || !current) return;
+    const moment = this.groupMoment(current);
+    this.clearErrors();
+    this.refusal = "";
+    try {
+      const { file } = await api.getGroupTemplate(hass, id);
+      await this.bringGroup(hass, { file, spot }, moment);
+    } catch (error) {
+      if (this.isBeingEdited(current.id)) this.error = templateFailure(error);
+    }
+  }
+
+  /** As for every entry of the library: into the selected layout, else on the display. */
+  private clickedSpot(dashboard: Dashboard): TemplateSpot {
+    const target = pasteTarget(dashboard, this.selection);
+    const parent = findItem(dashboard.items, target.parentId ?? "");
+    return { target: parent && isAutomatic(parent) ? target : {} };
+  }
+
+  private droppedSpot(
+    dashboard: Dashboard,
+    place: Exclude<DropPlace, { kind: "refused" }>,
+    center: Offset
+  ): TemplateSpot {
+    const { containerId: parentId } = place;
+    const container = findItem(dashboard.items, parentId ?? "");
+    if (!container || !isAutomatic(container)) {
+      return { target: { parentId }, center };
+    }
+    const beside = place.kind === "layout" ? place.slot.beside : undefined;
+    if (!beside) return { target: { parentId } };
+    return {
+      target:
+        beside.edge === "before"
+          ? { parentId, beforeId: beside.id }
+          : { parentId, afterId: beside.id },
+    };
+  }
+
+  private askSaveTemplate(itemId: string): void {
+    const item = this.current && findItem(this.current.items, itemId);
+    if (!item) return;
+    const name = freeName(item, this.templates.all, this.language);
+    this.templates.ask({ kind: "save", itemId, name });
+  }
+
+  private async saveTemplate(itemId: string, name: string): Promise<void> {
+    const { hass, current } = this;
+    if (!hass || !current) return;
+    const group = await this.placedGroup(current, itemId);
+    if (!group) throw new Error(strings.templates.placeUnknown);
+    const file = await api.exportGroup(hass, group, current.display);
+    await api.saveGroupTemplate(hass, name, file);
+    this.showNotice(strings.templates.saved(name));
+  }
+
+  /** Keeps the group of a file, which is in the dashboard already, as a template too. */
+  private async keepAsTemplate(
+    groupName: string,
+    file: unknown,
+    choices: ImportChoices
+  ): Promise<void> {
+    if (!this.hass) return;
+    const { all } = this.templates;
+    const name = freeName({ name: groupName }, all, this.language);
+    try {
+      await api.saveGroupTemplate(this.hass, name, file, choices);
+      this.showNotice(strings.templates.saved(name));
+    } catch (error) {
+      this.error = strings.templates.alsoFailed(templateFailure(error));
+    }
+  }
+
+  private async exportTemplate(template: GroupTemplate): Promise<void> {
+    if (!this.hass) return;
+    this.clearErrors();
+    try {
+      const answer = await api.getGroupTemplate(this.hass, template.id);
+      const content = answer.file ?? answer.record;
+      this.download(templateName(template), content, "json", GROUP_FILE_NAME);
+    } catch (error) {
+      this.error = templateFailure(error);
+    }
+  }
+
+  private onTemplateConfirm(event: OdsEvent<"template-dialog-confirm">): void {
+    const { hass } = this;
+    const { question } = this.templates;
+    const { name } = event.detail;
+    if (!hass || !question) return;
+    void this.templates.answer(async () => {
+      if (question.kind === "save") {
+        await this.saveTemplate(question.itemId, name);
+      } else {
+        await api.renameGroupTemplate(hass, question.template.id, name);
+      }
+    });
+  }
+
+  private async deleteTemplate(): Promise<void> {
+    const { hass, templates } = this;
+    const { question } = templates;
+    if (!hass || question?.kind !== "delete") return;
+    const { id } = question.template;
+    await templates.answer(() => api.deleteGroupTemplate(hass, id));
+    if (!templates.question) await this.focusAfterTemplate(question);
+  }
+
+  private closeTemplateQuestion(): void {
+    const { question } = this.templates;
+    this.templates.close();
+    if (question && !this.templates.question) {
+      void this.focusAfterTemplate(question);
+    }
+  }
+
+  /** The focus went back to the template of a question, unless that is gone by now. */
+  private async focusAfterTemplate(question: TemplateQuestion): Promise<void> {
+    if (question.kind === "save") return;
+    await this.updateComplete;
+    if (this.templates.find(question.template.id)) return;
+    await this.library?.focusTemplate(question.followers);
+  }
+
+  private onTemplateExplain(event: OdsEvent<"template-explain">): void {
+    const template = this.templates.find(event.detail.templateId);
+    if (!template) return;
+    // The sheet of a narrow Studio would hide the reason.
+    if (this.studioWidth.isNarrow) this.showPanel(undefined);
+    this.refusal = strings.templates.broken(
+      templateName(template),
+      template.error ?? ""
+    );
+  }
+
+  private onTemplateMenu(event: OdsEvent<"template-menu">): void {
+    const { templateId, clientX, clientY } = event.detail;
+    const template = this.templates.find(templateId);
+    if (!template) return;
+    const context = { ...this.commandContext(), template };
+    const entries = menuEntries(TEMPLATE_MENU, context, isMacPlatform());
+    this.menu = {
+      ...this.menuPosition(clientX, clientY, entries),
+      label: strings.templates.actionsFor(templateName(template)),
+      entries,
+      template,
+    };
+  }
+
+  private renderTemplateDialog(): TemplateResult | typeof nothing {
+    const { question, error, isBusy } = this.templates;
+    if (!question) return nothing;
+    if (question.kind === "delete") {
+      const text = strings.templates;
+      return html`
+        <ods-confirm-dialog
+          .eyebrow=${text.title}
+          .heading=${text.delete.heading(templateName(question.template))}
+          .body=${text.delete.body}
+          .confirmLabel=${text.delete.confirm}
+          .error=${error}
+          .busy=${isBusy}
+          @confirm-cancel=${this.closeTemplateQuestion}
+          @confirm-accept=${this.deleteTemplate}
+        ></ods-confirm-dialog>
+      `;
+    }
+    return html`
+      <ods-template-dialog
+        .question=${question}
+        .error=${error}
+        .busy=${isBusy}
+        @template-dialog-confirm=${this.onTemplateConfirm}
+        @template-dialog-close=${this.closeTemplateQuestion}
+      ></ods-template-dialog>
+    `;
   }
 
   private async sendToDevice(): Promise<void> {
@@ -1948,6 +2223,7 @@ export class OdsApp extends LitElement {
     this.pendingLayoutChoice = undefined;
     this.pendingSettings = undefined;
     this.pendingConversion = undefined;
+    this.templates.close();
     this.dropLayoutChange();
     this.pendingDeleteIds = [];
     this.dropSettings();
@@ -2478,6 +2754,10 @@ export class OdsApp extends LitElement {
     enterGroup: (itemId) => this.enterGroup(itemId),
     exitGroup: () => this.exitGroup(),
     convertWidget: (itemId) => void this.askAboutElements(itemId),
+    saveTemplate: (itemId) => this.askSaveTemplate(itemId),
+    renameTemplate: (template) => this.templates.askAbout("rename", template),
+    exportTemplate: (template) => void this.exportTemplate(template),
+    deleteTemplate: (template) => this.templates.askAbout("delete", template),
     exportGroup: (itemId) => void this.exportGroup(itemId),
     insertGroup: () => void this.insertGroup(),
     deselect: () => this.clearSelection(),
@@ -3111,10 +3391,10 @@ export class OdsApp extends LitElement {
       : undefined;
     if (!isCommandId(event.detail.id)) return;
     const command = commandById(event.detail.id);
-    const context = this.commandContext(
-      item,
-      item ? this.targetsForMenu(item) : []
-    );
+    const context = {
+      ...this.commandContext(item, item ? this.targetsForMenu(item) : []),
+      template: menu.template,
+    };
     if (!command.isEnabled(context)) return;
     // Paste Here reads the pointer position the menu was opened at.
     this.menu = menu;
@@ -3477,6 +3757,8 @@ export class OdsApp extends LitElement {
     y: number,
     dashboard: Dashboard
   ): StudioItem | undefined {
+    const template = this.templates.find(templateIdOf(value) ?? "");
+    if (template) return templateStandIn(dashboard, template, { x, y });
     const [kind, type] = value.split(":");
     if (!type) return undefined;
     if (kind === "container") return createContainerItem(dashboard, x, y);
@@ -3536,6 +3818,11 @@ export class OdsApp extends LitElement {
     if (!this.current) return;
     if (this.isBasic) {
       this.addToRegion(value, this.selectedRegionId);
+      return;
+    }
+    const templateId = templateIdOf(value);
+    if (templateId !== undefined) {
+      void this.insertTemplate(templateId, this.clickedSpot(this.current));
       return;
     }
     const { x, y } = catalogCascadePosition(this.current, this.usesSnapSize);
@@ -3598,6 +3885,12 @@ export class OdsApp extends LitElement {
     const { containerId } = place;
     const isRounded = containerId ? this.snapEnabled : this.usesSnapSize;
     const { x, y } = this.catalogPoint(dashboard, point, isRounded);
+    const templateId = templateIdOf(value);
+    if (templateId !== undefined) {
+      const spot = this.droppedSpot(dashboard, place, { x, y });
+      void this.insertTemplate(templateId, spot);
+      return;
+    }
     const container = findItem(dashboard.items, containerId ?? "");
     if (!containerId || !container || !isAutomatic(container)) {
       this.addAt(value, x, y, containerId);
@@ -4696,6 +4989,7 @@ export class OdsApp extends LitElement {
   private leaveConversion(view: EditorView): void {
     const { conversion } = this;
     if (view === "design") return;
+    this.templates.close();
     this.endConversion();
     const isInEditor = view === "yaml" || view === "code";
     if (conversion && isInEditor) {
@@ -5053,6 +5347,8 @@ export class OdsApp extends LitElement {
     const { colorsToMap, sourcePalette, adjusted, report, entities } =
       importing.plan;
     const group = importing.into === "group" ? importing.plan : undefined;
+    const isTemplate =
+      importing.into === "group" && importing.spot !== undefined;
     // A basic dashboard always has a grid to replace.
     const replaces =
       !group && (current.mode === "basic" || current.items.length > 0);
@@ -5066,6 +5362,10 @@ export class OdsApp extends LitElement {
         .sourcePalette=${sourcePalette}
         .adjusted=${adjusted}
         .group=${group}
+        .isTemplate=${isTemplate}
+        .offersTemplate=${
+          group !== undefined && !isTemplate && !this.templates.isUnreadable
+        }
         .replaces=${replaces ? current.mode : undefined}
         @import-confirm=${this.onImportConfirm}
         @import-cancel=${this.cancelImport}
@@ -5219,6 +5519,8 @@ export class OdsApp extends LitElement {
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         .primitives=${this.primitives}
+        .templates=${this.templates.all}
+        .templatesUnreadable=${this.templates.isUnreadable}
         .collapsed=${this.leftCollapsed && !this.studioWidth.isNarrow}
         .inSheet=${this.studioWidth.isNarrow}
         .widgetsOnly=${widgetsOnly}
@@ -5227,6 +5529,8 @@ export class OdsApp extends LitElement {
         @catalog-add=${this.onCatalogAdd}
         @catalog-drag=${this.onCatalogDrag}
         @catalog-drop=${this.onCatalogDrop}
+        @template-menu=${this.onTemplateMenu}
+        @template-explain=${this.onTemplateExplain}
       ></ods-library>
     `;
   }
@@ -5376,7 +5680,8 @@ export class OdsApp extends LitElement {
     return html`
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
       ${this.renderLayoutChoiceDialog()} ${this.renderSettingsQuestion()}
-      ${this.renderConversionQuestion()} ${this.renderMenu()}
+      ${this.renderConversionQuestion()} ${this.renderTemplateDialog()}
+      ${this.renderMenu()}
     `;
   }
 

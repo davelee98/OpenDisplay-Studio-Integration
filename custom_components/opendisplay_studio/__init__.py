@@ -33,6 +33,7 @@ from .display_contacts import BluetoothContacts
 from .display_entities import async_remove_lost_entities
 from .display_settings import DisplaySettingsStore
 from .fonts import FONT_FOLDER, FontLibrary
+from .group_templates import GroupTemplates
 from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
 from .kept_pictures import KeptPictures
@@ -59,6 +60,7 @@ class OpenDisplayStudioData:
 
     cache: RenderCache
     dashboards: DashboardStore
+    group_templates: GroupTemplates
     fonts: FontLibrary
     renderer: OdlRenderService
     widgets: WidgetRegistry
@@ -101,6 +103,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     widgets = await async_load_registry(hass)
     dashboards = DashboardStore(hass, widgets)
     await dashboards.async_load()
+    group_templates = GroupTemplates(hass, widgets)
+    await group_templates.async_load()
     fonts = FontLibrary(Path(hass.config.path(*FONT_FOLDER)))
     await hass.async_add_executor_job(fonts.create_directory)
     use_font_directories(fonts.directories)
@@ -123,6 +127,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
             max_items=RENDER_CACHE_MAX_ITEMS,
         ),
         dashboards=dashboards,
+        group_templates=group_templates,
         fonts=fonts,
         renderer=renderer,
         widgets=widgets,

@@ -390,7 +390,7 @@ export const preparedImport = (
 };
 
 /** The group of a file and the display it was made for, or the refusal of the backend. */
-const readGroup = (
+export const readGroup = (
   raw: unknown
 ): { group: ContainerItem; madeFor: GroupDisplay; slots: RawSlot[] } => {
   const file = raw as GroupFile;

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage, baseLanguage } from "./i18n";
 import { strings } from "./strings";
+import { polish } from "./strings.pl";
 
 afterEach(() => applyLanguage("en"));
 
@@ -56,6 +57,20 @@ describe("applyLanguage", () => {
       "{{ states('sensor.example') }}"
     );
     expect(strings.common.size(4, 5)).toBe("4 × 5");
+  });
+
+  it("shows a text that Polish lacks in English", () => {
+    const { header } = polish;
+    polish.header = { ...header };
+    delete polish.header.save;
+    try {
+      applyLanguage("pl");
+
+      expect(strings.header.save).toBe("Save");
+      expect(strings.header.help).toBe("Skróty klawiszowe");
+    } finally {
+      polish.header = header;
+    }
   });
 
   it("uses Polish plural forms for counts", () => {

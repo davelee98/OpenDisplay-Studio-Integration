@@ -8,7 +8,8 @@ may overlap and carry persistent visibility and position-lock flags.
 Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
 [schedule](#automatic-refreshing), [the rules that run now](#rules), the [settings](#margins), a
 [pause](#pause) and its end, the time of the last update, the [last sends](#the-last-sends) and
-since when [its updates fail](#a-display-that-cannot-be-updated).
+since when [its updates fail](#a-display-that-cannot-be-updated). It also stores the
+[group templates](#group-templates) of the Library.
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
@@ -154,6 +155,20 @@ In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores 
 stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
 it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
 composes the open dashboard again.
+
+### Group templates
+
+`group_templates.py` stores the groups that were saved from the editor, in
+`opendisplay_studio.group_templates`: an id, a name, two times and the
+[file of the group](docs/studio-functionality.md) each. There are at most 100, no file is larger
+than 500 kB, and no two have the same name. Dashboards do not know them: what is inserted is a copy.
+So the panel reads a template with `get_group_template` and puts it in through `prepare_group`, as
+the group of a file, which also brings its Inklets to the installed version.
+
+Every template is checked when the store is read and when the packages are reloaded. One that fails
+is kept as it was read, is listed with the reason, and can be exported and deleted. When the file
+itself cannot be read, or a newer Studio has written it, nothing is written. `websocket_templates.py`
+has the commands, and `subscribe_group_templates` sends the list again after each change.
 
 ### Mark of a low battery
 

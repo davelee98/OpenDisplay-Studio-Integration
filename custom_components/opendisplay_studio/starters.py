@@ -175,9 +175,9 @@ class _Reader:
         self, starter_id: str, file: dict[str, Any]
     ) -> dict[str, _InLanguage]:
         found = {}
-        # A language that could not be read has no texts, which was logged already.
+        # A language need not have every starter. One that could not be read has none.
         for language, texts in self._translations.items():
-            if not texts:
+            if starter_id not in texts:
                 continue
             try:
                 translated = _translated(file, texts[starter_id])

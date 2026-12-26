@@ -593,7 +593,7 @@ for (const size of [PHONE, PHONE_HELD_SIDEWAYS]) {
     await confirm(page).click();
 
     await expect(anySheet(page)).toBeHidden();
-    await expect(selectionBar(page)).toContainText("container_1");
+    await expect(selectionBar(page)).toContainText("Block");
     await settle(page);
     expect(await boxOf(page.locator("ods-canvas .canvas"))).toEqual(display);
     expectApart(display, await boxOf(selectionBar(page)));

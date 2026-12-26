@@ -49,6 +49,9 @@ export const strings = {
     enterGroup: "Enter group",
     exitGroup: "Exit group",
     convertWidget: "Convert to elements…",
+    saveTemplate: "Save as template…",
+    renameTemplate: "Rename…",
+    deleteTemplate: "Delete…",
     exportGroup: "Export as file",
     insertGroup: "Insert from file…",
     deselect: "Deselect",
@@ -1079,6 +1082,63 @@ export const strings = {
   },
 
   /** A group or a container as a file, and that file in another dashboard. */
+  templates: {
+    title: "Templates",
+    unnamed: "Template without a name",
+    name: "Name",
+    empty:
+      "No templates yet. Choose “Save as template…” in the context menu of a group.",
+    unreadable:
+      "The templates cannot be read. The file is left as it is, so none can be saved " +
+      "until it is repaired or restored from a backup.",
+    hint: (name: string, size: string): string =>
+      `${name}, ${size}. Click or drag to add a copy.`,
+    actionsFor: (name: string): string => `Actions for template “${name}”`,
+    brokenTile: "Cannot be used",
+    brokenHint: (name: string): string =>
+      `“${name}” cannot be used. Click to see why.`,
+    broken: (name: string, reason: string): string =>
+      `The template “${name}” cannot be used: ${reason}. ` +
+      "You can export it as a file or delete it in its menu.",
+    save: {
+      heading: "Save as template",
+      body:
+        "A copy of the group is kept in the library, for every dashboard. " +
+        "Later changes to one do not change the other.",
+      confirm: "Save",
+    },
+    rename: {
+      heading: "Rename template",
+      body: "Groups that are already on a dashboard keep their name.",
+      confirm: "Rename",
+    },
+    delete: {
+      heading: (name: string): string => `Delete template “${name}”?`,
+      body: "This cannot be undone. Dashboards that use a copy of it stay as they are.",
+      confirm: "Delete",
+    },
+    saved: (name: string): string => `Template “${name}” saved`,
+    alsoSave: "Also save as template",
+    alsoFailed: (reason: string): string =>
+      `The group was inserted, but it was not saved as a template. ${reason}`,
+    placeUnknown:
+      "The template was not saved, because Studio could not find out how its container " +
+      "arranges the group. Try again in a moment.",
+    stopped:
+      "The template was not inserted, because you went on with something else. " +
+      "You can add it again.",
+    failures: {
+      gone: "This template no longer exists.",
+      nameExists:
+        "There is already a template with this name. Choose another one.",
+      nameMissing: "Enter a name that is not too long.",
+      tooMany: (limit: number): string =>
+        `There can be at most ${limit} templates. Delete one first.`,
+      tooLarge:
+        "This group is too large for a template. You can export it as a file.",
+    },
+  },
+
   groupFile: {
     eyebrow: "Insert from file",
     heading: "Insert a group",

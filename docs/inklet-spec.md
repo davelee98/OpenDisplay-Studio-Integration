@@ -1101,7 +1101,8 @@ Without it the widget keeps its own setting.
 | `condition_icon(condition)` | Icon for a weather condition, `weather-cloudy` when unknown |
 | `entity_icon(entity_id, device_class=None)` | Icon from the device class or domain, `help-circle-outline` when unknown |
 
-The locale files are English, German and Polish. Any other language gets English names and patterns.
+The locale files are English, German and Polish. Any other language, and a word that Polish lacks, gets
+the English names and patterns.
 
 **Sensor values** ([`sdk/readings.py`][readings]). These follow the option names of the built-in
 sensor Inklets.
@@ -1615,7 +1616,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 Clock and date, Energy overview, Section title and Sun and moon have no source. Each other one has
 one, marked `required` except in Countdown, which can use a typed date instead. Sensor card has a
 second, optional one. The versions are in each `widget.yml`.
-All have English, German and Polish translations.
+All have English and German translations. Texts without a Polish translation are shown in English.
 
 ### Limits and known gaps
 
