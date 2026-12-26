@@ -1,6 +1,7 @@
 [
   "__init__.py",
   "absolute_layout.py",
+  "armed_rules.py",
   "auto_refresh.py",
   "automatic_layout.py",
   "basic_layout.py",
@@ -115,6 +116,8 @@
   "resending.py",
   "rule_changes.py",
   "rule_checks.py",
+  "rule_clock.py",
+  "rule_limit.py",
   "rule_triggers.py",
   "rules.py",
   "running_rules.py",

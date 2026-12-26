@@ -20,7 +20,7 @@ from .rules import Rule
 
 type FindRule = Callable[[str], Rule | None]
 
-RULE_KEYS: Final = frozenset({"kind", "ruleId", "startedAt"})
+RULE_KEYS: Final = frozenset({"kind", "ruleId", "startedAt", "shownSince"})
 # No rule ran before that, so an earlier start is damaged. Times near the end of the
 # calendar cannot be told in every time zone.
 YEARS: Final = range(2000, 9999)
@@ -31,8 +31,11 @@ class Running:
     """A rule that was started. Its dashboard and its end follow from the rule."""
 
     rule_id: str
+    # Its end counts from here.
     started_at: datetime
     kind: Literal["rule"] = "rule"
+    # When it began, if it was started again since and only lasts longer.
+    began_at: datetime | None = None
     # The number of the start, see `SentPictures.number_request`. It is not stored:
     # after a restart every picture is newer.
     asked: int = 0
@@ -46,7 +49,18 @@ class Running:
             "kind": self.kind,
             "ruleId": self.rule_id,
             "startedAt": self.started_at.isoformat(),
+            **({"shownSince": self.began_at.isoformat()} if self.began_at else {}),
         }
+
+    @property
+    def shown_since(self) -> datetime:
+        """Return when it replaced what was there."""
+        # The clock may have gone back meanwhile.
+        return min(self.began_at or self.started_at, self.started_at)
+
+    def lasting_from(self, now: datetime) -> Running:
+        """Return it with an end that counts from now."""
+        return replace(self, started_at=now, began_at=self.shown_since)
 
 
 class Target(NamedTuple):
@@ -65,14 +79,17 @@ def restored_running(value: object) -> Running | None:
     if not isinstance(value, dict):
         return None
     rule_id = value.get("ruleId")
-    text = value.get("startedAt")
-    started_at = as_moment(text) if isinstance(text, str) else None
+    started_at = _stored_moment(value.get("startedAt"))
     if not isinstance(rule_id, str) or started_at is None:
         return None
-    if started_at.year not in YEARS:
-        return None
+    began_at = _stored_moment(value.get("shownSince"))
     more = {key: value[key] for key in value if key not in RULE_KEYS}
-    return Running(rule_id, started_at, more=more)
+    return Running(rule_id, started_at, began_at=began_at, more=more)
+
+
+def _stored_moment(value: object) -> datetime | None:
+    moment = as_moment(value) if isinstance(value, str) else None
+    return moment if moment and moment.year in YEARS else None
 
 
 def next_time(moment: datetime, clock: time, zone: tzinfo) -> datetime:
@@ -132,19 +149,23 @@ def with_started(
     It runs only once. If it has no end, the earlier ones without an end are gone,
     because nobody could get back to them.
     """
-    others = [one for one in running if one.rule_id != new.rule_id]
-    if _stays(new, find_rule):
-        others = [
-            one
-            for one in others
-            if one.started_at > new.started_at or not _stays(one, find_rule)
-        ]
-    return tuple(sorted([*others, new], key=lambda one: one.started_at))
+    started = [one for one in running if one.rule_id != new.rule_id]
+    # A start that was missed may be older than what runs. After the clock went back,
+    # several may have started at the same moment, but their order stays.
+    moment = (new.started_at, new.asked)
+    later = (
+        place
+        for place, one in enumerate(started)
+        if (one.started_at, one.asked) > moment
+    )
+    started.insert(next(later, len(started)), new)
+    newest = [one for one in started if _stays(one, find_rule)][-1:]
+    return tuple(one for one in started if one in newest or not _stays(one, find_rule))
 
 
 def _stays(running: Running, find_rule: FindRule) -> bool:
     rule = find_rule(running.rule_id)
-    return rule is not None and rule.for_minutes is None and rule.until is None
+    return rule is not None and not rule.has_end
 
 
 def what_should_show(

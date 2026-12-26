@@ -17,6 +17,7 @@ from homeassistant.helpers.typing import ConfigType
 from .compat import library_problem  # noqa: F401
 
 # isort: split
+from .armed_rules import ArmedRules
 from .auto_refresh import AutoRefresh
 from .cache import RenderCache
 from .const import (
@@ -74,6 +75,7 @@ class OpenDisplayStudioData:
     display_settings: DisplaySettingsStore
     pauses: Pauses
     running_rules: RunningRules
+    armed_rules: ArmedRules
     display_batteries: DisplayBatteries
     bluetooth_contacts: BluetoothContacts
     auto_refresh: AutoRefresh
@@ -142,6 +144,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         display_settings=display_settings,
         pauses=pauses,
         running_rules=running_rules,
+        armed_rules=ArmedRules(hass),
         display_batteries=DisplayBatteries(hass),
         bluetooth_contacts=BluetoothContacts(hass),
         auto_refresh=AutoRefresh(hass),

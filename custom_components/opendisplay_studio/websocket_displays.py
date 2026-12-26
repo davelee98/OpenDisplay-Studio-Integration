@@ -260,6 +260,8 @@ def websocket_subscribe_displays(
         studio.dashboards.notify_on_change(tell),
         studio.auto_refresh.async_listen(tell),
         studio.running_rules.async_listen(tell),
+        studio.running_rules.limit.async_listen(tell),
+        studio.armed_rules.async_listen(tell),
         studio.pending_sends.async_listen(tell),
         # Studio itself listens since its start, so the new time is known by now.
         studio.sent_pictures.async_listen(tell),

@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.core import CoreState, callback
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from datetime import datetime, timedelta
+    from datetime import datetime
 
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.storage import Store
+
+
+# How long to wait for more of what must not get lost if the power fails.
+SOON: Final = timedelta(seconds=1)
 
 
 class SaveUnconfirmedError(Exception):
@@ -77,6 +82,12 @@ class SparingSave:
             passed = abs(dt_util.utcnow() - self._saved_at)
             delay = max(delay, self._interval - passed)
         self._store.async_delay_save(self._data, delay.total_seconds())
+
+    @callback
+    def plan_soon(self) -> None:
+        """Write the file soon, also if that was done a short time ago."""
+        self._is_planned = True
+        self._store.async_delay_save(self._data, SOON.total_seconds())
 
     def _data(self) -> dict[str, Any]:
         """Return what is written now."""

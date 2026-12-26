@@ -114,6 +114,7 @@ class AutoRefresh:
             self._begin()
         else:
             self._stops.append(async_at_started(self._hass, self._note_started))
+        studio.armed_rules.start()
 
     @callback
     def stop(self) -> None:
@@ -121,6 +122,7 @@ class AutoRefresh:
         for stop in self._stops:
             stop()
         self._stops = []
+        self._studio.armed_rules.stop()
         self._studio.running_rules.close()
         for device_id in list(self._refreshers):
             self._stop_one(device_id)

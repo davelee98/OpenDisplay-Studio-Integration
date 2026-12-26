@@ -108,6 +108,20 @@ def test_what_is_stored_comes_back_with_what_only_a_newer_studio_knows() -> None
     assert running.as_dict() == stored
 
 
+def test_one_that_lasts_longer_is_stored_with_its_begin() -> None:
+    lasting = Running("L", TEN).lasting_from(at(5)).lasting_from(at(9))
+
+    stored = lasting.as_dict()
+
+    assert (lasting.started_at, lasting.shown_since) == (at(9), TEN)
+    assert restored_running(stored) == lasting
+    # Without a begin that can be read it began when it was started last.
+    for damaged in ("ten", 10, at(12).isoformat()):
+        known = restored_running({**stored, "shownSince": damaged})
+        assert known is not None
+        assert known.shown_since == at(9)
+
+
 def test_a_start_that_lies_ahead_counts_from_now() -> None:
     rules = {"L": rule("L", minutes=10)}
     ahead = (Running("L", at(60)),)
@@ -143,6 +157,17 @@ def test_the_newest_that_is_not_over_is_shown(seed: int) -> None:
         assert target is not None
         assert target.dashboard_id == expected
         assert target.is_normal == (expected == "N")
+
+
+def test_a_start_does_not_change_the_order_of_the_others() -> None:
+    """After the clock went back, all of them started at the same moment."""
+    rules = {name: rule(name, 60) for name in "KLC"}
+    running = (Running("K", at(1), asked=7), Running("L", at(1), asked=5))
+
+    later = with_started(running, Running("C", at(3), asked=9), rules.get)
+    assert [one.rule_id for one in later] == ["K", "L", "C"]
+    earlier = with_started(running, Running("C", at(0), asked=9), rules.get)
+    assert [one.rule_id for one in earlier] == ["C", "K", "L"]
 
 
 def _newest(
