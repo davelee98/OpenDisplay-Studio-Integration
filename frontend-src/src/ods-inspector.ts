@@ -1416,7 +1416,8 @@ export class OdsInspector extends LitElement {
     const changed = changedFields(
       advanced,
       { ...item.primitive },
-      item.expressions
+      item.expressions,
+      item.bindings
     );
     return html`
       <details class="disclosure" ?open=${changed.length > 0}>
@@ -1435,7 +1436,8 @@ export class OdsInspector extends LitElement {
     const changed = changedFields(
       resettable,
       { ...item.primitive },
-      item.expressions
+      item.expressions,
+      item.bindings
     );
     const reset = (): void =>
       emit(this, "primitive-fields-reset", { values: defaultValues(changed) });

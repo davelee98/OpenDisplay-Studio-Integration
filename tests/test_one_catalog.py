@@ -226,6 +226,29 @@ class TestReloadsAtOnce:
 
         assert hass.data[DOMAIN].widgets is repaired
 
+    async def test_nobody_is_sent_to_a_folder_when_none_was_read(
+        self,
+        hass: HomeAssistant,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """That of all packages would be the wrong one to delete."""
+        free = threading.Event()
+        monkeypatch.setattr(widget_reload, "LOAD_LIMIT_SECONDS", 0.1)
+        monkeypatch.setattr(
+            WidgetRegistry, "from_directories", lambda *_: free.wait(10)
+        )
+
+        with pytest.raises(HomeAssistantError) as caught:
+            await ask(hass)
+
+        free.set()
+        assert caught.value.translation_key == "reload_busy"
+        assert caught.value.translation_placeholders == {"seconds": "0.1"}
+        assert "too busy or its disk too slow" in caplog.text
+        assert "elete" not in caplog.text
+        assert str(installed_widgets_path(hass)) not in caplog.text
+
     async def test_a_caller_that_goes_away_stops_nothing_for_the_others(
         self, hass: HomeAssistant, loads: Loads
     ) -> None:
@@ -285,12 +308,14 @@ class TestAPackageThatHangs:
         assert caught.value.translation_key == "reload_hangs"
         assert caught.value.translation_placeholders == {
             "folder": "hangs",
+            "path": str(installed_widgets_path(hass) / "hangs"),
             "seconds": "1",
         }
         assert hass.data[DOMAIN].widgets is before
         assert (
             "Loading the widget packages was given up after 1 seconds, while it read "
-            "hangs. No widget was changed" in caplog.text
+            f"{installed_widgets_path(hass) / 'hangs'}. No widget was changed"
+            in caplog.text
         )
 
     async def test_is_named_to_the_panel(self, call: Call) -> None:
@@ -481,6 +506,7 @@ class TestFilesOfAPackage:
                 "folder": "hello",
                 "message": "hello/widget.yml: renderer: must be a path inside the "
                 "folder of the package, written with /",
+                "origin": "user",
             }
         ]
 

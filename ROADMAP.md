@@ -2536,6 +2536,9 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   dashboard.
 - [ ] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
   saved in Home Assistant's media folder through Home Assistant's own upload.
+  - [x] **17.6a** Photos stand upright, whichever way the camera was held (EXIF), from every source
+    and in dashboards that already exist.
+  - [ ] **17.6b** Uploading, by button and by dropping.
 - [ ] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
   stays. The choice holds when the frame changes size.
 - [ ] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.
@@ -2666,6 +2669,10 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   they share, such as color or font. Different values show as mixed. A change is one undo step.
 - [ ] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
   decimals and its unit, with text before and after, and writes no template.
+  - [x] **19.3a** Store, draw, export and import it. A Text element keeps it in `bindings`, beside
+    its text, and has a template or a binding there, never both. A missing entity shows "—" and
+    gives a warning; one without a value shows "—". The ODL tab shows the text of this moment.
+  - [ ] **19.3b** Choose it in the properties of a Text element.
 - [ ] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing.
 - [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
   backend evaluates it, as always.
@@ -2724,6 +2731,10 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items
   then show the placeholder of a missing package.
+  - [x] **20.4a** The hook for integrations: their packages come, go and win an ID by fixed rules, and
+    one that is broken harms nobody.
+  - [ ] **20.4b** Settings says where an Inklet comes from; an example integration and a guide for
+    authors.
 - [ ] **20.5 More languages for Inklets.** People who speak them add them. The list is agreed when
   this step starts.
 

@@ -52,6 +52,14 @@ describe("changedFields", () => {
       )
     ).toEqual(["size"]);
   });
+
+  it("counts a field that shows an entity as changed too", () => {
+    const values = { size: 20, color: "black", points: [[0, 0]] };
+
+    expect(changedFields(fields, values, undefined, { color: {} })).toEqual([
+      { key: "color", default: "black" },
+    ]);
+  });
 });
 
 describe("defaultValues", () => {

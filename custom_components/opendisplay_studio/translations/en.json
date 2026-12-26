@@ -38,7 +38,10 @@
   },
   "exceptions": {
     "reload_hangs": {
-      "message": "The package \"{folder}\" did not finish loading within {seconds} seconds. No widget was changed. Repair or remove it, then reload the widgets."
+      "message": "The package \"{folder}\" did not finish loading within {seconds} seconds. No widget was changed. Repair or delete the folder {path} by hand, then reload the widgets."
+    },
+    "reload_busy": {
+      "message": "The widgets were not loaded again within {seconds} seconds. Home Assistant was too busy or its disk too slow. No widget was changed. Try again, or restart Home Assistant if this does not help."
     },
     "reload_failed": {
       "message": "The widgets could not be loaded again. The ones from before are still used. The log of Home Assistant says why."

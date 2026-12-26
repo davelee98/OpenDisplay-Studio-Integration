@@ -1017,6 +1017,11 @@ export const german: StringsOverride = {
       `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
       `Kein Widget wurde geändert. Repariere oder lösche den Ordner ${path} von Hand ` +
       "und lade die Widgets dann neu.",
+    reloadBusy: (seconds: string): string =>
+      `Die Widgets wurden nicht innerhalb von ${seconds} Sekunden neu geladen. Home ` +
+      "Assistant war zu beschäftigt oder der Datenträger zu langsam. Kein Widget wurde " +
+      "geändert. Versuche es noch einmal, oder starte Home Assistant neu, wenn das " +
+      "nicht hilft.",
     conversionFailed:
       "Die Widgets konnten nicht auf ihre neue Version gebracht werden. Nichts ist verloren: Lade die Widgets neu, um es noch einmal zu versuchen.",
     noMatches: "Keine passenden Elemente",
@@ -1539,6 +1544,8 @@ export const german: StringsOverride = {
       `${name}: Das Zeichnen des Widgets hat länger als ${budget} ms gedauert`,
     widgetFailed: (name: string, message: string): string =>
       `${name}: Das Widget konnte nicht gezeichnet werden. ${message}`,
+    entityMissing: (name: string, entity: string): string =>
+      `${name}: Home Assistant hat keine Entität ${entity}`,
     elementFailed: (name: string, message: string): string =>
       `${name}: weggelassen, weil es nicht gezeichnet werden kann. ${message}`,
     fontNotInstalled: (
@@ -1832,6 +1839,14 @@ export const german: StringsOverride = {
         inUseTitle: (name: string): string => `„${name}“ trotzdem entfernen?`,
         inUseBody:
           "Was hier steht, verwendet es noch. Dashboards und Vorlagen behalten seine Einstellungen und zeigen einen Platzhalter, bis du das Paket wieder hinzufügst.",
+        inUseTakenOver: (integration: string): string =>
+          `Die Integration „${integration}“ bringt ein Widget mit derselben ID mit, das ` +
+          "seinen Platz einnimmt. Was hier steht, funktioniert damit nicht. Dashboards und Vorlagen behalten ihre " +
+          "Einstellungen, aber du kannst das Paket nicht wieder hinzufügen, solange die Integration aktiv ist.",
+        inUseBlocked: (integration: string): string =>
+          `Die Integration „${integration}“ bringt ein Widget mit derselben ID mit, das aber ` +
+          "nicht geladen wurde. Was hier steht, funktioniert dann nicht mehr. Dashboards und Vorlagen behalten ihre " +
+          "Einstellungen, aber du kannst das Paket nicht wieder hinzufügen, solange die Integration aktiv ist.",
         removeAnyway: "Trotzdem entfernen",
         losses: {
           dashboards: "Dashboards",
@@ -1849,6 +1864,13 @@ export const german: StringsOverride = {
         isOtherVersion: (name: string, version: string): string =>
           `„${name}“ ist in Version ${version} installiert.`,
         isRemoved: (name: string): string => `„${name}“ ist entfernt.`,
+        takenOver: (integration: string): string =>
+          `Das Widget der Integration „${integration}“ nimmt jetzt seinen Platz ein.`,
+        successorHangs: (integration: string): string =>
+          `Die Integration „${integration}“ bringt ein Widget mit derselben ID mit, das ` +
+          "seinen Platz einnehmen würde, aber es wurde nicht fertig geladen. Deaktiviere die Integration und entferne dann das Paket.",
+        removalNotChecked:
+          "Studio konnte nicht rechtzeitig feststellen, was dann nicht mehr funktioniert. Starte Home Assistant neu und versuche es noch einmal.",
         brokenNow: "Dashboards, die jetzt nicht angezeigt werden können",
         failedNow: "Pakete, die nicht mehr geladen werden",
         installedNotLoaded: (name: string): string =>
@@ -1859,6 +1881,11 @@ export const german: StringsOverride = {
           `Das Paket „${folder}“ war nach ${seconds} Sekunden nicht fertig geladen. ` +
           "Deshalb werden noch die Widgets von vorher verwendet. Repariere oder lösche " +
           `den Ordner ${path} von Hand und wähle dann „Widgets neu laden“.`,
+        tooBusy: (seconds: string): string =>
+          "Home Assistant war zu beschäftigt oder der Datenträger zu langsam, um sie " +
+          `innerhalb von ${seconds} Sekunden zu laden. Deshalb werden noch die Widgets ` +
+          "von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu " +
+          "versuchen, oder starte Home Assistant neu, wenn das nicht hilft.",
         oldStillUsed:
           "Es werden noch die Widgets von vorher verwendet. Wähle „Widgets neu laden“, um es noch einmal zu versuchen.",
         failsInPlace:
@@ -1881,6 +1908,8 @@ export const german: StringsOverride = {
         reason: "Grund (auf Englisch):",
         noAnswer:
           "Home Assistant hat nicht geantwortet. Versuche es noch einmal.",
+        comesWith: (integration: string): string =>
+          `Sein Widget gehört zur Integration „${integration}“ und wird mit ihr aktualisiert.`,
         errors: {
           invalid_package:
             "Die Datei ist kein Paket, das Studio verwenden kann. Der Autor kann es reparieren.",
