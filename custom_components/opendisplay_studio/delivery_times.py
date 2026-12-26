@@ -183,6 +183,11 @@ class DeliveryTimes:
         """Write the file soon, or later if that was done a short time ago."""
         self._save.plan()
 
+    @callback
+    def save_soon(self) -> None:
+        """Write the file at once, because another dashboard got to a display."""
+        self._save.plan_soon()
+
     def _data(self) -> dict[str, Any]:
         """Return what is written now, without displays that were removed."""
         devices = dr.async_get(self._hass)

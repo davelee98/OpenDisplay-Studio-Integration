@@ -430,6 +430,7 @@ class DisplayRefresher:
         cause = self._cause()
         self._begun_at = now
         self._state.note_begun(now)
+        self._rules.note_drawing(self._device_id, change)
         self._look_at(now + SENDING_LIMIT)
         self._task = self._studio.pending_sends.turns.begin(
             self._async_refresh(now, cause, change),
@@ -470,7 +471,7 @@ class DisplayRefresher:
         request = SendRequest(
             _origin_of(change),
             force=False,
-            context=None,
+            context=change.context if change else None,
             cause=cause,
             is_press=change is not None and change.is_press,
         )

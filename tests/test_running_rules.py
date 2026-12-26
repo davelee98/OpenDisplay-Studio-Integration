@@ -95,6 +95,22 @@ LONG_AGO = {
 LATEST = "9999-12-31T23:59:59+00:00"
 
 
+def event_of(name: str) -> str:
+    return f"test_{name.lower()}"
+
+
+def button_of(name: str) -> str:
+    return f"event.{name.lower()}"
+
+
+def triggers_of(name: str) -> list[dict[str, Any]]:
+    """Return a trigger that anything may fire, and one that somebody presses."""
+    return [
+        {"trigger": "event", "event_type": event_of(name)},
+        {"trigger": "state", "entity_id": [button_of(name)]},
+    ]
+
+
 class Wall:
     """The hall display with rules, and when which dashboard was drawn for it."""
 
@@ -152,7 +168,7 @@ class Wall:
         self.rules[name] = Rule(
             id=known.pop("id", uuid4().hex),
             name=name,
-            triggers=[{"trigger": "event", "event_type": "test"}],
+            triggers=known.pop("triggers", None) or triggers_of(name),
             dashboard_id=shown and self.dashboards[shown]["id"],
             for_minutes=minutes,
             **known,
@@ -181,6 +197,15 @@ class Wall:
         is_new = self.begin(name, **options)
         await self.home.settle()
         return is_new
+
+    async def fire(self, name: str, *, is_press: bool = False) -> None:
+        """Let Home Assistant start a rule, because of its event or its button."""
+        if is_press:
+            now = dt_util.utcnow().isoformat()
+            self.hass.states.async_set(button_of(name), now)
+        else:
+            self.hass.bus.async_fire(event_of(name))
+        await self.home.settle()
 
     async def until(self, minute: float) -> None:
         """Let the time pass with a look in each half minute."""
@@ -264,6 +289,12 @@ async def store_what_runs(wall: Wall) -> dict[str, Any]:
     data = rules._data()
     await rules._store.async_save(data)
     return data
+
+
+def what_ran(stored: dict[str, Any]) -> dict[str, Any]:
+    """Return what runs on each display in the file, if anything does."""
+    displays = stored["displays"].items()
+    return {key: entry["running"] for key, entry in displays if "running" in entry}
 
 
 async def load_what_runs(wall: Wall) -> None:
@@ -995,16 +1026,21 @@ class TestTheFile:
                             "startedAt": at(20).isoformat(),
                         }
                     ],
+                    # A timer may be late by a moment.
+                    "checkedAt": (at(20) - timedelta(seconds=2)).isoformat(),
                 }
             }
         }
         await wall.until(22)
         await wall.start("G")
-        [stored] = (await store_what_runs(wall))["displays"].values()
-        assert (list(stored), len(stored["running"])) == (["running"], 2)
+        [stored] = what_ran(await store_what_runs(wall)).values()
+        assert len(stored) == 2
         await wall.until(HOUR)
         await wall.change("G")
 
+        assert what_ran(await store_what_runs(wall)) == {}
+        # Without a rule there is nothing to remember.
+        await wall.change("L")
         assert await store_what_runs(wall) == {"displays": {}}
 
     @pytest.mark.usefixtures("uploads")
@@ -1020,8 +1056,9 @@ class TestTheFile:
             "key": RUNNING_KEY,
             "data": {"displays": {wall.hall: "something"}},
         }
-        hass_storage[RUNNING_KEY] = deepcopy(newer)
         wall.studio.auto_refresh.stop()
+        await store_what_runs(wall)
+        hass_storage[RUNNING_KEY] = deepcopy(newer)
         await load_what_runs(wall)
         wall.studio.auto_refresh.start()
         await wall.until(20)
@@ -1137,6 +1174,7 @@ class TestTheFile:
 
         assert stored["groups"] == {"a": 1}
         assert stored["displays"][wall.hall] == {
+            "checkedAt": (at(30) - timedelta(seconds=2)).isoformat(),
             "change": {"step": 1},
             "running": [message],
         }
@@ -1145,7 +1183,7 @@ class TestTheFile:
         await wall.choose("N")
         await wall.until(32)
         [left] = hass_storage[RUNNING_KEY]["data"]["displays"].values()
-        assert left == {"change": {"step": 1}}
+        assert (left["change"], "running" in left) == ({"step": 1}, False)
 
 
 @pytest.mark.usefixtures("uploads")
@@ -1501,6 +1539,34 @@ class TestAPause:
         assert wall.times == [(0.1, "N"), (20, "L"), (50, "N")]
         assert sleeping.shown[wall.hall] == await wall.picture("N")
 
+    @pytest.mark.parametrize("resume_at", [None, 25, 40])
+    async def test_a_picture_that_is_over_is_dropped(
+        self, wall: Wall, sleeping: SleepingDisplays, resume_at: int | None
+    ) -> None:
+        """In the pause, and after one that ended before or after the rule did."""
+        await wall.show_normal(quietHours=QUIET)
+        await wall.add("L", 10)
+        await wall.until(20)
+        sleeping.asleep.add(wall.hall)
+        await wall.fire("L")
+        await wall.pause(None)
+        if resume_at is not None:
+            await wall.until(resume_at)
+            await wall.resume()
+        await wall.until(45)
+        sleeping.drop(wall.hall)
+        await wall.until(46)
+        in_pause = wall.times[2:] if resume_at is None else []
+        assert in_pause == []
+        await wall.resume()
+        await wall.until(50)
+        sleeping.wake(wall.hall)
+        await wall.until(HOUR)
+
+        # What is over is never sent again.
+        assert [name for _, name in wall.times].count("L") == 1
+        assert sleeping.shown[wall.hall] == await wall.picture("N")
+
 
 class TestThePanel:
     async def test_what_runs_is_told_and_can_be_ended(
@@ -1607,6 +1673,8 @@ class Story:
     # All other rules show the dashboard with their name. These two show the normal one,
     # without saying which that is and by its name.
     OTHER_DASHBOARDS: ClassVar = {"D": None, "E": "N"}
+    # One rule starts at these times, also if Home Assistant is off then.
+    TIMES: ClassVar = [40, 75, 95, 100, 160, 230, 235, 300]
 
     def __init__(
         self, wall: Wall, sleeping: SleepingDisplays, problems: Problems, seed: int
@@ -1616,8 +1684,10 @@ class Story:
         self.problems = problems
         self.dice = random.Random(seed)  # noqa: S311
         # How long the rules run that have an end, and when each rule started last.
-        self.minutes = {name: self.dice.randint(1, 20) for name in "LKJDE"}
+        self.minutes = {name: self.dice.randint(1, 20) for name in "LKJDET"}
         self.starts: dict[str, float] = {}
+        # The same, but not if a rule that was shown only lasts longer since.
+        self.begins: dict[str, float] = {}
         # When a person sent X last.
         self.person_at = -1.0
         # Whether X is to stay, and whether only a press may replace it.
@@ -1639,8 +1709,12 @@ class Story:
         )
         for name, minutes in self.minutes.items():
             shown = self.OTHER_DASHBOARDS.get(name, name)
-            await self.wall.add(name, minutes, shows=shown)
+            self.wall.hass.states.async_set(button_of(name), "unknown")
+            times = [at(minute).strftime("%H:%M") for minute in self.TIMES]
+            triggers = [{"trigger": "time", "at": times}] if name == "T" else None
+            await self.wall.add(name, minutes, shows=shown, triggers=triggers)
         for name in "GH":
+            self.wall.hass.states.async_set(button_of(name), "unknown")
             await self.wall.add(name, is_urgent=self.dice.random() < 0.5)
         self.wall.dashboards["X"] = await self.wall.kept.save("X")
 
@@ -1652,15 +1726,16 @@ class Story:
     def dashboard_of(self, rule: str) -> str:
         return self.OTHER_DASHBOARDS.get(rule, rule) or "N"
 
-    def newest_rule(self) -> str | None:
+    def newest_rule(self, minute: float | None = None) -> str | None:
         """Return the rule that started last, of those that are not over."""
+        minute = round(self.wall.minute if minute is None else minute, 1)
         untimed = [name for name in "GH" if name in self.starts]
         running = sorted(untimed, key=lambda name: self.starts[name])[-1:]
         running += [
             name
             for name, minutes in self.minutes.items()
             if name in self.starts
-            and self.wall.minute < round(self.starts[name] + minutes, 1)
+            and minute < round(self.starts[name] + minutes, 1)
             and not (name == "K" and self.is_draft)
         ]
         return max(running, key=lambda name: self.starts[name], default=None)
@@ -1670,7 +1745,7 @@ class Story:
         rule = self.newest_rule()
         if rule is None or self.expected() != dashboard:
             return -1.0
-        return self.starts[rule]
+        return self.begins[rule]
 
     def note_drawing(self, name: str) -> None:
         """
@@ -1703,7 +1778,7 @@ class Story:
 
     async def go_on(self) -> None:
         """Let some time pass, and then let one thing happen."""
-        await self.wall.until(self.wall.kept.minute + self.dice.choice([0.5, 1, 3, 7]))
+        await self.until(self.wall.kept.minute + self.dice.choice([0.5, 1, 3, 7]))
         assert self.wall.target == self.expected()
         steps = [self._start, self._pause, self._person, self._draft, self._restart]
         [step] = self.dice.choices([*steps, self._display], [45, 10, 5, 5, 5, 30])
@@ -1711,13 +1786,37 @@ class Story:
         await self.wall.home.settle()
         assert self.wall.target == self.expected()
 
+    async def until(self, minute: float) -> None:
+        """Let the time pass, and look when each fixed time comes."""
+        # Else a sum of fractions ends right before the time, and the clock at it.
+        minute = round(minute, 1)
+        begin = self.wall.kept.minute
+        for time_of_t in self.TIMES:
+            if begin < time_of_t <= minute:
+                # Something else may end before.
+                await self.wall.until(round(time_of_t - 0.1, 1))
+                self.note_start("T", time_of_t)
+                await self.wall.until(time_of_t)
+        await self.wall.until(minute)
+
+    def note_start(self, name: str, minute: float, *, is_press: bool = False) -> None:
+        """Note a start, also if Home Assistant was off then."""
+        last = self.starts.get(name)
+        is_shown = self.newest_rule(minute) == name and not (
+            name == "K" and self.is_draft
+        )
+        goes_on = last is not None and is_shown and minute - last < HOUR
+        self.starts[name] = minute
+        if not goes_on or is_press:
+            self.begins[name] = minute
+
     async def _start(self) -> None:
         name = self.dice.choice("LKJGHDE")
-        self.starts[name] = self.wall.minute
         is_press = self.dice.random() < 0.2
+        self.note_start(name, self.wall.minute, is_press=is_press)
         # It goes out later if the display cannot be reached now.
         self.may_press = self.may_press or is_press
-        await self.wall.start(name, is_press=is_press)
+        await self.wall.fire(name, is_press=is_press)
 
     async def _pause(self) -> None:
         if self.dice.random() < 0.5:
@@ -1741,7 +1840,12 @@ class Story:
             self.is_person_there = False
         self.sleeping.waiting.clear()
         begin = self.wall.kept.minute
-        end = begin + self.dice.choice([0.5, 5, 30])
+        # It takes a moment until Studio is loaded.
+        end = begin + self.dice.choice([0.4, 4.9, 29.9])
+        started_at = round(end + 0.1, 1)
+        for time_of_t in self.TIMES:
+            if begin < time_of_t <= started_at:
+                self.note_start("T", time_of_t)
         await be_off(self.wall, self.problems, begin, end)
 
     async def _display(self) -> None:
@@ -1770,13 +1874,13 @@ class Story:
 
         Then the right dashboard is there at once, whatever failed or waited before.
         """
-        await self.wall.until(self.wall.kept.minute + 0.5)
+        await self.until(self.wall.kept.minute + 0.5)
         # The start of one with the same dashboard would be no new attempt.
         others = [one for one in "LJDE" if self.dashboard_of(one) != self.expected()]
         name = self.dice.choice(others)
-        self.starts[name] = self.wall.minute
-        await self.wall.start(name)
-        await self.wall.until(self.wall.kept.minute + self.minutes[name] + 0.5)
+        self.note_start(name, self.wall.minute)
+        await self.wall.fire(name)
+        await self.until(self.wall.kept.minute + self.minutes[name] + 0.5)
         expected = await self.wall.picture(self.expected())
         assert self.sleeping.shown[self.wall.hall] == expected
 
@@ -1801,7 +1905,7 @@ async def test_nothing_that_is_over_is_sent_and_the_right_one_stays(
     story.wake()
     await wall.resume()
     await story.show_one_more_for_a_while()
-    await wall.until(wall.kept.minute + 90)
+    await story.until(wall.kept.minute + 90)
 
     assert wall.target == story.expected()
     # Only a person sent X.
@@ -1814,4 +1918,5 @@ async def test_nothing_that_is_over_is_sent_and_the_right_one_stays(
     # Nothing is left that would be due at some time.
     assert not wall.studio.running_rules._changes
     waiting = wall.kept.waits()
-    assert waiting is None or waiting[0] == "quiet_hours"
+    # An ordinary refresh may wait, as after T started again right when it ended.
+    assert waiting is None or waiting[0] in {"quiet_hours", "minimum_interval"}

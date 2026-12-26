@@ -1183,11 +1183,18 @@ export type RuleProblem =
   | "dashboard_unknown"
   | "dashboard_draft"
   | "dashboard_broken"
-  | "display_size";
+  | "display_size"
+  | "too_often";
 
 /** A rule as it is stored. One that is damaged can only be deleted or replaced. */
 export type StoredRule =
-  | (DisplayRule & { problem?: RuleProblem })
+  | (DisplayRule & {
+      problem?: RuleProblem;
+      /** What Home Assistant says about an `invalid_trigger`, in its language. */
+      problemText?: string;
+      /** Until when a rule does nothing that changed its display `too_often`. */
+      ignoredUntil?: string;
+    })
   | { id: string; name: string | null; problem: "invalid_rule" };
 
 /** Why the backend refuses to store or delete a rule. */
