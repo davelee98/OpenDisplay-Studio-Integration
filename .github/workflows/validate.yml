@@ -39,7 +39,25 @@ jobs:
           python-version: "3.14"
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -r requirements_test.txt
+      # Until L6.1, only branch and PR checks need unreleased layout and text APIs.
+      - name: Install test dependencies with pinned layout and renderer
+        if: github.ref_type != 'tag'
+        env:
+          LAYOUT_REVISION: bf54287ce59276ad6179b1fef2ffc2e19e0f7288
+          RENDERER_REVISION: 134237138051cbe568912869458e972274718f87
+        run: |
+          python - <<'PYTHON' > "$RUNNER_TEMP/requirements-ci.txt"
+          from scripts.dev_environment import REQUIREMENTS, remaining_requirements
+
+          released = REQUIREMENTS.read_text(encoding="utf-8")
+          print(remaining_requirements(released, {"odl-layout", "odl-renderer"}))
+          PYTHON
+          python -m pip install -r "$RUNNER_TEMP/requirements-ci.txt" \
+            "odl-layout @ git+https://github.com/OpenDisplay/odl-layout.git@$LAYOUT_REVISION" \
+            "odl-renderer @ git+https://github.com/OpenDisplay/odl-renderer.git@$RENDERER_REVISION"
+      - name: Validate releases with published dependencies
+        if: github.ref_type == 'tag'
+        run: python -m pip install -r requirements_test.txt
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy custom_components/opendisplay_studio scripts

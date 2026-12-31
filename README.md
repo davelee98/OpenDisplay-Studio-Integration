@@ -1803,7 +1803,10 @@ at a time. The frontend runs ESLint, Prettier and Vitest, checks types
 with `tsc` during the build and verifies the committed bundle. Each failing shard uploads
 its own report and test results.
 
-`main` and releases use the released libraries (`validate.yml`). The golden images in
+Until L6.1, `validate.yml` tests pushes and pull requests to `main` with fixed commits of
+`odl-layout` and `odl-renderer`. Layout requires the published `odl-taffy==0.1.0`.
+Tag validation still uses `requirements_test.txt` unchanged. Passing branch CI does not
+verify installation from the production manifest. The golden images in
 `tests/widgets/golden` show the development renderer, so run them in the environment above.
 They are drawn on Linux, and text looks different on Windows.
 

@@ -1386,7 +1386,9 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   - **Development testing only (G25, option B).** Run combined checks on Studio
     `studio_v2` pushes and pull requests targeting that branch, and on request.
     Use matching development wheels for all Studio checks that need the libraries,
-    including existing validation jobs. Keep normal validation on `main`. Do not add
+    including existing validation jobs. Until L6.1, keep the full validation suite on
+    `main` and pin its CI to the layout and renderer commits in `validate.yml`. Release
+    tags still test published dependencies. Remove the CI override at L6.1. Do not add
     a second job testing developing Studio against old release pins. Leave production
     pins unchanged until L6.1.
     Use `studio_v2` of all four repositories after L0.2c. Library pushes require no

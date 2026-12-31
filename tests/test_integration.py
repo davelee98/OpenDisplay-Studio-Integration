@@ -439,6 +439,18 @@ def test_validate_shares_frontend_dependencies() -> None:
     assert any(step.get("run") == command for step in browser["steps"])
 
 
+def test_only_branch_ci_uses_pinned_development_libraries() -> None:
+    steps = _workflow("validate.yml")["jobs"]["quality"]["steps"]
+    pin = steps[_position(steps, "remaining_requirements")]
+    assert pin["if"] == "github.ref_type != 'tag'"
+    assert set(pin["env"]) == {"LAYOUT_REVISION", "RENDERER_REVISION"}
+    for revision in pin["env"].values():
+        assert len(revision) == 40
+        assert int(revision, 16) > 0
+    release = steps[_position(steps, "pip install -r requirements_test.txt")]
+    assert release["if"] == "github.ref_type == 'tag'"
+
+
 def test_a_release_measures_the_coverage_too() -> None:
     release = _workflow("release.yml")["jobs"]
     assert release["validation"] == {"uses": "./.github/workflows/validate.yml"}
