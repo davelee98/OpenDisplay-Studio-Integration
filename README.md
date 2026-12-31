@@ -6,11 +6,11 @@ property to Home Assistant data, and send the result to an
 [OpenDisplay](https://opendisplay.org) device, or serve it as an image that any
 display can fetch.
 
-[![Open this integration in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Misiu&repository=OpenDisplay-Studio-Integration&category=integration)
+[![Open this integration in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=OpenDisplay&repository=OpenDisplay-Studio-Integration&category=integration)
 [![Add OpenDisplay Studio to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=opendisplay_studio)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/editor-widgets.webp" alt="The OpenDisplay Studio editor with a weather widget selected" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/editor-widgets.webp" alt="The OpenDisplay Studio editor with a weather widget selected" width="900">
 </p>
 
 ## What you get
@@ -38,8 +38,8 @@ display can fetch.
   the energy dashboard of Home Assistant, without anything to pick. Section title is a heading
   for a part of a dashboard. Write
   your own widget as a small Python package (see
-  [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
-  options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
+  [`docs/widget-sdk.md`](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
+  options and pictures, in [`docs/widgets`](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
 - **The value of an entity in a text.** Pick the entity, its decimals and its unit. No template
   needed. See [Show an entity in a text](#show-an-entity-in-a-text).
 - **Your data in any property.** Switch the `{}` toggle next to a field and
@@ -59,7 +59,7 @@ date](#keep-a-display-up-to-date) with it. You can skip any step, or keep a draf
 see the guide again, choose **Guide me** in the dialog for a new dashboard.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/guide.webp" alt="The last step of the guide: the picture for the display, the name of the display it goes to, and the buttons Keep as draft and Send to Hallway display" width="640">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/guide.webp" alt="The last step of the guide: the picture for the display, the name of the display it goes to, and the buttons Keep as draft and Send to Hallway display" width="640">
 </p>
 
 Or create a dashboard from a display Home Assistant already knows, from a list of
@@ -74,7 +74,7 @@ a picture of example data. It then asks once for each thing the dashboard needs 
 as your calendars. You can leave any of them empty and choose it later in the editor.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/new-dashboard.webp" alt="The new dashboard dialog: a device, a name, a preview of the display that the arrows turn, and the ready-made dashboards that fit it" width="560">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/new-dashboard.webp" alt="The new dashboard dialog: a device, a name, a preview of the display that the arrows turn, and the ready-made dashboards that fit it" width="560">
 </p>
 
 All your dashboards live in one list, each with a picture of what is on it, its size,
@@ -84,7 +84,7 @@ With OpenDisplay from HACS the editor tells you when a display is asleep and you
 it, and later whether it arrived.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each shows its picture on its display and is marked Basic or Advanced" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each shows its picture on its display and is marked Basic or Advanced" width="900">
 </p>
 
 ## Two editors: Basic and Advanced
@@ -196,7 +196,7 @@ resize are pulled to them. No picture has the columns. The dashboard keeps them,
 does its file.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/polygon-editor.webp" alt="Editing the points of a polygon" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/polygon-editor.webp" alt="Editing the points of a polygon" width="900">
 </p>
 
 ## Show an entity in a text
@@ -244,7 +244,7 @@ angle, for a turned text and with a template for the place or the size there are
 type the size, or set the rotation back to 0.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/rotation.webp" alt="A text, a rectangle, an icon, a QR code, a gauge, an arc and a line, each turned, with the text selected and its rotate handle above it" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/rotation.webp" alt="A text, a rectangle, an icon, a QR code, a gauge, an arc and a line, each turned, with the text selected and its rotate handle above it" width="900">
 </p>
 
 ## Charts, gauges, codes and patterns
@@ -257,11 +257,11 @@ Assistant entity picker. Progress bars, arcs, QR codes, repeating patterns,
 rows of icons and multiline text sit next to them in the library.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/plot-editor.webp" alt="Editing a history plot with two series" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/plot-editor.webp" alt="Editing a history plot with two series" width="900">
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/primitives.webp" alt="Progress bars, an arc, a pattern, a QR code and multiline text" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/primitives.webp" alt="Progress bars, an arc, a pattern, a QR code and multiline text" width="900">
 </p>
 
 ## One panel for every element
@@ -298,7 +298,7 @@ there. Another photo in the same element starts at 0 again,
 but a template for the picture keeps what you set.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/properties.webp" alt="The property panel of a rounded rectangle" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/properties.webp" alt="The property panel of a rounded rectangle" width="900">
 </p>
 
 ## Widgets
@@ -306,7 +306,7 @@ but a template for the picture keeps what you set.
 Pick a device, entities, calendars, to-do lists, a picture or a weather source. Choose the options
 and resize the frame. For Device card, use the device picker to select one device.
 The layout adapts to the size you give it. Most widgets can be drawn without a
-frame and background, or in white on black. [The widgets page](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md)
+frame and background, or in white on black. [The widgets page](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md)
 lists each widget with its sources, options and pictures.
 
 The widgets that come with Studio:
@@ -314,19 +314,19 @@ The widgets that come with Studio:
 <table>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/sensor-card-1.png" alt="Sensor card" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/sensor-card-1.png" alt="Sensor card" width="360"><br>
       <b>Sensor card</b><br>
       The value of one entity as a tile whose layout follows the shape of its frame: wide, square or tall.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/sensor-list-1.png" alt="Sensor list" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/sensor-list-1.png" alt="Sensor list" width="360"><br>
       <b>Sensor list</b><br>
       The values of several entities, one line each, with alerts above or below a threshold.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/sensor-chart-1.png" alt="Sensor chart" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/sensor-chart-1.png" alt="Sensor chart" width="360"><br>
       <b>Sensor chart</b><br>
       The value of one entity with its history as a line chart.
     </td>
@@ -338,103 +338,103 @@ The widgets that come with Studio:
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/agenda-1.png" alt="Agenda" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/agenda-1.png" alt="Agenda" width="360"><br>
       <b>Agenda</b><br>
       Upcoming events from several calendars on one list.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/school-timetable-1.png" alt="School timetable" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/school-timetable-1.png" alt="School timetable" width="360"><br>
       <b>School timetable</b><br>
       A school week of one calendar as a table of days and lesson slots, with the lesson in progress marked.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/waste-collection-1.png" alt="Waste collection" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/waste-collection-1.png" alt="Waste collection" width="360"><br>
       <b>Waste collection</b><br>
       When each of up to four bins is collected, with the nearest dates highlighted in a color of the display.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/weather-1.png" alt="Weather" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/weather-1.png" alt="Weather" width="360"><br>
       <b>Weather</b><br>
       Current conditions and a daily or hourly forecast of a weather entity.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/battery-1.png" alt="Battery" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/battery-1.png" alt="Battery" width="360"><br>
       <b>Battery</b><br>
       The charge of a battery as a battery that fills up, with its percentage beside it or inside, and a color for a low charge.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/gauge-2.png" alt="Gauge" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/gauge-2.png" alt="Gauge" width="360"><br>
       <b>Gauge</b><br>
       The value of a sensor on a half dial, with a marker or a filled arc, and as many colored ranges as you want, as for the load of a processor.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/thermometer-3.png" alt="Thermometer" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/thermometer-3.png" alt="Thermometer" width="360"><br>
       <b>Thermometer</b><br>
       A temperature on a classic round dial with a scale, a needle and colored ranges: outdoor, a boiler, a hot water tank, a processor.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/status-list-1.png" alt="Status list" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/status-list-1.png" alt="Status list" width="360"><br>
       <b>Status list</b><br>
       What is open, on or unlocked: doors, windows, lights and locks, one line each, or only what is active.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/countdown-1.png" alt="Countdown" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/countdown-1.png" alt="Countdown" width="360"><br>
       <b>Countdown</b><br>
       The days until a date, once or every year, or until the next event of a calendar, as one large number.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/clock-1.png" alt="Clock and date" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/clock-1.png" alt="Clock and date" width="360"><br>
       <b>Clock and date</b><br>
       The time and date when the display was last refreshed, in the way of your language.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/battery-overview-1.png" alt="Battery overview" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/battery-overview-1.png" alt="Battery overview" width="360"><br>
       <b>Battery overview</b><br>
       All your batteries in one list, the ones to charge or replace first, with a warning for those that are low.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/sun-and-moon-1.png" alt="Sun and moon" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/sun-and-moon-1.png" alt="Sun and moon" width="360"><br>
       <b>Sun and moon</b><br>
       Sunrise, sunset, day length and the phase of the moon for your home, without a web service.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hero-weather-1.png" alt="Hero weather" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/hero-weather-1.png" alt="Hero weather" width="360"><br>
       <b>Hero weather</b><br>
       The temperature as one large number, with the condition and today's lowest and highest.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hourly-weather-chart-1.png" alt="Hourly weather chart" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/hourly-weather-chart-1.png" alt="Hourly weather chart" width="360"><br>
       <b>Hourly weather chart</b><br>
       The temperature of the next hours as a curve, with the rain as bars below it.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/room-status-1.png" alt="Room status" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/room-status-1.png" alt="Room status" width="360"><br>
       <b>Room status</b><br>
       Whether a room or a person is free or busy, until when, and what is next, from a calendar whose titles stay hidden.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/section-title-1.png" alt="Section title" width="280"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/section-title-1.png" alt="Section title" width="280"><br>
       <b>Section title</b><br>
       A heading for a part of a dashboard, with an icon and a line if you like.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
+      <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
       <b>Calendar</b><br>
       Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
     </td>
@@ -480,7 +480,7 @@ The widgets that come with Studio:
 </table>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/widget-properties.webp" alt="The properties of a sensor card widget" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/widget-properties.webp" alt="The properties of a sensor card widget" width="900">
 </p>
 
 ### When something does not fit
@@ -497,7 +497,7 @@ grouping, pasting. Drag and nudge bursts are grouped sensibly, and
 <kbd>Esc</kbd> abandons a gesture without leaving a trace.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/undo-redo.webp" alt="Undo and redo in the toolbar after moving an element" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/undo-redo.webp" alt="Undo and redo in the toolbar after moving an element" width="900">
 </p>
 
 ## See the code
@@ -509,7 +509,7 @@ container that arranges its elements itself, the copied positions are those of
 this moment.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/code-view.webp" alt="The generated ODL YAML" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/code-view.webp" alt="The generated ODL YAML" width="900">
 </p>
 
 ## Edit the dashboard as YAML
@@ -638,7 +638,7 @@ nearest colours instead. Nothing is changed, saved or sent, and **Close** brings
 you were.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/display-trial.webp" alt="The dialog Try on another display with a dashboard on a smaller display" width="640">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/display-trial.webp" alt="The dialog Try on another display with a dashboard on a smaller display" width="640">
 </p>
 
 If a text or icon is hard to read, or can hardly be seen, because its color on the display is too
@@ -1015,7 +1015,7 @@ drawing shows what stays visible. If the display hangs in another direction than
 drawing with the arrows first. Then select **Save**.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/display-margins.webp" alt="The fields for the pixels that the frame hides, around a drawing of the display with the hidden edges hatched" width="360">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/display-margins.webp" alt="The fields for the pixels that the frame hides, around a drawing of the display with the hidden edges hatched" width="360">
 </p>
 
 All dashboards on that display then get a little smaller and keep their proportions, so that nothing
@@ -1491,9 +1491,9 @@ has Move up and down, Hide, Lock and Rename. Commands that cannot run now are di
 In an open menu the arrow keys go from entry to entry and <kbd>Enter</kbd> chooses one.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/context-menu-canvas.webp" alt="The context menu of an element on the canvas" width="260">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/context-menu-canvas.webp" alt="The context menu of an element on the canvas" width="260">
   &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/context-menu-tree.webp" alt="The context menu of a layer in the tree" width="260">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/context-menu-tree.webp" alt="The context menu of a layer in the tree" width="260">
 </p>
 
 ### Align and space out
@@ -1503,7 +1503,7 @@ selected. Select elements with <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</k
 click (the second click takes an element out again), or drag a box around them.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/arrange-bar.webp" alt="The arrange bar with three elements selected" width="900">
+  <img src="https://raw.githubusercontent.com/OpenDisplay/OpenDisplay-Studio-Integration/main/docs/images/arrange-bar.webp" alt="The arrange bar with three elements selected" width="900">
 </p>
 
 | Buttons | Need | Result |
@@ -1586,12 +1586,12 @@ cannot check what it does.
 
 To take a package away, press the bin on its card. If dashboards still use it, Studio names them
 first. They keep their settings and show a placeholder. How to make a package is in the
-[guide for authors](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#give-it-to-others-as-a-zip-file).
+[guide for authors](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#give-it-to-others-as-a-zip-file).
 
 Another integration can bring widgets too. They are in the Library as soon as it is set up, and go
 when you disable or remove it. The card of each widget says where it comes from: built in, yours, or
 the name of the integration. If you write an integration, the guide says
-[how to add widgets to it](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#ship-inklets-with-your-integration).
+[how to add widgets to it](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#ship-inklets-with-your-integration).
 
 ## Installation
 
@@ -1624,7 +1624,7 @@ integrations, then restart Home Assistant. A restart is always needed after a pa
 Check [known issues](KNOWN-ISSUES.md) for workarounds before reporting a problem.
 
 Download a report and attach it to your
-[issue](https://github.com/Misiu/OpenDisplay-Studio-Integration/issues): open **Settings →
+[issue](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/issues): open **Settings →
 Devices & services → OpenDisplay Studio**, and choose **Download diagnostics** in the menu
 with the three dots. Studio does not send it anywhere.
 
@@ -1809,9 +1809,9 @@ They are drawn on Linux, and text looks different on Windows.
 
 Read [TESTS.md](TESTS.md) before writing, changing, running or reviewing tests.
 
-See [ARCHITECTURE.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ARCHITECTURE.md) for the render boundary,
-[WIDGET_CONTRACT.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/WIDGET_CONTRACT.md) for the widget contract and
-[ROADMAP.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ROADMAP.md) for what is done and what is next.
+See [ARCHITECTURE.md](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/ARCHITECTURE.md) for the render boundary,
+[WIDGET_CONTRACT.md](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/WIDGET_CONTRACT.md) for the widget contract and
+[ROADMAP.md](https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/blob/main/ROADMAP.md) for what is done and what is next.
 
 ## License
 

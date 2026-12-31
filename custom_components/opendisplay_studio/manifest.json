@@ -5,10 +5,10 @@
   "codeowners": ["@Misiu"],
   "config_flow": true,
   "dependencies": ["http", "media_source", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/Misiu/OpenDisplay-Studio-Integration",
+  "documentation": "https://github.com/OpenDisplay/OpenDisplay-Studio-Integration",
   "integration_type": "service",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/Misiu/OpenDisplay-Studio-Integration/issues",
+  "issue_tracker": "https://github.com/OpenDisplay/OpenDisplay-Studio-Integration/issues",
   "requirements": ["odl-layout==0.1.1", "odl-renderer>=0.5.13", "resvg-py==0.6.0"],
   "single_config_entry": true,
   "version": "0.3.0"
